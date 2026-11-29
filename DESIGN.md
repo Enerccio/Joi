@@ -1039,8 +1039,9 @@ from the ones marked for it. Whether a model takes images is the model's own **M
 ### Server tools and their permissions
 
 A **server tool** is a function the server itself offers her (not a node's tool): `ServerTool` lists them,
-`web_search` and `fetch_page` for now, each with a built-in default permission (`ASK`) and a description a client can
-show.
+`web_search`, `fetch_page` and `search_web_now` (her own search and pages in her turn, one permission for
+`search_web_now` and `read_web_page_now`) for now, each with a built-in default permission (`ASK`) and a description a
+client can show.
 
 **The permission** is `ToolPermission`: `ALLOW` (runs), `ASK` (waits for the user's answer), `DENY` (never runs, she is
 told). It is resolved along a **chain**: the assistant's own, then the user's settings, then the administrator's, then
@@ -1129,6 +1130,25 @@ back as **one event** (`task.finished`, `task.failed`, `task.denied`) in her con
 she says it in her own voice; with no node connected it waits as a `QueuedEvent`, delivered when a node connects.
 The prompt of the task and the three event texts are templates (`JoiPromptField`s, editable in both Templates tabs).
 Every approval, denial, cancel and standing approval writes a note in the conversation (see Notes in the conversation).
+
+**In her own turn (built: `DirectWebTools`, the tool `search_web_now`).** Besides the tasks she can search and read
+herself while she answers: **`search_web_now(query)`** gives the results of one search (title, address, snippet) as the
+result of her call, and **`read_web_page_now(url)`** the text of one page, so she answers from them in the same reply,
+with her chat model and no task. It is for a quick fact (a date, a score, a price); `web_search` stays for research that
+needs several searches and pages. Both functions are **one permission of their own**, `search_web_now`, apart from
+`web_search` and `fetch_page`: one can be allowed and the other denied. They use the same sources, page reader and options
+(`WebLookup`, shared with the task's `WebResearch`); the caps `maxSearches` and `maxPages` hold per turn. The permission is
+read when she calls:
+
+- `ALLOW`, or `ASK` with the standing approval of the tool: it runs at once, in the turn;
+- `ASK`: the call becomes a `JoiTask` of `search_web_now` that waits for the user (the Tasks tab, the API). Approved, it does
+  that one search (the query is the task's instructions) or page (its url) with **no model**, and the text is the task's
+  result, told to her as the usual `task.finished` event;
+- `DENY`: neither function is offered, and a call is refused.
+
+The search is not offered when no source may be used, the page reader always is. Both are read-only for `ToolEffects`. The
+model's own search of a provider (Anthropic's server-side web search, Grok's live search, Google's grounding) is not used: the
+platform's inference API and the providers of `llm-vaadin-commons-extensions` do not offer it.
 
 **Sources** (`WebSearchConfig`, the `config` of the `web_search` metadata; `sources` are tried in order, each one
 enabled or not, optionally limited to **specific sites**). One `HttpClient` per source, from the common proxy (HTTP(S)
@@ -2108,6 +2128,7 @@ Search and fetch can run **on the server** (when enabled for the assistant) or *
 
 - **`web_search`** — built **on the server** as a task of the stronger model (see Server tools and their permissions, Web
   search and reading pages): DuckDuckGo, SearXNG, Google, Brave, Tavily or Perplexity, each optionally limited to sites.
+  She can also search and read pages herself in her turn (`search_web_now`, `read_web_page_now`, a permission of its own).
   Not yet on a node.
 - **`fetch_page`** — (server side built, as a task; its readers are a direct GET, crawl4ai and the user's wrapper) downloads a page and strips it for the model: readability extraction to Markdown (no scripts,
   navigation, ads), title / date / links kept, long pages chunked or summarized by the heavy model. A headless browser

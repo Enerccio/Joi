@@ -8,12 +8,14 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/JoiWorkspaceServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiFilesPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
 verified: 440f533
 ---
 
 # Server tools
 
-A server tool is a function the server itself offers her. `ServerTool` lists them: `web_search` and `fetch_page`, each with a built-in default
+A server tool is a function the server itself offers her. `ServerTool` lists them: `web_search`, `fetch_page` and `search_web_now` (`WEB_DIRECT`), each with a built-in default
 permission (`ASK`) and a description a client can show. What the chain decides on is an `ApprovableTool` (`function`, `fallback`, `description`):
 `ServerTool` is one, and so is an extension's `ExtensionTool` (see [Extensions](extensions.md)), with the same rows, settings, tasks and standing
 approvals. `WebTaskService.tool(function)` finds either.
@@ -78,6 +80,21 @@ rounds; the loop itself is `TaskLoop`, which an extension's task uses too). `Web
   read and tested otherwise).
 
 The prompt of the task and the three event texts are templates (`JoiPromptField`s).
+
+### In her own turn
+
+`DirectWebTools` offers `search_web_now(query)` and `read_web_page_now(url)` in her turn, with no task and no other model: one search or page through
+`WebLookup` (the search over the sources in order and the page reader, which `WebResearch` uses too), and its text is the result of her call. Both are
+one `ApprovableTool`, `ServerTool.WEB_DIRECT` (key `search_web_now`), apart from `web_search` and `fetch_page`, and use their options. The caps
+`maxSearches` and `maxPages` count per turn (a `Turn` made at `COLLECT_TOOLS`). The permission is read at the call:
+
+- `ALLOW`, or `ASK` with the standing approval: it runs in the turn; the descriptions say "comes back to you now";
+- `ASK`: `WebTaskService.submit` makes a `WAITING` task of `search_web_now` (the query as instructions, or the url). Approved, `WebTaskServiceImpl.execute`
+  runs it with no model (`direct`): the one search or page is the result, told as the usual event;
+- `DENY`: neither is offered (`COLLECT_TOOLS`), and a call is refused.
+
+Both are read-only in `ToolEffects`. Unlike an extension's tool that runs during the reply (where `ASK` leaves it out), `ASK` has the task to wait in.
+Tests: `DirectWebToolsTest`.
 
 ## The workspace and the clipboard
 

@@ -14,7 +14,7 @@ public final class ToolEffects {
 
     /** The functions that change nothing: a gesture, a look at what she has, a look at what she remembers. */
     private static final Set<String> READ_ONLY = Stream.concat(Stream.of(AnimationTools.PLAY_ANIMATION, ExpressionTools.SET_EXPRESSION, BodyTools.LIST_OUTFITS,
-            BodyTools.LIST_BODIES, MemoryTools.RECALL), WorkspaceTools.READ_ONLY.stream()).collect(Collectors.toUnmodifiableSet());
+            BodyTools.LIST_BODIES, MemoryTools.RECALL), Stream.concat(WorkspaceTools.READ_ONLY.stream(), DirectWebTools.READ_ONLY.stream())).collect(Collectors.toUnmodifiableSet());
 
     /** The functions whose result says nothing the model could use: a gesture, a stance, a mood, a notice on the user's screen. */
     private static final Set<String> NO_ANSWER = Set.of(AnimationTools.PLAY_ANIMATION, AnimationTools.SET_STANCE,

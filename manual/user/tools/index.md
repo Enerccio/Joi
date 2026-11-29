@@ -9,7 +9,9 @@ expanded: true
 
 A **server tool** is a function the server itself gives her, as opposed to the tools a [node](../node/index.md) offers. The
 server tools are `web_search` and `fetch_page`. Both start a [task](../jois/tasks.md): the tool answers at once ("searching, I
-will tell you"), the task runs on her deep reasoning model after her reply, and she reports the result.
+will tell you"), the task runs on her deep reasoning model after her reply, and she reports the result. The third,
+**Search and read in her turn** (`search_web_now` and `read_web_page_now`), has her search and read pages herself while she answers,
+under a permission of its own: see [Web search and pages](web-search.md#searching-in-her-own-turn).
 
 Whether she may use a tool, and who decides, is a **permission chain**: see [Permissions](permissions.md). The search sources and
 how a page is read are set up in [Web search and pages](web-search.md). What a task writes for you as a file is in [Her workspace](workspace.md).

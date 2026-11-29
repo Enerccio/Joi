@@ -778,6 +778,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_TOOL_PERMISSIONS, "Allow: she may use the tool at once. Ask: it waits until you approve it (Tasks tab of the assistant, or the API). Deny: she never gets it. Inherit takes the next level: the assistant's setting, else your own, else the administrator's. What the administrator sets is also a limit: below it a tool can be as strict or stricter.");
         setValue(J_L.LABEL_TOOL_WEB_SEARCH, "Web search");
         setValue(J_L.LABEL_TOOL_FETCH_PAGE, "Read a page");
+        setValue(J_L.LABEL_TOOL_WEB_DIRECT, "Search and read in her turn");
         setValue(J_L.LABEL_PERMISSION_INHERIT, "Inherit");
         setValue(J_L.LABEL_PERMISSION_ALLOW, "Allow");
         setValue(J_L.LABEL_PERMISSION_ASK, "Ask");

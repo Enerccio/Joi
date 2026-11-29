@@ -11,6 +11,22 @@ internal functions, `search` and `read_page`, and loops (at most 10 rounds) unti
 used. The limits **Searches per task** (6) and **Pages per task** (8) are options. With no deep reasoning model the chat model
 does it, and the transcript says so. Everything fetched is treated as data, not as instructions.
 
+## Searching in her own turn
+
+She can also search and read pages **herself, while she answers**: `search_web_now(query)` gives her the results of one search
+and `read_web_page_now(url)` the text of one page, and she answers from them in the same reply, with no task. It suits a quick
+fact (a date, a score, a price); a question that needs several searches and pages is still for `web_search`.
+
+Both are one row of their own in the permissions, **Search and read in her turn**, apart from *Web search* and *Read a page*:
+you can allow one and deny the other. They use the same sources, page reader and options below; **Searches per task** and
+**Pages per task** hold per reply.
+
+| Permission | What happens |
+|---|---|
+| **Allow** | the search or page runs at once, in her reply |
+| **Ask** (the default) | her call becomes a task that waits for you in the [Tasks](../jois/tasks.md) tab. Approved, it does that one search or page (no model) and she tells you what came back. **Approve all of this tool** makes it run in her reply from then on |
+| **Deny** | she is not given either |
+
 The setup is the panel under the permissions in the Tools tabs. In the user's tab, your own settings replace the
 administrator's as a whole; **Use the administrator's** takes them back.
 

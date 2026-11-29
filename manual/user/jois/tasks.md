@@ -10,6 +10,9 @@ Some of her tools do not answer at once: searching the web or reading a page is 
 the task runs after her reply on the stronger model (her deep reasoning model, else the chat model). When it ends she tells you
 the result in her own words. When you ask for the result as a file, the task writes it to her [workspace](../tools/workspace.md).
 
+A search or a page she does [in her own turn](../tools/web-search.md#searching-in-her-own-turn) is a task too while its
+permission is *Ask*: it waits for you here, and once approved it does just that one search or page, with no model.
+
 ## The Tasks tab
 
 ![A task that waits for approval](../../images/joi-tasks-waiting.png)

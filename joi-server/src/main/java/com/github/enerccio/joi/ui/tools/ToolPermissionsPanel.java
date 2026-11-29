@@ -144,6 +144,7 @@ public class ToolPermissionsPanel {
             return loc.getValue(switch (server) {
                 case WEB_SEARCH -> J_L.LABEL_TOOL_WEB_SEARCH;
                 case FETCH_PAGE -> J_L.LABEL_TOOL_FETCH_PAGE;
+                case WEB_DIRECT -> J_L.LABEL_TOOL_WEB_DIRECT;
             });
         }
         return tool instanceof ExtensionTool extensionTool ? extensionTool.label() : tool.function();

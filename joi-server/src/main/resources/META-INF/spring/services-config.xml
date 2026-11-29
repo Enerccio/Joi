@@ -357,6 +357,7 @@
     <bean class="com.github.enerccio.joi.domain.chat.MemoryTools" />
     <!-- she searches the web and reads pages through tasks of the stronger model -->
     <bean class="com.github.enerccio.joi.domain.chat.WebTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.DirectWebTools" />
     <!-- the workspace of an assistant (her own files; her tasks write there too) and her functions to it: the platform's file functions, offer one to the clipboard of a node -->
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiWorkspaceServiceImpl" />
     <bean class="com.github.enerccio.joi.domain.chat.WorkspaceTools" />

@@ -8,6 +8,7 @@ import com.github.enerccio.llm.commons.domain.service.agent.ShownImages;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualPath;
 import com.github.enerccio.joi.domain.chat.TaskLoop;
+import com.github.enerccio.joi.domain.chat.WebLookup;
 import com.github.enerccio.joi.domain.chat.WebResearch;
 import com.github.enerccio.joi.domain.chat.WorkspaceTools;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
@@ -482,28 +483,33 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
             task.setError(null);
             saveTask(task);
 
-            AI ai = model(joi);
-            if (ai == null) {
-                throw new IllegalStateException("There is no model to do it: choose a deep reasoning or chat model");
-            }
-            TaskLoop.Transcript transcript = transcript(task, ai);
-            ServerTool tool = ServerTool.of(task.getTool());
-            VirtualFileSystem files = workspaceService.open(joi);
-            Map<String, String> before = snapshot(files);
-            if (tool == null) {
-                // a task of an extension: its own functions, its own template
-                JoiExtensions.Task extensionTask = extensions.task(task.getTool());
-                if (extensionTask == null) {
-                    throw new IllegalStateException("The extension of " + task.getTool() + " is not loaded");
-                }
-                try (InferenceSession _ = JoiInference.open(JoiInference.TASK, joi, ai)) {
-                    result = extensionTasks.run(joi, task, extensionTask, inferenceServices.forAIOrThrow(ai), executor,
-                            () -> stopping.contains(id), transcript);
-                }
+            if (ServerTool.of(task.getTool()) == ServerTool.WEB_DIRECT) {
+                // her own search or page, approved: done as she asked, with no model, and what it gave is what she is told
+                result = direct(joi, task);
             } else {
-                result = web(joi, task, tool, ai, transcript, id);
+                AI ai = model(joi);
+                if (ai == null) {
+                    throw new IllegalStateException("There is no model to do it: choose a deep reasoning or chat model");
+                }
+                TaskLoop.Transcript transcript = transcript(task, ai);
+                ServerTool tool = ServerTool.of(task.getTool());
+                VirtualFileSystem files = workspaceService.open(joi);
+                Map<String, String> before = snapshot(files);
+                if (tool == null) {
+                    // a task of an extension: its own functions, its own template
+                    JoiExtensions.Task extensionTask = extensions.task(task.getTool());
+                    if (extensionTask == null) {
+                        throw new IllegalStateException("The extension of " + task.getTool() + " is not loaded");
+                    }
+                    try (InferenceSession _ = JoiInference.open(JoiInference.TASK, joi, ai)) {
+                        result = extensionTasks.run(joi, task, extensionTask, inferenceServices.forAIOrThrow(ai), executor,
+                                () -> stopping.contains(id), transcript);
+                    }
+                } else {
+                    result = web(joi, task, tool, ai, transcript, id);
+                }
+                result = withFiles(result, changed(before, snapshot(files)));
             }
-            result = withFiles(result, changed(before, snapshot(files)));
             status = "finished";
         } catch (CancellationException e) {
             status = "cancelled";
@@ -532,6 +538,12 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         } catch (Exception e) {
             log.error("The end of the task {} was not kept", id, e);
         }
+    }
+
+    /** Her own search or page that waited for the user: the one search (the query in the instructions) or the page (the url). */
+    private String direct(Joi joi, JoiTask task) throws Exception {
+        WebLookup lookup = new WebLookup(settingsService.search(joi), settingsService.pages(joi));
+        return task.getUrl() != null ? lookup.page(task.getUrl()) : lookup.search(task.getInstructions(), null);
     }
 
     /** The work of a web task: the search and the pages with the stronger model, and the files of her workspace. */
