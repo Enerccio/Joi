@@ -5,7 +5,7 @@ order: 800
 expanded: true
 covers:
   - DESIGN.md
-verified: 221a3f7
+verified: 5360701
 ---
 
 # Developer guide
@@ -25,6 +25,7 @@ code does.
 | `joi-node` | the reference node: server client, node socket, avatar director, the terminal node and the JavaFX app with its renderer |
 | `joi-desktop` | the desktop app: the server with a tray icon and the node in one installation (jlink, jpackage), behind the root POM's profile `desktop` |
 | `joi-ios` | the iOS app: the protocol in Swift generated from the schemas, the client, and the app with her body in a web view; in the reactor with the profile `ios` |
+| `joi-android` | the Android app: the protocol in Kotlin generated from the schemas, the client, and the app with her body in a web view; in the reactor with the profile `android` |
 | `llm-vaadin-commons/` | a git submodule of the platform, Marginalia's former platform layer |
 | `manual/`, `screenshots/` | this manual and the scripted environment that takes its pictures |
 
@@ -45,5 +46,6 @@ code does.
 | call the API or write a node | [The protocol](protocol.md) and [Writing a node](nodes.md) |
 | work on the voice input of the node | [Voice in](voice.md) |
 | work on the iPhone app | [The iOS app](ios-app.md) |
+| work on the Android app | [The Android app](android-app.md) |
 | write tests | [Testing](testing.md) |
 | retake the pictures of the manual | [Screenshots and the manual](screenshots-and-manual.md) |

@@ -9,6 +9,8 @@ covers:
   - joi-protocol/pom.xml
   - joi-sherpa/pom.xml
   - joi-ios/pom.xml
+  - joi-android/pom.xml
+  - .github/workflows/android.yml
   - .github/workflows/desktop.yml
   - CLAUDE.md
   - Dockerfile
@@ -21,7 +23,7 @@ covers:
   - tools/sign_firefox_extension.sh
   - joi-browser/package.json
   - .github/dependabot.yml
-verified: 9762625
+verified: 5360701
 ---
 
 # Building
@@ -102,13 +104,14 @@ in Administration → Extensions.
 
 ## GitHub builds
 
-Four workflows in `.github/workflows` (as Marginalia's) and Dependabot. All check out with `submodules: recursive`.
+Five workflows in `.github/workflows` (as Marginalia's) and Dependabot, besides `browser.yml` (below). All check out with `submodules: recursive`.
 
 | Workflow | When | What |
 |---|---|---|
 | `test.yml` | every push and pull request | Builds the platform (no tests of its own), the protocol and `joi-sherpa`, then runs the tests of `joi-protocol`, `joi-server` and `joi-node` (not the JavaFX part: without `-Pfx` the pom leaves its main and test classes out). Reports are an artifact when it fails. |
 | `server.yml` | master, `v*` tags, pull requests that touch the server, extensions or Docker files | The WAR (`-Pproduction`) and the four extension JARs as the artifact `joi-server`; the Docker image for `linux/amd64` and `linux/arm64`, each built on a native runner and smoke-tested (`/health` answers 200) before it is pushed. |
 | `desktop.yml` | master, `v*` tags, pull requests that touch the desktop app, node, server or protocol | The desktop app (`-Pfx,production,desktop`, see [The desktop app](desktop.md)) on Linux x64 and arm64, Windows x64 and macOS arm64 and x64, with its installers, smoke-tested (the server starts, the API socket answers `POST /oauth/local` with 409 while the port answers 404, both programs and the `.deb` are there). The files are an artifact per platform and, for a `v*` tag, attached to the release. |
+| `android.yml` | master, `v*` tags, pull requests that touch the Android app, the protocol or the renderer page | `mvn -Pandroid verify -pl joi-android -am` with JDK 21 and 25, the Android SDK and Node: `KotlinGeneratorTest`, Gradle's tests of the three modules and the debug APK as the artifact `joi-android-debug` (see [The Android app](android-app.md)). |
 | `manual.yml` | master, pull requests that touch the manual | The manual to GitHub Pages. |
 
 The image goes to `ghcr.io/<owner>/joi`: `edge` from master, and `<version>`, `<major>.<minor>` and `latest` from a `v*` tag. Pull requests only
