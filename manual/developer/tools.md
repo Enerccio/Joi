@@ -10,7 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
-verified: 440f533
+verified: d89f19e
 ---
 
 # Server tools
