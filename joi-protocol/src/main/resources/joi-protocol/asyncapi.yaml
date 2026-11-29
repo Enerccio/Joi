@@ -35,7 +35,7 @@ info:
          she looks at them with the words, which may be empty then. When she cannot (`JoiInfo.images` is false) the answer
          is an `error` `no_vision` and nothing is stored. `stop` stops a turn of this node (barge-in). The server may
          start a turn itself with `turn` (its id and the cause: `first_boot` when she wakes up for the very first
-         time, `connected` when the user is back, sent after the manifest, but not for a `hello` with `resumed`); her answer
+         time, `connected` when the user is back, sent after the manifest, but not for a `hello` with `resumed`, nor for a phone back within its window); her answer
          follows the same way.
        - **Where she is shown** (since 1.4). The node sends `display` when the user moves her onto a Looking Glass or
          back into the node's window; the server starts her turn about it (`turn` with the cause
@@ -145,6 +145,12 @@ info:
     connection broke). When the server started since then, it was down (shut down, crashed or restarted, whatever the
     reason), and it starts her turn with the cause `server_restarted`, once for her however many nodes come back, with
     how long it was gone: she can react to it. A node that only lost the network gets no such turn.
+
+    **A phone that comes back soon.** The system unloads a phone app that sits idle, and it starts anew when the user
+    opens it: `hello` without `resumed`. A node whose `kind` is `phone` or `tablet` that left and says `hello` again with
+    the same `nodeId` within the user's window (a setting of the server, 10 minutes by default) is not greeted, and what
+    the server had gathered to tell her on the lost connection is told on the new one. Its tool calls failed when it left.
+    Other kinds, and a phone back after the window, are greeted as any new connection.
 
     **A task of hers that ended** (since 1.6). She searches the web and reads pages through tasks of the stronger model that
     run after her reply. When one ends, the server starts her turn with the cause `task_ended` on one of her nodes (what

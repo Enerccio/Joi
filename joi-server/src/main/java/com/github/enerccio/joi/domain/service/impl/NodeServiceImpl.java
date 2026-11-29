@@ -104,6 +104,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     public static final String SUMMARY_CREATED = "summary_created";
     /** The cause of her turn about what happened while no node of hers was connected (since 1.7). */
     public static final String EVENTS_WAITED = "events_waited";
+    /**
+     * The kinds of node ({@code hello.kind}) the system may unload when they sit idle (a phone app): one that left and starts
+     * again within the user's window ({@code JoiUserSetting.phoneReturnMinutes}) is not a new arrival. Other kinds are not.
+     */
+    public static final Set<String> RETURNING_KINDS = Set.of("phone", "tablet");
     /** The tool she decides on the user's requests to change her parts with ({@code PART_REQUEST_EVENT}). */
     public static final String DECIDE_PART_CHANGE = "decide_part_change";
 
@@ -154,6 +159,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     private final Set<NodeSession> open = ConcurrentHashMap.newKeySet();
     /** The welcomed ones by "user/assistant/node id": a node connecting again replaces its old connection. */
     private final Map<String, NodeSession> registered = new ConcurrentHashMap<>();
+    /**
+     * The phone nodes that left, by the same key, until their window ends: when it ends, and what the connection had not told
+     * her yet. One that connects again meanwhile is not greeted, and is told that ({@link NodeSession#returned}).
+     */
+    private final Map<String, Away> away = new ConcurrentHashMap<>();
     private ScheduledExecutorService ticks;
     private Registration tools;
     private Registration logs;
@@ -167,6 +177,12 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
      * server was off): she greets the user with them, in one turn; what takes longer is told in a turn of its own after.
      */
     private volatile long summaryWaitMillis = 180_000;
+    /** The window of a phone node for every user, in milliseconds, instead of their settings; null for their settings (tests). */
+    private volatile Long returnWindowOverride;
+
+    /** A phone node that left: until when it may come back unnoticed, and what it had not told her yet. */
+    private record Away(long until, List<NodeSession.Pending> untold) {
+    }
 
     @Override
     public void afterPropertiesSet() {
@@ -260,9 +276,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             return;
         }
         session.close(1000, "Closed");
+        List<NodeSession.Pending> untold = session.untold();
         session.markClosed();
-        if (session.welcomed()) {
-            registered.remove(key(session), session);
+        if (session.welcomed() && registered.remove(key(session), session) && session.returnWindowMillis() > 0) {
+            // a phone the system may unload: if it comes back soon, it never left (a replaced connection did not leave)
+            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), untold));
         }
         for (String callId : List.copyOf(session.calls().keySet())) {
             PendingCall call = session.calls().remove(callId);
@@ -499,6 +517,8 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     private void tick() {
         try {
             long now = System.currentTimeMillis();
+            // the phones that did not come back in their window left for good: a start of theirs is a new arrival
+            away.values().removeIf(gone -> gone.until() < now);
             for (NodeSession session : List.copyOf(open)) {
                 if (!session.welcomed() && now - session.openedAt() > HELLO_SECONDS * 1000L) {
                     session.close(4008, "No hello within " + HELLO_SECONDS + " s");
@@ -659,6 +679,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         Joi joi;
         String name;
         Date last;
+        long window;
         try (InRequestScope _ = new InRequestScope(attributes)) {
             joi = joiService.findForUser(hello.joi());
             if (joi == null || joi.isDeleted()) {
@@ -671,12 +692,18 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             last = chatMessageService.findLastSentAt(List.of(joi)).get(joi.getId());
             try {
                 // remembered by its name: the user assigns it to a profile in her dialog
-                profileService.seen(joi, hello.nodeId(), hello.name());
+                profileService.seen(joi, hello.nodeId(), hello.name(), device(hello));
             } catch (Exception e) {
                 log.debug("The node {} was not remembered: {}", hello.name(), e.getMessage());
             }
+            window = returnWindowMillis(hello);
         }
         session.welcome(principal, attributes, joi, hello);
+        session.returnWindowMillis(window);
+        Away gone = away.remove(key(session));
+        if (gone != null && window > 0 && gone.until() >= System.currentTimeMillis()) {
+            session.returned(gone.untold());
+        }
         NodeSession before = registered.put(key(session), session);
         if (before != null && before != session) {
             before.close(4003, "The node connected again");
@@ -685,7 +712,40 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         session.send(NodeMessage.WELCOME, null, frame.id(), new Welcome(JoiProtocol.NODE_VERSION, "joi-server", JoiApi.version(),
                 session.id(), new JoiSummary(joi.getUuid(), name, last == null ? null : last.toInstant().toString()),
                 HEARTBEAT_SECONDS, startedAt.toString()));
-        log.info("Node {} ({}) connected for {}", hello.name(), hello.software(), joi.getUuid());
+        log.info("Node {} ({}) connected for {}{}", hello.name(), hello.software(), joi.getUuid(),
+                session.returned() ? ", back within its window" : "");
+    }
+
+    /** What the node says it is, for the user to tell it apart: its kind and program ({@code phone, joi-ios 0.1}); null for nothing. */
+    static String device(Hello hello) {
+        String what = java.util.stream.Stream.of(hello.kind(), hello.software()).filter(StringUtils::isNotBlank).map(String::strip)
+                .collect(Collectors.joining(", "));
+        return what.isEmpty() ? null : StringUtils.abbreviate(what, 80);
+    }
+
+    /**
+     * How long a node of this kind may be gone and come back unnoticed: the user's window for a phone
+     * ({@link #RETURNING_KINDS}), 0 for the others. Called in the user's request scope.
+     */
+    private long returnWindowMillis(Hello hello) {
+        if (hello.kind() == null || !RETURNING_KINDS.contains(hello.kind().strip().toLowerCase(Locale.ROOT))) {
+            return 0;
+        }
+        if (returnWindowOverride != null) {
+            return returnWindowOverride;
+        }
+        Integer minutes = null;
+        try {
+            minutes = personaService.getUserSetting().getPhoneReturnMinutes();
+        } catch (Exception e) {
+            log.debug("The window of a phone node was not read: {}", e.getMessage());
+        }
+        return Math.max(0, minutes == null ? JoiDefaults.PHONE_RETURN_MINUTES : minutes) * 60_000L;
+    }
+
+    /** How long a phone node may be gone and come back unnoticed, in milliseconds, for every user; null for their settings. Tests only. */
+    public void setReturnWindowOverride(Long millis) {
+        this.returnWindowOverride = millis;
     }
 
     private void manifest(NodeSession session, Frame frame) throws Exception {
@@ -697,10 +757,17 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             require(StringUtils.isNotBlank(tool.description()), "The tool " + tool.name() + " needs a description");
             require(tool.tier() != null, "The tool " + tool.name() + " needs a tier: allow, ask, deny or depends");
         }
-        boolean greets = session.offer(manifest) && greeting;
+        boolean first = session.offer(manifest);
+        boolean greets = first && greeting;
         if (greets) {
             // what waited for her and the summaries due now are told with her greeting, in one turn
             session.hold();
+        }
+        if (first) {
+            // a phone back within its window: what its lost connection had not told her yet is told here
+            for (NodeSession.Pending carried : session.takeCarried()) {
+                pend(session, carried);
+            }
         }
         deliverWaiting(session);
         if (greets) {
@@ -751,6 +818,10 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             return null;
         }
         boolean first = !chatMessageService.hasAny(joi);
+        if (!first && session.returned()) {
+            // a phone the system unloaded and the user opened again soon: it never left, as far as she knows
+            return null;
+        }
         boolean restarted = false;
         if (!first && Boolean.TRUE.equals(session.hello().resumed())) {
             // a node that only lost the connection is not greeted; one that found the server down is, once for her

@@ -120,6 +120,7 @@ public class UserSettingsPart implements WorkspacePart {
     private Select<TtsModel> ttsModelSelect;
     private Select<Actor> voiceActorSelect;
     private TimePicker dayBoundaryPicker;
+    private IntegerField phoneReturnField;
     private SummaryFields summaryFields;
     private final Map<JoiPromptField, TextAreaPopoverComponent> promptAreas = new EnumMap<>(JoiPromptField.class);
     private Grid<Personality> personalityGrid;
@@ -246,13 +247,19 @@ public class UserSettingsPart implements WorkspacePart {
         dayBoundaryPicker.setPlaceholder(JoiDefaults.DAY_BOUNDARY);
         dayBoundaryPicker.setClearButtonVisible(true);
 
+        phoneReturnField = new IntegerField(loc.getValue(J_L.LABEL_PHONE_RETURN_MINUTES));
+        phoneReturnField.setMin(0);
+        phoneReturnField.setPlaceholder(String.valueOf(JoiDefaults.PHONE_RETURN_MINUTES));
+        phoneReturnField.setHelperText(loc.getValue(J_L.HELP_PHONE_RETURN_MINUTES));
+        phoneReturnField.setClearButtonVisible(true);
+
         summaryFields = new SummaryFields().create();
 
         FormLayout form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("40em", 2));
         form.add(assistantNameField, userNameField, personalitySelect);
         modelBoxes.values().forEach(form::add);
-        form.add(ttsModelSelect, voiceActorSelect, dayBoundaryPicker);
+        form.add(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField);
         summaryFields.addTo(form);
         form.addClassName(CssStyles.FORM_PADDING_BOTTOM);
         return form;
@@ -427,7 +434,7 @@ public class UserSettingsPart implements WorkspacePart {
     private List<HasValue<?, ?>> trackedFields() {
         List<HasValue<?, ?>> fields = new ArrayList<>(List.of(assistantNameField, userNameField, personalitySelect));
         fields.addAll(modelBoxes.values());
-        fields.addAll(List.of(ttsModelSelect, voiceActorSelect, dayBoundaryPicker));
+        fields.addAll(List.of(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField));
         fields.addAll(summaryFields.fields());
         fields.addAll(promptAreas.values());
         return fields;
@@ -519,6 +526,7 @@ public class UserSettingsPart implements WorkspacePart {
         voiceActorSelect.setValue(find(actors, Actor::getId, setting.getVoiceActor()));
 
         dayBoundaryPicker.setValue(parseTime(setting.getDayBoundary()));
+        phoneReturnField.setValue(setting.getPhoneReturnMinutes());
         summaryFields.load(setting, null, ais, RoleModels.find(ais, setting.getChatModel()));
 
         for (JoiPromptField field : JoiPromptField.values()) {
@@ -597,6 +605,7 @@ public class UserSettingsPart implements WorkspacePart {
             setting.setTtsModel(ttsModelSelect.getValue() == null ? null : ttsModelSelect.getValue().getId());
             setting.setVoiceActor(voiceActorSelect.getValue() == null ? null : voiceActorSelect.getValue().getId());
             setting.setDayBoundary(dayBoundaryPicker.getValue() == null ? null : dayBoundaryPicker.getValue().toString());
+            setting.setPhoneReturnMinutes(phoneReturnField.getValue() == null ? null : Math.max(0, phoneReturnField.getValue()));
             summaryFields.save(setting);
             for (JoiPromptField field : JoiPromptField.values()) {
                 field.setOfUser(setting, promptAreas.get(field).getValue());

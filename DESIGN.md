@@ -269,6 +269,19 @@ one; the server treats every node the same.
     No minimum downtime: she reacts every time, as she does when the user rejoins. A node that only lost the network
     (the same run of the server) is told nothing, as before. Nothing is kept on the server across a restart: a node
     that was never connected to the old run has nothing to say, and is greeted as a new connection.
+    **A phone that comes back soon (built).** The system unloads a phone app that sits idle (iOS, Android). When the user
+    opens it again it starts anew: a `hello` without `resumed`, which would greet the user each time. So a node whose
+    `hello.kind` is `phone` or `tablet` (`NodeServiceImpl.RETURNING_KINDS`; the iOS and Android apps say `phone`, and name the node after the device, `AppModel.nodeName`: `peters-iphone`, `pixel-9`) that leaves
+    is remembered by its key (user, assistant, `nodeId`) for the user's window (User Settings → General, *A phone may be
+    away unnoticed*, `JoiUserSetting.phoneReturnMinutes`, default `JoiDefaults.PHONE_RETURN_MINUTES` = 10 minutes, 0 off).
+    The same node back within it is not a new arrival (`NodeSession.returned`): no greeting, and the events gathered for her
+    on the lost connection and not told yet are told on the new one after its manifest. What the lost connection could not
+    keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes or
+    is dropped as above, its tools are not offered while it is away, and what she is told meanwhile with no node waits as
+    events (told on its return, `events_waited`). After the window, or for any other kind (`desktop`, a Pi), a new start is
+    greeted as before. A connection replaced by the same node (4003) never left. The memory is the server's run only: a
+    phone back after a restart is a new connection (or `server_restarted` with `resumed`). No protocol change: `kind` is in
+    `hello` since 1.0.
   - **Errors:** an `error` frame (`ApiError`, `ref` the frame) keeps the connection; close codes 4001 unauthorized,
     4002 unsupported version, 4003 replaced, 4004 no such assistant (also when she is deleted while the node is
     connected: its next frame is answered by `error` `not_found`, then the connection is closed), 4008 timeout, 4009 revoked.
@@ -665,7 +678,7 @@ she looks at it like a person would: with the words, in the same turn.
   deletes the file** (`ChatMessageServiceImpl.deleteMessages` → `ChatImageService.deleteOf`). Nothing else cleans it; there is no retention setting yet.
   A summary of the message says "[attached an image: …]" with the note when there is one, so the image is not lost to the memory (the model that
   writes a summary does not get images).
-- **The model that cannot see.** `JoiInfo.images` is true when her chat model is multimodal, or when her deep reasoning model (else her chat model: the same pick as for the look of the bodies, `AppearanceService.model`) is
+- **The model that cannot see.** `JoiInfo.images` is true when her chat model is multimodal, or when her deep reasoning model (else her chat model, each role hers or else the user's: the same pick as for the outfit photoshoot, `AppearanceService.model(Joi)`) is
   multimodal and can describe it for the chat model. When it is false a client offers no attach button and the
   server answers `no_vision` (409) before it stores anything. When the chat model cannot see but the describer can, the describer gets the
   image and one prompt (`JoiPromptField.IMAGE_DESCRIPTION_PROMPT`, the user's words in it) **once**, when the message is sent; its text is kept
@@ -1553,7 +1566,8 @@ UI — nothing is deleted):
     state of its parts and outfit (`Profiles`, `ProfileService`; one JSON extended attribute of the assistant, no migration).
     The default profile is what the bodies keep themselves, so an assistant with no profiles works as before. Each node is
     assigned to one profile by its stable id (the user does it in the Profiles tab of her dialog; the names of the nodes that
-    connected are remembered so one can be assigned while away); a node in none is in the default profile. A new profile starts
+    connected are remembered so one can be assigned while away, with what each said it is, its `hello.kind` and `software`
+    (`Profiles.devices`, the Device column), so two nodes of the same name are told apart); a node in none is in the default profile. A new profile starts
     as the default one is. `GET .../body?node=<nodeId>` (protocol 1.12) gives the body of the node's profile, and a change is
     pushed (`event` `body`) only to the nodes of its profile. She stays one mind: her prompt shows the look of the profile of
     the node the turn comes from (`{{profile}}`; when there is more than one), a turn from another profile than her last turn
@@ -2373,7 +2387,9 @@ server-sent events the node uses (**built**; the page and her files come through
 (in Swift, streamed, each section checked against its hash). The full model is shown; a phone that runs out of memory on a large one may need the lighter model. A native renderer (RealityKit / SceneKit) would mean doing the expressions, spring bones,
 toggles and VRMA again, so only AR may ask for it.
 
-**Staying connected:** a suspended app loses its socket. It reconnects with `hello.resumed` when it wakes. While the
+**Staying connected:** a suspended app loses its socket. It reconnects with `hello.resumed` when it wakes. An app the
+system unloaded starts anew, and back within the user's window it is not greeted either (The node protocol → *A phone
+that comes back soon*). While the
 listening session runs the app stays alive. Without it, events and approvals for a closed app need APNs, which a
 self-hosted server cannot send by itself (a small relay with the owner's key, or a build with the user's own key): not
 for the first version, which works while the app is open and uses local notifications for a short time after it goes

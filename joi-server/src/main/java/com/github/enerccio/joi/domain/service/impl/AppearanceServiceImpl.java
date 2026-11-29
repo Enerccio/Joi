@@ -85,6 +85,11 @@ public class AppearanceServiceImpl implements AppearanceService, DisposableBean 
     @Autowired
     private PersonaService personaService;
 
+    /** Lazy: read her again by id (a body's assistant is a lazy reference, maybe outside its session). */
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.github.enerccio.joi.domain.service.JoiService joiService;
+
     @Autowired
     private AIService aiService;
 
@@ -112,8 +117,19 @@ public class AppearanceServiceImpl implements AppearanceService, DisposableBean 
 
     @Override
     public AI model() throws Exception {
+        return model(null);
+    }
+
+    @Override
+    public AI model(com.github.enerccio.joi.domain.model.impl.Joi joi) throws Exception {
         List<AI> ais = aiService.findAllForUser();
-        for (Long id : new Long[]{personaService.getUserSetting().getReasoningModel(), personaService.getUserSetting().getChatModel()}) {
+        if (joi != null) {
+            joi = joiService.find(joi.getId());
+        }
+        var setting = personaService.getUserSetting();
+        Long reasoning = joi != null && joi.getReasoningModel() != null ? joi.getReasoningModel() : setting.getReasoningModel();
+        Long chat = joi != null && joi.getChatModel() != null ? joi.getChatModel() : setting.getChatModel();
+        for (Long id : new Long[]{reasoning, chat}) {
             AI ai = id == null ? null : ais.stream().filter(a -> id.equals(a.getId())).findFirst().orElse(null);
             if (ai != null && ai.isMultimodal()) {
                 return ai;
@@ -305,9 +321,9 @@ public class AppearanceServiceImpl implements AppearanceService, DisposableBean 
         if (renders == null || renders.isEmpty()) {
             throw new IllegalStateException("There are no renders to look at");
         }
-        AI ai = model();
+        AI ai = model(body.getJoi());
         if (ai == null) {
-            throw new IllegalStateException("You have no model that takes images: mark your deep reasoning or chat model as multimodal");
+            throw new IllegalStateException("Neither her deep reasoning model nor her chat model takes images: mark one Multimodal in Models");
         }
         // asked in the user's request scope, rendered here: the template is the user's
         User user = userService.find(currentUser.getId());

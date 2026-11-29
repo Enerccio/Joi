@@ -2,6 +2,9 @@ import Foundation
 import JoiClient
 import JoiProtocol
 import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The app's top: which server, the pairing, and once it is paired the chat with her.
 @MainActor @Observable
@@ -153,7 +156,7 @@ public final class AppModel {
         let info = try? await client.joi(joi.id)
         let roles = info?.animations
         let avatar = AvatarModel(page: Self.rendererPage)
-        let hello = Hello(protocol: JoiProtocolInfo.nodeVersion, nodeId: nodeId, name: "phone", kind: "phone", software: "joi-ios 0.1",
+        let hello = Hello(protocol: JoiProtocolInfo.nodeVersion, nodeId: nodeId, name: Self.nodeName(Self.deviceName), kind: "phone", software: "joi-ios 0.1",
                           joi: joi.id, parts: [.tools, .audioIn, .audioOut])
         let link = NodeConnection(url: await client.nodeSocket, hello: hello, manifest: Manifest(version: 1, os: "ios", tools: []),
                                   authorizer: { try await client.authorization() })
@@ -228,9 +231,34 @@ public final class AppModel {
         return url
     }
 
+    /// The node's short name from the device's (`Peter's iPhone` → `peters-iphone`), as the protocol takes it
+    /// (`^[a-z][a-z0-9_-]{0,31}$`): two phones of the user's are told apart in her Profiles tab and in her tools. `phone` when
+    /// nothing is left of it.
+    static func nodeName(_ device: String) -> String {
+        let folded = device.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        var name = ""
+        for scalar in folded.unicodeScalars {
+            if ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar) {
+                name.unicodeScalars.append(scalar)
+            } else if scalar == "'" || scalar == "\u{2019}" {
+                continue
+            } else if !name.isEmpty && !name.hasSuffix("-") {
+                name.append("-")
+            }
+        }
+        if let first = name.unicodeScalars.first, !("a"..."z").contains(first) {
+            name = "phone-" + name
+        }
+        name = String(name.prefix(32))
+        while name.hasSuffix("-") { name.removeLast() }
+        return name.isEmpty || name == "localhost" ? "phone" : name
+    }
+
     static var deviceName: String {
         #if os(iOS)
-        return ProcessInfo.processInfo.hostName.replacingOccurrences(of: ".local", with: "")
+        let host = ProcessInfo.processInfo.hostName.replacingOccurrences(of: ".local", with: "")
+        // a recent iOS often says only "localhost": the kind of device then ("iPhone", "iPad")
+        return host.isEmpty || host == "localhost" ? UIDevice.current.model : host
         #else
         return Host.current().localizedName ?? "this computer"
         #endif

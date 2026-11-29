@@ -251,20 +251,20 @@ public class ChatImageServiceImpl implements ChatImageService {
     }
 
     @Override
-    public boolean canSee(AI chatModel) throws Exception {
-        return (chatModel != null && chatModel.isMultimodal()) || describer() != null;
+    public boolean canSee(com.github.enerccio.joi.domain.model.impl.Joi joi, AI chatModel) throws Exception {
+        return (chatModel != null && chatModel.isMultimodal()) || describer(joi) != null;
     }
 
     @Override
-    public AI describer() throws Exception {
-        return appearanceService.model();
+    public AI describer(com.github.enerccio.joi.domain.model.impl.Joi joi) throws Exception {
+        return appearanceService.model(joi);
     }
 
     @Override
     public String describe(Joi joi, String uuid, String text) throws Exception {
-        AI ai = describer();
+        AI ai = describer(joi);
         if (ai == null) {
-            throw new IllegalStateException("You have no model that takes images: mark your deep reasoning or chat model as multimodal");
+            throw new IllegalStateException("Neither her deep reasoning model nor her chat model takes images: mark one Multimodal in Models");
         }
         LLMAttachment attachment = attachment(uuid);
         if (attachment == null) {

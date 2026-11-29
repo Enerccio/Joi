@@ -92,6 +92,8 @@ public class JoiProfilesPart implements JoiDialogPart {
         nodes = new Grid<>(String.class, false);
         nodes.setAllRowsVisible(true);
         nodes.addColumn(this::nodeName).setHeader(loc.getValue(L.LABEL_NAME)).setFlexGrow(1);
+        // two phones may give the same name: what each said it is tells them apart (known from its next connection on)
+        nodes.addColumn(id -> StringUtils.defaultString(set.deviceOf(id))).setHeader(loc.getValue(J_L.LABEL_NODE_DEVICE)).setFlexGrow(1);
         nodes.addColumn(id -> connected.contains(id) ? "●" : "").setHeader(loc.getValue(J_L.LABEL_NODE_CONNECTED)).setFlexGrow(0)
                 .setWidth("110px");
         nodes.addComponentColumn(this::profileChoice).setHeader(loc.getValue(J_L.LABEL_PROFILE)).setFlexGrow(1);

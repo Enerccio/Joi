@@ -5,6 +5,16 @@ import JoiClient
 
 @MainActor @Suite struct AppModelTests {
 
+    @Test func theNodeIsNamedAfterTheDevice() {
+        #expect(AppModel.nodeName("Peter's iPhone") == "peters-iphone")
+        #expect(AppModel.nodeName("Peter\u{2019}s iPad Pro (M4)") == "peters-ipad-pro-m4")
+        #expect(AppModel.nodeName("Zoë's phone") == "zoes-phone")
+        #expect(AppModel.nodeName("15 Pro") == "phone-15-pro")
+        #expect(AppModel.nodeName("localhost") == "phone")
+        #expect(AppModel.nodeName("  ") == "phone")
+        #expect(AppModel.nodeName(String(repeating: "a", count: 40)).count == 32)
+    }
+
     @Test func credentialsGoOnlyToTheServerThatMadeThem() {
         let paired = URL(string: "https://joi.example.com")!
         #expect(AppModel.credentials(of: "https://joi.example.com", serve: paired))

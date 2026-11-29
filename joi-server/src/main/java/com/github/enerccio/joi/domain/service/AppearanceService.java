@@ -37,6 +37,12 @@ public interface AppearanceService {
     AI model() throws Exception;
 
     /**
+     * As {@link #model()} for her: each role resolved along the chain assistant → user (her own deep reasoning model, else the
+     * user's; then her chat model, else the user's), the first that takes images. Null for {@code joi} is {@link #model()}.
+     */
+    AI model(com.github.enerccio.joi.domain.model.impl.Joi joi) throws Exception;
+
+    /**
      * Asks for a proposal in the background; the model's proposal status is RUNNING until it ends.
      *
      * @throws IllegalStateException when the user has no model that takes images, the model has no snapshots nor images,

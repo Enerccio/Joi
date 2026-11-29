@@ -387,4 +387,21 @@ class ChatImageApiTest extends PlatformTestBase {
         assertThat(chatImageService.find(id)).isNull();
         assertThat(call("GET", "/api/v1/images/" + id, null).status).isEqualTo(404);
     }
+
+    @Test
+    void herOwnDeepReasoningModelDescribesImagesWhenTheUserSettingsHaveNone() throws Exception {
+        OpenAICompatible chat = chatModel(false);
+        assertThat(chatImageService.canSee(joi, chat)).isFalse();
+        OpenAICompatible looks = createAI();
+        looks.setMultimodal(true);
+        looks = (OpenAICompatible) aiService.save(looks);
+        joi = joiService.find(joi.getId());
+        joi.setReasoningModel(looks.getId());
+        joi = joiService.save(joi);
+        assertThat(chatImageService.describer(joi).getId()).isEqualTo(looks.getId());
+        assertThat(chatImageService.canSee(joi, chat)).isTrue();
+        // another assistant of the user, with none of her own, has none
+        Joi other = joiService.create("Other");
+        assertThat(chatImageService.describer(other)).isNull();
+    }
 }

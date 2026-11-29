@@ -211,6 +211,14 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Transient
     private Integer pauseMinutes;
 
+    /**
+     * Minutes within which a phone node the system unloaded may connect again unnoticed (no greeting), null for the default;
+     * 0 turns it off.
+     */
+    @ExtendedAttribute
+    @Transient
+    private Integer phoneReturnMinutes;
+
     /** The AI that writes summaries (marked Summary), null for none: the small-jobs model is used then, see {@code SummaryModels}. */
     @ExtendedAttribute
     @Transient
@@ -445,6 +453,14 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
 
     public void setPauseMinutes(Integer pauseMinutes) {
         this.pauseMinutes = pauseMinutes;
+    }
+
+    public Integer getPhoneReturnMinutes() {
+        return phoneReturnMinutes;
+    }
+
+    public void setPhoneReturnMinutes(Integer phoneReturnMinutes) {
+        this.phoneReturnMinutes = phoneReturnMinutes;
     }
 
     public Long getSummaryModel() {

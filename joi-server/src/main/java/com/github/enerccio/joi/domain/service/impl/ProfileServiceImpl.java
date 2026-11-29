@@ -87,9 +87,9 @@ public class ProfileServiceImpl implements ProfileService {
 
     @Override
     @CommonTx
-    public void seen(Joi joi, String nodeId, String name) throws Exception {
+    public void seen(Joi joi, String nodeId, String name, String device) throws Exception {
         Profiles set = profiles(joi);
-        if (set.seen(nodeId, name)) {
+        if (set.seen(nodeId, name, device)) {
             joiService.update(joi, stored -> stored.setProfileSet(set));
         }
     }

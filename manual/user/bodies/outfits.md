@@ -35,7 +35,8 @@ toggles are in, worked out each time, so change a part and she wears none until 
 
 **Photoshoot** renders the model in the outfit and has your multimodal model describe what she wears as a whole. It uses the
 renders, the parts shown, the model's description (so as not to repeat it) and your notes, and fills the description field. You
-review and save it. It needs a multimodal text model: see [Text models](../models/text-models.md).
+review and save it. It uses her deep reasoning model when it takes images, else her chat model: hers from her About tab, or
+yours from User Settings where hers are empty. One of them must be marked Multimodal: see [Text models](../models/text-models.md).
 
 ## Her functions
 

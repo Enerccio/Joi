@@ -250,9 +250,9 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         if (ai == null) {
             throw new NoModelException(joiService.name(joi) + " has no chat model: choose one in her About tab or in User Settings");
         }
-        if (!chatImageService.canSee(ai)) {
-            throw new NoVisionException(joiService.name(joi) + " cannot look at images: her chat model does not take images, and none of your "
-                    + "models that do is set as the deep reasoning model to describe them for her. Mark a model Multimodal in the Models tab.");
+        if (!chatImageService.canSee(joi, ai)) {
+            throw new NoVisionException(joiService.name(joi) + " cannot look at images: neither her chat model nor her deep reasoning model "
+                    + "(hers in her About tab, or yours in User Settings when hers is empty) takes images. Mark one Multimodal in the Models tab.");
         }
         return chatImageService.check(images);
     }

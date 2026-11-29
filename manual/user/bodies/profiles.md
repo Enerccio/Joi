@@ -19,7 +19,8 @@ Open her dialog and go to the **Profiles** tab.
 
 - **Add profile** asks for a name. A new profile starts as the default one is: the same body, the same parts and outfit.
 - The pencil renames a profile (the default one too); the bin removes it. A removed profile's nodes are in the default one again.
-- **Nodes** lists every node that has connected to her, by the name it gave, with a mark while it is connected. Choose its profile in
+- **Nodes** lists every node that has connected to her, by the name it gave, with what it is (**Device**: its kind and app, such as
+  `phone, joi-ios 0.1`) and a mark while it is connected. The phone apps name themselves after the phone (`peters-iphone`, `pixel-9`). Choose its profile in
   the list. A node that is in none is in the default profile. The bin forgets a node that is away.
 
 ## Changing one

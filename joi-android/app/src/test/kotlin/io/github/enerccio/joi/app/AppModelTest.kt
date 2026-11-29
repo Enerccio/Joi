@@ -62,6 +62,15 @@ class RecordingHttp : HttpTransport {
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppModelTest {
 
+    @Test fun theNodeIsNamedAfterTheDevice() {
+        assertEquals("pixel-9-pro", AppModel.nodeName("Pixel 9 Pro"))
+        assertEquals("peters-galaxy", AppModel.nodeName("Peter\u2019s Galaxy"))
+        assertEquals("zoes-phone", AppModel.nodeName("Zoë's phone"))
+        assertEquals("phone-2201117tg", AppModel.nodeName("2201117TG"))
+        assertEquals("phone", AppModel.nodeName("  "))
+        assertEquals(32, AppModel.nodeName("a".repeat(40)).length)
+    }
+
     @Test fun credentialsGoOnlyToTheServerThatMadeThem() {
         val paired = URI("https://joi.example.com")
         assertTrue(AppModel.credentials("https://joi.example.com", paired))

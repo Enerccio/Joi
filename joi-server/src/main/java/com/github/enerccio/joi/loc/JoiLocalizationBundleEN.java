@@ -77,6 +77,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_AUXILIARY_MODEL, "Auxiliary model");
         setValue(J_L.LABEL_VOICE_ACTOR, "Voice actor");
         setValue(J_L.LABEL_DAY_BOUNDARY, "New day starts at");
+        setValue(J_L.LABEL_PHONE_RETURN_MINUTES, "A phone may be away unnoticed (minutes)");
         setValue(J_L.LABEL_PAUSE_MINUTES, "Summarize after a pause (minutes)");
         setValue(J_L.LABEL_SUMMARY_MODEL, "Summary model");
         setValue(J_L.LABEL_AUTO_SUMMARY, "Summarize on her own when the conversation grows");
@@ -252,6 +253,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PROFILE_NODES, "Nodes");
         setValue(J_L.LABEL_NODE_ID, "Node id");
         setValue(J_L.LABEL_NODE_CONNECTED, "Connected");
+        setValue(J_L.LABEL_NODE_DEVICE, "Device");
         setValue(J_L.HELP_PROFILES, "A profile is a place she is in (home, work): her body there and how its parts and outfit are. A new profile starts as the default one is. Change a profile in the Bodies tab (choose it there); the nodes you assign to it show it, and the others do not follow.");
         setValue(J_L.HELP_PROFILE_NODES, "Each node is in one profile. A node that is in none is in the default profile. What she is told follows the node that talks to her: when it is in another profile than her last turn was, she is told that she moved.");
         setValue(J_L.MSG_NO_NODES_YET, "No node has connected to her yet.");
@@ -304,7 +306,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_OUTFIT_PHOTOSHOOT, "Photoshoot");
         setValue(J_L.MSG_OUTFIT_PHOTOSHOOT_RUNNING, "Taking the photos and asking the model...");
         setValue(J_L.MSG_OUTFIT_PHOTOSHOOT_FAILED, "The photoshoot failed: %s");
-        setValue(J_L.MSG_OUTFIT_PHOTOSHOOT_NO_AI, "You have no model that takes images: mark your deep reasoning or chat model as multimodal.");
+        setValue(J_L.MSG_OUTFIT_PHOTOSHOOT_NO_AI, "No model to look at the photos: neither her deep reasoning model nor her chat model takes images. They are hers in her About tab, or yours in User Settings when hers are empty; a model takes images when it is marked Multimodal in Models.");
         setValue(J_L.MSG_OUTFIT_PHOTOSHOOT_NO_MODEL, "The model is not shown yet.");
         setValue(J_L.LABEL_OUTFIT_TOGGLES, "What is shown in it");
         setValue(J_L.MSG_OUTFIT_TOGGLES_HINT, "Uncheck a part to hide it in this outfit. The preview shows it.");
@@ -530,6 +532,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_MOOD_EXPRESSION, "Empty uses the mood's own text.");
         setValue(J_L.HELP_PART_CONSENT, "Empty: the change is made, she only reacts. A text lets her decide whether to allow it,"
                 + " and says how (\"If the user begs, consider allowing it.\"). It is about her parts only, nothing else she does.");
+        setValue(J_L.HELP_PHONE_RETURN_MINUTES, "The phone app is closed by the phone when it sits idle and connects again when opened. Back within these minutes, she does not greet you for it. 0 turns it off.");
         setValue(J_L.HELP_PAUSE_MINUTES, "Minutes without talking after which the conversation so far is summarized, and she is told about it. 0 turns it off.");
         setValue(J_L.HELP_AUTO_SUMMARY, "When the messages that no summary covers pass the tokens below, she summarizes the oldest of them herself and is told about it.");
         setValue(J_L.HELP_AUTO_SUMMARY_TOKENS, "At most the context of her chat model. Empty: the default.");
@@ -661,7 +664,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.MSG_FOLDER_NAME_INVALID, "A folder needs a name, without a slash.");
         setValue(J_L.MSG_FOLDER_CLASH_ON_DELETE, "A folder in it has the name of one in the folder above: rename it first.");
         setValue(J_L.MSG_FOLDER_INTO_ITSELF, "A folder can't go into itself or a folder below it.");
-        setValue(J_L.MSG_CHAT_NO_VISION, "She cannot look at images: her chat model does not take images, and no model of yours that does is set as the deep reasoning model to describe them for her. Mark a model Multimodal in the Models tab.");
+        setValue(J_L.MSG_CHAT_NO_VISION, "She cannot look at images: neither her chat model nor her deep reasoning model takes images. They are hers in her About tab, or yours in User Settings when hers are empty. Mark one Multimodal in the Models tab.");
         setValue(J_L.MSG_CHAT_IMAGE_FAILED, "The image was not taken: %s");
         setValue(J_L.MSG_CHAT_SEND_FAILED, "The message was not sent: %s");
         setValue(J_L.MSG_CHAT_IMAGES_FULL, "At most %d images go with a message.");

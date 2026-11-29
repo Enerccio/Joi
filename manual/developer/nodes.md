@@ -7,6 +7,8 @@ covers:
   - joi-browser/src
   - joi-server/src/main/java/com/github/enerccio/joi/domain/node
   - joi-server/src/main/java/com/github/enerccio/joi/api/NodeEndpoint.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/NodeService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/NodeServiceImpl.java
   - joi-server/src/main/frontend/joi-lipsync.js
 verified: 3ab456a
 ---
@@ -33,7 +35,10 @@ answers. Unknown types and fields are ignored.
    assistant cannot look at images gets an `error` frame `no_vision` for that turn); the frame's id is the turn, and the answer is the streamed chat as frames that refer to it: `reasoning`, `text`, `tool`,
    `reply`, `audio`, then `done`, or `error`. `stop` ends a turn. The server starts a turn itself with `turn` (an id and a cause), answered the same way: after the
    first manifest of a connection she wakes up for the first time or greets the user who is back, but not for a node that only lost the connection
-   (`hello.resumed`). The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
+   (`hello.resumed`), nor for a phone back within its window (`hello.kind` `phone` or `tablet`, `RETURNING_KINDS`): `closed` remembers a
+   phone that left in `away` (by `key`, until `JoiUserSetting.phoneReturnMinutes`, default 10, ends; the events it gathered and had not told
+   yet, `NodeSession.untold`), `hello` takes it back (`NodeSession.returned`), `greeting` returns null for it and `manifest` pends what it
+   carried; `tick` forgets the expired ones. The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
    `greet` waits for `SummarizerService.settle` (the summaries due now are queued and made; at most `summaryWaitMillis`, three minutes), so a
    summary made meanwhile is pended too (`tell` prefers the held session). Then `greetNow` starts one turn: what waited first, the greeting
    last. A `say` before that releases the hold and the greeting is dropped; a `display` meanwhile is pended, not a turn of its own beside the greeting. `CONNECTED_EVENT` gets the clock times of the last talk and of

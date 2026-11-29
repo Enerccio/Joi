@@ -299,7 +299,7 @@ public class JoiApi implements DisposableBean {
                 persona.personalityKey() == null ? null : new Personality(persona.personalityKey(), persona.personalityName()),
                 joi.getMood(), StringUtils.defaultIfBlank(joi.getWakeWord(), "Hey " + name), iso(last),
                 model == null ? null : model.getName(), tts == null || actor == null ? null : new Voice(tts.getName(), actor.getName(),
-                        StringUtils.defaultIfBlank(actor.getDescription(), null)), animations(joi), model != null && chatImageService.canSee(model));
+                        StringUtils.defaultIfBlank(actor.getDescription(), null)), animations(joi), model != null && chatImageService.canSee(joi, model));
     }
 
     /**

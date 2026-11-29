@@ -55,6 +55,12 @@ public class NodeSession {
     private volatile Hello hello;
     private volatile Manifest manifest;
     private volatile boolean closed;
+    /** How long it may be gone and come back unnoticed (a phone the system unloaded), in milliseconds; 0 for not at all. */
+    private volatile long returnWindowMillis;
+    /** It came back within that window: not a new arrival, she is not greeted for it. */
+    private volatile boolean returned;
+    /** What she was to be told on the connection it lost, told on this one once its manifest came. */
+    private List<Pending> carried = List.of();
 
     /** The turn this node started that runs now: the id of its say (or of the server's turn) and its result. */
     private volatile String turnId;
@@ -193,6 +199,43 @@ public class NodeSession {
         this.joiId = joi.getId();
         this.joiUuid = joi.getUuid();
         this.hello = hello;
+    }
+
+    /** How long it may be gone and come back unnoticed, in milliseconds; 0 for not at all (not a phone, or switched off). */
+    public long returnWindowMillis() {
+        return returnWindowMillis;
+    }
+
+    public void returnWindowMillis(long millis) {
+        this.returnWindowMillis = millis;
+    }
+
+    /** Whether it came back within its window after the connection before it was lost (a phone the system unloaded). */
+    public boolean returned() {
+        return returned;
+    }
+
+    /**
+     * It came back within its window: not a new arrival, and what the lost connection had not told her yet is told on this one.
+     */
+    public synchronized void returned(List<Pending> carried) {
+        this.returned = true;
+        this.carried = List.copyOf(carried);
+    }
+
+    /** Takes what the lost connection had not told her yet (once). */
+    public synchronized List<Pending> takeCarried() {
+        List<Pending> taken = carried;
+        carried = List.of();
+        return taken;
+    }
+
+    /**
+     * The events waiting that are not requests of the user (those are answered on the connection they came on): kept when it
+     * goes, for the connection that comes back in its window.
+     */
+    public synchronized List<Pending> untold() {
+        return pendingEvents.stream().filter(pending -> pending.request() == null).toList();
     }
 
     public Manifest manifest() {

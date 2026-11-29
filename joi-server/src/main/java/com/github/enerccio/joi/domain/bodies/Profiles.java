@@ -69,6 +69,8 @@ public final class Profiles {
     private Map<String, String> nodes = new LinkedHashMap<>();
     /** The nodes that connected: the node's stable id → its name, for the user to assign them by. */
     private Map<String, String> names = new LinkedHashMap<>();
+    /** What each node said it is: the node's stable id → its kind and program ({@code phone, joi-ios 0.1}), so two alike can be told apart. */
+    private Map<String, String> devices = new LinkedHashMap<>();
 
     /** The profiles as stored; none for null or JSON that can't be read. */
     public static Profiles fromJson(String json) {
@@ -89,6 +91,9 @@ public final class Profiles {
             if (read.names == null) {
                 read.names = new LinkedHashMap<>();
             }
+            if (read.devices == null) {
+                read.devices = new LinkedHashMap<>();
+            }
             read.profiles.removeIf(profile -> profile == null || profile.id == null);
             return read;
         } catch (JsonParseException e) {
@@ -98,7 +103,7 @@ public final class Profiles {
 
     /** As stored, null for nothing set. */
     public String toJson() {
-        boolean empty = defaultName == null && last == null && profiles.isEmpty() && nodes.isEmpty() && names.isEmpty();
+        boolean empty = defaultName == null && last == null && profiles.isEmpty() && nodes.isEmpty() && names.isEmpty() && devices.isEmpty();
         return empty ? null : GSON.toJson(this);
     }
 
@@ -226,20 +231,40 @@ public final class Profiles {
 
     /** A node connected: remembered by its name; returns whether that is new. */
     public boolean seen(String nodeId, String name) {
+        return seen(nodeId, name, null);
+    }
+
+    /**
+     * A node connected: remembered by its name and what it is ({@code device}: its kind and program, null when it said
+     * nothing); returns whether that is new.
+     */
+    public boolean seen(String nodeId, String name, String device) {
         if (StringUtils.isBlank(nodeId)) {
             return false;
         }
         String known = StringUtils.defaultString(name);
-        if (known.equals(names.get(nodeId))) {
+        String what = StringUtils.defaultIfBlank(device, null);
+        if (known.equals(names.get(nodeId)) && java.util.Objects.equals(what, devices.get(nodeId))) {
             return false;
         }
         names.put(nodeId, known);
+        if (what == null) {
+            devices.remove(nodeId);
+        } else {
+            devices.put(nodeId, what);
+        }
         return true;
+    }
+
+    /** What the node said it is (its kind and program), null when not known. */
+    public String deviceOf(String nodeId) {
+        return devices.get(nodeId);
     }
 
     /** Forgets a node (and its assignment). */
     public void forget(String nodeId) {
         names.remove(nodeId);
+        devices.remove(nodeId);
         nodes.remove(nodeId);
     }
 

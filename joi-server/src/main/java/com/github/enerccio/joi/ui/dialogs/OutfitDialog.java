@@ -185,9 +185,19 @@ public class OutfitDialog extends Dialog {
     }
 
     /** Whether the user has a model that takes images. */
+    /** The button that has a model look at the outfit (tests). */
+    Button getPhotoshootButton() {
+        return photoshootButton;
+    }
+
+    /** What the dialog says about the photoshoot (tests). */
+    String getPhotoshootStatus() {
+        return photoshootStatus.getText();
+    }
+
     private boolean hasAi() {
         try {
-            return appearanceService.model() != null;
+            return appearanceService.model(body.getJoi()) != null;
         } catch (Exception e) {
             return false;
         }

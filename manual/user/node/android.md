@@ -56,3 +56,6 @@ Open **⋮ → Hands-free**.
 A bar over the chat says **Connecting…** or **Connection lost, trying again in N s**; she is shown frozen and gray meanwhile. What you said
 while it was down is not sent: words you spoke wait in the field. A connection the server ended for good (the phone was revoked) says why,
 with **Try again**.
+
+Android closes the app when it sits idle for a while. Opened again within a few minutes, it connects as if it never left: she
+does not greet you again. The minutes are **A phone may be away unnoticed** in [User Settings → General](../settings.md).

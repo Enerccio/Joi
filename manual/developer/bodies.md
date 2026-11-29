@@ -42,7 +42,7 @@ A profile (home, work) is the state of an assistant's bodies in one place: the b
 **default profile** is not stored there: it is what the bodies keep themselves (`Body.active`, `Body.partStates`), so an assistant
 without profiles works as before and the existing state is the default profile. Another profile keeps its active body's uuid and, for each
 body, its part states (a new one starts as a copy of the default's). `Profiles` also has the nodes' assignment (node id → profile),
-the names of the nodes that connected (`seen`, at hello, so a node can be assigned while it is away) and the profile of her last turn
+the names of the nodes that connected (`seen`, at hello, so a node can be assigned while it is away) and what each said it is (`devices`: `hello.kind` and `software`, `NodeServiceImpl.device`, the Profiles tab's Device column, so two nodes of the same name are told apart) and the profile of her last turn
 (`last`).
 
 `BodyService`'s calls that read or change the state take the profile (`null` or `"default"` for the default one): `active(joi, profile)`,
@@ -87,7 +87,7 @@ work folder.
 ## Appearance
 
 `AppearanceService` takes snapshots (the viewer renders them and sends them like uploads), proposes a description, and describes outfits. A proposal
-runs in the background, one at a time, goes to the user's deep reasoning model when it takes images (else the chat model), and shows its progress.
+runs in the background, one at a time, goes to the user's deep reasoning model when it takes images (else the chat model; the outfit photoshoot resolves both from the body's assistant first, `AppearanceService.model(Joi)`), and shows its progress.
 Images larger than 1568 px are scaled down. Its prompts are templates: the appearance prompt (`SelfImageTemplateData`), the part prompt
 (`PartImageTemplateData`) and the outfit prompt (`OutfitImageTemplateData`).
 

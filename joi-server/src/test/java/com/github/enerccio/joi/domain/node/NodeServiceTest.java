@@ -199,6 +199,7 @@ class NodeServiceTest extends PlatformTestBase {
         nodes.forEach(node -> nodeService.closed(node.session));
         ((NodeServiceImpl) nodeService).setGreeting(true);
         ((NodeServiceImpl) nodeService).setGatherMillis(1500);
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(null);
     }
 
     @Test
@@ -677,6 +678,95 @@ class NodeServiceTest extends PlatformTestBase {
         resumed.frame("ping", "p1", null);
         assertThat(resumed.next("pong").get("type").getAsString()).isEqualTo("pong");
         assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    /** A node starts anew (no {@code resumed}), as a phone app the system unloaded does when the user opens it again. */
+    private Node freshStart(String nodeId, String name, String kind) throws Exception {
+        Node node = connect("Bearer " + token);
+        node.frame("hello", "h1", "{\"protocol\": \"1.18\", \"nodeId\": \"" + nodeId + "\", \"name\": \"" + name
+                + "\", \"kind\": \"" + kind + "\", \"joi\": \"" + joi.getUuid() + "\", \"parts\": []}");
+        node.next("welcome");
+        node.manifest(1);
+        return node;
+    }
+
+    /** She wakes up for the first time on the node; it leaves. */
+    private void wokeOnAndLeft(String nodeId, String name, String kind) throws Exception {
+        Node first = freshStart(nodeId, name, kind);
+        assertThat(first.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("first_boot");
+        first.next("done");
+        nodeService.closed(first.session);
+    }
+
+    /** Nothing more is asked of her model on the node (a ping is answered before any turn could start). */
+    private void quiet(Node node, int requests) throws Exception {
+        node.frame("ping", "p1", null);
+        assertThat(node.next("pong").get("type").getAsString()).isEqualTo("pong");
+        Thread.sleep(500);
+        assertThat(llm.getCompletionRequests()).hasSize(requests);
+    }
+
+    @Test
+    void aPhoneTheSystemUnloadedAndTheUserOpenedAgainSoonIsNotGreeted() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Your search is done."));
+        wokeOnAndLeft("p1", "phone", "phone");
+
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isTrue();
+        quiet(back, 1);
+        nodeService.closed(back.session);
+
+        // what was to be told on the connection it lost is told on the one that came back, as if it never left
+        Node again = freshStart("p1", "phone", "phone");
+        again.frame("ping", "p0", null);
+        again.next("pong");
+        assertThat(nodeService.tell(joi, "[Your web search for cats ended.]", null)).isTrue();
+        nodeService.closed(again.session);
+        Node last = freshStart("p1", "phone", "phone");
+        last.next("turn");
+        last.next("done");
+        assertThat(chatMessageService.findLatest(joi, 2).stream().map(ChatMessage::getInput))
+                .anyMatch(input -> input != null && input.contains("Your web search for cats ended."));
+        assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    @Test
+    void aPhoneAwayLongerThanItsWindowIsGreetedAsToday() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(200L);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Welcome back."));
+        wokeOnAndLeft("p1", "phone", "phone");
+        Thread.sleep(400);
+
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isFalse();
+        assertThat(back.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        back.next("done");
+    }
+
+    @Test
+    void desktopNodesAndPhonesWithTheWindowOffAreGreetedAsToday() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Welcome back."),
+                MockLLMResponse.text("Hi again."), MockLLMResponse.text("And hi once more."));
+        wokeOnAndLeft("n1", "desk", "desktop");
+        Node desk = freshStart("n1", "desk", "desktop");
+        assertThat(desk.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        desk.next("done");
+        nodeService.closed(desk.session);
+
+        // the user's setting: 0 turns the window off
+        var setting = personaService.getUserSetting();
+        setting.setPhoneReturnMinutes(0);
+        settingService.save(setting);
+        Node phone = freshStart("p1", "phone", "phone");
+        phone.next("turn");
+        phone.next("done");
+        nodeService.closed(phone.session);
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        back.next("done");
     }
 
     @Test

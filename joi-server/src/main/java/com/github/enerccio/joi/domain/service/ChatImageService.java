@@ -68,12 +68,15 @@ public interface ChatImageService {
     void deleteOf(List<ChatMessage> messages) throws Exception;
 
     /**
-     * Whether she can look at images: her chat model takes images, or a model of the user that does can describe them for it.
+     * Whether she can look at images: her chat model takes images, or a model that does can describe them for it ({@link #describer}).
      */
-    boolean canSee(AI chatModel) throws Exception;
+    boolean canSee(com.github.enerccio.joi.domain.model.impl.Joi joi, AI chatModel) throws Exception;
 
-    /** The model that describes an image for a chat model that cannot see, null when none. */
-    AI describer() throws Exception;
+    /**
+     * The model that describes an image for a chat model that cannot see, null when none: her deep reasoning model when it takes
+     * images, else her chat model, each hers or else the user's ({@code AppearanceService.model(Joi)}).
+     */
+    AI describer(com.github.enerccio.joi.domain.model.impl.Joi joi) throws Exception;
 
     /**
      * What the describing model says about the image, for a chat model that cannot see; written from her template

@@ -51,6 +51,8 @@ class BodyOutfitsTest extends PlatformTestBase {
     private ChatMessageService chatMessageService;
     @Autowired
     private QueuedEventService queuedEventService;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
 
     private UI ui;
     private Joi joi;
@@ -346,5 +348,32 @@ class BodyOutfitsTest extends PlatformTestBase {
             assertThat(outfit.name()).isEqualTo("Hat and hoodie");
             assertThat(outfit.toggles()).containsAllEntriesOf(shown(true, false, true));
         });
+    }
+
+    @Test
+    void thePhotoshootLooksWithHerOwnModelsWhenTheUserSettingsHaveNone() throws Exception {
+        Model model = wardrobe();
+        Body body = bodyOf(model, "Cherie");
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible blind = createAI();
+        joi.setChatModel(blind.getId());
+        joi = joiService.save(joi);
+        OutfitDialog without = new OutfitDialog(bodyService.find(body.getId()), model, null, () -> {
+        });
+        without.create();
+        assertThat(without.getPhotoshootButton().isEnabled()).isFalse();
+        assertThat(without.getPhotoshootStatus()).contains("her deep reasoning model nor her chat model takes images");
+
+        // her own chat model takes images (none is set in User Settings): she can look
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible seeing = createAI();
+        seeing.setMultimodal(true);
+        seeing = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(seeing);
+        joi = joiService.find(joi.getId());
+        joi.setChatModel(seeing.getId());
+        joi = joiService.save(joi);
+        OutfitDialog with = new OutfitDialog(bodyService.find(body.getId()), model, null, () -> {
+        });
+        with.create();
+        assertThat(with.getPhotoshootButton().isEnabled()).isTrue();
+        assertThat(with.getPhotoshootStatus()).isEmpty();
     }
 }

@@ -63,6 +63,29 @@ class JoiProfilesPartTest extends PlatformTestBase {
     }
 
     @Test
+    void twoPhonesOfTheSameNameAreToldApartByWhatTheySaidTheyAre() throws Exception {
+        Joi joi = joiService.create("Mira");
+        profileService.seen(joi, "ios-1", "phone", "phone, joi-ios 0.1");
+        profileService.seen(joi, "android-1", "phone", "phone, joi-android 0.1");
+        Profiles set = profileService.profiles(joiService.find(joi.getId()));
+        assertThat(set.deviceOf("ios-1")).isEqualTo("phone, joi-ios 0.1");
+        assertThat(set.deviceOf("android-1")).isEqualTo("phone, joi-android 0.1");
+        // kept across a store and read (the profiles are JSON on her)
+        assertThat(Profiles.fromJson(set.toJson()).deviceOf("android-1")).isEqualTo("phone, joi-android 0.1");
+        // a node that renamed itself is the same node
+        profileService.seen(joi, "android-1", "pixel-9", "phone, joi-android 0.2");
+        set = profileService.profiles(joiService.find(joi.getId()));
+        assertThat(set.knownNodes()).containsEntry("android-1", "pixel-9");
+        assertThat(set.deviceOf("android-1")).isEqualTo("phone, joi-android 0.2");
+        set.forget("android-1");
+        assertThat(set.deviceOf("android-1")).isNull();
+
+        JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
+        dialog.create();
+        assertThat(dialog.getProfilesPart().getNodes().getColumns()).hasSize(5);
+    }
+
+    @Test
     void theBodiesTabShowsTheBodyOfTheChosenProfile() throws Exception {
         Joi joi = joiService.create("Mira");
         Body home = bodyService.create(joi, "Home");

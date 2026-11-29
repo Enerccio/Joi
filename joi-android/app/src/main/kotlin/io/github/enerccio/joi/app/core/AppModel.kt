@@ -68,6 +68,26 @@ class AppModel(
         const val CREDENTIALS_SERVER = "joi.credentialsServer"
         const val NODE_ID = "joi.nodeId"
 
+        /**
+         * The node's short name from the device's (`Pixel 9` → `pixel-9`), as the protocol takes it (`^[a-z][a-z0-9_-]{0,31}$`):
+         * two phones of the user's are told apart in her Profiles tab and in her tools. `phone` when nothing is left of it.
+         */
+        fun nodeName(device: String): String {
+            val folded = java.text.Normalizer.normalize(device, java.text.Normalizer.Form.NFD).lowercase()
+            val name = StringBuilder()
+            for (c in folded) {
+                when {
+                    c in 'a'..'z' || c in '0'..'9' -> name.append(c)
+                    c == '\'' || c == '\u2019' || Character.getType(c) == Character.NON_SPACING_MARK.toInt() -> {}
+                    name.isNotEmpty() && name.last() != '-' -> name.append('-')
+                }
+            }
+            var result = name.toString()
+            if (result.isNotEmpty() && result.first() !in 'a'..'z') result = "phone-$result"
+            result = result.take(32).trimEnd('-')
+            return if (result.isEmpty() || result == "localhost") "phone" else result
+        }
+
         /** The server and the offer of a pairing link (`joi://pair?server=...&offer=...`), null when it is not one. */
         fun pairing(link: String): Pair<URI, String>? {
             val uri = try {
@@ -230,7 +250,7 @@ class AppModel(
         val info = runCatching { client.joi(joi.id) }.getOrNull()
         val avatar = AvatarModel(scope, platform.bodyCache)
         val hello = Hello(
-            protocol = JoiProtocolInfo.NODE_VERSION, nodeId = nodeId, name = "phone", kind = "phone", software = "joi-android 0.1",
+            protocol = JoiProtocolInfo.NODE_VERSION, nodeId = nodeId, name = nodeName(platform.deviceName), kind = "phone", software = "joi-android 0.1",
             joi = joi.id, parts = listOf(NodePart.TOOLS, NodePart.AUDIO_IN, NodePart.AUDIO_OUT),
         )
         val connection = NodeConnection(client.nodeSocket, hello, Manifest(version = 1, os = "android", tools = emptyList()), authorizer = { client.authorization() })

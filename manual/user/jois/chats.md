@@ -35,6 +35,8 @@ She can only look at images when a model of hers takes them:
   gets that description in place of the picture (`[The user attached an image. You cannot see it, but this is what it shows: ...]`). The texts
   of both prompts are in the Templates tabs and can be changed.
 
+Her models are the ones in her About tab, or yours in User Settings where hers are empty.
+
 When neither is the case the attach button is off, and a message with an image is refused with a note that says why.
 
 ## What a card shows

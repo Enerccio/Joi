@@ -24,7 +24,15 @@ public interface ProfileService {
     void assign(Joi joi, String nodeId, String profile) throws Exception;
 
     /** A node connected: remembered by its name, for the user to assign it to a profile. */
-    void seen(Joi joi, String nodeId, String name) throws Exception;
+    default void seen(Joi joi, String nodeId, String name) throws Exception {
+        seen(joi, nodeId, name, null);
+    }
+
+    /**
+     * A node connected: remembered by its name and what it is ({@code device}: its kind and program, {@code phone, joi-ios 0.1};
+     * null for nothing), for the user to tell nodes of the same name apart and assign them to a profile.
+     */
+    void seen(Joi joi, String nodeId, String name, String device) throws Exception;
 
     /** Forgets a node that is not connected: its name and its assignment. */
     void forget(Joi joi, String nodeId) throws Exception;

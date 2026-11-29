@@ -43,7 +43,9 @@ ways the server offers, and you can revoke any node's credentials in **User Sett
 ## When it is connected, and when it is not
 
 On connect, if she has never talked she wakes up for the first time; otherwise she greets you. If the connection drops (the server
-restarts, the network goes), the node connects again after 1, 2, 4... seconds, up to 30, and does not greet you again. While it
+restarts, the network goes), the node connects again after 1, 2, 4... seconds, up to 30, and does not greet you again. A phone app
+the phone closed while it sat idle and you opened again within a few minutes is not greeted either (**A phone may be away
+unnoticed** in [User Settings → General](../settings.md)). While it
 is not connected the chat, Send, Talk and Stop, her parts and the Looking Glass button are disabled, and she stands still and gray. A bar
 above the input counts down to the next try, with **Reconnect now**.
 

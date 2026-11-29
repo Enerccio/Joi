@@ -373,7 +373,7 @@ public class JoiChatsPart implements JoiDialogPart {
     @Override
     public void load(Joi joi) throws Exception {
         this.joi = joi;
-        canSee = chatImageService.canSee(chatService.chatModel(joi));
+        canSee = chatImageService.canSee(joi, chatService.chatModel(joi));
         attach.setEnabled(canSee);
         attach.getElement().setAttribute("title", loc.getValue(canSee ? J_L.LABEL_ATTACH_IMAGE : J_L.MSG_CHAT_NO_VISION));
         shown.clear();

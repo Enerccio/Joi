@@ -33,6 +33,12 @@ public class JoiDefaults {
     /** Minutes without interaction after which the conversation so far is summarized (0 turns it off). */
     public static final int PAUSE_MINUTES = 45;
 
+    /**
+     * Minutes within which a phone node (the app the system unloaded when it sat idle) may connect again without her noticing
+     * it left: no greeting (0 turns it off).
+     */
+    public static final int PHONE_RETURN_MINUTES = 10;
+
     /** When the summary of the past week, month or year may be made on the first day of the next one. */
     public static final String SUMMARY_TIME = "05:00";
 

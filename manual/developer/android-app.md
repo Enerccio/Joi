@@ -64,7 +64,7 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
 - **`core/AppModel`**: the phases (`Setup`, `Working`, `Pairing`, `Ready(chat, avatar)`), `connect`, `launch` (the server signed in to before), `open(link)` (a
   `joi://pair?server=...&offer=...` link: the server's screen approves the phone), `scanned(text)` (a code read by the app's scanner: a pairing link as `open`,
   a web address into the field, anything else an error), `cancel`, `signOut`. The credentials are kept with the address of the server that
-  made them (`joi.credentialsServer`) and are sent to no other. The node id is a UUID in the settings; the hello is `phone` / `kind: phone`, with the parts
+  made them (`joi.credentialsServer`) and are sent to no other. The node id is a UUID in the settings; the hello's name is the device's (`AppModel.nodeName(Build.MODEL)`: `Pixel 9` → `pixel-9`, `phone` when nothing is left), `kind: phone`, with the parts
   `tools`, `audio-in`, `audio-out`.
 - **`core/ChatModel`**: her history (500 messages, the line after the last summarized one), the user's words and images, her answer as it comes (her words wait for her
   voice), the parts and outfits (`switchPart`, `wearOutfit`), her tasks that wait (`questions`, `answer`), the connection's status, the server's events. Images: at most
