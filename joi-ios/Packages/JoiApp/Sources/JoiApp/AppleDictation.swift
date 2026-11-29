@@ -66,7 +66,9 @@ import Speech
 
     // MARK: permissions and the recognizer
 
-    private static func authorize() async throws {
+    // Not on the main actor: TCC calls requestAuthorization's closure on a queue of its own, and a closure made in a main actor method is
+    // checked to run on the main thread (a crash on the phone at the first tap of the microphone).
+    private nonisolated static func authorize() async throws {
         let speech = await withCheckedContinuation { (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
