@@ -5,7 +5,7 @@ order: 800
 expanded: true
 covers:
   - DESIGN.md
-verified: 3c30d18
+verified: 5663d7e
 ---
 
 # Developer guide
