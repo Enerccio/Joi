@@ -44,6 +44,11 @@ if (new URLSearchParams(location.search).has('looking-glass')) {
 const native = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.joi)
   || (window.joiAndroid && {postMessage: body => window.joiAndroid.postMessage(JSON.stringify(body))});
 
+// a phone's web view may use far less memory than a computer: her textures are shrunk to 1024 pixels there (joi-model-viewer's max-texture-size)
+if (native) {
+  viewer.setAttribute('max-texture-size', '1024');
+}
+
 function post(body) {
   if (native) {
     native.postMessage(body);

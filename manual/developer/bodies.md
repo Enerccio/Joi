@@ -141,3 +141,9 @@ handle at the hips; the step is made again as it is dragged (`_remakeStep`) and 
 when the mouse lets go. The node's
 renderer page (`joi-node/src/main/renderer`) wraps the same file. An animation can force her face while it plays (`AnimationPack.eyes` and
 `expression`, in the `.joia` as `eyes` and `expression`, set in `AnimationPackDialog`): see *Her face* in [Writing a node](nodes.md).
+
+A model's textures can be shrunk before they are drawn: `max-texture-size` (the longer side, in pixels) draws each larger image into a canvas of that
+size (`shrinkTextures`; an image several textures share is shrunk once), so the GPU gets the small one. The renderer page sets 1024 in its native
+mode, the iOS and Android apps: a model with twenty textures of 2048 pixels takes about 435 MB of GPU memory, more than a phone's web view can
+always have (it then draws her black, without her parts), and about 110 MB at 1024. `texturesOf` finds every texture of a model, also those an
+MToon material keeps only in its uniforms, and `disposeObject` frees them when the model is taken away.

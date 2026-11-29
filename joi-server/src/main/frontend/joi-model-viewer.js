@@ -35,6 +35,8 @@
 // with it).
 // It fires "model-info" ({triangles, meshes, materials, vrm, expressions}) once the model is shown and "model-error"
 // ({message}) when it can't be.
+// max-texture-size="1024" shrinks every texture of a model larger than that (its longer side) before it is drawn: the phones' renderer
+// page sets it, where a model's textures (often many of 2048 pixels, hundreds of megabytes on the GPU) can be more than the web view may use.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
@@ -209,6 +211,10 @@ class JoiModelViewer extends HTMLElement {
       if (id !== this._loadId) {
         disposeObject(object);
         return;
+      }
+      const maxTexture = Number(this.getAttribute('max-texture-size'));
+      if (maxTexture > 0) {
+        shrinkTextures(object, maxTexture);
       }
       this._show(object);
       this._setStatus('');
@@ -1453,16 +1459,59 @@ class JoiModelViewer extends HTMLElement {
   }
 }
 
+/** Every texture of a model's materials, also those an MToon material keeps only in its uniforms. */
+function texturesOf(object) {
+  const textures = new Set();
+  object.traverse(node => {
+    if (node.material) {
+      (Array.isArray(node.material) ? node.material : [node.material]).forEach(material => {
+        Object.values(material).forEach(value => value && value.isTexture && textures.add(value));
+        Object.values(material.uniforms || {}).forEach(uniform => uniform && uniform.value && uniform.value.isTexture && textures.add(uniform.value));
+      });
+    }
+  });
+  return textures;
+}
+
+/**
+ * Draws each image larger than `max` (its longer side) into a canvas of that size, before the textures are uploaded: the GPU gets the small
+ * one, and the decoded large one is let go. An image that several textures share is shrunk once.
+ */
+function shrinkTextures(object, max) {
+  const shrunk = new Map();
+  for (const texture of texturesOf(object)) {
+    const image = texture.image;
+    const width = image && (image.naturalWidth || image.width);
+    const height = image && (image.naturalHeight || image.height);
+    if (!width || !height || Math.max(width, height) <= max) {
+      continue;
+    }
+    let small = shrunk.get(image);
+    if (!small) {
+      const scale = max / Math.max(width, height);
+      small = document.createElement('canvas');
+      small.width = Math.max(1, Math.round(width * scale));
+      small.height = Math.max(1, Math.round(height * scale));
+      small.getContext('2d').drawImage(image, 0, 0, small.width, small.height);
+      shrunk.set(image, small);
+      if (typeof image.close === 'function') {
+        image.close();
+      }
+    }
+    texture.image = small;
+    texture.needsUpdate = true;
+  }
+}
+
 function disposeObject(object) {
+  // the textures first: an MToon material keeps some only in its uniforms, which material.dispose() leaves on the GPU
+  texturesOf(object).forEach(texture => texture.dispose());
   object.traverse(node => {
     if (node.geometry) {
       node.geometry.dispose();
     }
     if (node.material) {
-      (Array.isArray(node.material) ? node.material : [node.material]).forEach(material => {
-        Object.values(material).forEach(value => value && value.isTexture && value.dispose());
-        material.dispose();
-      });
+      (Array.isArray(node.material) ? node.material : [node.material]).forEach(material => material.dispose());
     }
   });
 }
