@@ -180,8 +180,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     /** The window of a phone node for every user, in milliseconds, instead of their settings; null for their settings (tests). */
     private volatile Long returnWindowOverride;
 
-    /** A phone node that left: until when it may come back unnoticed, and what it had not told her yet. */
-    private record Away(long until, List<NodeSession.Pending> untold) {
+    /**
+     * A phone node that left: until when it may come back unnoticed, what it had not told her yet, and its closed connection,
+     * whose tools she is still offered meanwhile (a call answers that the node is away).
+     */
+    private record Away(long until, List<NodeSession.Pending> untold, NodeSession session) {
     }
 
     @Override
@@ -199,7 +202,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
             Set<String> names = new HashSet<>();
             Set<String> kept = new HashSet<>();
-            for (NodeSession session : sessions(event.getJoi().getId())) {
+            for (NodeSession session : offering(event.getJoi().getId())) {
                 for (ToolDefinition tool : session.tools()) {
                     FunctionDefinition function = function(session, tool);
                     if (function != null && names.add(function.getName())) {
@@ -280,7 +283,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         session.markClosed();
         if (session.welcomed() && registered.remove(key(session), session) && session.returnWindowMillis() > 0) {
             // a phone the system may unload: if it comes back soon, it never left (a replaced connection did not leave)
-            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), untold));
+            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), untold, session));
         }
         for (String callId : List.copyOf(session.calls().keySet())) {
             PendingCall call = session.calls().remove(callId);
@@ -322,18 +325,50 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     }
 
     @Override
-    public void callTool(NodeSession session, String tool, JsonObject arguments, FunctionContinuation<Object> continuation) {
+    public void callTool(NodeSession offered, String tool, JsonObject arguments, FunctionContinuation<Object> continuation) {
+        NodeSession session = offered;
         if (session.closed()) {
-            continuation.fail("The node " + session.name() + " is gone");
-            return;
+            NodeSession back = registered.get(key(session));
+            if (back != null && back != session && !back.closed()) {
+                // a phone that came back since the tools were collected: its new connection
+                session = back;
+            } else if (away.containsKey(key(session))) {
+                continuation.fail("The node " + session.name() + " is away for now (its app was closed by the system); try again when the user opens it");
+                return;
+            } else {
+                continuation.fail("The node " + session.name() + " is gone");
+                return;
+            }
         }
+        NodeSession target = session;
         String callId = "c-" + UUID.randomUUID().toString().substring(0, 12);
-        continuation.onCancel(() -> session.cancel(callId, "The turn was stopped"));
-        session.call(callId, tool, arguments == null ? new JsonObject() : arguments, session.turnId(), TOOL_TIMEOUT_SECONDS, continuation);
+        continuation.onCancel(() -> target.cancel(callId, "The turn was stopped"));
+        target.call(callId, tool, arguments == null ? new JsonObject() : arguments, session.turnId(), TOOL_TIMEOUT_SECONDS, continuation);
     }
 
     private List<NodeSession> sessions(Long joiId) {
         return registered.values().stream().filter(s -> joiId.equals(s.joiId()) && !s.closed()).toList();
+    }
+
+    /**
+     * The nodes whose tools she is offered: the connected ones and the phones away within their window, in the order of their
+     * keys. The tools are rendered before the history, so a phone the system unloaded for a while, and its tools coming back in
+     * another place, would make the model server read the whole prompt again: they stay where they were.
+     */
+    List<NodeSession> offering(Long joiId) {
+        Map<String, NodeSession> nodes = new TreeMap<>();
+        long now = System.currentTimeMillis();
+        away.forEach((key, gone) -> {
+            if (gone.session() != null && joiId.equals(gone.session().joiId()) && gone.until() >= now) {
+                nodes.put(key, gone.session());
+            }
+        });
+        registered.forEach((key, session) -> {
+            if (joiId.equals(session.joiId()) && !session.closed()) {
+                nodes.put(key, session);
+            }
+        });
+        return List.copyOf(nodes.values());
     }
 
     @Override

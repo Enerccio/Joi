@@ -37,8 +37,11 @@ answers. Unknown types and fields are ignored.
    first manifest of a connection she wakes up for the first time or greets the user who is back, but not for a node that only lost the connection
    (`hello.resumed`), nor for a phone back within its window (`hello.kind` `phone` or `tablet`, `RETURNING_KINDS`): `closed` remembers a
    phone that left in `away` (by `key`, until `JoiUserSetting.phoneReturnMinutes`, default 10, ends; the events it gathered and had not told
-   yet, `NodeSession.untold`), `hello` takes it back (`NodeSession.returned`), `greeting` returns null for it and `manifest` pends what it
-   carried; `tick` forgets the expired ones. The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
+   yet, `NodeSession.untold`, and its closed connection), `hello` takes it back (`NodeSession.returned`), `greeting` returns null for it and `manifest` pends what it
+   carried; `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `COLLECT_TOOLS` takes them from
+   `offering` (the registered nodes and the phones away in their window, sorted by key), so the start of her prompt, where the model renders
+   the tools, stays the same and the model server's cache holds; `callTool` on the closed connection answers that the node is away for now,
+   or goes to the connection that came back. The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
    `greet` waits for `SummarizerService.settle` (the summaries due now are queued and made; at most `summaryWaitMillis`, three minutes), so a
    summary made meanwhile is pended too (`tell` prefers the held session). Then `greetNow` starts one turn: what waited first, the greeting
    last. A `say` before that releases the hold and the greeting is dropped; a `display` meanwhile is pended, not a turn of its own beside the greeting. `CONNECTED_EVENT` gets the clock times of the last talk and of

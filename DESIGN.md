@@ -277,8 +277,12 @@ one; the server treats every node the same.
     The same node back within it is not a new arrival (`NodeSession.returned`): no greeting, and the events gathered for her
     on the lost connection and not told yet are told on the new one after its manifest. What the lost connection could not
     keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes or
-    is dropped as above, its tools are not offered while it is away, and what she is told meanwhile with no node waits as
-    events (told on its return, `events_waited`). After the window, or for any other kind (`desktop`, a Pi), a new start is
+    is dropped as above, and what she is told meanwhile with no node waits as events (told on its return, `events_waited`).
+    Its tools stay offered while it is away, the same text in the same place (`NodeServiceImpl.offering`: the connected
+    nodes and the phones away in their window, in the order of their keys): the model renders the tools before the
+    history, so tools that went and came back would make the model server read the whole prompt again. A call meanwhile
+    answers that the node is away for now; one after it is back goes to the new connection. After the window, or for any
+    other kind (`desktop`, a Pi), a new start is
     greeted as before. A connection replaced by the same node (4003) never left. The memory is the server's run only: a
     phone back after a restart is a new connection (or `server_restarted` with `resumed`). No protocol change: `kind` is in
     `hello` since 1.0.

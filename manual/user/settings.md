@@ -21,8 +21,9 @@ model**, **Auxiliary model**, **Summary model**, **TTS model**, **Voice actor**,
 - **Summary model**, **Summarize after a pause (minutes)**, **Summarize on her own when the conversation grows**, **Summarize after (tokens)** and
   **Week / Month / Year summary at**: how and when the conversation is written down as summaries. See [Summaries](jois/summaries.md).
 - **A phone may be away unnoticed (minutes)**: the phone closes the Joi app when it sits idle, and the app connects again when you
-  open it. Back within these minutes (10 by default), she does not greet you for it, as if it never left. Later, she greets you
-  as usual. 0 turns it off. Only phones count: a desktop node that starts again is greeted. This one is yours only, not in her
+  open it. Back within these minutes (10 by default), she does not greet you for it, as if it never left. Meanwhile she keeps
+  the phone's tools (she is told it is away if she uses one), so a local model does not have to read her whole conversation
+  again because the phone went and came back. Later, she greets you as usual. 0 turns it off. Only phones count: a desktop node that starts again is greeted. This one is yours only, not in her
   About tab.
 
 A field she leaves empty uses these; her dialog shows them greyed out.

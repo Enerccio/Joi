@@ -770,6 +770,52 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aPhoneAwayInItsWindowKeepsItsToolsInPlaceSoThePromptCacheHolds() throws Exception {
+        // the model renders the tools before the history: a phone the system unloads would make the server read it all again
+        Node phone = freshStart("p1", "phone", "phone");
+        Node desk = connect("Bearer " + token);
+        desk.hello("n1", "desk", joi.getUuid(), "1.18");
+        desk.next("welcome");
+        desk.manifest(1);
+        llm.enqueue(MockLLMResponse.text("Hi."),
+                MockLLMResponse.text("Let me note it.").andToolCall("phone__note", "{\"text\":\"milk\"}"),
+                MockLLMResponse.text("Your phone is closed."));
+
+        desk.frame("say", "t1", "{\"text\": \"Hello\", \"speak\": false}");
+        desk.next("done");
+        nodeService.closed(phone.session);
+        desk.frame("say", "t2", "{\"text\": \"Note the milk on my phone\", \"speak\": false}");
+        desk.next("done");
+
+        List<MockLLMRequest> requests = llm.getCompletionRequests();
+        List<String> before = toolNames(requests.get(0).getRawBody());
+        assertThat(before).contains("phone__note", "desk__note");
+        assertThat(toolNames(requests.get(1).getRawBody())).isEqualTo(before);
+        assertThat(requests.get(1).getBody().getAsJsonArray("tools"))
+                .isEqualTo(requests.get(0).getBody().getAsJsonArray("tools"));
+        // a call while it is away says so
+        assertThat(requests.get(2).getLastMessage().content()).contains("away for now");
+
+        // back within the window: the same tools, its calls go to the new connection
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isTrue();
+        llm.enqueue(MockLLMResponse.text("Noting it.").andToolCall("phone__note", "{\"text\":\"milk\"}"),
+                MockLLMResponse.text("Noted."));
+        desk.frame("say", "t3", "{\"text\": \"Now?\", \"speak\": false}");
+        String callId = back.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
+        back.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": true, \"content\": \"noted milk\"}");
+        desk.next("done");
+        assertThat(toolNames(llm.getCompletionRequests().get(3).getRawBody())).isEqualTo(before);
+
+        // a desktop node that leaves takes its tools along
+        nodeService.closed(desk.session);
+        llm.enqueue(MockLLMResponse.text("Hello."));
+        back.frame("say", "t4", "{\"text\": \"Hi\", \"speak\": false}");
+        back.next("done");
+        assertThat(toolNames(llm.getCompletionRequests().get(5).getRawBody())).contains("phone__note").doesNotContain("desk__note");
+    }
+
+    @Test
     void sheNoticesThatTheServerWasDownWhenANodeComesBackToIt() throws Exception {
         ((NodeServiceImpl) nodeService).setGreeting(true);
         llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Whoa, I was off?"));
