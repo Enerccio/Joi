@@ -48,11 +48,21 @@ final class Chromium {
             // Chromium on Linux asks the user to accept its "Additional Terms of Service" on a first run (an empty window nobody
             // can answer in an off-screen browser); this is a browser for her body, not for the user's browsing
             builder.addJcefArgs("--no-first-run", "--no-default-browser-check", "--disable-features=Translate,MediaRouter");
+            // her body is WebGL: when the GPU process can't start (a virtual machine, an old driver), Chromium disables WebGL
+            // and the pane stays black; this lets it fall back to its software renderer (SwiftShader) instead, slower but
+            // shown. With a working GPU it is not used.
+            builder.addJcefArgs("--enable-unsafe-swiftshader");
+            builder.addJcefArgs(extraArgs(System.getenv("JOI_CHROMIUM_ARGS")));
             builder.setAppHandler(new MavenCefAppHandlerAdapter() {
             });
             app = builder.build();
         }
         return app.createClient();
+    }
+
+    /** Chromium's own switches from {@code JOI_CHROMIUM_ARGS}, split at white space (none when it is not set). */
+    static String[] extraArgs(String value) {
+        return value == null || value.isBlank() ? new String[0] : value.strip().split("\\s+");
     }
 
     /**

@@ -2516,7 +2516,9 @@ or runtime to install and the node owns the window; only on the Looking Glass it
 
 - **JCEF** (Chromium Embedded Framework for Java, what JetBrains IDEs use; `jcefmaven` ships the native builds for
   macOS / Windows / Linux) gives the same Chromium WebGL as the spike. JavaFX WebView is WebKit with weaker WebGL and no
-  WebXR, so not it.
+  WebXR, so not it. It starts with `--no-first-run` (Linux would show its Terms of Service window and never render) and
+  may fall back to software WebGL (SwiftShader) when the GPU process fails, as in a virtual machine: her body slower,
+  but shown.
 - The node opens a **borderless window on the Looking Glass display**, at its position and size from Bridge, and the
   page renders the quilt and applies the lenticular shader with the calibration the node passes in (built:
   `src/main/renderer/src/looking-glass.js` hooks the viewer's frame, `renderFrame`: 66 cameras along the viewer

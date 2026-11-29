@@ -59,6 +59,7 @@ main class. JavaFX is loaded from the class path, which JavaFX warns about ("cla
 The natives of Chromium are `me.friwi:jcef-natives-${jcef.platform}`; the profiles `jcef-<os>-<arch>` of the root POM set `jcef.platform` from the machine (macOS arm64 and
 x64, Linux x64 and arm64, Windows x64), and `javafx.version`, `jcef.version`, `jcef.natives.version` live there too. JavaFX's own natives come with its artifacts'
 POMs. The node unpacks Chromium into its home on the first start (`fx/Chromium`), nothing is downloaded at run time.
+On Linux, Chromium needs `--no-first-run` (else its Terms of Service window takes the first start and her pane stays empty) and falls back to SwiftShader for WebGL when the GPU process fails; see `fx/` in [Writing a node](nodes.md).
 
 ## The launcher
 
@@ -118,5 +119,5 @@ mvn -B -DskipTests -Pfx,client package -pl joi-client -am     # joi-client/targe
 `UnixSocketTest` (joi-node) runs `UnixHttp` and `UnixWebSocket` against a server of its own on a Unix socket (bodies of every kind, errors and timeouts, header injection, a
 WebSocket exchange with fragments, ping, long frames, the close handshake); `JoiApiTest` covers `/oauth/local` and `isLocalSocket`. Tried by hand on macOS arm64 against the
 built portable folder: the server starts with both connectors, the socket answers `409 no_user` before the first account and a token after it, TCP answers 404,
-`JoiNodeCli unix:...` logs in and connects its WebSocket through Jetty, the launcher starts the JavaFX node, which signs in over the socket. The Windows and Linux builds are made and
-smoke-tested by `desktop.yml` only (the server starts, the socket and the port answer as above, both programs are in the image, the `.deb` installs and starts).
+`JoiNodeCli unix:...` logs in and connects its WebSocket through Jetty, the launcher starts the JavaFX node, which signs in over the socket. The Windows builds are made and
+smoke-tested by `desktop.yml` only (the server starts, the socket and the port answer as above, both programs are in the image, the `.deb` installs and starts). The Linux node was also run by hand on Kubuntu 26.04 arm64 (KDE Plasma on Wayland, a UTM virtual machine with virgl): built from source (`-Pfx` and the client's app-image), connected to a server on the host, her body shown and animated through SwiftShader, no Terms of Service window. The desktop app (server and node) was not run there.
