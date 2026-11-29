@@ -5,7 +5,7 @@ order: 790
 covers:
   - DESIGN.md
   - pom.xml
-verified: 440f533
+verified: 9da0905
 ---
 
 # Architecture
