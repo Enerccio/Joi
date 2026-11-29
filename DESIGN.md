@@ -714,7 +714,7 @@ dislikes, continuity through her memory.
   can't break them.
 - **The master system template** (Handlebars, editable, with a preview) holds the persona: who she is (the meta view),
   `{{#personalityPrompt}}`, `{{#mood}}`, how she talks, then the sections the server fills per turn:
-  `{{#profile}}`, `{{#memories}}` (the recalled facts and episodes), `{{#conversations}}` (the other active ones),
+  `{{#web}}` (the web, below), `{{#profile}}`, `{{#memories}}` (the recalled facts and episodes), `{{#conversations}}` (the other active ones),
   `{{#body}}`, `{{#node}}`; `{{char}}` is her name and `{{user}}` the user's. An empty section is left out. The memory's
   prompts are templates too: the conversation summary, the day summary and the facts to remember; so are the body
   section that fills `{{#body}}` and the request for a body's self-image. **Every prompt sent to a model is such a template**, resolved along the same chain (hers,
@@ -1145,6 +1145,14 @@ read when she calls:
   that one search (the query is the task's instructions) or page (its url) with **no model**, and the text is the task's
   result, told to her as the usual `task.finished` event;
 - `DENY`: neither function is offered, and a call is refused.
+
+**She is reminded to look things up (built: `JoiPromptField.WEB_PROMPT`, `WebPromptTemplateData`).** In a turn where she can
+search, her system prompt has the section `{{#web}}` ("THE WEB"): look it up when the user asks about something that changes
+or that she does not know or is not sure of, instead of guessing; not for what she knows or for small talk. It names only the
+ways she is offered: `{{searchNow}}` (her own search, with `{{searchNowAsks}}` when each one needs the user's approval) and
+`{{research}}` (`web_search`). With no usable source, or both denied, the section is left out. `WebTools` fills it at
+`AFTER_TEMPLATE_DATA` (the prompt is written before the tools are collected, with the same rules). The text is a template of
+its own; a user's own master template needs `{{#web}}` to show it.
 
 The search is not offered when no source may be used, the page reader always is. Both are read-only for `ToolEffects`. The
 model's own search of a provider (Anthropic's server-side web search, Grok's live search, Google's grounding) is not used: the

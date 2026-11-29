@@ -27,6 +27,14 @@ you can allow one and deny the other. They use the same sources, page reader and
 | **Ask** (the default) | her call becomes a task that waits for you in the [Tasks](../jois/tasks.md) tab. Approved, it does that one search or page (no model) and she tells you what came back. **Approve all of this tool** makes it run in her reply from then on |
 | **Deny** | she is not given either |
 
+## She is reminded to look things up
+
+When she can search in a reply, her system prompt has a section **THE WEB**: look it up when you ask about something that
+changes (news, weather, prices, schedules) or that she doesn't know, instead of guessing. It names only the ways she has
+(her own search, and whether you approve each one; the research task), and it is left out when she has none. Its text is the
+template **The web** in User Settings → Prompts and her Templates tab. If you edited your own master system template, add
+`{{#web}}{{.}}{{/web}}` to it, or the section does not show.
+
 The setup is the panel under the permissions in the Tools tabs. In the user's tab, your own settings replace the
 administrator's as a whole; **Use the administrator's** takes them back.
 

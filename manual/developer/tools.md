@@ -96,6 +96,10 @@ one `ApprovableTool`, `ServerTool.WEB_DIRECT` (key `search_web_now`), apart from
 Both are read-only in `ToolEffects`. Unlike an extension's tool that runs during the reply (where `ASK` leaves it out), `ASK` has the task to wait in.
 Tests: `DirectWebToolsTest`.
 
+**The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `JoiPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
+`searchNow`, `searchNowAsks`, `research`), using the rules `COLLECT_TOOLS` uses (not denied, a usable source), since the prompt is written
+before the tools are collected. Null (no section) when she has neither way to search. The master template shows it in `{{#web}}`.
+
 ## The workspace and the clipboard
 
 `JoiWorkspaceService` (`domain/service`, `JoiWorkspaceServiceImpl`) opens the workspace of an assistant: a platform `VirtualFileSystem.ofWorkspace` on

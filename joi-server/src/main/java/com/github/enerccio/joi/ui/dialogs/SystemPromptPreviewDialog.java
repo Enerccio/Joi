@@ -83,6 +83,7 @@ public class SystemPromptPreviewDialog extends Dialog {
         data.setBody("(" + loc.getValue(J_L.DESC_TEMPLATE_BODY) + ")");
         data.setNode("(" + loc.getValue(J_L.DESC_TEMPLATE_NODE) + ")");
         data.setVoice("(" + loc.getValue(J_L.DESC_TEMPLATE_VOICE) + ")");
+        data.setWeb("(" + loc.getValue(J_L.DESC_TEMPLATE_WEB) + ")");
         try {
             Mood mood = moodSelect.getValue();
             output.setValue(personaService.renderChatSystemPrompt(joi, template, mood == null ? null : mood.key(), data));

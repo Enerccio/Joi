@@ -7,7 +7,11 @@ import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
+import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.service.PersonaService;
+import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
+import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
@@ -49,11 +53,29 @@ public class WebTools implements InitializingBean, DisposableBean {
     @Autowired
     private WebToolSettingsService settingsService;
 
+    @Autowired
+    private PersonaService personaService;
+
+    @Autowired
+    private JoiService joiService;
+
     private final ObjectMapper jackson = new ObjectMapper();
     private Registration registration;
+    private Registration prompt;
 
     @Override
     public void afterPropertiesSet() {
+        // she is reminded in her system prompt to look things up, in a turn where she can search
+        prompt = chatService.addEventListener(TurnEvents.AFTER_TEMPLATE_DATA, (event, chain) -> {
+            try {
+                if (event.getTemplateData() != null) {
+                    event.getTemplateData().setWeb(webPrompt(event.getJoi()));
+                }
+            } catch (Exception e) {
+                log.warn("Her section about the web was not written: {}", e.getMessage(), e);
+            }
+            chain.next();
+        });
         registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
             try {
                 Joi joi = event.getJoi();
@@ -82,6 +104,35 @@ public class WebTools implements InitializingBean, DisposableBean {
         if (registration != null) {
             registration.unregister();
         }
+        if (prompt != null) {
+            prompt.unregister();
+        }
+    }
+
+    /**
+     * Her section about the web ({@link JoiPromptField#WEB_PROMPT}), with the ways to search she is offered in this turn (as
+     * {@code COLLECT_TOOLS} offers them: not denied, and a source that may be used); null when she has none.
+     */
+    String webPrompt(Joi joi) throws Exception {
+        if (settingsService.search(joi).config().usable().isEmpty()) {
+            return null;
+        }
+        WebPromptTemplateData data = new WebPromptTemplateData();
+        ToolPermission direct = permissionService.effective(joi, ServerTool.WEB_DIRECT);
+        if (direct != ToolPermission.DENY) {
+            data.setSearchNow(DirectWebTools.SEARCH);
+            if (direct == ToolPermission.ASK && !taskService.autoApproves(joi, ServerTool.WEB_DIRECT)) {
+                data.setSearchNowAsks("yes");
+            }
+        }
+        if (permissionService.effective(joi, ServerTool.WEB_SEARCH) != ToolPermission.DENY) {
+            data.setResearch(ServerTool.WEB_SEARCH.function());
+        }
+        if (data.getSearchNow() == null && data.getResearch() == null) {
+            return null;
+        }
+        data.names(joiService.name(joi), personaService.userName());
+        return StringUtils.defaultIfBlank(personaService.render(joi, JoiPromptField.WEB_PROMPT, data).strip(), null);
     }
 
     private FunctionDefinition webSearch(Joi joi) {

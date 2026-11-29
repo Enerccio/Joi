@@ -17,6 +17,7 @@ import com.github.enerccio.joi.domain.templates.OutfitImageTemplateData;
 import com.github.enerccio.joi.domain.templates.PartImageTemplateData;
 import com.github.enerccio.joi.domain.templates.PartRequestTemplateData;
 import com.github.enerccio.joi.domain.templates.TaskEventTemplateData;
+import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.templates.WebTaskTemplateData;
 import com.github.enerccio.joi.domain.templates.SelfImageTemplateData;
 import com.github.enerccio.joi.domain.templates.SummaryEventTemplateData;
@@ -80,6 +81,8 @@ public enum JoiPromptField {
             PersonaAttributes::setImageDescriptionPrompt, JoiDefaults::imageDescriptionPrompt),
     PART_REQUEST_EVENT("partRequestEvent", PartRequestTemplateData.class, PersonaAttributes::getPartRequestEvent,
             PersonaAttributes::setPartRequestEvent, JoiDefaults::partRequestEvent),
+    WEB_PROMPT("webPrompt", WebPromptTemplateData.class, PersonaAttributes::getWebPrompt,
+            PersonaAttributes::setWebPrompt, JoiDefaults::webPrompt),
     WEB_TASK_PROMPT("webTaskPrompt", WebTaskTemplateData.class, PersonaAttributes::getWebTaskPrompt,
             PersonaAttributes::setWebTaskPrompt, JoiDefaults::webTaskPrompt),
     EXTENSION_TASK_PROMPT("extensionTaskPrompt", ExtensionTaskTemplateData.class, PersonaAttributes::getExtensionTaskPrompt,

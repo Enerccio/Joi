@@ -250,4 +250,44 @@ class DirectWebToolsTest extends PlatformTestBase {
         chat("Hi");
         assertThat(llm.getCompletionRequests().get(2).getRawBody()).doesNotContain("search_web_now");
     }
+
+    @Test
+    void herSystemPromptRemindsHerToLookThingsUpWithTheWaysSheHas() throws Exception {
+        // no source: nothing to search with, no section
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().getFirst().getPromptText()).doesNotContain("===== THE WEB =====");
+
+        searchIn("http://127.0.0.1:1", 0);
+        // the built-in Ask: both ways, her own one after the user's approval
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hi");
+        String asked = llm.getCompletionRequests().get(1).getPromptText();
+        assertThat(asked).contains("===== THE WEB =====").contains("look it up instead of guessing")
+                .contains("use search_web_now:").contains("approves each search first").contains("use web_search:");
+
+        // allowed: the results come while she answers; web_search denied is not named
+        permission(ServerTool.WEB_DIRECT, ToolPermission.ALLOW);
+        permission(ServerTool.WEB_SEARCH, ToolPermission.DENY);
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hi");
+        String allowed = llm.getCompletionRequests().get(2).getPromptText();
+        assertThat(allowed).contains("use search_web_now: the results come back to you while you answer.")
+                .doesNotContain("approves each search").doesNotContain("web_search");
+
+        // both denied: no section
+        permission(ServerTool.WEB_DIRECT, ToolPermission.DENY);
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().get(3).getPromptText()).doesNotContain("===== THE WEB =====");
+
+        // the section is a template of hers
+        permission(ServerTool.WEB_DIRECT, ToolPermission.ALLOW);
+        joi = joiService.find(joi.getId());
+        joi.setWebPrompt("Search with {{searchNow}} when {{user}} asks.");
+        joi = joiService.save(joi);
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().get(4).getPromptText()).contains("===== THE WEB =====\nSearch with search_web_now when ");
+    }
 }

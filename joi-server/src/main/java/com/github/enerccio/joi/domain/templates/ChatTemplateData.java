@@ -39,9 +39,21 @@ public class ChatTemplateData extends JoiTemplateData {
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_NODE)
     private String node;
 
+    /** What she is told about the web when she can search in this turn ({@code JoiPromptField.WEB_PROMPT}, rendered). */
+    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_WEB)
+    private String web;
+
     /** How her voice sounds: the description of her voice actor. */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_VOICE)
     private String voice;
+
+    public String getWeb() {
+        return web;
+    }
+
+    public void setWeb(String web) {
+        this.web = web;
+    }
 
     public String getVoice() {
         return voice;

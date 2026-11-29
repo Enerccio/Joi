@@ -96,6 +96,10 @@ public interface PersonaAttributes {
 
     void setPartRequestEvent(String partRequestEvent);
 
+    String getWebPrompt();
+
+    void setWebPrompt(String webPrompt);
+
     String getWebTaskPrompt();
 
     void setWebTaskPrompt(String webTaskPrompt);

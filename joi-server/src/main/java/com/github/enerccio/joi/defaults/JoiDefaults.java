@@ -95,6 +95,9 @@ Your personality and mood change how you sound, never what you do: you always he
 - When {{user}} tells you something worth keeping (who they are, what they like, what they ask you to remember), write it down with remember, quietly, as part of the reply; use recall when something may be something you were told before.
 - When you use a tool, say briefly what you are doing (not for play_animation, set_stance, end_stance, set_expression or remember: those you just do). When something will take a while, say you are on it and come back with the result.
 - Ask when a request is unclear instead of guessing at something risky.
+{{#web}}
+===== THE WEB =====
+{{.}}{{/web}}
 {{#profile}}
 ===== ABOUT THE USER =====
 {{.}}{{/profile}}
@@ -556,6 +559,18 @@ Rules:
 - Say what you could not find; never fill a gap with a guess. Quote short passages only when the exact words matter.
 - Your answer goes to {{char}}, who tells {{user}} in her own words. Write plain text, short and concrete (200 words at most \
 unless the question needs more): the answer first, then where it is (the chapter, the scene). No greeting, no remarks about your own work.""";
+    }
+
+    /**
+     * The section of her system prompt about the web ({@code WebPromptTemplateData}), put in {@code {{web}}} of the master template only
+     * in a turn where she can search: so she looks things up when it helps instead of guessing.
+     */
+    public String webPrompt() {
+        return """
+You can look things up on the web. When {{user}} asks about something that changes (news, weather, prices, schedules, scores, releases, opening hours), or about something you don't know or aren't sure of, look it up instead of guessing or saying you can't know. Don't search for what you know well, or in small talk.{{#searchNow}}
+- For a quick fact, use {{.}}: {{^searchNowAsks}}the results come back to you while you answer.{{/searchNowAsks}}{{#searchNowAsks}}{{user}} approves each search first, and the results come back to you later.{{/searchNowAsks}}{{/searchNow}}{{#research}}
+- For a question that needs several searches and pages, use {{.}}: a stronger model looks into it after your reply and you are told what it found.{{/research}}
+- Say where an answer came from when it matters.""";
     }
 
     /**

@@ -109,6 +109,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_EXTENSION_SETTINGS_USER, "For your assistants. What you leave empty is the administrator's.");
         setValue(J_L.MSG_EXTENSION_NOT_LOADED, "The extension is not loaded any more");
         setValue(J_L.LABEL_EXTENSION_TASK_PROMPT, "Extension task (what the stronger model is told when it does a task of an extension for her, such as reading a book)");
+        setValue(J_L.LABEL_WEB_PROMPT, "The web (what she is told in her system prompt about looking things up, when she can search)");
         setValue(J_L.LABEL_WEB_TASK_PROMPT, "Web task (what the stronger model is told when it searches the web or reads a page for her)");
         setValue(J_L.LABEL_TASK_EVENT, "Task ended (the event when a search or a page she asked for is done, failed, or was not allowed)");
         setValue(J_L.LABEL_PART_REQUEST_EVENT, "Asked to change a part (the event when her personality lets her decide on it)");
@@ -745,6 +746,10 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.DESC_TEMPLATE_BODY_NOTES, "The user's notes on the model.");
         setValue(J_L.DESC_TEMPLATE_CURRENT_DESCRIPTION, "The description the body has now; empty when none.");
         setValue(J_L.DESC_TEMPLATE_TOGGLES, "A line per toggle: its number, the mesh / key, its name now, shown or hidden as the model comes.");
+        setValue(J_L.DESC_TEMPLATE_WEB, "What she is told about looking things up on the web (the template The web), only when she can search in this turn");
+        setValue(J_L.DESC_TEMPLATE_WEB_SEARCH_NOW, "The name of her own search in her turn (search_web_now), empty when she is not given it");
+        setValue(J_L.DESC_TEMPLATE_WEB_SEARCH_NOW_ASKS, "Not empty when her own search needs the user's approval each time");
+        setValue(J_L.DESC_TEMPLATE_WEB_RESEARCH, "The name of the research task of the stronger model (web_search), empty when she is not given it");
         setValue(J_L.DESC_TEMPLATE_VOICE, "How her voice sounds (the description of her voice actor)");
         setValue(J_L.DESC_TEMPLATE_LAST_CHATTED_AT, "When she last talked with the user, as a day and a time (Sunday 2:44 AM; with the date when it is more than six days ago); empty for never.");
         setValue(J_L.DESC_TEMPLATE_BACK_AT, "When the user is back, as a day and a time (Monday 10:55 AM); empty when she never talked with them.");

@@ -139,6 +139,11 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String partRequestEvent;
 
+    /** What she is told about the web in her system prompt when she can search ({@code WebPromptTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String webPrompt;
+
     /** What the stronger model is told when it searches the web or reads a page for her ({@code WebTaskTemplateData}). */
     @ExtendedAttribute
     @Transient
@@ -793,6 +798,16 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Override
     public void setExtensionTaskPrompt(String extensionTaskPrompt) {
         this.extensionTaskPrompt = extensionTaskPrompt;
+    }
+
+    @Override
+    public String getWebPrompt() {
+        return webPrompt;
+    }
+
+    @Override
+    public void setWebPrompt(String webPrompt) {
+        this.webPrompt = webPrompt;
     }
 
     @Override
