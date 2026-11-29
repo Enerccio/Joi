@@ -13,7 +13,7 @@ covers:
   - joi-server/src/main/resources/META-INF/spring/extensions-config.xml
   - joi-extensions
   - llm-vaadin-commons-extensions
-verified: 9762625
+verified: 2bdcb00
 ---
 
 # Extensions
@@ -44,7 +44,9 @@ They use the platform only, never Joi's classes, so one JAR works in any applica
 modules. Their symbolic names and extension ids are those of the copies Joi had (0.1.0), so an installation keeps its AIs and the 2.0.0 JARs
 replace the old ones. Never edit them from here: bump the submodule. `mvn package -pl llm-vaadin-commons-extensions/anthropic` builds one (and runs
 its tests); the submodule has more (`gemma4toolsfix`, `name-generator`, `name-provider`, `place-provider`, `chinese-localization`), which Joi does
-not ship but can load. The Docker build makes the ones Joi ships (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
+not ship but can load. An extension is compiled against the platform of its submodule: after a bump that changes the platform's API (in
+the audit of November 2026 `ExtensionService` moved from `domain.service` to `extensions`), the JARs already in an installation's
+extensions folder no longer load and are installed again from the new build. The Docker build makes the ones Joi ships (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
 
 A provider is an `ApplicationExtension` that registers an `ExtensionAIFactory` with `InferenceServices.registerExtensionFactory`: the AI dialog then
 offers the type *Extension* (`ExtensionAI`), see the platform's `extensions` package.

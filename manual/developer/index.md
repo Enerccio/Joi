@@ -5,7 +5,7 @@ order: 800
 expanded: true
 covers:
   - DESIGN.md
-verified: 5663d7e
+verified: 2bdcb00
 ---
 
 # Developer guide
@@ -27,6 +27,7 @@ code does.
 | `joi-ios` | the iOS app: the protocol in Swift generated from the schemas, the client, and the app with her body in a web view; in the reactor with the profile `ios` |
 | `joi-android` | the Android app: the protocol in Kotlin generated from the schemas, the client, and the app with her body in a web view; in the reactor with the profile `android` |
 | `llm-vaadin-commons/` | a git submodule of the platform, Marginalia's former platform layer |
+| `llm-vaadin-commons-extensions/`, `joi-extensions/` | the platform's extensions as a git submodule (the model providers, the prompt history) and Joi's own (`marginalia-books`), OSGi bundles |
 | `manual/`, `screenshots/` | this manual and the scripted environment that takes its pictures |
 
 ## Where to start
