@@ -196,6 +196,13 @@ A change of a JSON Schema (or of `asyncapi.yaml`) also changes the generated Swi
 `mvn -Pswift process-test-classes -pl joi-protocol` and commit what it writes, else `SwiftGeneratorTest` fails. See
 [The protocol](protocol.md#the-swift-package).
 
+The same goes for the Android app's Kotlin module: run `mvn -Pkotlin process-test-classes -pl joi-protocol`, else `KotlinGeneratorTest` fails.
+
+## The Android app
+
+`mvn -Pandroid verify -pl joi-android -am` builds the renderer page, copies it into the app, and runs Gradle's tests and `assembleDebug` (the Android SDK in
+`ANDROID_HOME`, a JDK 21 for Gradle). See [The Android app](android-app.md#building).
+
 ## Blender and ffmpeg
 
 Conversion needs Blender with the VRM add-on (`joi.blender` / `JOI_BLENDER`, else Blender.app on macOS, else `blender` on the path); speech

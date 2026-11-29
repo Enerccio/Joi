@@ -289,6 +289,11 @@ public final class SwiftGenerator {
     }
 
     private String reference(String where, String ref) {
+        return schemaName(schemas, where, ref);
+    }
+
+    /** The name of the schema a {@code $ref} of the schemas folder names. */
+    public static String schemaName(Map<String, JsonObject> schemas, String where, String ref) {
         String suffix = ".schema.json";
         if (!ref.endsWith(suffix) || ref.contains("/")) {
             throw new IllegalStateException(where + ": " + ref + " is not a schema of this folder");
@@ -304,6 +309,11 @@ public final class SwiftGenerator {
 
     /** The data of each type of frame, from asyncapi.yaml: the type, and the schema (null: no data). */
     private Map<String, String> frameData() throws IOException {
+        return frameData(schemas);
+    }
+
+    /** The data of each type of frame, from asyncapi.yaml (also used by the Kotlin generator). */
+    public static Map<String, String> frameData(Map<String, JsonObject> schemas) throws IOException {
         JsonNode components;
         try (InputStream in = SwiftGenerator.class.getResourceAsStream(BASE + "asyncapi.yaml")) {
             components = new YAMLMapper().readTree(in).path("components").path("schemas");
@@ -322,7 +332,7 @@ public final class SwiftGenerator {
                 type.path("enum").forEach(t -> types.add(t.asText()));
             }
             JsonNode ref = properties.path("data").path("$ref");
-            String name = ref.isMissingNode() ? null : reference(schema.getKey(), ref.asText().substring(ref.asText().lastIndexOf('/') + 1));
+            String name = ref.isMissingNode() ? null : schemaName(schemas, schema.getKey(), ref.asText().substring(ref.asText().lastIndexOf('/') + 1));
             for (String t : types) {
                 data.put(t, name);
             }
@@ -458,7 +468,7 @@ public final class SwiftGenerator {
     }
 
     /** {@code device_code}, {@code audio-out}, {@code DEVICE_CODE} to {@code deviceCode}, {@code audioOut}. */
-    static String camel(String value) {
+    public static String camel(String value) {
         String[] words = value.split("[^A-Za-z0-9]+");
         StringBuilder out = new StringBuilder();
         for (String word : words) {
@@ -484,7 +494,8 @@ public final class SwiftGenerator {
         return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
-    private static Map<String, JsonObject> readSchemas() throws IOException {
+    /** The schemas of the protocol by name (the file name without {@code .schema.json}). */
+    public static Map<String, JsonObject> readSchemas() throws IOException {
         Path folder;
         try {
             folder = Path.of(SwiftGenerator.class.getResource(BASE + "schemas").toURI());

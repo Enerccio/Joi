@@ -1,0 +1,79 @@
+# Builds and tests the Android app (joi-android): the Kotlin protocol is checked against the schemas (KotlinGeneratorTest, in
+# joi-protocol's tests), the renderer page is built and copied into the app, then Gradle runs the tests of the three modules and
+# assembles the debug APK. Through Maven, as on a desktop: mvn -Pandroid verify -pl joi-android -am (-Pkotlin would write the
+# Kotlin files first, so the check would not catch a missing regeneration).
+
+name: Android
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+    paths:
+      - 'joi-android/**'
+      - 'joi-protocol/**'
+      - 'joi-node/src/main/renderer/**'
+      - 'joi-server/src/main/frontend/joi-model-viewer.js'
+      - 'pom.xml'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'joi-android/**'
+      - 'joi-protocol/**'
+      - 'joi-node/src/main/renderer/**'
+      - 'joi-server/src/main/frontend/joi-model-viewer.js'
+      - 'pom.xml'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MAVEN_ARGS: '-B -ntp'
+
+jobs:
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # Gradle runs on 21 (its toolchain); Maven and joi-protocol need 25. The last one set up is JAVA_HOME.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Take the version from the tag
+        run: tools/version_from_tag.sh
+
+      - name: Install the parent POM
+        run: mvn -N install
+
+      - name: Build and test
+        run: mvn -Pandroid verify -pl joi-android -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest='*Generator*Test'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joi-android-debug
+          path: joi-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

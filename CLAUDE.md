@@ -37,6 +37,7 @@ mvn -Pfx compile exec:exec@run -pl joi-node               # the JavaFX node (Ope
 mvn -Pfx compile exec:exec@run -pl joi-node -Dnode.args=preview   # her cached body in Chromium, no server
 mvn -B -DskipTests -Pfx,production,desktop package -pl joi-desktop -am   # the desktop app (server + node, jlink + jpackage) in joi-desktop/target/desktop
 mvn -Pswift,ios verify -pl joi-ios -am                     # the iOS app: renderer page (npm), Swift packages' tests, xcodegen, xcodebuild for the Simulator (Xcode, XcodeGen)
+mvn -Pandroid verify -pl joi-android -am                   # the Android app: renderer page (npm), Gradle's tests of the three modules, the debug APK (Android SDK in ANDROID_HOME, JDK 21 for Gradle)
 tools/retype_build.sh                                         # the manual into docs/ (needs `retype`)
 screenshots/bin/shoot-all.sh                                  # retake the pictures of the manual (screenshots/SCREENSHOTS.md)
 ```
@@ -82,6 +83,11 @@ with the code.
   `mvn -Pswift process-test-classes -pl joi-protocol`; `JoiClient`: the HTTP API, the pairing, the node WebSocket and the `.joim` / `.joia` readers; `JoiApp`: the models, her body (`Body/`: the node's renderer page in a `WKWebView`, `AvatarDirector`) and the SwiftUI views) and a thin Xcode
   project written by XcodeGen from `project.yml` (`.xcodeproj` and `App/Renderer`, the renderer page Maven builds into the app, are not in Git). `mvn -Pswift,ios verify -pl joi-ios -am` does all of it (needs Xcode and `brew install xcodegen`);
   `swift test` runs a package alone. See `manual/developer/ios-app.md`.
+- `joi-android/` — the Android app (`DESIGN.md` → The Android app), at parity with the iOS app, in the reactor only with the root POM's profile `android`: a Gradle project (wrapper, AGP)
+  of three modules, `protocol` (Kotlin **generated from the JSON Schemas** by `KotlinGenerator` in `joi-protocol/src/test`, checked in, kept current by `KotlinGeneratorTest`: after a
+  schema change run `mvn -Pkotlin process-test-classes -pl joi-protocol`), `client` (the HTTP API, the pairing, the node WebSocket, the `.joim` / `.joia` readers; plain Kotlin) and `app`
+  (the models in plain Kotlin with Compose state, tested on the JVM; Compose views; her body: the node's renderer page in a `WebView`, copied into `app/src/main/assets/renderer`
+  by the build, not in Git). Gradle needs a JDK 21 (not 25) and `ANDROID_HOME`; the SDK and the emulator's AVDs live on Annex (`/Volumes/Annex/android`). See `manual/developer/android-app.md`.
 - `joi-extensions/` — the extensions that come with Joi (OSGi bundles: Joi's own `marginalia-books`, and as modules the providers and the prompt history of `llm-vaadin-commons-extensions`), loaded from the
   extensions folder of the data folder (Administration → Extensions); the API of Joi's own extensions is `joi-server/.../extensions` (`JoiExtension`).
 - `joi-browser/` — the browser companion, a Firefox extension (Manifest V2, `src/`: `background.js`, `media.js`, the popup) that talks to the node through native messaging (`DESIGN.md` → Browser companion); built and signed with `web-ext` (`package.json`, AMO keys from the environment or `joi-browser/firefox.jwt.issuer` / `.secret`, which are in `.git/info/exclude`: never print or commit them), not in the Maven reactor; `tools/sign_firefox_extension.sh [version]` signs it as an unlisted add-on (AMO signs each version once) and `.github/workflows/browser.yml` builds it and signs it for a `v*` tag.

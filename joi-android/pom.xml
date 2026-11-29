@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!--
+    The Android app of Joi, built by Maven the way the iOS app is: the app is Gradle's (Kotlin, the Android Gradle plugin), so this module
+    only calls the tools. Part of the build only with the root POM's profile `android`, and with `kotlin` for the protocol's Kotlin module
+    (written by joi-protocol from the schemas):
+
+      mvn -Pkotlin,android verify -pl joi-android -am
+
+    needs the Android SDK (ANDROID_HOME, or sdk.dir in local.properties) and a JDK 17+ for Gradle (JAVA_HOME). What it does:
+      joi-protocol (-Pkotlin)  the Kotlin protocol module from the schemas
+      generate-resources       the node's renderer page (npm, Vite) copied into app/src/main/assets/renderer
+      test                     ./gradlew test: the protocol, the client and the app's models on the JVM
+      package                  ./gradlew assembleDebug (and assembleRelease, signed only with -Djoi.signing.* given to Gradle: not here)
+    The version is android.versionName and android.versionCode (CI sets them from the tag), not the POM's.
+  -->
+  <parent>
+    <groupId>io.github.enerccio</groupId>
+    <artifactId>joi-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>joi-android</artifactId>
+  <packaging>pom</packaging>
+  <name>joi-android</name>
+
+  <properties>
+    <android.versionName>0.1.0</android.versionName>
+    <android.versionCode>1</android.versionCode>
+    <gradle.executable>./gradlew</gradle.executable>
+  </properties>
+
+  <!-- not used by the Kotlin code; it puts this module after joi-protocol in the reactor, which writes the Kotlin protocol module -->
+  <dependencies>
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-protocol</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <executable>${gradle.executable}</executable>
+          <workingDirectory>${project.basedir}</workingDirectory>
+        </configuration>
+        <executions>
+          <!-- her body in the app is the node's renderer page (three.js and three-vrm in a WebView): built with npm (its cache first, the
+               network for what is missing: the property npm.mode) and copied into the app's assets -->
+          <execution>
+            <id>renderer-install</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>${npm.executable}</executable>
+              <workingDirectory>${project.basedir}/../joi-node/src/main/renderer</workingDirectory>
+              <arguments>
+                <argument>install</argument>
+                <argument>${npm.mode}</argument>
+                <argument>--no-audit</argument>
+                <argument>--no-fund</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>renderer-build</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>${npm.executable}</executable>
+              <workingDirectory>${project.basedir}/../joi-node/src/main/renderer</workingDirectory>
+              <arguments>
+                <argument>run</argument>
+                <argument>build</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>renderer-copy</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>rsync</executable>
+              <arguments>
+                <argument>-a</argument>
+                <argument>--delete</argument>
+                <argument>../joi-node/src/main/renderer/dist/</argument>
+                <argument>app/src/main/assets/renderer/</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>gradle-test</id>
+            <phase>test</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipTests}</skip>
+              <arguments>
+                <argument>--no-daemon</argument>
+                <argument>test</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>gradle-assemble</id>
+            <phase>package</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <arguments>
+                <argument>--no-daemon</argument>
+                <argument>-Pjoi.versionName=${android.versionName}</argument>
+                <argument>-Pjoi.versionCode=${android.versionCode}</argument>
+                <argument>assembleDebug</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

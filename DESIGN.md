@@ -2266,10 +2266,10 @@ When a model with vision is available, the node can give Joi images of what you 
   pieces); it grows only when the model is swapped inside the server (`/api/unload`, another model), so its lock steps
   only ensure or stop the container.
 
-### Mobile companion node (iOS planned, Android ideas)
+### Mobile companion node (iOS and Android)
 
 A phone (iPhone / Android) as another node on the same protocol, with its own manifest and its own harness. The iOS
-app is planned (below, nothing built yet); the rest of this section is what any phone node could do.
+app and the Android app are built in stages (below); the rest of this section is what any phone node could do.
 
 - **Talking on the go:** push-to-talk in the app, and hands-free (iOS: see *Voice on iOS*; Android: a foreground service
   can run the same VAD + wake word pipeline, at a battery cost). Replies as speech (TTS streamed from the server) and text.
@@ -2286,8 +2286,8 @@ app is planned (below, nothing built yet); the rest of this section is what any 
   VPN (WireGuard / Tailscale) or a relay — never an open port. Offline: queue the request, or a small on-device model
   for trivial answers.
 - **Watch:** quick voice and approvals from the wrist.
-- **Android:** can share the Java / Kotlin protocol module (or Kotlin generated from the schemas the way the Swift is,
-  see below). The Looking Glass Unity plugin also targets iPhone 15/16 Pro, so a phone could drive the Go.
+- **Android:** the Kotlin protocol is generated from the schemas the way the Swift is (the Java records are compiled for
+  Java 25, which Android cannot read); see *The Android app* below. The Looking Glass Unity plugin also targets iPhone 15/16 Pro, so a phone could drive the Go.
 
 #### The iOS app (plan, 2026-11-22)
 
@@ -2318,8 +2318,8 @@ cannot drift from them:
   itself, not only a drift of the schemas.
 - The HTTP calls (`openapi.yaml`) and the WebSocket (`asyncapi.yaml`) are not generated at first: a thin client by
   hand (`URLSession`, `URLSessionWebSocketTask`) sits on the generated types. A generated client (Apple's
-  swift-openapi-generator) is possible later and is a download to ask about. The same generator could write Kotlin
-  for Android.
+  swift-openapi-generator) is possible later and is a download to ask about. The same reading of the schemas writes
+  Kotlin for Android (`KotlinGenerator`).
 
 **Voice on iOS, in order of what to try:**
 
@@ -2409,6 +2409,40 @@ Shortcut works on the lock screen and what it needs to open the app; `AudioRecor
 trip and what the socket does meanwhile; whether `Resume` covers a tool result after a reconnect; the speed of the
 VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery. Distribution: an Apple Developer account
 (TestFlight or a long-lived install; a free one signs for 7 days).
+
+#### The Android app (built 2026-11-29)
+
+A **native Kotlin app**, `joi-android/`, the same app as the iOS one feature for feature: pairing, history, chat with her answer
+streaming and her voice, her body above the chat, photos, her tasks that wait, push-to-talk and a wake word. A Gradle project
+(the Android Gradle plugin needs Gradle; Maven runs it) of three modules, in the reactor only with the root POM's profile
+`android` (`mvn -Pkotlin,android verify -pl joi-android -am`). CI is `android.yml`. Nothing in the server changes for it
+(`hello.kind` is `phone`, `node.app` is `joi-android`).
+
+- **`protocol`:** generated from the JSON Schemas by `KotlinGenerator` (next to `SwiftGenerator`, the same reading of the
+  schemas), checked in and kept current by `KotlinGeneratorTest`: kotlinx.serialization data classes, a value class per enum
+  (a newer server's value is kept), `Frame` with a sealed type per message, the fixtures of `SchemaContractTest` as tests.
+- **`client`:** the HTTP API, the device grant with the reference node's refresh rules (one refresh at a time), the node
+  WebSocket (`NodeConnection`: hello, heartbeat, resume, the new tries) and the `.joim` / `.joia` readers, as streams. Plain
+  Kotlin on OkHttp, tested on the JVM against a fake server.
+- **`app`:** the models are plain Kotlin with Compose state on one coroutine scope, so the JVM tests drive them on a virtual
+  clock; the phone is behind small interfaces. The views are Jetpack Compose (Material 3), minSdk 30 (Android 11; the voice needs 12).
+- **Her body:** the node's renderer page (`joi-node/src/main/renderer`, copied into the app's assets at build time) in a
+  `WebView`, its files served by `shouldInterceptRequest` from `https://appassets.androidplatform.net/` (no file access), fed
+  through `joiReceive` and told back through a JavaScript interface, as in the iOS app. `AvatarDirector` is ported. The page
+  sizes itself by its own box, not `vh`: the WebView keeps the first viewport it was laid out with for `vh`.
+- **Voice in:** Android's own recognizer **on the device** (`SpeechRecognizer.createOnDeviceSpeechRecognizer`, Android 12+):
+  only the words go to her; a phone without the language, or on Android 11, says so. Push-to-talk ends on a pause. The **wake word** ("Hey"
+  and her name) is that recognizer listening in a foreground service (the microphone's dot and a notification; optional
+  "only while charging"; paused while she talks). There is no Vocal Shortcut on Android: the launcher's *Talk* shortcut and
+  the link `joi://talk` (for the Assistant's routines, Tasker, NFC) open the app listening.
+- **Pairing:** the device grant with a code and a QR code, or the server's *Pair a phone* QR code (`joi://pair?...`) scanned
+  by the app itself (CameraX and zxing: some phones' camera apps skip a `joi://` link) or by the camera app. The credentials are encrypted with a key of the Android Keystore and left out of the backups.
+
+**Stages:** 1 and 2 of the iOS app are built (**built**: everything above, tried in the emulator against a server: chat,
+her body in both orientations, a photo, a task card, sign out; the voice only up to "no on-device recognizer", which the
+emulator lacks). Not built: the App Intents' counterparts beyond the shortcut and the link, the ASK cards of other nodes'
+tools, push (FCM), native tools, AR. **To try on a real phone:** the on-device recognizer and the wake word's battery cost,
+and the pairing with a server that asks for it.
 
 ### Browser companion (Firefox extension)
 
@@ -2726,6 +2760,8 @@ extension JARs and the image; `desktop.yml`: the app per platform). Built; the W
 **The browser companion** (designed 2026-11-27, see *Browser companion* under Node): a Firefox extension through native messaging to the node; four stages, media and tabs first. Not part of the first production version.
 
 **The iOS app** (planned 2026-11-22, see *Mobile companion node*): a native Swift node, its protocol types generated from the JSON Schemas; stage 1 is the generator, pairing, chat, speech and her body in a WebView. Not part of the first production version.
+
+**The Android app** (built 2026-11-29, see *The Android app* under *Mobile companion node*): a native Kotlin node at parity with the iOS app, its protocol generated from the JSON Schemas. Not part of the first production version.
 
 ## Open decisions
 

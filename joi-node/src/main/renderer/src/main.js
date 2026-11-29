@@ -5,8 +5,9 @@
 // {type: "error", id, message} when it could not play.
 // {type: "offline", offline: true|false}: the server is gone (or back): she is frozen and shown in gray (body.offline).
 // {type: "toggles", toggles: [{mesh, key, hides, shown}]} shows and hides the parts of her model (set again once it loads).
-// In the iOS app (WKWebView) there is no node server: the app calls window.joiReceive(message) with the same messages and takes
-// what the page says through webkit.messageHandlers.joi ({type: "ready"} when it is loaded, {type: "loaded"} when her model is there, then "ended" and "error" as below).
+// In the iOS app (WKWebView) and the Android app (WebView) there is no node server: the app calls window.joiReceive(message) with the
+// same messages and takes what the page says through webkit.messageHandlers.joi (iOS) or window.joiAndroid.postMessage(json) (Android)
+// ({type: "ready"} when it is loaded, {type: "loaded"} when her model is there, then "ended" and "error" as below).
 // {type: "speech", index, data} (a piece of her voice, a wav or mp3 file in Base64: read for her mouth), {type: "speech-start", index, at} (at: the wall-clock time in ms the sound begins at)
 // (that piece plays now, by the node's own player) and {type: "speech-stop"} (her speech ended or was stopped): her mouth follows her voice (joi-lipsync.js).
 // {type: "eyes", eyes: "auto"|"closed", ease} (her state's eyes, reached over `ease` seconds) and {type: "mood", mood, expression, weight, eyes}
@@ -39,7 +40,9 @@ if (new URLSearchParams(location.search).has('looking-glass')) {
     .catch(error => console.log('joi renderer: no Looking Glass calibration: ' + error.message));
 }
 
-const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.joi;
+// the iOS app's WKWebView has a script message handler; the Android app's WebView a JavaScript interface, which takes text
+const native = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.joi)
+  || (window.joiAndroid && {postMessage: body => window.joiAndroid.postMessage(JSON.stringify(body))});
 
 function post(body) {
   if (native) {

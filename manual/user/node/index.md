@@ -16,6 +16,7 @@ what gives her hands on that machine.
 | [Talking to her](voice.md) | the JavaFX node writes down what you say, on your computer, and sends the words |
 | [The terminal node](terminal.md) | the same conversation in a terminal, with what her body would play printed |
 | [The Looking Glass](looking-glass.md) | the JavaFX node can move her onto a Looking Glass display |
+| [The Android app](android.md) | a node on your phone: her body above the chat, voice, photos, the wake word |
 
 You can run several nodes at once, one per machine (a second node on the same machine and home is refused: only one runs at a time).
 The node of the [desktop app](../getting-started/desktop-app.md) joins the server on its own computer over a local socket, with no token;

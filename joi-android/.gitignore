@@ -1,0 +1,11 @@
+# Gradle and Android Studio
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+
+# the renderer page (joi-node/src/main/renderer, built by Maven and copied here): her body in the app's web view
+app/src/main/assets/renderer/

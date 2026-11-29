@@ -109,6 +109,15 @@
       </modules>
     </profile>
 
+    <!-- The Android app (joi-android): the Android SDK (ANDROID_HOME) and Gradle's wrapper. Build: mvn -Pandroid verify -pl joi-android -am
+         (after a schema change, mvn -Pkotlin process-test-classes -pl joi-protocol writes the Kotlin module first), see joi-android/pom.xml and manual/developer/android-app.md. -->
+    <profile>
+      <id>android</id>
+      <modules>
+        <module>joi-android</module>
+      </modules>
+    </profile>
+
     <!-- The natives of Chromium by the machine that builds (the packages are for this machine only, as the jlink runtime is) -->
     <profile>
       <id>jcef-macosx-arm64</id>

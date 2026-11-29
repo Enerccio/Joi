@@ -111,5 +111,38 @@
         </plugins>
       </build>
     </profile>
+    <profile>
+      <!-- the Kotlin protocol module of the Android app (joi-android/protocol), written from the schemas by KotlinGenerator:
+           mvn -o -Pkotlin process-test-classes -pl joi-protocol (its own tests run in the Gradle build, see joi-android) -->
+      <id>kotlin</id>
+      <properties>
+        <kotlin.module>${project.basedir}/../joi-android/protocol</kotlin.module>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>kotlin-generate</id>
+                <phase>process-test-classes</phase>
+                <goals>
+                  <goal>java</goal>
+                </goals>
+                <configuration>
+                  <mainClass>com.github.enerccio.joi.protocol.kotlin.KotlinGenerator</mainClass>
+                  <classpathScope>test</classpathScope>
+                  <arguments>
+                    <argument>${kotlin.module}</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>

@@ -6,6 +6,8 @@ covers:
   - joi-protocol/src/main/resources/joi-protocol
   - joi-protocol/src/main/java/com/github/enerccio/joi/protocol
   - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/swift
+  - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/kotlin
+  - joi-android/protocol
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
 verified: 440f533
@@ -152,6 +154,18 @@ The iOS app (planned, see `DESIGN.md` → *The iOS app*) does not copy the proto
   framework to `swift`: `-Dswift.test.flags="-Xswiftc -F$F -Xlinker -F$F -Xlinker -rpath -Xlinker $F"` with
   `F=/Library/Developer/CommandLineTools/Library/Developer/Frameworks` and `DEVELOPER_DIR` set to the tools' folder; with Xcode (its licence accepted) plain
   `swift test` works.
+
+## The Kotlin module
+
+The Android app ([The Android app](android-app.md)) gets its protocol the same way: `joi-android/protocol` is a Kotlin module whose types are written from the
+schemas by `KotlinGenerator` (`joi-protocol/src/test`, next to `SwiftGenerator`, with the same reading of the schemas). The Java records cannot be used there:
+they are compiled for Java 25, and Android reads class files up to Java 21.
+
+- It writes `@Serializable` data classes (kotlinx.serialization), a value class per enum that keeps a value it does not know, `Frame` with a sealed
+  `NodeFrameData` per type of frame, `JoiProtocolInfo` (the versions and paths) and the tests' `FixtureTests` from `ProtocolSamples`.
+- By hand: `JoiJson`, `InstantSerializer` and `Base64Serializer`.
+- **The generated files are in Git**, as the Swift ones are. `KotlinGeneratorTest` generates in memory and fails when the checked-in files differ.
+- Regenerate: `mvn -Pkotlin process-test-classes -pl joi-protocol`. The module's own tests run in the Gradle build (`./gradlew :protocol:test` in `joi-android`).
 
 ## The containers
 
