@@ -26,6 +26,17 @@ struct ChatTextView: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: 7, left: 4, bottom: 7, right: 4)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.accessibilityLabel = placeholder
+        // a button over the keyboard that puts it away (a UITextView is not SwiftUI's focus, so the scroll does not always do it)
+        let bar = UIToolbar()
+        bar.items = [
+            UIBarButtonItem(systemItem: .flexibleSpace),
+            UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak view] _ in
+                view?.resignFirstResponder()
+            }),
+        ]
+        bar.items?.last?.accessibilityLabel = "Hide the keyboard"
+        bar.sizeToFit()
+        view.inputAccessoryView = bar
         return view
     }
 

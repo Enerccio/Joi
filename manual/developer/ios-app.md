@@ -72,7 +72,8 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   `PickedImage`, a `FileRepresentation`) and `PendingImages` (thumbnails with a button to remove). The text field is `ChatTextView` (`ChatTextView.swift`, iOS only; the Mac build keeps a `TextField`), a `UITextView`
   because SwiftUI's `TextField` offers Paste only for text: `PastingTextView` offers it too when the pasteboard `hasImages` (which reads nothing, so no prompt), and its `paste` takes the
   pasteboard's item providers through `PastedImage.load`, each image copied to a temporary file (never decoded here; `nonisolated`, since the provider calls back on its own queue) and added
-  as a pending image while she can see images and fewer than four wait. Up to four lines, then it scrolls; Return is a new line; its focus is a `Binding` that shrinks her body as before. `project.yml` has `NSCameraUsageDescription`; the library needs no string. The camera and the picker are
+  as a pending image while she can see images and fewer than four wait. Up to four lines, then it scrolls; Return is a new line; its focus is a `Binding` that shrinks her body as before (a `@State`, not a `@FocusState`: SwiftUI's focus does not see a UIKit view). The keyboard goes
+  away by the button over it (`inputAccessoryView`, a `UIToolbar`), a tap on her messages, or the scroll. `project.yml` has `NSCameraUsageDescription`; the library needs no string. The camera and the picker are
   only built for iOS, so `swift test` on the Mac covers `ImagePreparer` and `ChatModel`, and `mvn -Pswift,ios verify` the views.
 - **Push-to-talk** (`VoiceInput.swift`, `AppleDictation.swift`). The microphone button in the chat's input row: tap to talk, tap again to send what was said at once, the cross in the strip over the field
   cancels (nothing is sent). `VoiceInput` (`@Observable`, a state of `idle`, `starting`, `listening`, `finishing`) is the logic and has no audio in it: it is given a `Dictating` (`begin()`
@@ -124,7 +125,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   WebKit has not stopped the task: answering a stopped one raises an exception). The page has a native mode (`main.js`: when `webkit.messageHandlers.joi` exists): the app calls
   `window.joiReceive(message)` with the same messages the node sends as server-sent events (`model`, `play`, `toggles`, `offline`, `stop`), and the page posts `ready` (it asks
   for what it is to show), `loaded` (her model is there; until then the app writes "Drawing her" over it), `ended` / `error` (an animation that does not loop is over) and `log`
-  (its console and errors go to `NSLog`: `xcrun simctl spawn booted log show --predicate 'process == "Joi"'`). The part with no WebKit is `RendererBridge`: it makes the
+  (its console and errors go to `NSLog`: `xcrun simctl spawn booted log show --predicate 'process == "Joi"'`). When iOS ends the page's process (the phone ran short of memory: her model is large) the
+  view is left empty and dark; `AvatarView.Coordinator` is its `WKNavigationDelegate` and loads the page again in `webViewWebContentProcessDidTerminate`, which says `ready`, so the bridge sends her model
+  and the rest again ("Drawing her" shows meanwhile). The part with no WebKit is `RendererBridge`: it makes the
   messages from her animations (a clip of two steps is sent once; one that plays once has no step that loops), keeps the last model, toggles, play and offline messages for a page
   that opens later, remembers the looping animation she was asked for before her body came, and ends an animation that does not loop by itself when the page does not tell within its
   length and 3 s, as the node's `RendererServer` does. The full model is shown, not the lighter one for the Looking Glass; if a phone runs out of memory on a large one, that is the place to change.

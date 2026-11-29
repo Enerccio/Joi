@@ -33,6 +33,7 @@ public struct AvatarView: UIViewRepresentable {
         // Safari's Web Inspector on the page: in development builds only
         web.isInspectable = true
         #endif
+        web.navigationDelegate = context.coordinator
         context.coordinator.attach(web)
         web.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/index.html")!))
         return web
@@ -44,7 +45,7 @@ public struct AvatarView: UIViewRepresentable {
         coordinator.detach(web)
     }
 
-    @MainActor public final class Coordinator: NSObject, WKScriptMessageHandler {
+    @MainActor public final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let bridge: RendererBridge
         let handler: SchemeHandler
 
@@ -63,6 +64,14 @@ public struct AvatarView: UIViewRepresentable {
         func detach(_ web: WKWebView) {
             bridge.send = nil
             web.configuration.userContentController.removeScriptMessageHandler(forName: "joi")
+        }
+
+        /// iOS ends the page's process when the phone runs short of memory (her model is large): the view is left empty, dark, until it loads
+        /// the page again. It is loaded again at once; the page says `ready` and the bridge sends it her model and the rest again.
+        public func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            NSLog("joi renderer: the page's process ended, loading it again")
+            bridge.onDrawn?(false)
+            web.load(URLRequest(url: URL(string: "\(SchemeHandler.scheme)://app/index.html")!))
         }
 
         public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

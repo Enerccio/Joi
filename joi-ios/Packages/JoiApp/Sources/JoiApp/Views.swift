@@ -353,6 +353,8 @@ struct ChatColumn: View {
                 // stays at the end while her words grow, and when the keyboard comes
                 .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.interactively)
+                // a tap on her messages puts the keyboard away (the text field is UIKit's, which SwiftUI's scroll may not dismiss)
+                .simultaneousGesture(TapGesture().onEnded { focused = false })
                 .onChange(of: chat.messages) {
                     if let last = chat.messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
