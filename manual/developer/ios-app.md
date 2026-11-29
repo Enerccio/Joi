@@ -4,6 +4,7 @@ icon: device-mobile
 order: 765
 covers:
   - joi-ios
+  - tools/install_ios_device.sh
 verified: d99cc59
 ---
 
@@ -152,6 +153,24 @@ Git, so a capability or a setting is added in `project.yml`, not in Xcode. `App/
 Run in the Simulator: build with `xcodebuild -project Joi.xcodeproj -scheme Joi -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build`
 and launch the `.app` in a booted device; the Simulator reaches a server on the Mac at `127.0.0.1` (a development server on 8091 as `CLAUDE.md` describes; ATS
 allows local networking, other `http` addresses need a change in `project.yml`).
+
+## On a phone
+
+`tools/install_ios_device.sh` builds the app for a physical iPhone, installs it and launches it, in one command (`--no-build` installs what was built,
+`--no-launch` only installs, `--list` shows the devices and the signing teams). It builds the renderer page and runs `xcodegen` as the Maven build does, then
+`xcodebuild -destination id=<udid> -allowProvisioningUpdates -allowProvisioningDeviceRegistration` into `joi-ios/target/DeviceData` (automatic signing: Xcode
+makes the development certificate and the profile and registers the phone), then `xcrun devicectl device install app` and `process launch`.
+
+Nothing personal is in Git. The phone is the only paired physical iPhone that `devicectl` sees, the team is the only team of Xcode's accounts
+(`IDEProvisioningTeamByIdentifier` in Xcode's defaults); with more than one, set `JOI_IOS_DEVICE` (UDID or name) and `JOI_IOS_TEAM`. `JOI_IOS_BUNDLE_ID` changes
+the bundle id when the default one is taken (a free Personal Team gets a bundle id only if no other team has it).
+
+What only the user can do, once: sign in to an Apple ID in Xcode (Settings → Accounts), plug in the phone, unlock it and tap *Trust*, turn on Developer Mode
+(Settings → Privacy & Security, the phone restarts), and, with a Personal Team, trust the profile after the first install, when the launch fails with
+"invalid code signature" or "profile has not been explicitly trusted": Settings → General → VPN & Device Management, the entry *Apple Development: <Apple ID>* under
+*Developer App*, *Trust* (no VPN is involved; the page is only named so). `codesign` asks for the Mac's login keychain password (not the Apple ID's) once per piece it
+signs: *Always Allow* stops that, or `security set-key-partition-list -S apple-tool:,apple: -s ~/Library/Keychains/login.keychain-db` once. A Personal Team's profile lasts 7 days: the app then
+no longer opens until the script is run again.
 
 ## Building with Maven
 

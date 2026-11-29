@@ -37,6 +37,7 @@ mvn -Pfx compile exec:exec@run -pl joi-node               # the JavaFX node (Ope
 mvn -Pfx compile exec:exec@run -pl joi-node -Dnode.args=preview   # her cached body in Chromium, no server
 mvn -B -DskipTests -Pfx,production,desktop package -pl joi-desktop -am   # the desktop app (server + node, jlink + jpackage) in joi-desktop/target/desktop
 mvn -Pswift,ios verify -pl joi-ios -am                     # the iOS app: renderer page (npm), Swift packages' tests, xcodegen, xcodebuild for the Simulator (Xcode, XcodeGen)
+tools/install_ios_device.sh                                   # the iOS app on the plugged-in iPhone: build, install, launch (team and phone found, or JOI_IOS_TEAM / JOI_IOS_DEVICE)
 mvn -Pandroid verify -pl joi-android -am                   # the Android app: renderer page (npm), Gradle's tests of the three modules, the debug APK (Android SDK in ANDROID_HOME, JDK 21 for Gradle)
 tools/retype_build.sh                                         # the manual into docs/ (needs `retype`)
 screenshots/bin/shoot-all.sh                                  # retake the pictures of the manual (screenshots/SCREENSHOTS.md)

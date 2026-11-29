@@ -2395,6 +2395,9 @@ writes into the source tree or needs Xcode:
   project stays the source of truth for the app's settings, and opens and builds in Xcode without Maven (the generated Swift
   is checked in). It needs Xcode, so macOS only; the profile says so when `xcodebuild` is missing. Plain `exec`; Ant is not
   needed (antrun would only copy the `.ipa` into `target/`, as `joi-desktop` does). CI is a macOS job, `ios.yml`.
+- On the user's own phone (**built**): `tools/install_ios_device.sh` builds for the plugged-in iPhone with automatic signing,
+  installs and launches it with `devicectl`. The team and the phone are found on the Mac (Xcode's accounts, the paired devices) or
+  set by `JOI_IOS_TEAM` / `JOI_IOS_DEVICE`, so nothing personal is in Git.
 
 **Stages:**
 
