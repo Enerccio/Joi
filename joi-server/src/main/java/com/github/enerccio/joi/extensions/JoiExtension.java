@@ -39,11 +39,11 @@ public interface JoiExtension extends ApplicationExtension {
 
     @Override
     default void onExtensionLoad(Bundle bundle, com.github.enerccio.llm.commons.domain.service.OsgiService parentService,
-                                 com.github.enerccio.llm.commons.domain.service.ExtensionService extensionService) {
+                                 com.github.enerccio.llm.commons.extensions.ExtensionService extensionService) {
     }
 
     @Override
     default void onExtensionUnload(Bundle b, com.github.enerccio.llm.commons.domain.service.OsgiService parentService,
-                                   com.github.enerccio.llm.commons.domain.service.ExtensionService extensionService) {
+                                   com.github.enerccio.llm.commons.extensions.ExtensionService extensionService) {
     }
 }

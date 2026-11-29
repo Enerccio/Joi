@@ -144,11 +144,14 @@ class NodeServiceTest extends PlatformTestBase {
 
         /** The next frame of the type, skipping others (text pieces). */
         JsonObject next(String type) throws InterruptedException {
+            List<String> skipped = new ArrayList<>();
             while (true) {
-                JsonObject frame = next();
+                JsonObject frame = frames.poll(30, TimeUnit.SECONDS);
+                assertThat(frame).as("a %s frame from the server (skipped: %s)", type, skipped).isNotNull();
                 if (frame.get("type").getAsString().equals(type)) {
                     return frame;
                 }
+                skipped.add(frame.get("type").getAsString().equals("text") ? "text" : frame.toString());
             }
         }
 
