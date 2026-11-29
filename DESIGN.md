@@ -1976,8 +1976,9 @@ settings (`NodeSettings`), and `JoiNodeCli`, the node in a terminal (text chat, 
 app (`node/fx`: `JoiNodeApp` with the screens above, `AvatarPane`, `SpeechPlayer`) builds with `-Pfx` (OpenJFX 25)
 and starts. Her body is the renderer page (`node/renderer`: `BodyFiles` unpacks her cached `.joim` / `.joia`,
 `RendererServer` serves them and the page, built from `src/main/renderer` by the `fx` profile with npm offline);
-Chromium (JCEF 152) shows the page in the pane, rendered off screen and copied into a JavaFX image each frame (the
-mouse doesn't reach it yet); her state and the animation are written over it, and Open in browser shows the same
+Chromium (JCEF 152) shows the page in the pane, rendered off screen and copied into a JavaFX image each frame; the
+pane's mouse, scroll and pinch are sent to the page (`BrowserInput`), so a drag turns her and a scroll or a pinch zooms,
+as on the Looking Glass; her state and the animation are written over it, and Open in browser shows the same
 page in a browser.
 
 **The desktop app (built, `joi-desktop`).** The simple installation for one machine, as Marginalia's desktop app: one installation, a jlink
