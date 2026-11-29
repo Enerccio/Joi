@@ -8,7 +8,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/jobs
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiJobsView.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiServlet.java
-verified: 7c29655
+verified: 440f533
 ---
 
 # Jobs
@@ -47,9 +47,8 @@ The tab is the platform's `JobsPanel`. The page `/jobs` is `ui/main/JoiJobsView`
 `ui/jobs/AssistantsRunsGrid`, which reads `ChatService.running()` (the turns that wait or run: `RunningTurn`), `SummarizerService.jobs(joi)` and
 `JoiTaskService.findByStatus` for every assistant.
 
-The platform has a page of the same address that names Marginalia (`ui.main.JobsView`, found by Vaadin's scan of the class path). A second
-`@Route("jobs")` would be an error, so `JoiJobsView` has no route annotation and `JoiServlet.servletInitialized` replaces the platform's route in the
-application's route registry.
+`JoiJobsView` has its own `@Route("jobs")` and logs in like `Main` (a `LoginCheckRoute`, its line under the form the name and version of
+`BuildInfo`). The platform's `JobsView` is abstract and has no route, so nothing else claims the address.
 
 ## Tests
 

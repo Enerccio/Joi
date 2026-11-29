@@ -5,7 +5,7 @@ order: 690
 covers:
   - joi-server/src/test
   - joi-node/src/test
-verified: d99cc59
+verified: 440f533
 ---
 
 # Testing
@@ -13,7 +13,7 @@ verified: d99cc59
 Tests boot the real Spring configuration on SQLite with a fake model server: no network and no API key. Run the classes you touched, not the whole
 suite.
 
-The build sets the platform's `StaleSaves` to fail in tests: a save of an entity from a copy read before the row was saved again
+The build sets the platform's `StaleSaves` to fail in tests (the system property `joi.staleSaves`; the platform's settings start with Joi's id, `joi`, and its test folder is `joi.test.home`): a save of an entity from a copy read before the row was saved again
 throws there (in production it only logs). Change such a copy through its service's `update(entity, change)`.
 
 ```bash
@@ -63,4 +63,4 @@ registered on the turn must be unregistered after the test: the chat service is 
 
 `SchemaContractTest` in `joi-protocol` checks the records, the enums and the AsyncAPI document against each other.
 
-The platform's own tests belong to Marginalia: do not run them from here.
+The platform's own tests belong to llm-vaadin-commons: do not run them from here.
