@@ -99,7 +99,8 @@ the output goes to `desktop/logs/node.log`. Quit destroys the node it started.
 
 The icon is drawn once as an SVG, `joi-server/src/main/webapp/icons/joi.svg` (a round tile, a ring, a "J"). The web page's favicon is that file
 (`JoiAppShell` adds it with `addFavIcon`). `tools/MakeIcons.java` draws the same shapes with Java2D into `joi-desktop/src/main/icons` (`joi.png`, `joi.ico`, `joi.icns`, which
-jpackage and the tray icon use): after a change of the SVG, change the shapes there too and run `java tools/MakeIcons.java joi-desktop/src/main/icons`.
+jpackage and the tray icon use): after a change of the SVG, change the shapes there too and run `java tools/MakeIcons.java joi-desktop/src/main/icons`. `java tools/MakeIcons.java --ios joi-ios/App/Assets.xcassets/AppIcon.appiconset` writes the iOS app's
+`AppIcon.png` from the same drawing: 1024 pixels, square and opaque (the gradient to the edges; iOS rounds the corners and shows transparency as black).
 
 ## The client app, and upgrading the Mac's app
 

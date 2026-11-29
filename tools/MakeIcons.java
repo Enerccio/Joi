@@ -25,11 +25,23 @@ import javax.imageio.ImageIO;
  * again after a change of the SVG, with the same shapes written here.
  *
  * <pre>java tools/MakeIcons.java joi-desktop/src/main/icons</pre>
+ *
+ * With {@code --ios <AppIcon.appiconset>} it writes the iOS app's icon instead: AppIcon.png, 1024 pixels, square and opaque
+ * (iOS rounds the corners itself and shows transparency as black), the tile's gradient to the edges.
+ *
+ * <pre>java tools/MakeIcons.java --ios joi-ios/App/Assets.xcassets/AppIcon.appiconset</pre>
  */
 public final class MakeIcons {
 
     public static void main(String[] args) throws IOException {
         System.setProperty("java.awt.headless", "true");
+        if (args.length == 2 && args[0].equals("--ios")) {
+            Path set = Path.of(args[1]);
+            Files.createDirectories(set);
+            Files.write(set.resolve("AppIcon.png"), png(draw(1024, true)));
+            System.out.println("iOS icon written to " + set.toAbsolutePath());
+            return;
+        }
         Path out = Path.of(args.length > 0 ? args[0] : ".");
         Files.createDirectories(out);
 
@@ -48,7 +60,12 @@ public final class MakeIcons {
     }
 
     private static BufferedImage draw(int size) {
-        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        return draw(size, false);
+    }
+
+    /** {@code fullBleed}: the gradient fills the whole square (no transparent corners), for iOS. */
+    private static BufferedImage draw(int size, boolean fullBleed) {
+        BufferedImage image = new BufferedImage(size, size, fullBleed ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -57,7 +74,11 @@ public final class MakeIcons {
         double k = size / 1024.0;
         g.scale(k, k);
         g.setPaint(new GradientPaint(0, 0, new Color(0x5b, 0x4b, 0xd6), 0, 1024, new Color(0x1f, 0x9d, 0xc7)));
-        g.fill(new RoundRectangle2D.Double(61, 61, 902, 902, 504, 504));
+        if (fullBleed) {
+            g.fillRect(0, 0, 1024, 1024);
+        } else {
+            g.fill(new RoundRectangle2D.Double(61, 61, 902, 902, 504, 504));
+        }
         // a soft ring behind the letter, as the glow of a hologram
         g.setColor(new Color(255, 255, 255, 69));
         g.setStroke(new BasicStroke(36f));
