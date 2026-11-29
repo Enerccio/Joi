@@ -18,6 +18,7 @@ import com.vaadin.flow.data.provider.Query;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.github.enerccio.llm.commons.extensions.UserExtensionContainer;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
@@ -317,5 +318,28 @@ class PersonaAndSettingsTest extends PlatformTestBase {
         JoiWorkspace workspace = new JoiWorkspace();
         workspace.create();
         assertThat(workspace.getPart("settings")).isInstanceOf(UserSettingsPart.class);
+    }
+
+    @Autowired
+    private UserExtensionContainer container;
+
+    @Test
+    void theExtensionsTabShowsThePanelsExtensionsRegister() throws Exception {
+        com.vaadin.flow.component.UI ui = new com.vaadin.flow.component.UI();
+        com.vaadin.flow.component.UI.setCurrent(ui);
+        try {
+            UserSettingsPart part = new UserSettingsPart();
+            ui.add(part.create());
+            container.register("test-bundle", new UserExtensionContainer.Panel("test.panel", loc -> "Test panel",
+                    () -> new com.vaadin.flow.component.html.Span("from the extension")));
+            part.getExtensionPanels().sync();
+            assertThat(com.github.enerccio.llm.commons.test.ComponentTree.all(part.getExtensionPanels(), com.vaadin.flow.component.accordion.AccordionPanel.class).map(p -> p.getSummaryText()).toList()).contains("Test panel");
+            container.unregister("test.panel");
+            part.getExtensionPanels().sync();
+            assertThat(com.github.enerccio.llm.commons.test.ComponentTree.all(part.getExtensionPanels(), com.vaadin.flow.component.accordion.AccordionPanel.class).map(p -> p.getSummaryText()).toList()).doesNotContain("Test panel");
+        } finally {
+            container.unregister("test.panel");
+            com.vaadin.flow.component.UI.setCurrent(null);
+        }
     }
 }

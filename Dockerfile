@@ -16,9 +16,11 @@ COPY joi-sherpa/pom.xml ./joi-sherpa/pom.xml
 COPY joi-server/pom.xml ./joi-server/pom.xml
 COPY joi-node/pom.xml ./joi-node/pom.xml
 COPY joi-extensions/pom.xml ./joi-extensions/pom.xml
-COPY joi-extensions/anthropic/pom.xml ./joi-extensions/anthropic/pom.xml
-COPY joi-extensions/google-genai/pom.xml ./joi-extensions/google-genai/pom.xml
-COPY joi-extensions/grok/pom.xml ./joi-extensions/grok/pom.xml
+COPY llm-vaadin-commons-extensions/pom.xml ./llm-vaadin-commons-extensions/pom.xml
+COPY llm-vaadin-commons-extensions/anthropic/pom.xml ./llm-vaadin-commons-extensions/anthropic/pom.xml
+COPY llm-vaadin-commons-extensions/google-genai/pom.xml ./llm-vaadin-commons-extensions/google-genai/pom.xml
+COPY llm-vaadin-commons-extensions/grok/pom.xml ./llm-vaadin-commons-extensions/grok/pom.xml
+COPY llm-vaadin-commons-extensions/prompt-history/pom.xml ./llm-vaadin-commons-extensions/prompt-history/pom.xml
 COPY joi-extensions/marginalia-books/pom.xml ./joi-extensions/marginalia-books/pom.xml
 RUN mvn install -N -B -f pom.xml \
     && mvn dependency:go-offline -B -f llm-vaadin-commons/pom.xml
@@ -37,18 +39,20 @@ RUN mvn install -B -DskipTests -Pproduction -pl joi-server -am \
     && find "$HOME/.m2/repository/io/github/enerccio/joi-server" -name '*.war' -delete \
     && rm -rf joi-server/node_modules "$HOME/.vaadin" "$HOME/.npm" "$HOME/.cache"
 
-# The extensions that come with Joi (the model providers Anthropic Claude, Google Gemini and xAI Grok, and Marginalia's books), built
-# against the platform the builder installed (Marginalia's books against the server's classes JAR, which install also put there). Not part of the server's image: they are loaded from the extensions folder of the data
+# The extensions that come with Joi (from llm-vaadin-commons-extensions: the model providers Anthropic Claude, Google Gemini and xAI Grok
+# and the prompt history; and Joi's own Marginalia's books), built against the platform the builder installed (Marginalia's books
+# against the server's classes JAR, which install also put there). Not part of the server's image: they are loaded from the extensions folder of the data
 # folder, which is a volume (see joi-extensions/docker-compose.yml). BuildKit skips these stages for the runtime image.
 FROM builder AS extensions-build
 
-COPY joi-extensions/anthropic/src ./joi-extensions/anthropic/src
-COPY joi-extensions/google-genai/src ./joi-extensions/google-genai/src
-COPY joi-extensions/grok/src ./joi-extensions/grok/src
+COPY llm-vaadin-commons-extensions/anthropic/src ./llm-vaadin-commons-extensions/anthropic/src
+COPY llm-vaadin-commons-extensions/google-genai/src ./llm-vaadin-commons-extensions/google-genai/src
+COPY llm-vaadin-commons-extensions/grok/src ./llm-vaadin-commons-extensions/grok/src
+COPY llm-vaadin-commons-extensions/prompt-history/src ./llm-vaadin-commons-extensions/prompt-history/src
 COPY joi-extensions/marginalia-books/src ./joi-extensions/marginalia-books/src
 RUN mkdir /jars \
-    && mvn package -B -DskipTests -pl joi-extensions/anthropic,joi-extensions/google-genai,joi-extensions/grok,joi-extensions/marginalia-books \
-    && cp joi-extensions/*/target/*.jar /jars/
+    && mvn package -B -DskipTests -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books \
+    && cp llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar /jars/
 
 # The extension JARs; the command copies them into the mounted folder /output, replacing the ones from an earlier build
 # (a bind mount exists only when a container runs, so they can't be copied out during the build)

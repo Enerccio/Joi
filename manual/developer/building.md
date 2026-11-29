@@ -85,13 +85,14 @@ cookies and backups) and `application-manual` (the published manual).
 
 ## The extensions
 
-`joi-extensions/` holds the model providers that come with Joi (`anthropic`, `google-genai`, `grok`), OSGi bundles built against the platform only,
-and `marginalia-books`, an extension of Joi built against the server's classes JAR, so `mvn install -DskipTests -pl joi-server` comes first
+The extensions that come with Joi are the model providers (`anthropic`, `google-genai`, `grok`) and the prompt history (`prompt-history`) of the
+submodule `llm-vaadin-commons-extensions/` (OSGi bundles built against the platform only, version 2.0.0 of their own; `joi-extensions/pom.xml` lists
+them as modules), and `marginalia-books` in `joi-extensions/`, an extension of Joi built against the server's classes JAR, so `mvn install -DskipTests -pl joi-server` comes first
 (see [Extensions](extensions.md)). They are in the reactor but not in the server's image: build them with Maven, or in Docker (needs the Dockerfile's
 `extensions` stage, the platform comes from the server's build):
 
 ```bash
-mvn package -pl joi-extensions/anthropic,joi-extensions/google-genai,joi-extensions/grok,joi-extensions/marginalia-books   # target/<name>-<version>.jar
+mvn package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books   # target/<name>-<version>.jar
 docker compose -f joi-extensions/docker-compose.yml build
 docker compose -f joi-extensions/docker-compose.yml run --rm extensions                       # the JARs in joi-extensions/build
 ```

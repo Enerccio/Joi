@@ -41,6 +41,11 @@
 
     <bean class="com.github.enerccio.llm.commons.api.ApiDispatcher" />
 
+    <!-- the places of the UI where extensions put what they add, whatever application they run in: panels of the user's settings
+         (shown in User Settings → Extensions) and buttons next to a run of a kind of inference (the prompt history's) -->
+    <bean class="com.github.enerccio.llm.commons.extensions.UserExtensionContainer" />
+    <bean class="com.github.enerccio.llm.commons.extensions.InferenceScopeActions" />
+
     <bean class="com.github.enerccio.llm.commons.domain.service.impl.InferenceServicesImpl">
         <property name="inferenceProviders">
             <list>

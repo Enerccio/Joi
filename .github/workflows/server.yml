@@ -24,6 +24,7 @@ on:
       - 'joi-server/**'
       - 'joi-extensions/**'
       - 'llm-vaadin-commons'
+      - 'llm-vaadin-commons-extensions'
       - 'pom.xml'
       - 'Dockerfile'
       - 'docker-entrypoint.sh'
@@ -74,14 +75,14 @@ jobs:
         run: mvn -DskipTests -Pproduction install -pl joi-server -am
 
       - name: Build the extensions
-        run: mvn -DskipTests package -pl joi-extensions/anthropic,joi-extensions/google-genai,joi-extensions/grok,joi-extensions/marginalia-books
+        run: mvn -DskipTests package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books
 
       - name: Collect artifacts
         run: |
           mkdir dist
           cp joi-server/target/joi-server-*.war dist/
           # the bundle is named by its artifact (grok-<version>.jar): in a release it needs to say whose it is
-          for jar in joi-extensions/*/target/*.jar; do
+          for jar in llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar; do
             cp "$jar" "dist/joi-extension-$(basename "$jar")"
           done
           ls -l dist

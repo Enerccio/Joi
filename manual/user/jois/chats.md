@@ -49,6 +49,23 @@ When neither is the case the attach button is off, and a message with an image i
 - **Notes** of the system (for example *approved automatically*): these are for you. She is
   never given them, they do not count as a conversation, and they are not in her summaries.
 
+## What was sent to the model
+
+Every message she answered has an **(i)** button, **Prompt info**: what was sent to the model for it, read only, in tabs:
+
+- **Request**: every message of the prompt under its role (system, user, assistant, tool): her persona, the summaries and memories that were in it,
+  the conversation, the tools she called in that turn and what they answered. Images are named, not shown.
+- **Reasoning** and **Response**: what the model thought and answered (and, when you edited her reply, what she wrote first).
+- **Tools used**: each call with its arguments and its result.
+- **Details**: the model and protocol, the tokens sent and answered, the time to the first token and to the end, the node, how many memories
+  and summaries were in the prompt.
+
+**Prompt history**, above the transcript, lists her latest 50 messages, newest first (when, what started it, the model, the tokens), with the
+same tabs for the one you choose. It reads what is stored with the messages, so it has the turns that came from a node or the phone too, and
+it is there after a restart. A message from before prompts were stored, or a reply that failed, says that no prompt was stored.
+
+Everything is shown as it was sent, your words and her memories included: do not open it on a shared screen.
+
 ## Reading and loading
 
 The tab opens at the latest 30 messages at the bottom. Scroll to the top and the 30 before them load, with what you were reading

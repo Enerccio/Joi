@@ -82,7 +82,7 @@ with the code.
   `mvn -Pswift process-test-classes -pl joi-protocol`; `JoiClient`: the HTTP API, the pairing, the node WebSocket and the `.joim` / `.joia` readers; `JoiApp`: the models, her body (`Body/`: the node's renderer page in a `WKWebView`, `AvatarDirector`) and the SwiftUI views) and a thin Xcode
   project written by XcodeGen from `project.yml` (`.xcodeproj` and `App/Renderer`, the renderer page Maven builds into the app, are not in Git). `mvn -Pswift,ios verify -pl joi-ios -am` does all of it (needs Xcode and `brew install xcodegen`);
   `swift test` runs a package alone. See `manual/developer/ios-app.md`.
-- `joi-extensions/` — the extensions that come with Joi (OSGi bundles: the model providers `anthropic`, `google-genai`, `grok`, built against the platform only), loaded from the
+- `joi-extensions/` — the extensions that come with Joi (OSGi bundles: Joi's own `marginalia-books`, and as modules the providers and the prompt history of `llm-vaadin-commons-extensions`), loaded from the
   extensions folder of the data folder (Administration → Extensions); the API of Joi's own extensions is `joi-server/.../extensions` (`JoiExtension`).
 - `joi-browser/` — the browser companion, a Firefox extension (Manifest V2, `src/`: `background.js`, `media.js`, the popup) that talks to the node through native messaging (`DESIGN.md` → Browser companion); built and signed with `web-ext` (`package.json`, AMO keys from the environment or `joi-browser/firefox.jwt.issuer` / `.secret`, which are in `.git/info/exclude`: never print or commit them), not in the Maven reactor; `tools/sign_firefox_extension.sh [version]` signs it as an unlisted add-on (AMO signs each version once) and `.github/workflows/browser.yml` builds it and signs it for a `v*` tag.
 - `joi-desktop/` — the desktop app, in the reactor only with the root POM's profile `desktop`: `DesktopLauncher` (JDK only: runs jetty-home with the WAR, the
@@ -99,6 +99,8 @@ with the code.
   `io.github.enerccio:llm-vaadin-commons`, packages `com.github.enerccio.llm.commons`), pinned at a commit. Bump it on purpose,
   never edit it from here (see `MARGINALIA.md`). Joi's id on it is `joi` (`build-info.properties`); `../marginalia` stays the
   style template.
+- `llm-vaadin-commons-extensions/` — git submodule of the platform's extensions (OSGi bundles, `com.github.enerccio.llmc.extensions.*`):
+  Joi ships `anthropic`, `google-genai`, `grok` and `prompt-history` (modules of `joi-extensions/pom.xml`). Never edit them from here.
 - `joi-server/` — the server WAR. Packages under `com.github.enerccio.joi`. Its own Spring XML
   (`src/main/resources/META-INF/spring`), persistence unit (`src/main/webapp/config/persistence.xml`) and Flyway history
   (`src/main/resources/migration`, the platform's tables included: a platform entity change needs a Joi migration too).

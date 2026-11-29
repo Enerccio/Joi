@@ -46,3 +46,12 @@ Your tokens and devices. See [Access tokens](access.md).
 ## Tools
 
 Your permission for every [server tool](tools/index.md) and your web search setup.
+
+## Extensions
+
+What the installed [extensions](extensions/index.md) offer you, a panel each, folded. A panel shows up when an administrator loads the
+extension and goes when it is unloaded, without reloading the page. The **Prompt history** extension's panel has **Show prompt history**: the
+last 20 requests the pages of your browser session sent to the models while you waited, newest first,
+each with what was sent, the reasoning and the response. Her turns, summaries and tasks run in the background and are not in it, not even
+the ones you started in the Chats tab. It is kept in memory for your session only and is gone when you log out or the
+server restarts. What was sent for each of her messages is kept with the message anyway: see [Chats](jois/chats.md#what-was-sent-to-the-model).

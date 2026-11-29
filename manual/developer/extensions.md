@@ -36,14 +36,33 @@ Extensions, after Marginalia's).
 
 ## The extensions that come with Joi
 
-`joi-extensions/` holds the three model providers of Marginalia's plugins (`anthropic`, `google-genai`, `grok`), copied and built against
-the platform, `llm-vaadin-commons`, only (their `provided` dependency), not against Marginalia's application: they use nothing above the platform. Each is a
-Maven module of packaging `bundle` (`maven-bundle-plugin`: the activator, `Embed-Dependency` for the provider's SDK). The copies may drift from the
-plugins; nothing in Marginalia changes for them. `mvn package -pl joi-extensions/anthropic` builds one (and runs its tests); the Docker build makes
-all of them (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
+The model providers (`anthropic`, `google-genai`, `grok`) and the prompt history (`prompt-history`) are the extensions of the platform,
+**llm-vaadin-commons-extensions**, a submodule of Joi (`llm-vaadin-commons-extensions/`, packages `com.github.enerccio.llmc.extensions.*`, version 2.0.0).
+They use the platform only, never Joi's classes, so one JAR works in any application on the same platform. Each is a Maven module of packaging
+`bundle` (`maven-bundle-plugin`: the activator, `Embed-Dependency` for the provider's SDK); `joi-extensions/pom.xml` lists the ones Joi ships as
+modules. Their symbolic names and extension ids are those of the copies Joi had (0.1.0), so an installation keeps its AIs and the 2.0.0 JARs
+replace the old ones. Never edit them from here: bump the submodule. `mvn package -pl llm-vaadin-commons-extensions/anthropic` builds one (and runs
+its tests); the submodule has more (`gemma4toolsfix`, `name-generator`, `name-provider`, `place-provider`, `chinese-localization`), which Joi does
+not ship but can load. The Docker build makes the ones Joi ships (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
 
 A provider is an `ApplicationExtension` that registers an `ExtensionAIFactory` with `InferenceServices.registerExtensionFactory`: the AI dialog then
 offers the type *Extension* (`ExtensionAI`), see the platform's `extensions` package.
+
+### Places in the UI
+
+An extension of the platform names no class of Joi: it puts what it shows into the platform's registries of places, two beans Joi declares in
+`services-config.xml`:
+
+- `UserExtensionContainer`: panels of the user's settings. Joi shows them in User Settings → **Extensions** (`UserSettingsPart.createExtensions`,
+  the platform's `UserExtensionAccordion`, which follows the registry while it is shown). The prompt history's panel is one.
+- `InferenceScopeActions`: buttons next to a run of a kind of inference (`InferenceSession.AGENT`...). Joi has no runs of agents, so it shows no
+  `InferenceScopeActionBar`: an action for another kind would need one where that work is shown.
+
+The prompt history keeps the requests of a browser session in memory (`SessionPoint.getPluginData`), found on the thread that starts a request.
+Her turns, summaries and tasks are not in it, even a turn started in the Chats tab: they run in the background with `ApiRequestAttributes`,
+as the API's turns do, which have no browser session (the extension then logs "The request has no session" at debug and skips it). Only the
+requests the page makes on its own thread are listed. What was sent for each of her messages is stored with it anyway
+(`MessagePrompt`) and shown by Joi itself: see [the Chats tab](ui.md).
 
 The fourth, `marginalia-books`, is an extension of Joi (see [below](#marginalias-books)). It compiles against the server: `joi-server` attaches its
 classes as `joi-server-<version>-classes.jar` (`attachClasses` of the WAR plugin), which `mvn install -pl joi-server` puts into the local

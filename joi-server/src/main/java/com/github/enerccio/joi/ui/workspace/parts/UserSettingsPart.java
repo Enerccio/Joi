@@ -38,6 +38,7 @@ import com.github.enerccio.llm.commons.ui.dialogs.ConfirmDialog;
 import com.github.enerccio.llm.commons.ui.widgets.Notification;
 import com.github.enerccio.llm.commons.ui.widgets.TemplateHints;
 import com.github.enerccio.llm.commons.ui.widgets.TextAreaPopoverComponent;
+import com.github.enerccio.llm.commons.ui.widgets.UserExtensionAccordion;
 import com.github.enerccio.llm.commons.ui.workspace.BaseWorkspace;
 import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
@@ -127,6 +128,7 @@ public class UserSettingsPart implements WorkspacePart {
     private Button discardButton;
     private Span unsavedSpan;
     private TabSheet tabs;
+    private UserExtensionAccordion extensionPanels;
     private final AccessPanel accessPanel = new AccessPanel();
     private final ToolsPanel toolsPanel = new ToolsPanel(ToolScope.USER);
     /** True while {@link #refresh()} fills the fields: their changes are not the user's. */
@@ -165,6 +167,7 @@ public class UserSettingsPart implements WorkspacePart {
         tabs.add(loc.getValue(J_L.LABEL_MOODS), createMoods());
         Tab accessTab = tabs.add(loc.getValue(L.LABEL_ACCESS), accessPanel.create());
         Tab toolsTab = tabs.add(loc.getValue(J_L.LABEL_TOOLS), toolsPanel.create());
+        tabs.add(loc.getValue(J_L.LABEL_EXTENSIONS), createExtensions());
         // the grids store at once, the buttons are for the forms (and stay while their changes are unsaved)
         tabs.addSelectedChangeListener(e -> {
             updateButtons();
@@ -190,6 +193,20 @@ public class UserSettingsPart implements WorkspacePart {
         layout.setSizeFull();
         layout.setPadding(false);
         layout.setFlexGrow(1, tabs);
+        return layout;
+    }
+
+    /**
+     * The panels extensions add to the user's settings (the platform's {@code UserExtensionContainer}): the accordion follows
+     * them while it is shown, so an extension loaded or unloaded meanwhile adds or takes its panel.
+     */
+    private Component createExtensions() {
+        Span hint = new Span(loc.getValue(J_L.HELP_USER_EXTENSIONS));
+        hint.addClassName(CssStyles.HINT_TEXT);
+        extensionPanels = new UserExtensionAccordion();
+        extensionPanels.setWidthFull();
+        VerticalLayout layout = new VerticalLayout(hint, extensionPanels);
+        layout.setPadding(false);
         return layout;
     }
 
@@ -443,6 +460,11 @@ public class UserSettingsPart implements WorkspacePart {
         boolean formTab = tabs.getSelectedIndex() < 2;
         saveButton.setVisible(formTab || changed);
         discardButton.setVisible(formTab || changed);
+    }
+
+    /** The panels of the extensions (User Settings → Extensions), for tests. */
+    UserExtensionAccordion getExtensionPanels() {
+        return extensionPanels;
     }
 
     /** Whether General or Prompts have changes not saved yet. */

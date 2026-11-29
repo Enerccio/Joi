@@ -57,6 +57,19 @@ toggles, animations (`playSequence`), snapshots (`takeSnapshots`) and the spring
 file. The animation dialog also sets the face an animation forces (`Eyes`, `Expression`; its preview passes them with the sequence: `ClipPreview.setFace`, `ModelViewer.setAnimationFace`), and the
 viewer's face layer (`setFace`) and mouth (`setMouth`) are off until a page calls them: see [Writing a node](nodes.md).
 
+## Prompt info and history
+
+`ui/dialogs/joi/MessagePromptViewer` shows what was sent for her messages in the platform's `PromptViewerDialog`, described by a
+`PromptDescriptor<ChatMessage>`: `openInfo(message)` (the (i) button of a card, one item, no list) and `openHistory(joi)` (the toolbar's
+*Prompt history*: `ChatMessageService.findLatest(joi, HISTORY)` without the `LOG` notes, newest first; columns sent, input, model, tokens). The
+sections are Request (`MessagePrompt.getBuiltPrompt`, the JSON array `StoreStep.promptText` writes, formatted by `formatPrompt` under the roles;
+a `stableSection`, so it is read and inflated once per message shown), Reasoning, Response (with `originalResponse` when the user edited it),
+Tools used (`ToolUsage.fromJson`) and Details (model, protocol, tokens, the times from `request` to `ttft`, `reasoningEnd`, `responseEnd`, how
+many memories and summaries the `MessagePrompt` names). Tests: `MessagePromptViewerTest`.
+
+User Settings → Extensions (`UserSettingsPart.createExtensions`) is the platform's `UserExtensionAccordion`: the panels extensions register in
+`UserExtensionContainer` (see [Extensions](extensions.md#places-in-the-ui)). Test: `PersonaAndSettingsTest`.
+
 ## The chat input
 
 `JoiChatsPart` (the Chats tab) has the compose row: a text area (Enter sends: `Shortcuts`; its value change mode is `EAGER`, or the Enter would send the value of the last blur and lose the words), a `Upload` as the attach button (`image/*`, at most 4, 20 MB, `UploadHandler.toFile`), paste and drop

@@ -87,6 +87,9 @@ public class JoiChatsPart implements JoiDialogPart {
     @Autowired
     private ChatMessageService chatMessageService;
 
+    /** What was sent to the model: the prompt info of a message and her prompt history. */
+    private final MessagePromptViewer promptViewer = new MessagePromptViewer();
+
     @Autowired
     private ChatService chatService;
 
@@ -164,7 +167,10 @@ public class JoiChatsPart implements JoiDialogPart {
         summarizeButton = new Button(loc.getValue(J_L.LABEL_SUMMARIZE_CHECKED), Solid.COMPRESS.create(), e -> summarizeChecked());
         summarizeButton.setTooltipText(loc.getValue(J_L.MSG_CHATS_SUMMARIZE_HINT));
         summarizeButton.setEnabled(false);
-        toolbar = new Div(hint, summarizeButton, deleteSelectedButton);
+        Button historyButton = new Button(loc.getValue(J_L.LABEL_PROMPT_HISTORY), Solid.CLOCK_ROTATE_LEFT.create(),
+                e -> promptViewer.openHistory(joi));
+        historyButton.setTooltipText(loc.getValue(J_L.HELP_PROMPT_HISTORY));
+        toolbar = new Div(hint, historyButton, summarizeButton, deleteSelectedButton);
         toolbar.addClassName(JoiCssStyles.CHAT_TOOLBAR);
 
         layout = new VerticalLayout(empty, toolbar, panel, compose());
@@ -853,6 +859,14 @@ public class JoiChatsPart implements JoiDialogPart {
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
         Div footer = new Div(box, info, delete);
+        if (!note) {
+            // what was sent to the model for this message
+            Button prompt = new Button(Solid.CIRCLE_INFO.create(), e -> promptViewer.openInfo(message));
+            prompt.setThemeName("tertiary small");
+            prompt.setTooltipText(loc.getValue(J_L.LABEL_PROMPT_INFO));
+            prompt.setAriaLabel(loc.getValue(J_L.LABEL_PROMPT_INFO));
+            footer.addComponentAtIndex(2, prompt);
+        }
         if (message.getClipResourceId() != null) {
             Button play = new Button(Solid.PLAY.create(), e -> play(message));
             play.setThemeName("tertiary small");
