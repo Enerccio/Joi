@@ -69,7 +69,10 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   "🖼 2 pictures from her tools"). The history starts with 500 messages (`ChatModel.historyWindow`); after the last one with `summarized` (1.16)
   `messages(of:)` adds a row of the role `.summaryBreak`, drawn as a thin line with "Summarized above: no longer sent to her". The views are in `ImageInput.swift`: `ImageAttachButton` (a menu:
   *Take a photo* with `CameraPicker`, a `UIImagePickerController` (iOS only, and only when there is a camera), or *Choose from the library* with `PhotosPicker`, which hands the photo over as a file:
-  `PickedImage`, a `FileRepresentation`) and `PendingImages` (thumbnails with a button to remove). `project.yml` has `NSCameraUsageDescription`; the library needs no string. The camera and the picker are
+  `PickedImage`, a `FileRepresentation`) and `PendingImages` (thumbnails with a button to remove). The text field is `ChatTextView` (`ChatTextView.swift`, iOS only; the Mac build keeps a `TextField`), a `UITextView`
+  because SwiftUI's `TextField` offers Paste only for text: `PastingTextView` offers it too when the pasteboard `hasImages` (which reads nothing, so no prompt), and its `paste` takes the
+  pasteboard's item providers through `PastedImage.load`, each image copied to a temporary file (never decoded here; `nonisolated`, since the provider calls back on its own queue) and added
+  as a pending image while she can see images and fewer than four wait. Up to four lines, then it scrolls; Return is a new line; its focus is a `Binding` that shrinks her body as before. `project.yml` has `NSCameraUsageDescription`; the library needs no string. The camera and the picker are
   only built for iOS, so `swift test` on the Mac covers `ImagePreparer` and `ChatModel`, and `mvn -Pswift,ios verify` the views.
 - **Push-to-talk** (`VoiceInput.swift`, `AppleDictation.swift`). The microphone button in the chat's input row: tap to talk, tap again to send what was said at once, the cross in the strip over the field
   cancels (nothing is sent). `VoiceInput` (`@Observable`, a state of `idle`, `starting`, `listening`, `finishing`) is the logic and has no audio in it: it is given a `Dictating` (`begin()`

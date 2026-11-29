@@ -92,7 +92,8 @@ struct ChatView: View {
     let chat: ChatModel
     let avatar: AvatarModel
     let model: AppModel
-    @FocusState private var focused: Bool
+    /// The chat's text field has the keyboard (the body gets smaller).
+    @State private var focused = false
     @State private var showingParts = false
     @State private var showingHandsFree = false
     @Environment(\.scenePhase) private var scenePhase
@@ -331,7 +332,7 @@ struct AvatarPane: View {
 struct ChatColumn: View {
     let chat: ChatModel
     let model: AppModel
-    @FocusState.Binding var focused: Bool
+    @Binding var focused: Bool
     @State private var input = ""
     /// Files of the images waiting to be sent with the words.
     @State private var images: [URL] = []
@@ -369,11 +370,22 @@ struct ChatColumn: View {
                 if let voice = chat.voice {
                     VoiceButton(voice: voice, connected: chat.status == .connected && !chat.sending).font(.title3)
                 }
+                #if canImport(UIKit)
+                // a UITextView: SwiftUI's TextField does not paste images
+                ChatTextView(text: $input, focused: $focused, placeholder: "Say something to \(chat.joiName)",
+                             acceptsImages: chat.canSeeImages && images.count < ChatModel.maxImages) { url in
+                    if images.count < ChatModel.maxImages {
+                        images.append(url)
+                    } else {
+                        try? FileManager.default.removeItem(at: url)
+                    }
+                }
+                #else
                 TextField("Say something to \(chat.joiName)", text: $input, axis: .vertical)
                     .lineLimit(1...4)
                     .textFieldStyle(.roundedBorder)
-                    .focused($focused)
                     .onSubmit(send)
+                #endif
                 Button("Send", action: send)
                     .disabled(!canSend)
             }
