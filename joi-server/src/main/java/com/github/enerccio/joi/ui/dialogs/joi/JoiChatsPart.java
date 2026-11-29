@@ -324,7 +324,8 @@ public class JoiChatsPart implements JoiDialogPart {
         messageField.clear();
         pending.clear();
         showPending();
-        ask(new TurnInput(StringUtils.defaultString(text), null, false, false, null, images));
+        // spoken as a node's turn is (when she has a voice): the clip is kept with her reply and its card gets the play button
+        ask(new TurnInput(StringUtils.defaultString(text), null, true, false, null, images));
     }
 
     /**

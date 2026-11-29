@@ -32,6 +32,8 @@ class JoiChatsPartTest extends PlatformTestBase {
     private com.github.enerccio.joi.domain.service.ChatImageService imageService;
     @Autowired
     private com.github.enerccio.llm.commons.domain.service.AIService aiService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.TtsService ttsService;
 
     private UI ui;
 
@@ -238,6 +240,69 @@ class JoiChatsPartTest extends PlatformTestBase {
         assertThat(chatMessageService.clipFile(again)).isFile().hasSize(3);
         assertThat(chatMessageService.clipMime(again)).isEqualTo("audio/mpeg");
         assertThat(part).doesNotExist();
+    }
+
+    @Test
+    void aMessageSentFromTheTabIsSpokenAndItsClipKeptWithThePlayButton() throws Exception {
+        // a fake speech server: /tts answers a short wav
+        byte[] samples = new byte[3200];
+        java.io.ByteArrayOutputStream wav = new java.io.ByteArrayOutputStream();
+        wav.write(com.github.enerccio.joi.tts.audio.WavJoiner.header(
+                new com.github.enerccio.joi.tts.audio.WavJoiner.Format(1, 1, 16000, 32000, 2, 16), samples.length));
+        wav.write(samples);
+        byte[] audio = wav.toByteArray();
+        java.util.List<String> spoken = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/tts", exchange -> {
+            spoken.add(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            exchange.getResponseHeaders().add("Content-Type", "audio/wav");
+            exchange.sendResponseHeaders(200, audio.length);
+            exchange.getResponseBody().write(audio);
+            exchange.close();
+        });
+        server.start();
+        try {
+            // a speech server on this machine: allowed to an administrator
+            loginAdmin();
+            com.github.enerccio.joi.tts.model.TtsModel model = new com.github.enerccio.joi.tts.model.TtsModel();
+            model.setName("Fake");
+            model.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+            model.setLocal(true);
+            ttsService.saveModel(model);
+            com.github.enerccio.joi.tts.model.Actor actor = new com.github.enerccio.joi.tts.model.Actor();
+            actor.setName("Hectus");
+            actor.setVoice("predefined:Hectus.wav");
+            ttsService.saveActor(actor);
+            Joi joi = joiService.create("Vox");
+            joi.setChatModel(createAI().getId());
+            joi.setTtsModel(model.getId());
+            joi.setVoiceActor(actor.getId());
+            joi = joiService.save(joi);
+            llm.enqueue(com.github.enerccio.llm.commons.test.llm.MockLLMResponse.text("Hello there."));
+            JoiChatsPart part = chats(joi);
+
+            part.sendForTest("Say hello", java.util.List.of());
+
+            // the turn runs in the background; the speech comes after the stored reply
+            long end = System.currentTimeMillis() + 30_000;
+            ChatMessage stored = null;
+            while (System.currentTimeMillis() < end) {
+                java.util.List<ChatMessage> latest = chatMessageService.findLatest(joi, 10);
+                if (!latest.isEmpty() && latest.getFirst().getClipResourceId() != null) {
+                    stored = latest.getFirst();
+                    break;
+                }
+                Thread.sleep(50);
+            }
+            assertThat(stored).as("her reply got its clip").isNotNull();
+            assertThat(stored.getResponse()).isEqualTo("Hello there.");
+            assertThat(spoken).hasSize(1).first().asString().contains("Hello there.");
+            assertThat(chatMessageService.clipFile(stored)).isFile().hasSize(audio.length);
+            assertThat(chatMessageService.clipMime(stored)).isEqualTo("audio/wav");
+            assertThat(part.card(stored).getElement().getOuterHTML()).contains("aria-label=\"Play\"");
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

@@ -372,7 +372,8 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
     reply" (a turn waits for the one before it), and is replaced by the exchange when her reply is stored. When her reply
     was spoken, the pieces of speech are copied into one clip as they are rendered (`ClipWriter`: wav pieces under one
     header, mp3 one after another; never all in memory), stored as a resource of the user and kept on the message
-    (`ChatMessage.clipResourceId`, removed with it); the message then has a play button, and the card gets it live.
+    (`ChatMessage.clipResourceId`, removed with it); the message then has a play button, and the card gets it live. A turn sent
+    from this tab is spoken too (whole, not in pieces) when she has a voice, so it gets its clip like a node's turn.
     **Every tool she used** in a reply is listed on its card, folded ("Tools used (3): play_animation, remember, …"): in
     the order they happened, each with the arguments she wrote and what it answered, a failed one marked. The turn
     collects them as the calls are answered (`TurnController.getToolUsages`, the server's functions and the nodes'

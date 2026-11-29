@@ -14,6 +14,10 @@ transcript, or in a [node](../node/index.md) or the phone app; this tab is where
 Below the transcript is a field for your words. **Enter** sends them, **Shift+Enter** starts a new line. Your message shows dimmed while she
 answers, and is replaced by the exchange when her reply is stored.
 
+When she has a voice (a TTS model and a voice actor, see [Speech](../models/speech.md)), she speaks her reply here too, as she does in a node.
+The speech is made after the reply is shown; when it is ready, the card gets a **play button**. Nothing plays by itself: press it to hear her.
+A speech that fails leaves the reply as it is, without the button.
+
 ### Showing her an image
 
 Press the picture button next to the field and choose an image, or paste one (**Ctrl+V** / **Cmd+V** while the field is focused) or drop
@@ -45,7 +49,7 @@ When neither is the case the attach button is off, and a message with an image i
   in that turn only; deleting the message deletes them.
 - **Tools used (3): ...**, folded: every tool she used in the reply, in the order it happened, with the arguments she wrote and
   what it answered. A failed call is marked.
-- A **play button** when the reply was spoken: the pieces of speech are joined into one clip kept on the message.
+- A **play button** when the reply was spoken (in this tab, a node or the phone app): the pieces of speech are joined into one clip kept on the message.
 - **Notes** of the system (for example *approved automatically*): these are for you. She is
   never given them, they do not count as a conversation, and they are not in her summaries.
 
