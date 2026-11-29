@@ -2,9 +2,9 @@ package com.github.enerccio.joi.domain.model.impl;
 
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.marginalia.domain.model.ExtendableEntity;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference.Policy;
+import com.github.enerccio.llm.commons.domain.model.ExtendableEntity;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference.Policy;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import jakarta.persistence.*;

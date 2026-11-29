@@ -4,7 +4,7 @@ import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Memory;
 import com.github.enerccio.joi.domain.repository.MemoryRepository;
-import com.github.enerccio.marginalia.domain.repository.impl.JpaExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.impl.JpaExtendableRepository;
 
 import java.util.List;
 

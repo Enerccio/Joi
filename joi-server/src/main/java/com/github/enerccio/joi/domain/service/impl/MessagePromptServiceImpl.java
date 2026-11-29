@@ -4,9 +4,9 @@ import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.MessagePrompt;
 import com.github.enerccio.joi.domain.repository.MessagePromptRepository;
 import com.github.enerccio.joi.domain.service.MessagePromptService;
-import com.github.enerccio.marginalia.domain.service.impl.ExtendableServiceImpl;
-import com.github.enerccio.marginalia.domain.traits.CommonTx;
-import com.github.enerccio.marginalia.domain.traits.CommonTxReadOnly;
+import com.github.enerccio.llm.commons.domain.service.impl.ExtendableServiceImpl;
+import com.github.enerccio.llm.commons.domain.traits.CommonTx;
+import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
 
 public class MessagePromptServiceImpl extends ExtendableServiceImpl<MessagePrompt, MessagePromptRepository> implements MessagePromptService {
 

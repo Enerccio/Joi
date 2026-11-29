@@ -5,8 +5,8 @@
 # Run by the workflows (server.yml, test.yml) in every job that builds. Locally, to try it on a copy of the POMs:
 # JOI_ROOT=/path/to/copy GITHUB_REF=refs/tags/v1.2.3 tools/version_from_tag.sh
 #
-# Not `mvn versions:set -DprocessAllModules`: the reactor also holds Marginalia's platform (the submodule), whose version is its own
-# (`marginalia.version` in the root pom.xml) and must stay, so only Joi's POMs are rewritten here.
+# Not `mvn versions:set -DprocessAllModules`: the reactor also holds the platform, llm-vaadin-commons (the submodule), whose version is its own
+# (`llm-vaadin-commons.version` in the root pom.xml) and must stay, so only Joi's POMs are rewritten here.
 set -euo pipefail
 
 ref="${GITHUB_REF:-}"

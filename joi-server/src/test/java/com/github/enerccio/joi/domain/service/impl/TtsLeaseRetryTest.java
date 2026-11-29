@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.service.impl;
 
-import com.github.enerccio.marginalia.domain.service.gpu.GpuException;
+import com.github.enerccio.llm.commons.domain.service.gpu.GpuException;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

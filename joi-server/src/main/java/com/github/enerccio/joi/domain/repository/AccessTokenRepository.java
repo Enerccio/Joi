@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.repository;
 
 import com.github.enerccio.joi.domain.model.impl.AccessToken;
-import com.github.enerccio.marginalia.domain.repository.ExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.ExtendableRepository;
 
 /** The credentials of the API; found by their prefixes without a current user (the call is not authenticated yet). */
 public interface AccessTokenRepository extends ExtendableRepository<AccessToken> {

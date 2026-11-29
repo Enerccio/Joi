@@ -3,8 +3,8 @@ package com.github.enerccio.marginalia.extensions.anthropic;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.github.enerccio.marginalia.domain.service.InferenceException;
-import com.github.enerccio.marginalia.domain.service.InferenceException.Type;
+import com.github.enerccio.llm.commons.domain.service.InferenceException;
+import com.github.enerccio.llm.commons.domain.service.InferenceException.Type;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.InterruptedIOException;

@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.components;
 
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.google.gson.JsonObject;
 
 import java.util.function.Predicate;

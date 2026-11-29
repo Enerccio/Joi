@@ -13,8 +13,8 @@ import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -114,7 +114,7 @@ public class WebTools implements InitializingBean, DisposableBean {
                 (continuation, arguments) -> start(joi, ServerTool.FETCH_PAGE, text(arguments, "question"), text(arguments, "url"), continuation));
     }
 
-    private void start(Joi joi, ServerTool tool, String question, String url, com.github.enerccio.marginalia.domain.service.function.FunctionContinuation<Object> continuation) {
+    private void start(Joi joi, ServerTool tool, String question, String url, com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation<Object> continuation) {
         if (tool == ServerTool.WEB_SEARCH && question == null) {
             continuation.fail("Give the question");
             return;

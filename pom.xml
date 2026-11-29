@@ -4,9 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- Parent of the Joi modules: holds Joi's version and the versions shared with Marginalia's platform. The platform
-       is built from the submodule (marginalia/, pinned commit, see MARGINALIA.md); it keeps its own parent
-       (marginalia-parent) and version. -->
+  <!-- Parent of the Joi modules: holds Joi's version and the versions shared with the platform, llm-vaadin-commons. The
+       platform is built from the submodule (llm-vaadin-commons/, pinned commit, see MARGINALIA.md); it has no parent POM
+       and keeps its own version. -->
   <groupId>io.github.enerccio</groupId>
   <artifactId>joi-parent</artifactId>
   <version>0.1.0-SNAPSHOT</version>
@@ -14,7 +14,7 @@
   <name>joi-parent</name>
 
   <modules>
-    <module>marginalia/marginalia/platform</module>
+    <module>llm-vaadin-commons</module>
     <module>joi-protocol</module>
     <module>joi-sherpa</module>
     <module>joi-server</module>
@@ -27,8 +27,8 @@
     <java.version>25</java.version>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
-    <!-- the version of marginalia-platform in the submodule; the versions below follow its POM -->
-    <marginalia.version>1.9.1</marginalia.version>
+    <!-- the version of llm-vaadin-commons in the submodule; the versions below follow its POM -->
+    <llm-vaadin-commons.version>1.0.0</llm-vaadin-commons.version>
     <vaadin.version>25.2.3</vaadin.version>
     <spring.version>7.0.8</spring.version>
     <junit.version>6.0.3</junit.version>
@@ -69,13 +69,13 @@
       </dependency>
       <dependency>
         <groupId>io.github.enerccio</groupId>
-        <artifactId>marginalia-platform</artifactId>
-        <version>${marginalia.version}</version>
+        <artifactId>llm-vaadin-commons</artifactId>
+        <version>${llm-vaadin-commons.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.enerccio</groupId>
-        <artifactId>marginalia-platform</artifactId>
-        <version>${marginalia.version}</version>
+        <artifactId>llm-vaadin-commons</artifactId>
+        <version>${llm-vaadin-commons.version}</version>
         <type>test-jar</type>
       </dependency>
     </dependencies>

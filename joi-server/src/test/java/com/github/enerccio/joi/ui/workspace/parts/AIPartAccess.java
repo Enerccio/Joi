@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
 import com.github.enerccio.joi.ui.workspace.WorkspacePart;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.vaadin.flow.data.provider.Query;
 
 import java.util.List;

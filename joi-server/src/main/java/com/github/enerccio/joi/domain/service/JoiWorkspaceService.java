@@ -1,11 +1,11 @@
 package com.github.enerccio.joi.domain.service;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.marginalia.domain.service.agent.ShownImages;
-import com.github.enerccio.marginalia.domain.service.agent.VirtualFileSystem;
-import com.github.enerccio.marginalia.domain.service.agent.WorkspaceLimits;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMChatMessage;
+import com.github.enerccio.llm.commons.domain.service.agent.ShownImages;
+import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
+import com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
 
 /**
  * The workspace of an assistant: a folder of files of her own (notes, drafts, what her tasks write), kept between her turns, behind the

@@ -9,7 +9,7 @@ import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
 import com.github.enerccio.joi.protocol.joia.JoiaMetadata;
 import com.github.enerccio.joi.ui.dialogs.BodyDialog;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

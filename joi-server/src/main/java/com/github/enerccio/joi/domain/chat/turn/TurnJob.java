@@ -1,9 +1,9 @@
 package com.github.enerccio.joi.domain.chat.turn;
 
 import com.github.enerccio.joi.domain.jobs.JoiJobs;
-import com.github.enerccio.marginalia.domain.service.job.JobCallType;
-import com.github.enerccio.marginalia.domain.service.job.JobStatus;
-import com.github.enerccio.marginalia.domain.service.job.Jobs;
+import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
+import com.github.enerccio.llm.commons.domain.service.job.JobStatus;
+import com.github.enerccio.llm.commons.domain.service.job.Jobs;
 
 /**
  * The job of one chat turn (see {@link JoiJobs}). A turn is a chain of steps on different threads: the job is opened on the thread

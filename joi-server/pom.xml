@@ -29,12 +29,12 @@
     <!-- the platform brings Vaadin, Spring, Hibernate, SQLite, Flyway and the inference code -->
     <dependency>
       <groupId>io.github.enerccio</groupId>
-      <artifactId>marginalia-platform</artifactId>
+      <artifactId>llm-vaadin-commons</artifactId>
     </dependency>
     <!-- the platform's test base: PlatformTestBase, MockLLMServer, the CRUD contracts -->
     <dependency>
       <groupId>io.github.enerccio</groupId>
-      <artifactId>marginalia-platform</artifactId>
+      <artifactId>llm-vaadin-commons</artifactId>
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
@@ -219,8 +219,8 @@
           <argLine>@{argLine} ${test.heap} -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djava.awt.headless=true -Dapple.awt.UIElement=true</argLine>
           <systemPropertyVariables>
             <!-- read by the platform's TestContextPostProcessor: each context gets a fresh folder here -->
-            <marginalia.test.home>${project.build.directory}/test-home</marginalia.test.home>
-            <marginalia.staleSaves>${test.staleSaves}</marginalia.staleSaves>
+            <joi.test.home>${project.build.directory}/test-home</joi.test.home>
+            <joi.staleSaves>${test.staleSaves}</joi.staleSaves>
             <!-- the minute tick of the summaries is off: a test asks for a look itself -->
             <joi.summary.tick-seconds>0</joi.summary.tick-seconds>
             <!-- no OSGi framework in the tests: extensions-config.xml -->

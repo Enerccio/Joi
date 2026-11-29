@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.jobs;
 
-import com.github.enerccio.marginalia.domain.service.job.JobCallType;
-import com.github.enerccio.marginalia.domain.service.job.Jobs;
+import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
+import com.github.enerccio.llm.commons.domain.service.job.Jobs;
 
 /**
  * Names the work of Joi that talks to an external AI (or runs a heavy program), so that the administrator's log of jobs and the page

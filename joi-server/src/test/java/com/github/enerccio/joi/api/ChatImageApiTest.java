@@ -8,12 +8,12 @@ import com.github.enerccio.joi.domain.service.ChatImageService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.PersonaService;
-import com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible;
-import com.github.enerccio.marginalia.domain.service.AIService;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMRequest;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible;
+import com.github.enerccio.llm.commons.domain.service.AIService;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -60,7 +60,7 @@ class ChatImageApiTest extends PlatformTestBase {
     @Autowired
     private ChatImageService chatImageService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.ResourceService resourceService;
+    private com.github.enerccio.llm.commons.domain.service.ResourceService resourceService;
     @Autowired
     private com.github.enerccio.joi.domain.service.MessagePromptService messagePromptService;
     @Autowired
@@ -240,7 +240,7 @@ class ChatImageApiTest extends PlatformTestBase {
     @Test
     void anImageFromBeforeItsSizeWasKeptGetsItWhenFirstRead() throws Exception {
         String id = upload(png(300, 200, Color.RED));
-        com.github.enerccio.marginalia.domain.model.impl.Resource resource = resourceService.findForUser(id);
+        com.github.enerccio.llm.commons.domain.model.impl.Resource resource = resourceService.findForUser(id);
         resource.getAttributes().remove("joi.chatImage");
         resourceService.save(resource);
         assertThat(resourceService.findForUser(id).getAttributes().has("joi.chatImage")).isFalse();

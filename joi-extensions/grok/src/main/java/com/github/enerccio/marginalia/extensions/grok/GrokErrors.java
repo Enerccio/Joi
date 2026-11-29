@@ -2,8 +2,8 @@ package com.github.enerccio.marginalia.extensions.grok;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.enerccio.marginalia.domain.service.InferenceException;
-import com.github.enerccio.marginalia.domain.service.InferenceException.Type;
+import com.github.enerccio.llm.commons.domain.service.InferenceException;
+import com.github.enerccio.llm.commons.domain.service.InferenceException.Type;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;

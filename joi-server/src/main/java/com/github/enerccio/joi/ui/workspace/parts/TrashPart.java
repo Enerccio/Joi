@@ -1,14 +1,14 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
 import com.github.enerccio.joi.ui.workspace.WorkspacePart;
-import com.github.enerccio.marginalia.CssStyles;
-import com.github.enerccio.marginalia.domain.security.AdminGuard;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.LLMInteract;
-import com.github.enerccio.marginalia.ui.widgets.TrashGrid;
-import com.github.enerccio.marginalia.ui.workspace.BaseWorkspace;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.CssStyles;
+import com.github.enerccio.llm.commons.domain.security.AdminGuard;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.ui.LLMInteract;
+import com.github.enerccio.llm.commons.ui.widgets.TrashGrid;
+import com.github.enerccio.llm.commons.ui.workspace.BaseWorkspace;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;

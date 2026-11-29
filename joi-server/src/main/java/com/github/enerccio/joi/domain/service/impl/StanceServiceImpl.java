@@ -13,7 +13,7 @@ import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.domain.service.StanceService;
-import com.github.enerccio.marginalia.utils.AppClock;
+import com.github.enerccio.llm.commons.utils.AppClock;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;

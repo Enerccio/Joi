@@ -8,11 +8,11 @@ import com.github.enerccio.joi.domain.service.AccessTokenService;
 import com.github.enerccio.joi.domain.service.ApiAccessService;
 import com.github.enerccio.joi.protocol.http.AdminScope;
 import com.github.enerccio.joi.protocol.http.AuthMethod;
-import com.github.enerccio.marginalia.domain.security.AdminGuard;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.impl.ExtendableServiceImpl;
-import com.github.enerccio.marginalia.domain.traits.CommonTx;
-import com.github.enerccio.marginalia.utils.AppClock;
+import com.github.enerccio.llm.commons.domain.security.AdminGuard;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.impl.ExtendableServiceImpl;
+import com.github.enerccio.llm.commons.domain.traits.CommonTx;
+import com.github.enerccio.llm.commons.utils.AppClock;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 

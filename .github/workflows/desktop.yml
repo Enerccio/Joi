@@ -26,7 +26,7 @@ on:
       - 'joi-node/**'
       - 'joi-server/**'
       - 'joi-protocol/**'
-      - 'marginalia'
+      - 'llm-vaadin-commons'
       - 'pom.xml'
       - 'tools/version_from_tag.sh'
       - '.github/workflows/desktop.yml'
@@ -65,7 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # the platform is the Marginalia submodule
+          # the platform is the llm-vaadin-commons submodule
           submodules: recursive
 
       - uses: actions/setup-java@v4
@@ -95,11 +95,10 @@ jobs:
           fi
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Install the parent POMs
-        # Joi's root POM and the platform's parent (marginalia/pom.xml): the modules refer to them
+      - name: Install the parent POM
+        # Joi's root POM: the modules refer to it (the platform has no parent POM)
         run: |
           mvn -N install
-          mvn -N install -f marginalia/pom.xml
 
       - name: Build the desktop app
         # the profiles: fx (the node's JavaFX app with Chromium, its natives of this OS), production (the frontend bundle in the WAR),

@@ -4,8 +4,8 @@ import com.github.enerccio.joi.domain.model.impl.AccessToken;
 import com.github.enerccio.joi.domain.repository.AccessTokenRepository;
 import com.github.enerccio.joi.protocol.http.AdminScope;
 import com.github.enerccio.joi.protocol.http.AuthMethod;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.util.Collection;
 import java.util.Date;

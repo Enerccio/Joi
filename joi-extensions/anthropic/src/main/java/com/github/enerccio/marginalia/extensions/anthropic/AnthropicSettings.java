@@ -1,6 +1,6 @@
 package com.github.enerccio.marginalia.extensions.anthropic;
 
-import com.github.enerccio.marginalia.domain.model.impl.ExtensionAI;
+import com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 

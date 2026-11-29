@@ -13,143 +13,143 @@
 
 
 
-    <bean id="userRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaUserRepository">
+    <bean id="userRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaUserRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.security.AdminGuard" />
+    <bean class="com.github.enerccio.llm.commons.domain.security.AdminGuard" />
 
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.UserServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.UserServiceImpl">
         <property name="repository" ref="userRepository" />
     </bean>
 
-    <bean id="permissionRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaPermissionRepository">
+    <bean id="permissionRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaPermissionRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.PermissionServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.PermissionServiceImpl">
         <property name="repository" ref="permissionRepository" />
     </bean>
 
-    <bean id="apiKeyRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaApiKeyRepository">
+    <bean id="apiKeyRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaApiKeyRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.ApiKeyServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.ApiKeyServiceImpl">
         <property name="repository" ref="apiKeyRepository" />
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.api.ApiDispatcher" />
+    <bean class="com.github.enerccio.llm.commons.api.ApiDispatcher" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.InferenceServicesImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.InferenceServicesImpl">
         <property name="inferenceProviders">
             <list>
-                <value>com.github.enerccio.marginalia.domain.service.impl.inference.OpenAICompatibleInferenceService</value>
+                <value>com.github.enerccio.llm.commons.domain.service.impl.inference.OpenAICompatibleInferenceService</value>
             </list>
         </property>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TemplateServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TemplateServiceImpl" />
 
-    <bean id="settingRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaSettingRepository">
+    <bean id="settingRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaSettingRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.SettingServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.SettingServiceImpl">
         <property name="repository" ref="settingRepository" />
         <property name="userSettingClass" value="com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting" />
     </bean>
 
-    <bean id="resourceRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaResourceRepository">
+    <bean id="resourceRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaResourceRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ResourceServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ResourceServiceImpl">
         <property name="repository" ref="resourceRepository" />
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ResourceGarbageServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ResourceGarbageServiceImpl" />
 
-    <bean id="aiRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaAIRepository">
+    <bean id="aiRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaAIRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AIServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AIServiceImpl">
         <property name="repository" ref="aiRepository" />
     </bean>
 
-    <bean id="usageRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaUsageRepository">
+    <bean id="usageRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaUsageRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.UsageServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.UsageServiceImpl">
         <property name="repository" ref="usageRepository" />
     </bean>
 
-    <bean id="jobRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaJobRepository">
+    <bean id="jobRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaJobRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.JobServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.JobServiceImpl">
         <property name="repository" ref="jobRepository" />
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AILimitServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AILimitServiceImpl" />
 
-    <bean id="protocolRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaProtocolRepository">
+    <bean id="protocolRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaProtocolRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ProtocolServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ProtocolServiceImpl">
         <property name="repository" ref="protocolRepository" />
     </bean>
 
-    <bean id="tagRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaTagRepository">
+    <bean id="tagRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaTagRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TagServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TagServiceImpl">
         <property name="repository" ref="tagRepository" />
     </bean>
 
-    <bean id="tagRelationRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaTagRelationRepository">
+    <bean id="tagRelationRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaTagRelationRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TagRelationServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TagRelationServiceImpl">
         <property name="repository" ref="tagRelationRepository" />
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AIGateImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AIGateImpl" />
 
-    <bean id="gpuRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuRepository">
+    <bean id="gpuRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean id="gpuLockRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuLockRepository">
+    <bean id="gpuLockRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuLockRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean id="gpuStepRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuStepRepository">
+    <bean id="gpuStepRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuStepRepository">
         <property name="entityManager" ref="em"/>
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.GpuServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.GpuServiceImpl">
         <property name="gpuRepository" ref="gpuRepository" />
         <property name="lockRepository" ref="gpuLockRepository" />
         <property name="stepRepository" ref="gpuStepRepository" />
     </bean>
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TokenizerServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TokenizerServiceImpl" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ManualServiceImpl" init-method="load" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ManualServiceImpl" init-method="load" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ToolServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ToolServiceImpl" />
 
     <!-- the desktop notifications of the browser: what can notify (the sources, extensions add theirs) and what the user chose -->
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.NotificationServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.NotificationServiceImpl" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ExtensionServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ExtensionServiceImpl" />
 
     <!-- what Joi's extensions add (functions for her turns, tabs, turn listeners) and the loader that gives them the context -->
     <bean class="com.github.enerccio.joi.domain.extensions.JoiExtensions" />
@@ -159,13 +159,13 @@
     <bean class="com.github.enerccio.joi.domain.extensions.ExtensionTasks" />
     <bean class="com.github.enerccio.joi.domain.extensions.ExtensionTaskRunner" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.DatabaseBackupServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.DatabaseBackupServiceImpl" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.UpdateServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.UpdateServiceImpl" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.CommandServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.CommandServiceImpl" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.CleanupServiceImpl">
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.CleanupServiceImpl">
         <property name="entityManager" ref="em" />
     </bean>
 

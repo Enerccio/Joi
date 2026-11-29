@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.ui.dialogs.JoiDialog;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.UI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ class JoiChatsPartTest extends PlatformTestBase {
     @Autowired
     private com.github.enerccio.joi.domain.service.ChatImageService imageService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.AIService aiService;
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
 
     private UI ui;
 
@@ -109,15 +109,15 @@ class JoiChatsPartTest extends PlatformTestBase {
     @Test
     void aMessageWithAnImageShowsItAndTheUserCanSendAnImageWithWordsToHer() throws Exception {
         Joi joi = joiService.create("Mira");
-        com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible ai = createAI();
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible ai = createAI();
         ai.setMultimodal(true);
-        ai = (com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible) aiService.save(ai);
+        ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(ai);
         joi.setChatModel(ai.getId());
         joi = joiService.save(joi);
         java.io.File file = imageService.newUploadFile();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", file);
         String image = imageService.store(file).id();
-        llm.enqueue(com.github.enerccio.marginalia.test.llm.MockLLMResponse.text("A black picture."));
+        llm.enqueue(com.github.enerccio.llm.commons.test.llm.MockLLMResponse.text("A black picture."));
         JoiChatsPart part = chats(joi);
 
         part.sendForTest("What is this?", java.util.List.of(image));

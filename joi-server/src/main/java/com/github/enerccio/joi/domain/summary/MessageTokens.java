@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.summary;
 
 import com.github.enerccio.joi.domain.chat.ToolUsage;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
-import com.github.enerccio.marginalia.domain.service.impl.inference.tokenizer.EstimatedImageTokenizer;
+import com.github.enerccio.llm.commons.domain.service.impl.inference.tokenizer.EstimatedImageTokenizer;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Collection;

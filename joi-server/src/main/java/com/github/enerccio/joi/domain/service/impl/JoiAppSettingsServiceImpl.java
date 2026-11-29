@@ -2,11 +2,11 @@ package com.github.enerccio.joi.domain.service.impl;
 
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.domain.settings.JoiAppSettings;
-import com.github.enerccio.marginalia.domain.model.impl.settings.AppSettings;
-import com.github.enerccio.marginalia.domain.security.AdminGuard;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.domain.traits.CommonTx;
-import com.github.enerccio.marginalia.domain.traits.CommonTxReadOnly;
+import com.github.enerccio.llm.commons.domain.model.impl.settings.AppSettings;
+import com.github.enerccio.llm.commons.domain.security.AdminGuard;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.domain.traits.CommonTx;
+import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import org.springframework.beans.factory.annotation.Autowired;

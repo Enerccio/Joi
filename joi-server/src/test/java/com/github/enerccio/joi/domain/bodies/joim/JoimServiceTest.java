@@ -9,7 +9,7 @@ import com.github.enerccio.joi.domain.service.JoimService;
 import com.github.enerccio.joi.domain.service.ModelService;
 import com.github.enerccio.joi.protocol.joim.JoimFile;
 import com.github.enerccio.joi.ui.dialogs.ModelDialog;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.UI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

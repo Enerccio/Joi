@@ -5,8 +5,8 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Memory;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.MemoryService;
-import com.github.enerccio.marginalia.crud.ExtendableCrudContract;
-import com.github.enerccio.marginalia.domain.service.OwnedService;
+import com.github.enerccio.llm.commons.crud.ExtendableCrudContract;
+import com.github.enerccio.llm.commons.domain.service.OwnedService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.assertj.core.api.Assertions.assertThat;

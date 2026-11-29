@@ -2,7 +2,7 @@ package com.github.enerccio.joi.ui.widgets;
 
 import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.components.TextModelTypes;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.vaadin.flow.component.combobox.ComboBox;
 
 import java.util.ArrayList;

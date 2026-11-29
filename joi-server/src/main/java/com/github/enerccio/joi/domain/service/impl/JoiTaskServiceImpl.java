@@ -5,8 +5,8 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.repository.JoiTaskRepository;
 import com.github.enerccio.joi.domain.service.JoiTaskService;
-import com.github.enerccio.marginalia.domain.service.impl.ExtendableServiceImpl;
-import com.github.enerccio.marginalia.domain.traits.CommonTxReadOnly;
+import com.github.enerccio.llm.commons.domain.service.impl.ExtendableServiceImpl;
+import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
 
 import java.util.Collection;
 import java.util.List;

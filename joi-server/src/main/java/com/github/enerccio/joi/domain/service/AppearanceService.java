@@ -5,7 +5,7 @@ import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Model;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 
 import java.util.List;
 import java.util.Map;

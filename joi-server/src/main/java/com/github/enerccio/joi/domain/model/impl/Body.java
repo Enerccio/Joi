@@ -2,11 +2,11 @@ package com.github.enerccio.joi.domain.model.impl;
 
 import com.github.enerccio.joi.domain.bodies.BodyAnimations;
 import com.github.enerccio.joi.domain.bodies.Outfit;
-import com.github.enerccio.marginalia.domain.model.ExtendableEntity;
-import com.github.enerccio.marginalia.domain.model.impl.Resource;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference.Policy;
-import com.github.enerccio.marginalia.domain.traits.ExtendedAttribute;
+import com.github.enerccio.llm.commons.domain.model.ExtendableEntity;
+import com.github.enerccio.llm.commons.domain.model.impl.Resource;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference.Policy;
+import com.github.enerccio.llm.commons.domain.traits.ExtendedAttribute;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

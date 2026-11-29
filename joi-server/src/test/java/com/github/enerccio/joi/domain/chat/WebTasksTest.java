@@ -26,9 +26,9 @@ import com.github.enerccio.joi.domain.web.PageSourceType;
 import com.github.enerccio.joi.domain.web.SearchSource;
 import com.github.enerccio.joi.domain.web.SearchSourceType;
 import com.github.enerccio.joi.domain.web.WebSearchConfig;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.google.gson.JsonObject;
 import com.github.enerccio.joi.domain.settings.JoiAppSettings;
 import org.junit.jupiter.api.AfterEach;
@@ -76,7 +76,7 @@ class WebTasksTest extends PlatformTestBase {
     @Autowired
     private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.AIService aiService;
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
 
     private Joi joi;
     private User me;
@@ -253,7 +253,7 @@ class WebTasksTest extends PlatformTestBase {
             assertThat(llm.getCompletionRequests().get(2).getRawBody()).contains("read_page").doesNotContain("view_image");
 
             // the same model marked multimodal: it is offered, and the picture is in front of it after the result of the call
-            var ai = (com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible) aiService.find(joi.getChatModel());
+            var ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.find(joi.getChatModel());
             ai.setMultimodal(true);
             aiService.save(ai);
             int before = llm.getCompletionRequests().size();
@@ -274,7 +274,7 @@ class WebTasksTest extends PlatformTestBase {
             searchIn(config(0, searxng("home", web.url())));
             permission(ServerTool.WEB_SEARCH, ToolPermission.ALLOW);
             loginAdmin();
-            appSettings.save(new JoiAppSettings(true).withWorkspaceLimits(new com.github.enerccio.marginalia.domain.service.agent.WorkspaceLimits(1024, 4096, 1)));
+            appSettings.save(new JoiAppSettings(true).withWorkspaceLimits(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(1024, 4096, 1)));
             loginAs(me);
             llm.enqueue(MockLLMResponse.toolCall("web_search", "{\"question\":\"two files\"}"), MockLLMResponse.text("Working."),
                     MockLLMResponse.toolCall("write_file", "{\"path\":\"/a.txt\",\"content\":\"one\"}"),
@@ -284,7 +284,7 @@ class WebTasksTest extends PlatformTestBase {
             await(JoiTaskStatus.DONE);
             // one file is all the workspace may hold: the second write is refused and the task is told
             var files = workspaceService.open(joi);
-            assertThat(files.list(com.github.enerccio.marginalia.domain.service.agent.VirtualPath.ROOT)).hasSize(1);
+            assertThat(files.list(com.github.enerccio.llm.commons.domain.service.agent.VirtualPath.ROOT)).hasSize(1);
             assertThat(llm.getCompletionRequests().get(4).getLastMessage().content()).isNotBlank().doesNotContain("Saved");
         }
     }

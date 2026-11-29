@@ -16,19 +16,19 @@ import com.github.enerccio.joi.domain.model.impl.Summary;
 import com.github.enerccio.joi.domain.summary.SummaryDays;
 import com.github.enerccio.joi.domain.summary.SummaryDays.Span;
 import com.github.enerccio.joi.domain.summary.SummaryPlan.Kind;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
-import com.github.enerccio.marginalia.domain.model.impl.Gpu;
-import com.github.enerccio.marginalia.domain.model.impl.GpuLock;
-import com.github.enerccio.marginalia.domain.service.AIService;
-import com.github.enerccio.marginalia.domain.service.GpuService;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
-import com.github.enerccio.marginalia.utils.AppClock;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.Gpu;
+import com.github.enerccio.llm.commons.domain.model.impl.GpuLock;
+import com.github.enerccio.llm.commons.domain.service.AIService;
+import com.github.enerccio.llm.commons.domain.service.GpuService;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.utils.AppClock;
 import org.junit.jupiter.api.BeforeEach;
-import com.github.enerccio.marginalia.domain.service.job.FinishedJob;
-import com.github.enerccio.marginalia.domain.service.job.JobCallType;
-import com.github.enerccio.marginalia.domain.service.job.JobStatus;
-import com.github.enerccio.marginalia.domain.service.job.Jobs;
+import com.github.enerccio.llm.commons.domain.service.job.FinishedJob;
+import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
+import com.github.enerccio.llm.commons.domain.service.job.JobStatus;
+import com.github.enerccio.llm.commons.domain.service.job.Jobs;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -238,8 +238,8 @@ class SummarizerTest extends PlatformTestBase {
         // the messages themselves are not in the history any more
         assertThat(body).doesNotContain("A lovely name.");
         // the summary and her turn each have their own cache key (X-Session-ID)
-        String summaryKey = llm.getCompletionRequests().getFirst().getHeader(com.github.enerccio.marginalia.domain.service.InferenceSession.HEADER);
-        String chatKey = llm.getCompletionRequests().getLast().getHeader(com.github.enerccio.marginalia.domain.service.InferenceSession.HEADER);
+        String summaryKey = llm.getCompletionRequests().getFirst().getHeader(com.github.enerccio.llm.commons.domain.service.InferenceSession.HEADER);
+        String chatKey = llm.getCompletionRequests().getLast().getHeader(com.github.enerccio.llm.commons.domain.service.InferenceSession.HEADER);
         assertThat(summaryKey).isNotNull();
         assertThat(chatKey).isNotNull().isNotEqualTo(summaryKey);
     }

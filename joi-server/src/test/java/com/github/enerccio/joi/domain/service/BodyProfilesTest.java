@@ -12,7 +12,7 @@ import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Model;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.UI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

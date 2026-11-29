@@ -24,7 +24,7 @@ it and adds an API of its own.
 ## What the platform does
 
 `OsgiServiceImpl` starts the framework when the root context is refreshed, installs every JAR of the folder, verifies it (`ExtensionVerifier`,
-a report `<jar>.valid` or `.invalid` next to it), starts the bundle and looks for the `MarginaliaExtension` it registered as an OSGi service. It
+a report `<jar>.valid` or `.invalid` next to it), starts the bundle and looks for the `ApplicationExtension` it registered as an OSGi service. It
 gives each extension its own log (`createLogger`), a `.STOPPED` flag, a SHA-256 of the JAR, and calls the beans that implement
 `ExtensionRegistrations` to remove what the extension registered when it is unloaded. The bundle sees every class of the server (the framework is
 started with boot delegation `*` and the web application's class loader as parent), so it imports nothing and embeds only the libraries it alone
@@ -37,12 +37,12 @@ Extensions, after Marginalia's).
 ## The extensions that come with Joi
 
 `joi-extensions/` holds the three model providers of Marginalia's plugins (`anthropic`, `google-genai`, `grok`), copied and built against
-`marginalia-platform` only (their `provided` dependency), not against Marginalia's application: they use nothing above the platform. Each is a
+the platform, `llm-vaadin-commons`, only (their `provided` dependency), not against Marginalia's application: they use nothing above the platform. Each is a
 Maven module of packaging `bundle` (`maven-bundle-plugin`: the activator, `Embed-Dependency` for the provider's SDK). The copies may drift from the
 plugins; nothing in Marginalia changes for them. `mvn package -pl joi-extensions/anthropic` builds one (and runs its tests); the Docker build makes
 all of them (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
 
-A provider is a `MarginaliaExtension` that registers an `ExtensionAIFactory` with `InferenceServices.registerExtensionFactory`: the AI dialog then
+A provider is an `ApplicationExtension` that registers an `ExtensionAIFactory` with `InferenceServices.registerExtensionFactory`: the AI dialog then
 offers the type *Extension* (`ExtensionAI`), see the platform's `extensions` package.
 
 The fourth, `marginalia-books`, is an extension of Joi (see [below](#marginalias-books)). It compiles against the server: `joi-server` attaches its
@@ -56,7 +56,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 
 | Type | What it is |
 |---|---|
-| `JoiExtension` | extends `MarginaliaExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
+| `JoiExtension` | extends `ApplicationExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
 | `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)` |
 | `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn |
 | `ExtensionPart` | a tab of the workspace: `key`, `caption`, `create`, `shown` |

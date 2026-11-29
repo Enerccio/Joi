@@ -28,8 +28,8 @@
         <!-- the platform of Marginalia (the model providers use nothing above it), as the server has it -->
         <dependency>
             <groupId>io.github.enerccio</groupId>
-            <artifactId>marginalia-platform</artifactId>
-            <version>${marginalia.version}</version>
+            <artifactId>llm-vaadin-commons</artifactId>
+            <version>${llm-vaadin-commons.version}</version>
             <scope>provided</scope>
         </dependency>
 

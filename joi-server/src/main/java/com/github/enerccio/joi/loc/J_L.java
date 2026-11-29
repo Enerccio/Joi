@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.loc;
 
-import com.github.enerccio.marginalia.loc.LocalizationKey;
+import com.github.enerccio.llm.commons.loc.LocalizationKey;
 
 /**
  * The keys of Joi's UI texts, on top of the platform's {@code L}. The texts are in the {@code JoiLocalizationBundle*}

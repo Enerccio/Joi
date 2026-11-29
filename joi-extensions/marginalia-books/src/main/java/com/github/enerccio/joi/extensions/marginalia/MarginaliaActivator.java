@@ -1,18 +1,18 @@
 package com.github.enerccio.joi.extensions.marginalia;
 
-import com.github.enerccio.marginalia.extensions.MarginaliaExtension;
+import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
 
-/** Registers the extension: the platform finds a {@code MarginaliaExtension}, Joi sees that it is a {@code JoiExtension}. */
+/** Registers the extension: the platform finds a {@code ApplicationExtension}, Joi sees that it is a {@code JoiExtension}. */
 public class MarginaliaActivator implements BundleActivator {
 
-    private ServiceRegistration<MarginaliaExtension> registration;
+    private ServiceRegistration<ApplicationExtension> registration;
 
     @Override
     public void start(BundleContext context) {
-        registration = context.registerService(MarginaliaExtension.class, new MarginaliaBooksExtension(), null);
+        registration = context.registerService(ApplicationExtension.class, new MarginaliaBooksExtension(), null);
     }
 
     @Override

@@ -5,7 +5,7 @@ import com.github.enerccio.joi.domain.model.impl.Animation;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.repository.AnimationPackRepository;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.util.Collection;
 import java.util.List;

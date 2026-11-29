@@ -31,13 +31,12 @@ JDK, set `JAVA_HOME` to a 25+ one. Maven downloads the dependencies on the first
 
 ## The reactor
 
-The root is `joi-parent`: `marginalia/marginalia/platform` (from the submodule), `joi-protocol`, `joi-sherpa`, `joi-server` and `joi-node`.
+The root is `joi-parent`: `llm-vaadin-commons` (the platform, from the submodule), `joi-protocol`, `joi-sherpa`, `joi-server` and `joi-node`.
 
 ```bash
-git submodule update --init                                   # the Marginalia submodule, if not cloned with it
+git submodule update --init                                   # the llm-vaadin-commons submodule, if not cloned with it
 mvn -N install                                                # Joi's parent POM into ~/.m2
-mvn -N install -f marginalia/pom.xml                          # Marginalia's parent POM: the platform's POM refers to it
-mvn install -DskipTests -pl marginalia/marginalia/platform,joi-protocol,joi-sherpa   # the platform (and its test-jar), the protocol and sherpa-onnx, after each submodule bump
+mvn install -DskipTests -pl llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and its test-jar), the protocol and sherpa-onnx, after each submodule bump
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
 mvn test -pl joi-server -Dtest=JoiContextTest                 # the classes you touched
@@ -80,7 +79,9 @@ docker compose up -d --build
 
 The version the login footer and `GET /api/v1/version` show is `joi-version` in `joi-server/src/main/resources/META-INF/build-info/build-info.properties`,
 which the pom filters to `${project.version}` (the one file filtered); `JoiApplicationInitializer` installs it as the platform's `BuildInfo`. A bump of
-the `marginalia` submodule is a commit of its own pointer: build the platform again (`mvn install -DskipTests -pl marginalia/marginalia/platform,joi-protocol,joi-sherpa`).
+the `llm-vaadin-commons` submodule is a commit of its own pointer: build the platform again (`mvn install -DskipTests -pl llm-vaadin-commons,joi-protocol,joi-sherpa`).
+The same file names Joi to the platform: `application-name=Joi`, `application-id=joi` (the prefix of the platform's settings, data folder,
+cookies and backups) and `application-manual` (the published manual).
 
 ## The extensions
 

@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.chat.turn;
 
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 
 import java.util.Map;
 

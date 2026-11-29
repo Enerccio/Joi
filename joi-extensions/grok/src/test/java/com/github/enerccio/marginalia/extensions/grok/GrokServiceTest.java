@@ -2,16 +2,16 @@ package com.github.enerccio.marginalia.extensions.grok;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.enerccio.marginalia.domain.collections.ReasoningEffort;
-import com.github.enerccio.marginalia.domain.model.impl.ExtensionAI;
-import com.github.enerccio.marginalia.domain.service.*;
-import com.github.enerccio.marginalia.domain.service.InferenceException.Type;
-import com.github.enerccio.marginalia.domain.service.InferenceService.*;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMChatMessage;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMRole;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMToolCall;
+import com.github.enerccio.llm.commons.domain.collections.ReasoningEffort;
+import com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI;
+import com.github.enerccio.llm.commons.domain.service.*;
+import com.github.enerccio.llm.commons.domain.service.InferenceException.Type;
+import com.github.enerccio.llm.commons.domain.service.InferenceService.*;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMRole;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -368,7 +368,7 @@ class GrokServiceTest {
 
         service.infer(story(), null, schema, null, new InferenceResultCallback() {
             @Override
-            public void onResult(String text, com.github.enerccio.marginalia.domain.service.structured.SchemaCheck check) {
+            public void onResult(String text, com.github.enerccio.llm.commons.domain.service.structured.SchemaCheck check) {
                 assertTrue(check.valid());
                 result.set(text);
                 done.countDown();

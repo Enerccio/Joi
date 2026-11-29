@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.service.impl;
 
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
-import com.github.enerccio.marginalia.domain.service.impl.inference.tokenizer.EstimatedImageTokenizer;
+import com.github.enerccio.llm.commons.domain.service.impl.inference.tokenizer.EstimatedImageTokenizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

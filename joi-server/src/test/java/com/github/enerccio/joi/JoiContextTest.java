@@ -2,11 +2,11 @@ package com.github.enerccio.joi;
 
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.marginalia.Configuration;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.Configuration;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -42,6 +42,6 @@ class JoiContextTest extends PlatformTestBase {
     @Test
     void textsOfBothLayers() {
         assertThat(loc.getValue(J_L.LABEL_APP_DESC)).isEqualTo("Your personal assistant");
-        assertThat(loc.getValue(L.LABEL_APP_DESC)).isNotBlank();
+        assertThat(loc.getValue(L.LABEL_LOGIN)).isNotBlank();
     }
 }

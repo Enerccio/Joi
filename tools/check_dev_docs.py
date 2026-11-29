@@ -6,7 +6,7 @@ Every page in manual/developer/ has two front matter keys:
 
     verified: b244ca1          the commit the page was last checked against the code
     covers:                    the code the page describes (files or folders, relative to the repository root)
-      - marginalia/src/main/resources/migration
+      - joi-server/src/main/resources/migration
 
 The script lists, for each page, the covered files that changed between `verified` and HEAD.
 

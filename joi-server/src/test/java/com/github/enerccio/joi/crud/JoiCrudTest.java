@@ -3,8 +3,8 @@ package com.github.enerccio.joi.crud;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.MoodSetting;
 import com.github.enerccio.joi.domain.service.JoiService;
-import com.github.enerccio.marginalia.crud.ExtendableCrudContract;
-import com.github.enerccio.marginalia.domain.service.OwnedService;
+import com.github.enerccio.llm.commons.crud.ExtendableCrudContract;
+import com.github.enerccio.llm.commons.domain.service.OwnedService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;

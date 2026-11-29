@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.repository;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
-import com.github.enerccio.marginalia.domain.repository.ExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.ExtendableRepository;
 
 import java.util.List;
 

@@ -8,6 +8,6 @@
          tests (profile "test", set by the pom): a test context is not a web context, and a framework in every test JVM
          would only slow them down. The registry of what Joi's extensions add is in services-config.xml, with the tests. -->
     <beans profile="!test">
-        <bean class="com.github.enerccio.marginalia.domain.service.impl.OsgiServiceImpl" />
+        <bean class="com.github.enerccio.llm.commons.domain.service.impl.OsgiServiceImpl" />
     </beans>
 </beans>

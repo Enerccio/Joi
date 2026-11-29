@@ -1,8 +1,8 @@
 package com.github.enerccio.joi.ui.workspace;
 
-import com.github.enerccio.marginalia.domain.model.impl.settings.BaseUserSetting;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.ui.Restorable;
+import com.github.enerccio.llm.commons.domain.model.impl.settings.BaseUserSetting;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.ui.Restorable;
 import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

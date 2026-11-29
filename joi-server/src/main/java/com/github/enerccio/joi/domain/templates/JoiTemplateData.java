@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.templates;
 
-import com.github.enerccio.marginalia.domain.templates.TemplateData;
+import com.github.enerccio.llm.commons.domain.templates.TemplateData;
 
 import java.util.Objects;
 

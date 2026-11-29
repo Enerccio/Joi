@@ -8,8 +8,8 @@ import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.BodyService;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -250,7 +250,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
         return schema;
     }
 
-    private static void fail(com.github.enerccio.marginalia.domain.service.function.FunctionContinuation continuation, String what, Exception e) {
+    private static void fail(com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation continuation, String what, Exception e) {
         log.warn("{}: {}", what, e.getMessage(), e);
         continuation.fail("It failed: " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
     }

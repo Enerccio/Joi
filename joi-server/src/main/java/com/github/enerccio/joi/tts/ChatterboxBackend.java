@@ -50,7 +50,7 @@ public class ChatterboxBackend implements SpeechBackend {
     @Override
     public byte[] synthesize(SpeechRequest request, Cancel cancel) throws BackendException {
         return com.github.enerccio.joi.tts.http.JobCalls.track(
-                com.github.enerccio.marginalia.domain.service.job.JobCallType.AUDIO, "joi-tts", config.getBaseUrl(),
+                com.github.enerccio.llm.commons.domain.service.job.JobCallType.AUDIO, "joi-tts", config.getBaseUrl(),
                 config.getModel(), () -> speak(request, cancel));
     }
 

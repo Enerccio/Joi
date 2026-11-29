@@ -7,12 +7,12 @@ import com.github.enerccio.joi.tts.audio.AudioKind;
 import com.github.enerccio.joi.tts.http.Http;
 import com.github.enerccio.joi.tts.model.Actor;
 import com.github.enerccio.joi.tts.model.TtsModel;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.widgets.DialogFocus;
-import com.github.enerccio.marginalia.ui.widgets.DialogShortcuts;
-import com.github.enerccio.marginalia.ui.widgets.Notification;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.ui.widgets.DialogFocus;
+import com.github.enerccio.llm.commons.ui.widgets.DialogShortcuts;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.google.gson.Gson;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -101,17 +101,17 @@ public class ActorDialog extends Dialog {
         descriptionArea.setWidthFull();
         descriptionArea.setValue(actor.getDescription());
         descriptionArea.setHelperText(loc.getValue(J_L.HELP_ACTOR_DESCRIPTION));
-        com.github.enerccio.marginalia.ui.widgets.ResizableTextArea.install(loc, descriptionArea, "80px");
+        com.github.enerccio.llm.commons.ui.widgets.ResizableTextArea.install(loc, descriptionArea, "80px");
 
         Span help = new Span(loc.getValue(J_L.HELP_ACTOR));
-        help.addClassName(com.github.enerccio.marginalia.CssStyles.HINT_TEXT);
+        help.addClassName(com.github.enerccio.llm.commons.CssStyles.HINT_TEXT);
 
         role = new RoleEditor(actor, new VoiceChoices(ttsService), loc);
 
         // the words of the clip of the main voice (Higgs can be given them with the clip)
         clipTextArea = new TextArea(loc.getValue(J_L.LABEL_CLIP_TEXT));
         clipTextArea.setWidthFull();
-        com.github.enerccio.marginalia.ui.widgets.ResizableTextArea.install(loc, clipTextArea, "100px");
+        com.github.enerccio.llm.commons.ui.widgets.ResizableTextArea.install(loc, clipTextArea, "100px");
         showClipText(actor.getVoice());
         role.onVoiceChange(this::showClipText);
 

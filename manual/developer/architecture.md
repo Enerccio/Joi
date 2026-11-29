@@ -52,11 +52,15 @@ user's own Chrome, full screen on the display. The iOS app shows the same page i
 The node protocol is a public API: JSON Schemas and an AsyncAPI document are the source of truth, and the Java records follow
 them (see [The protocol](protocol.md)). The server treats every node the same.
 
-## Marginalia underneath
+## The platform underneath
 
-Joi uses Marginalia's platform module: entity base classes, users and permissions, the AI / inference layer and its OpenAI
+Joi is built on llm-vaadin-commons, the platform layer that was split out of Marginalia: entity base classes, users and permissions, the AI / inference layer and its OpenAI
 compatible implementation, function and tool definitions, templates, GPU locks, jobs, trash, backups and the generic UI widgets.
-Marginalia is a submodule pinned at a commit on its `dev` branch. Bump it on purpose and never edit it from this repository.
+It is the submodule `llm-vaadin-commons/`, pinned at a commit (packages `com.github.enerccio.llm.commons`). Bump it on purpose and
+never edit it from this repository. Joi names itself to it in `build-info.properties`: the name `Joi` and the id `joi`, the prefix
+of the platform's settings (`joi.*`, `JOI_*`), the data folder `~/.joi`, the browser keys, the saved-login cookies and the
+backups (`joi-*.sqlite`). The label of the derived secret keys stays `marginalia` (`secretLabel` on the `configuration` bean), so
+what an installation derived before the move still matches.
 `MARGINALIA.md` lists what Joi uses and what it provides itself.
 
 ## Data

@@ -2,8 +2,8 @@ package com.github.enerccio.marginalia.extensions.grok;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.enerccio.marginalia.domain.service.InferenceException;
-import com.github.enerccio.marginalia.domain.service.InferenceException.Type;
+import com.github.enerccio.llm.commons.domain.service.InferenceException;
+import com.github.enerccio.llm.commons.domain.service.InferenceException.Type;
 import okhttp3.*;
 import org.apache.commons.lang3.StringUtils;
 
@@ -173,7 +173,7 @@ final class GrokClient implements AutoCloseable {
         }
         request.header("Authorization", "Bearer " + settings.apiKey());
         if (sessionId != null) {
-            request.header(com.github.enerccio.marginalia.domain.service.InferenceSession.HEADER, sessionId);
+            request.header(com.github.enerccio.llm.commons.domain.service.InferenceSession.HEADER, sessionId);
         }
         CallHolder holder = new CallHolder();
         request.tag(CallHolder.class, holder);

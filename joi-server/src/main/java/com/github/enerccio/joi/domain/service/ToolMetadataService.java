@@ -5,7 +5,7 @@ import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.repository.ToolMetadataRepository;
 import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.util.List;
 

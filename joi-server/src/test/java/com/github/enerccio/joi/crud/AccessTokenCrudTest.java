@@ -3,8 +3,8 @@ package com.github.enerccio.joi.crud;
 import com.github.enerccio.joi.domain.collections.AccessTokenKind;
 import com.github.enerccio.joi.domain.model.impl.AccessToken;
 import com.github.enerccio.joi.domain.service.AccessTokenService;
-import com.github.enerccio.marginalia.crud.ExtendableCrudContract;
-import com.github.enerccio.marginalia.domain.service.OwnedService;
+import com.github.enerccio.llm.commons.crud.ExtendableCrudContract;
+import com.github.enerccio.llm.commons.domain.service.OwnedService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Date;

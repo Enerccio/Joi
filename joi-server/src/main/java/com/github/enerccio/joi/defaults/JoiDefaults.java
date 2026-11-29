@@ -2,7 +2,7 @@ package com.github.enerccio.joi.defaults;
 
 import com.github.enerccio.joi.domain.persona.MoodFace;
 import com.github.enerccio.joi.tts.text.Delivery;
-import com.github.enerccio.marginalia.loc.Language;
+import com.github.enerccio.llm.commons.loc.Language;
 
 import java.util.List;
 import java.util.Map;

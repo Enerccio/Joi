@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.repository;
 
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.MessagePrompt;
-import com.github.enerccio.marginalia.domain.repository.ExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.ExtendableRepository;
 
 /** The prompts sent for the messages. */
 public interface MessagePromptRepository extends ExtendableRepository<MessagePrompt> {

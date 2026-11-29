@@ -1,13 +1,13 @@
 package com.github.enerccio.joi.domain.summary;
 
-import com.github.enerccio.marginalia.domain.service.InferenceService;
-import com.github.enerccio.marginalia.domain.service.InferenceService.ChunkType;
-import com.github.enerccio.marginalia.domain.service.InferenceService.InferenceRoundCallback;
-import com.github.enerccio.marginalia.domain.service.InferenceService.RoundUsage;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMChatMessage;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMRole;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMToolCall;
+import com.github.enerccio.llm.commons.domain.service.InferenceService;
+import com.github.enerccio.llm.commons.domain.service.InferenceService.ChunkType;
+import com.github.enerccio.llm.commons.domain.service.InferenceService.InferenceRoundCallback;
+import com.github.enerccio.llm.commons.domain.service.InferenceService.RoundUsage;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMRole;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;

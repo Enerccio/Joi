@@ -3,20 +3,20 @@ package com.github.enerccio.joi.ui.workspace.parts;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.domain.service.TtsService;
 import com.github.enerccio.joi.domain.settings.JoiAppSettings;
-import com.github.enerccio.marginalia.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.security.model.User;
 import com.github.enerccio.joi.tts.ServerCheck;
 import com.github.enerccio.joi.tts.model.Actor;
 import com.github.enerccio.joi.tts.model.TtsModel;
 import com.github.enerccio.joi.ui.dialogs.TtsModelDialog;
 import com.github.enerccio.joi.ui.tts.ActorDialog;
 import com.github.enerccio.joi.ui.workspace.JoiWorkspace;
-import com.github.enerccio.marginalia.domain.model.impl.Gpu;
-import com.github.enerccio.marginalia.domain.model.impl.GpuLock;
-import com.github.enerccio.marginalia.domain.model.impl.GpuStep;
-import com.github.enerccio.marginalia.domain.service.GpuService;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.domain.model.impl.Gpu;
+import com.github.enerccio.llm.commons.domain.model.impl.GpuLock;
+import com.github.enerccio.llm.commons.domain.model.impl.GpuStep;
+import com.github.enerccio.llm.commons.domain.service.GpuService;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.sun.net.httpserver.HttpServer;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.data.provider.Query;
@@ -273,7 +273,7 @@ class TtsAndAdminTest extends PlatformTestBase {
 
     @Test
     void thePlatformTextsSayJoi() {
-        assertThat(loc.getValue(L.LABEL_USED_OUTSIDE_MARGINALIA)).isEqualTo("Also used outside Joi");
+        assertThat(loc.getValue(L.LABEL_USED_OUTSIDE_THIS_APPLICATION)).isEqualTo("Also used outside Joi");
         assertThat(loc.getValue(L.HELP_GPU_USED_OUTSIDE)).contains("Joi").doesNotContain("Marginalia");
         // the Update tab: Joi has extensions, not plugins
         assertThat(loc.getValue(L.HELP_UPDATE)).contains("Joi", "extensions").doesNotContain("Marginalia", "plugins");

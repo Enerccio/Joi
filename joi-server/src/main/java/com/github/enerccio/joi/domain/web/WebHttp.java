@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.web;
 
-import com.github.enerccio.marginalia.domain.security.OutboundAddressGuard;
+import com.github.enerccio.llm.commons.domain.security.OutboundAddressGuard;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

@@ -17,18 +17,16 @@ for a server you build or run yourself.
 
 ## Get the source and build
 
-Clone with the submodules, because Joi builds on the platform of Marginalia, which is a submodule:
+Clone with the submodules, because Joi builds on its platform, llm-vaadin-commons, which is a submodule:
 
 ```bash
 git clone --recurse-submodules https://github.com/Enerccio/Joi
 cd Joi
 mvn -N install
-mvn -N install -f marginalia/pom.xml
-mvn install -DskipTests -pl marginalia/marginalia/platform,joi-protocol
+mvn install -DskipTests -pl llm-vaadin-commons,joi-protocol
 ```
 
-The first two commands install the parent POMs, Joi's and Marginalia's. The platform's POM refers to Marginalia's parent, so
-on a new machine the build fails without it. If you cloned without the submodules, run `git submodule update --init` first.
+The first command installs Joi's parent POM; the modules refer to it, so on a new machine the build fails without it. If you cloned without the submodules, run `git submodule update --init` first.
 
 ## Start it
 

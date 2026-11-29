@@ -1,14 +1,14 @@
 package com.github.enerccio.marginalia.extensions.googlegenai;
 
-import com.github.enerccio.marginalia.domain.components.TokenizerKey;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
-import com.github.enerccio.marginalia.domain.model.impl.ExtensionAI;
-import com.github.enerccio.marginalia.domain.service.InferenceService;
-import com.github.enerccio.marginalia.domain.service.InferenceServices;
-import com.github.enerccio.marginalia.domain.service.TokenizerResolver;
-import com.github.enerccio.marginalia.domain.service.impl.inference.tokenizer.TokenizerStrategy;
-import com.github.enerccio.marginalia.extensions.ExtensionAIFactory;
-import com.github.enerccio.marginalia.extensions.ExtensionAIForm;
+import com.github.enerccio.llm.commons.domain.components.TokenizerKey;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI;
+import com.github.enerccio.llm.commons.domain.service.InferenceService;
+import com.github.enerccio.llm.commons.domain.service.InferenceServices;
+import com.github.enerccio.llm.commons.domain.service.TokenizerResolver;
+import com.github.enerccio.llm.commons.domain.service.impl.inference.tokenizer.TokenizerStrategy;
+import com.github.enerccio.llm.commons.extensions.ExtensionAIFactory;
+import com.github.enerccio.llm.commons.extensions.ExtensionAIForm;
 import org.slf4j.Logger;
 
 import java.util.Collections;

@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.repository.impl;
 
 import com.github.enerccio.joi.domain.model.impl.Model;
 import com.github.enerccio.joi.domain.repository.ModelRepository;
-import com.github.enerccio.marginalia.domain.repository.impl.JpaExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.impl.JpaExtendableRepository;
 
 public class JpaModelRepository extends JpaExtendableRepository<Model> implements ModelRepository {
 
@@ -12,10 +12,10 @@ public class JpaModelRepository extends JpaExtendableRepository<Model> implement
     }
 
     @Override
-    public java.util.List<com.github.enerccio.marginalia.domain.model.impl.Resource> findDeletedResources(
+    public java.util.List<com.github.enerccio.llm.commons.domain.model.impl.Resource> findDeletedResources(
             Long ownerId, Long modelId) {
         return getEntityManager().createQuery("SELECT r FROM Resource r WHERE r.owner.id = :owner AND r.deleted = true"
-                        + " AND r.clazz = :clazz AND r.objectId = :id", com.github.enerccio.marginalia.domain.model.impl.Resource.class)
+                        + " AND r.clazz = :clazz AND r.objectId = :id", com.github.enerccio.llm.commons.domain.model.impl.Resource.class)
                 .setParameter("owner", ownerId)
                 .setParameter("clazz", Model.class.getName())
                 .setParameter("id", modelId)

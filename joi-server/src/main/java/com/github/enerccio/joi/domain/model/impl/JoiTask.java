@@ -2,11 +2,11 @@ package com.github.enerccio.joi.domain.model.impl;
 
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
-import com.github.enerccio.marginalia.domain.model.ExtendableEntity;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference;
-import com.github.enerccio.marginalia.domain.traits.CleanupReference.Policy;
-import com.github.enerccio.marginalia.domain.traits.ExtendedAttribute;
-import com.github.enerccio.marginalia.domain.traits.Fulltextable;
+import com.github.enerccio.llm.commons.domain.model.ExtendableEntity;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference;
+import com.github.enerccio.llm.commons.domain.traits.CleanupReference.Policy;
+import com.github.enerccio.llm.commons.domain.traits.ExtendedAttribute;
+import com.github.enerccio.llm.commons.domain.traits.Fulltextable;
 import jakarta.persistence.*;
 
 import java.util.Date;

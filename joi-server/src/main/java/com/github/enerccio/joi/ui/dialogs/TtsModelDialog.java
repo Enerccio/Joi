@@ -7,13 +7,13 @@ import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.tts.http.Http;
 import com.github.enerccio.joi.tts.model.HiggsPrecision;
 import com.github.enerccio.joi.tts.model.TtsModel;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.widgets.DialogFocus;
-import com.github.enerccio.marginalia.ui.widgets.DialogShortcuts;
-import com.github.enerccio.marginalia.ui.widgets.GpuLockSelect;
-import com.github.enerccio.marginalia.ui.widgets.Notification;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.ui.widgets.DialogFocus;
+import com.github.enerccio.llm.commons.ui.widgets.DialogShortcuts;
+import com.github.enerccio.llm.commons.ui.widgets.GpuLockSelect;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.google.gson.Gson;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -197,7 +197,7 @@ public class TtsModelDialog extends Dialog {
         DialogShortcuts.submitWith(saveButton, nameField, addressField, keyField);
     }
 
-    private NumberField numberField(com.github.enerccio.marginalia.loc.LocalizationKey label, double value, double step, double min,
+    private NumberField numberField(com.github.enerccio.llm.commons.loc.LocalizationKey label, double value, double step, double min,
                                     double max) {
         NumberField field = new NumberField(loc.getValue(label));
         field.setStep(step);

@@ -1,14 +1,14 @@
 package com.github.enerccio.marginalia.extensions.anthropic;
 
-import com.github.enerccio.marginalia.domain.collections.AIType;
-import com.github.enerccio.marginalia.domain.model.impl.ExtensionAI;
-import com.github.enerccio.marginalia.domain.service.InferenceErrors;
-import com.github.enerccio.marginalia.domain.service.InferenceServices;
-import com.github.enerccio.marginalia.extensions.ExtensionAIForm;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.widgets.Notification;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.domain.collections.AIType;
+import com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI;
+import com.github.enerccio.llm.commons.domain.service.InferenceErrors;
+import com.github.enerccio.llm.commons.domain.service.InferenceServices;
+import com.github.enerccio.llm.commons.extensions.ExtensionAIForm;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.google.gson.JsonObject;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;

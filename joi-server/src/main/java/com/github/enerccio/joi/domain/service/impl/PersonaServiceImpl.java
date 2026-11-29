@@ -10,10 +10,10 @@ import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.templates.ChatTemplateData;
 import com.github.enerccio.joi.domain.templates.JoiTemplateData;
 import com.github.enerccio.joi.domain.templates.PartRequestTemplateData;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.domain.service.TemplateService;
-import com.github.enerccio.marginalia.loc.Language;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.domain.service.TemplateService;
+import com.github.enerccio.llm.commons.loc.Language;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 

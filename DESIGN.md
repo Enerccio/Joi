@@ -335,16 +335,13 @@ verification has to go over the whole code. Who wrote a commit is secondary: an 
 filled in by the model that made the commit, in the commit itself: a commit cannot contain its own hash, so its row leaves the hash empty and names the commit's parent instead. A commit the verifier makes during a verification is marked verified in itself the same way ("the commit after `<parent>`"). The rules are in
 `CLAUDE.md`. The model id is not written into commit messages.
 
-**Open — sharing code with Marginalia.** Joi needs what Marginalia's `TODO.VN.md` calls layer 1, the platform: entity
+**Sharing code with Marginalia (decided).** Joi needs what Marginalia's `TODO.VN.md` calls layer 1, the platform: entity
 base, security and users, AI / Protocol / Usage and the inference implementations, `function` / `tool` /
-`structured`, GPU locks, jobs, templates, the generic UI widgets. It does not need the narrative core. Options:
-
-1. Extract layer 1 into its own module first (smaller than the full visual-novel split, unblocks both projects; Joi
-   then builds Marginalia from a pinned submodule like the VN project would).
-2. Copy the code into Joi now (faster start, but every fix then lands twice and the copies drift).
-
-The recommendation was 1; not decided. What option 1 means in practice for step 1 (the work in Marginalia, the gaps to
-check) is in [MARGINALIA.md](MARGINALIA.md).
+`structured`, GPU locks, jobs, templates, the generic UI widgets. It does not need the narrative core. The platform was
+extracted, first as Marginalia's `marginalia-platform` module and since 2026-11-29 as its own library, **llm-vaadin-commons**
+(packages `com.github.enerccio.llm.commons`), which names no application. Joi builds it from a pinned submodule
+(`llm-vaadin-commons/`) and names itself to it (`build-info.properties`: name `Joi`, id `joi`). What Joi uses from it and
+provides itself is in [MARGINALIA.md](MARGINALIA.md).
 
 ## Server
 
@@ -2714,7 +2711,7 @@ extension JARs and the image; `desktop.yml`: the app per platform). Built; the W
 - **Which binary JSON** for the export container's JSONB sections (CBOR, BSON, Smile...): one with a streaming
   reader and writer in Java and in the renderer's language.
 
-- ~~Extract Marginalia's platform layer first, or copy~~ — extracted: `marginalia-platform` on Marginalia's `dev`;
+- ~~Extract Marginalia's platform layer first, or copy~~ — extracted: llm-vaadin-commons (a submodule of Joi);
   Spring XML, `persistence.xml` and Flyway stay per application (see [MARGINALIA.md](MARGINALIA.md)).
 - ~~Renderer for the Go: VRM / three.js or Unity~~ — three.js + VRM (Unity spike: about 6 fps and broken materials, see
   [Unity path](#unity-path)).

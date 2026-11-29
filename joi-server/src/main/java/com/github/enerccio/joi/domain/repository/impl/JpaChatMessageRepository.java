@@ -4,7 +4,7 @@ import com.github.enerccio.joi.domain.collections.ChatMessageType;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.repository.ChatMessageRepository;
-import com.github.enerccio.marginalia.domain.repository.impl.JpaExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.impl.JpaExtendableRepository;
 
 import java.util.*;
 

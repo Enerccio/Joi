@@ -1,6 +1,6 @@
 package com.github.enerccio.marginalia.extensions.googlegenai;
 
-import com.github.enerccio.marginalia.domain.service.InferenceService.RoundUsage;
+import com.github.enerccio.llm.commons.domain.service.InferenceService.RoundUsage;
 import com.github.enerccio.marginalia.extensions.googlegenai.GoogleGenAiInferenceService.Answer;
 import com.github.enerccio.marginalia.extensions.googlegenai.GoogleGenAiInferenceService.TokenUsage;
 import com.google.genai.types.*;

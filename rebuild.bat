@@ -65,7 +65,7 @@ rem Remember what runs now, so that a build that fails after the pull is made ag
 
 rem Pull the new code
 git pull || goto :fail_pull
-rem The Marginalia submodule is built into the image: bring it to the commit the new checkout pins
+rem The llm-vaadin-commons submodule (the platform) is built into the image: bring it to the commit the new checkout pins
 git submodule update --init || goto :fail_submodule
 
 rem Build the extensions in a container (compose file in joi-extensions, jars end up in its build folder)

@@ -1,6 +1,6 @@
 package com.github.enerccio.marginalia.extensions.grok;
 
-import com.github.enerccio.marginalia.domain.model.impl.ExtensionAI;
+import com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

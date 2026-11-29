@@ -1,10 +1,10 @@
 package com.github.enerccio.marginalia.extensions.grok;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMAttachment;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMChatMessage;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMRole;
-import com.github.enerccio.marginalia.domain.service.impl.generation.dto.LLMToolCall;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMAttachment;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMRole;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.templates;
 
 import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.marginalia.domain.traits.TemplateDescriptionSource;
+import com.github.enerccio.llm.commons.domain.traits.TemplateDescriptionSource;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

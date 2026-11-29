@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.service.AnimationConversionService;
 import com.github.enerccio.joi.domain.service.AnimationService;
 import com.github.enerccio.joi.domain.service.ModelService;
 import com.github.enerccio.joi.domain.service.impl.AnimationConversionServiceImpl;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

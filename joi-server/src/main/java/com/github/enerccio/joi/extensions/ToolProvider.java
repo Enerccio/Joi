@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.extensions;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 
 import java.util.List;
 

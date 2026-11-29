@@ -1,7 +1,7 @@
 package com.github.enerccio.marginalia.extensions.googlegenai;
 
-import com.github.enerccio.marginalia.domain.service.InferenceException;
-import com.github.enerccio.marginalia.domain.service.InferenceException.Type;
+import com.github.enerccio.llm.commons.domain.service.InferenceException;
+import com.github.enerccio.llm.commons.domain.service.InferenceException.Type;
 import com.google.genai.errors.ApiException;
 import com.google.genai.errors.GenAiIOException;
 import org.junit.jupiter.api.Test;

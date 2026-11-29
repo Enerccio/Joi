@@ -1,8 +1,8 @@
 package com.github.enerccio.joi.domain.bodies;
 
-import com.github.enerccio.marginalia.domain.service.job.JobCallType;
-import com.github.enerccio.marginalia.domain.service.job.JobStatus;
-import com.github.enerccio.marginalia.domain.service.job.Jobs;
+import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
+import com.github.enerccio.llm.commons.domain.service.job.JobStatus;
+import com.github.enerccio.llm.commons.domain.service.job.Jobs;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.*;

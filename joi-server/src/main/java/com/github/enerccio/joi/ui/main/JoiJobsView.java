@@ -2,17 +2,19 @@ package com.github.enerccio.joi.ui.main;
 
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.jobs.AssistantsRunsGrid;
-import com.github.enerccio.marginalia.CssStyles;
-import com.github.enerccio.marginalia.bound.SessionManager;
-import com.github.enerccio.marginalia.domain.security.AdminGuard;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.ui.jobs.ActiveJobsGrid;
-import com.github.enerccio.marginalia.ui.main.LoginCheckRoute;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.CssStyles;
+import com.github.enerccio.llm.commons.bound.SessionManager;
+import com.github.enerccio.llm.commons.domain.security.AdminGuard;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.ui.jobs.ActiveJobsGrid;
+import com.github.enerccio.llm.commons.ui.main.LoginCheckRoute;
+import com.github.enerccio.llm.commons.utils.UIUtils;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
@@ -22,9 +24,10 @@ import org.springframework.beans.factory.annotation.Configurable;
  * tasks), for an administrator who wants to see at a glance whether the server is busy. It logs in like the other pages and shows
  * nothing to other users; the history of the jobs is in the Administration part.
  * <p>
- * The platform has a page of the same address (it names Marginalia and lists runs on books). This one takes its place:
- * {@link JoiServlet} registers it, it is not annotated with a route of its own.
+ * The platform's {@code JobsView} is abstract and has no route; this page is Joi's own, with the assistants under the
+ * platform's list.
  */
+@Route(JoiJobsView.PATH)
 @Configurable(preConstruction = true)
 public class JoiJobsView extends LoginCheckRoute {
 
@@ -52,6 +55,12 @@ public class JoiJobsView extends LoginCheckRoute {
     @Override
     protected String getAppDescription() {
         return loc.getValue(J_L.LABEL_APP_DESC);
+    }
+
+    /** Joi's name and version under the login form. */
+    @Override
+    protected String getAppAdditionalInformation() {
+        return BuildInfo.current().getNamedShortText();
     }
 
     @Override

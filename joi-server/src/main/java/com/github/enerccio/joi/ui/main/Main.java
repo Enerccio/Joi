@@ -1,19 +1,20 @@
 package com.github.enerccio.joi.ui.main;
 
 import com.github.enerccio.joi.ui.access.DeviceApprovalDialog;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import java.util.List;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.workspace.JoiWorkspace;
-import com.github.enerccio.marginalia.bound.ApplicationPoint;
-import com.github.enerccio.marginalia.bound.SessionPoint;
-import com.github.enerccio.marginalia.domain.model.impl.settings.BaseUserSetting;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.ui.main.LoginCheckRoute;
-import com.github.enerccio.marginalia.ui.widgets.ThemeSwitch;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.bound.ApplicationPoint;
+import com.github.enerccio.llm.commons.bound.SessionPoint;
+import com.github.enerccio.llm.commons.domain.model.impl.settings.BaseUserSetting;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.ui.main.LoginCheckRoute;
+import com.github.enerccio.llm.commons.ui.widgets.ThemeSwitch;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
@@ -78,6 +79,12 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
     @Override
     protected String getAppDescription() {
         return loc.getValue(J_L.LABEL_APP_DESC);
+    }
+
+    /** Joi's name and version under the login form. */
+    @Override
+    protected String getAppAdditionalInformation() {
+        return BuildInfo.current().getNamedShortText();
     }
 
     @Override

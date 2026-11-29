@@ -12,7 +12,7 @@ import com.github.enerccio.joi.ui.animations.FolderRow;
 import com.github.enerccio.joi.ui.dialogs.AnimationPackDialog;
 import com.github.enerccio.joi.ui.dialogs.BodyDialog;
 import com.github.enerccio.joi.ui.dialogs.JoiDialog;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.button.Button;

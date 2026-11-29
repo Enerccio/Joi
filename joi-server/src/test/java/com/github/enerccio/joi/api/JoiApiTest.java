@@ -3,7 +3,7 @@ package com.github.enerccio.joi.api;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.chat.JoiInference;
-import com.github.enerccio.marginalia.domain.service.InferenceSession;
+import com.github.enerccio.llm.commons.domain.service.InferenceSession;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
@@ -11,11 +11,11 @@ import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.tts.model.Actor;
-import com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMRequest;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -45,7 +45,7 @@ class JoiApiTest extends PlatformTestBase {
     static final String BASE = "https://github.com/Enerccio/joi/protocol/v1/";
 
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.InferenceServices inferenceServices;
+    private com.github.enerccio.llm.commons.domain.service.InferenceServices inferenceServices;
 
     @Autowired
     private com.github.enerccio.joi.domain.service.SummaryService summaryService;

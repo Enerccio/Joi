@@ -10,7 +10,7 @@ import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.extensions.ExtensionTool;
 import com.github.enerccio.joi.extensions.JoiExtension;
 import com.github.enerccio.joi.extensions.JoiExtensionContext;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import org.apache.commons.lang3.StringUtils;
 import org.osgi.framework.Bundle;
 

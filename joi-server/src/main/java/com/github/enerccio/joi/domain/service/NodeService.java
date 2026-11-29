@@ -50,7 +50,7 @@ public interface NodeService {
      * or the node's refusal, goes to the continuation. The user's harness on the node applies as to any call.
      */
     void callTool(NodeSession session, String tool, com.google.gson.JsonObject arguments,
-                  com.github.enerccio.marginalia.domain.service.function.FunctionContinuation<Object> continuation);
+                  com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation<Object> continuation);
 
     /** Tells her nodes that something changed on the server ({@code body}, {@code joi}): an {@code event} frame. */
     void notify(Joi joi, String event);

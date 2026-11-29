@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.service;
 
 import com.github.enerccio.joi.domain.model.impl.Animation;
 import com.github.enerccio.joi.domain.repository.AnimationRepository;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.io.File;
 import java.util.List;

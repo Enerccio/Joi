@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.model.impl.Memory;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.MemoryService;
 import com.github.enerccio.joi.ui.dialogs.JoiDialog;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.UI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -4,7 +4,7 @@ import com.github.enerccio.joi.domain.service.AccessTokenService;
 import com.github.enerccio.joi.domain.service.ApiAccessService;
 import com.github.enerccio.joi.domain.service.DeviceAuthorizationService;
 import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.marginalia.utils.AppClock;
+import com.github.enerccio.llm.commons.utils.AppClock;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 

@@ -79,7 +79,7 @@ write_deployed "$DEPLOYED"
 
 # Pull the new code
 git pull || fail "Git pull failed"
-# The Marginalia submodule is built into the image: bring it to the commit the new checkout pins
+# The llm-vaadin-commons submodule (the platform) is built into the image: bring it to the commit the new checkout pins
 git submodule update --init || fail "Git submodule update failed"
 
 # Build the extensions in a container (compose file in joi-extensions, jars end up in its build folder)

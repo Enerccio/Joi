@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.settings;
 
-import com.github.enerccio.marginalia.domain.service.agent.WorkspaceLimits;
+import com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits;
 
 /**
  * What the administrator decides for the whole installation (Administration → App settings). Kept in the application's

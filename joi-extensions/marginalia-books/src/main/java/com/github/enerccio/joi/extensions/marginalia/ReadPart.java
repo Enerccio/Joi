@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.extensions.ExtensionTool;
 import com.github.enerccio.joi.extensions.JoiExtensionContext;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import org.apache.commons.lang3.StringUtils;
 
 import java.time.Duration;

@@ -11,8 +11,8 @@ import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.templates.ExtensionTaskTemplateData;
 import com.github.enerccio.joi.extensions.ExtensionTask;
 import com.github.enerccio.joi.extensions.ExtensionTool;
-import com.github.enerccio.marginalia.domain.service.InferenceService;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.InferenceService;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 

@@ -27,9 +27,9 @@ import com.github.enerccio.joi.extensions.JoiExtension;
 import com.github.enerccio.joi.extensions.JoiExtensionContext;
 import com.github.enerccio.joi.ui.tools.ExtensionSettingsPanel;
 import com.github.enerccio.joi.ui.tools.ToolPermissionsPanel;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.vaadin.flow.component.UI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,8 +84,8 @@ class ExtensionPointsTest extends PlatformTestBase {
 
     private Joi joi;
     private JoiExtensionContext context;
-    private com.github.enerccio.marginalia.domain.security.model.User me;
-    private com.github.enerccio.marginalia.domain.security.model.User admin;
+    private com.github.enerccio.llm.commons.domain.security.model.User me;
+    private com.github.enerccio.llm.commons.domain.security.model.User admin;
 
     private static Bundle bundle(String name) {
         return (Bundle) Proxy.newProxyInstance(ExtensionPointsTest.class.getClassLoader(), new Class<?>[] {Bundle.class},

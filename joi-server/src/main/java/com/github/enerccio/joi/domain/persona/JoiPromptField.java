@@ -22,7 +22,7 @@ import com.github.enerccio.joi.domain.templates.SelfImageTemplateData;
 import com.github.enerccio.joi.domain.templates.SummaryEventTemplateData;
 import com.github.enerccio.joi.domain.templates.SummaryTemplateData;
 import com.github.enerccio.joi.domain.templates.PeriodSummaryTemplateData;
-import com.github.enerccio.marginalia.domain.templates.TemplateData;
+import com.github.enerccio.llm.commons.domain.templates.TemplateData;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.function.BiConsumer;

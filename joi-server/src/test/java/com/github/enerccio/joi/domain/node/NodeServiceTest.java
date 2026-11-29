@@ -18,9 +18,9 @@ import com.github.enerccio.joi.domain.persona.PersonalitySetting;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.service.impl.NodeServiceImpl;
 import com.github.enerccio.joi.protocol.node.NodeMessage;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMRequest;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.networknt.schema.InputFormat;
@@ -60,7 +60,7 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private com.github.enerccio.joi.domain.service.ChatImageService imageService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.AIService aiService;
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
     @Autowired
     private com.github.enerccio.joi.domain.chat.ChatService chatService;
     @Autowired
@@ -82,7 +82,7 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private PersonaService personaService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.SettingService settingService;
+    private com.github.enerccio.llm.commons.domain.service.SettingService settingService;
     @Autowired
     private QueuedEventService queuedEventService;
     @Autowired
@@ -90,7 +90,7 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
     @Autowired
-    private com.github.enerccio.marginalia.domain.service.ResourceService resourceService;
+    private com.github.enerccio.llm.commons.domain.service.ResourceService resourceService;
 
     private final SchemaRegistry schemas = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
             builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
@@ -281,9 +281,9 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(refused.getAsJsonObject("data").get("code").getAsString()).isEqualTo("no_vision");
         assertThat(chatMessageService.findLatest(joi, 10)).isEmpty();
 
-        com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible ai = createAI();
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible ai = createAI();
         ai.setMultimodal(true);
-        ai = (com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible) aiService.save(ai);
+        ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(ai);
         // read again: the node that connected was remembered on her
         joi = joiService.find(joi.getId());
         joi.setChatModel(ai.getId());
@@ -401,9 +401,9 @@ class NodeServiceTest extends PlatformTestBase {
 
     @Test
     void aChatModelThatCannotSeeGetsThePicturesOfAToolResultDescribed() throws Exception {
-        com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible describer = createAI();
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible describer = createAI();
         describer.setMultimodal(true);
-        describer = (com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible) aiService.save(describer);
+        describer = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(describer);
         com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting setting = personaService.getUserSetting();
         setting.setReasoningModel(describer.getId());
         settingService.save(setting);
@@ -432,9 +432,9 @@ class NodeServiceTest extends PlatformTestBase {
 
     /** Her chat model takes images. */
     private void chatModelSees() throws Exception {
-        com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible ai = createAI();
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible ai = createAI();
         ai.setMultimodal(true);
-        ai = (com.github.enerccio.marginalia.domain.model.impl.OpenAICompatible) aiService.save(ai);
+        ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(ai);
         // read again: a turn has changed the row since (her mood)
         joi = joiService.find(joi.getId());
         joi.setChatModel(ai.getId());

@@ -22,13 +22,13 @@ The node protocol): `api/` (`JoiApiServlet`, `JoiApi`), `domain/chat/ChatService
 
 ## Build
 
-Maven reactor at the root (`joi-parent`): `marginalia/marginalia/platform` (from the submodule), `joi-protocol`,
+Maven reactor at the root (`joi-parent`): `llm-vaadin-commons` (the platform, from the submodule), `joi-protocol`,
 `joi-sherpa`, `joi-server` and `joi-node`.
 JDK 25+, Maven 3.9. Clone with `git clone --recurse-submodules` (or `git submodule update --init`).
 
 ```bash
-mvn -N install && mvn -N install -f marginalia/pom.xml       # Joi's and Marginalia's parent POMs into ~/.m2 (a new machine needs both)
-mvn install -DskipTests -pl marginalia/marginalia/platform,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
+mvn -N install                                                # Joi's parent POM into ~/.m2 (the platform has none)
+mvn install -DskipTests -pl llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
 mvn test -pl joi-server -Dtest=JoiContextTest                 # joi-server's tests (the classes you touched)
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
@@ -95,8 +95,10 @@ with the code.
 - `.github/workflows/` (`test.yml`, `server.yml`: the WAR, the extension JARs and the multi-arch image on ghcr.io; `desktop.yml`: the desktop app per platform; `manual.yml`), `dependabot.yml`, `tools/version_from_tag.sh` (a `v*` tag is the version of Joi's POMs, not the platform's); see `manual/developer/building.md`.
 - `Dockerfile`, `docker-compose.yml`, `docker-entrypoint.sh` — the server's image (the platform, the protocol and the server built into the WAR,
   run by Jetty, with ffmpeg and headless Blender; the data folder `JOI_DATA` is the volume). Not the node. See `manual/user/getting-started/docker-server.md`.
-- `marginalia/` — git submodule of Marginalia, pinned at a commit on its `dev` branch; joi-server uses only its
-  platform module (`marginalia-platform`). Bump it on purpose, never edit it from here (see `MARGINALIA.md`).
+- `llm-vaadin-commons/` — git submodule of the platform (Marginalia's former platform layer, artifact
+  `io.github.enerccio:llm-vaadin-commons`, packages `com.github.enerccio.llm.commons`), pinned at a commit. Bump it on purpose,
+  never edit it from here (see `MARGINALIA.md`). Joi's id on it is `joi` (`build-info.properties`); `../marginalia` stays the
+  style template.
 - `joi-server/` — the server WAR. Packages under `com.github.enerccio.joi`. Its own Spring XML
   (`src/main/resources/META-INF/spring`), persistence unit (`src/main/webapp/config/persistence.xml`) and Flyway history
   (`src/main/resources/migration`, the platform's tables included: a platform entity change needs a Joi migration too).

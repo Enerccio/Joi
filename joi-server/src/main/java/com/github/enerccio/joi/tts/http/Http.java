@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.tts.http;
 
-import com.github.enerccio.marginalia.domain.security.OutboundAddressGuard;
+import com.github.enerccio.llm.commons.domain.security.OutboundAddressGuard;
 
 import java.io.IOException;
 import java.net.URI;

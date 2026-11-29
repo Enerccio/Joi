@@ -211,7 +211,7 @@ The database is upgraded automatically when the new version starts. Make a [back
 `rebuild.sh` (Linux, macOS) and `rebuild.bat` (Windows) in the repository root do the update for you; run them by hand or from a
 cron job or a scheduled task. They fetch the remote of the branch the checkout is on and do nothing when there is nothing new
 (`--force` rebuilds and restarts anyway, for example after changing `docker-compose.yml`). Otherwise they `git pull`, update the
-Marginalia submodule, build the [extensions](#extensions) and the image **while Joi keeps running**, then stop the container, copy the
+platform's submodule, build the [extensions](#extensions) and the image **while Joi keeps running**, then stop the container, copy the
 extension JARs into `data/extensions` (replacing the installed ones) and start the new version. If a step fails, the script stops with
 a message; when it is the pull or a build, the old version is still running, and the next run builds again.
 

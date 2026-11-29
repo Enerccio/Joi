@@ -11,10 +11,28 @@ extension point, not a reason to put Joi code there.
 
 ## How Joi consumes it
 
-- Marginalia as a **git submodule of the Joi repository, at a pinned commit, built from source** (the same as planned
-  for the visual novel): plugins are built from the same tree, the build reads git info, nothing is published.
-- joi-server depends on the **platform module** only. It does not need the narrative core (layer 2) or the novel
-  application (layer 3).
+- Since 2026-11-29 the platform is its own library, **llm-vaadin-commons** (`../llm-vaadin-commons`, artifact
+  `io.github.enerccio:llm-vaadin-commons` 1.0.0, no parent POM, packages `com.github.enerccio.llm.commons`), split out of
+  Marginalia. It is a **git submodule of the Joi repository** (`llm-vaadin-commons/`, URL `../llm-vaadin-commons`), at a
+  pinned commit, built from source in Joi's reactor. Marginalia is no longer a submodule; `../marginalia` stays the template
+  for style and structure.
+- joi-server depends on the platform only. It does not need the narrative core (layer 2) or the novel application
+  (layer 3). The provider extensions (`joi-extensions/anthropic`, `google-genai`, `grok`) are Joi's copies of Marginalia's
+  plugins and keep their packages (`com.github.enerccio.marginalia.extensions.*`); they import platform classes only.
+
+### The move to llm-vaadin-commons (2026-11-29)
+
+- Every platform class kept its subpackage and simple name; only the prefix changed (`com.github.enerccio.marginalia.` →
+  `com.github.enerccio.llm.commons.`), in the Java, the Spring XML and `persistence.xml`. The inference DTOs are in
+  `domain.service.inference`, `ThreadCopyRequestAttributes` in `bound`, `MarginaliaExtension` is `ApplicationExtension`.
+- The platform names no application. Joi names itself in `META-INF/build-info/build-info.properties` (`application-name=Joi`,
+  `application-id=joi`, `application-manual`), which `JoiApplicationInitializer` also installs. The id `joi` is what Joi
+  used already (`~/.joi`, `joi.*` settings, the cookie namespace `joi`), so an installation keeps its data. The label of
+  the derived secret keys was `marginalia:` on Marginalia's platform; `secretLabel` on the `configuration` bean keeps it.
+- No stored data names a platform class (`t2e.clazz`, `resources.clazz` hold Joi's classes only), so no migration.
+- The login routes supply their line (`getAppAdditionalInformation`, the name and version). `/jobs` is `JoiJobsView` with
+  its own `@Route`: the platform's `JobsView` is abstract and has no route.
+- The platform's English texts say "this application" or "the application"; `JoiLocalizationOverride` puts Joi there.
 
 ## What step 1 uses from the platform
 
@@ -123,8 +141,8 @@ Also in Joi (2026-11-18):
   workspace's tabs, like Marginalia's Admin): a Users tab after Marginalia's admin
   page (the platform's `UserDialog` and `PermissionsDialog`) and the platform's `GpuPanel`. Whether the user is an
   administrator is asked of `AdminGuard` (the database): the session's `User` does not carry the flag after a login.
-- **The platform's texts with Joi's name** (`loc/JoiLocalizationOverride`): a `LocalizationOverride` bean of the platform replaces "Marginalia" by
-  "Joi" in every text of every language (the GPU's "Also used outside Marginalia") and gives a few texts Joi's wording. It was a subclass of each
+- **The platform's texts with Joi's name** (`loc/JoiLocalizationOverride`): a `LocalizationOverride` bean of the platform replaces "the application"
+  by "Joi" in the English texts (the GPU's "Also used outside this application"; it was "Marginalia" before the platform was split out) and gives a few texts Joi's wording. It was a subclass of each
   language's bundle (`PlatformTexts`) before the platform had overrides.
 - **Two applications on one host:** Joi sets `cookieNamespace` (`joi`) for its saved-login cookies, names its session cookie `JOISESSIONID`, or `JOI_SESSION_COOKIE`
   (`SessionCookie.configure`) and installs its own `BuildInfo` (name, version), which the login footer shows.

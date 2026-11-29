@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.chat.turn;
 
 import com.github.enerccio.joi.domain.chat.ChatService;
-import com.github.enerccio.marginalia.ui.components.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -11,8 +11,8 @@ import com.github.enerccio.joi.extensions.ExtensionTool;
 import com.github.enerccio.joi.extensions.JoiExtension;
 import com.github.enerccio.joi.extensions.JoiExtensionContext;
 import com.github.enerccio.joi.extensions.ToolProvider;
-import com.github.enerccio.marginalia.domain.service.OsgiService;
-import com.github.enerccio.marginalia.extensions.MarginaliaExtension;
+import com.github.enerccio.llm.commons.domain.service.OsgiService;
+import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
 import org.osgi.framework.Bundle;
 import org.slf4j.Logger;
 import org.springframework.beans.BeansException;
@@ -53,14 +53,14 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
     }
 
     @Override
-    public void extensionLoaded(Bundle bundle, MarginaliaExtension extension) {
+    public void extensionLoaded(Bundle bundle, ApplicationExtension extension) {
         if (extension instanceof JoiExtension joiExtension) {
             load(joiExtension, bundle, logger(bundle));
         }
     }
 
     @Override
-    public void extensionUnloaded(Bundle bundle, MarginaliaExtension extension) {
+    public void extensionUnloaded(Bundle bundle, ApplicationExtension extension) {
         if (extension instanceof JoiExtension joiExtension) {
             unload(joiExtension, bundle, logger(bundle));
         }

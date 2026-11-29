@@ -2,7 +2,7 @@
 # with a fake model server, no network or API key) and the node (its core and the terminal client; the JavaFX part is not built,
 # it needs -Pfx and the natives of one platform).
 #
-# Marginalia's platform (the submodule) has its own 673 tests that belong to Marginalia: it is built here, not tested.
+# The platform, llm-vaadin-commons (the submodule), has its own tests that belong to it: it is built here, not tested.
 
 name: Test
 
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # the platform is the Marginalia submodule
+          # the platform is the llm-vaadin-commons submodule
           submodules: recursive
 
       - uses: actions/setup-java@v4
@@ -45,14 +45,13 @@ jobs:
         # a v* tag is the release version: Joi's POMs get it before the build (tools/version_from_tag.sh); other builds keep pom.xml's
         run: tools/version_from_tag.sh
 
-      - name: Install the parent POMs
+      - name: Install the parent POM
         run: |
           mvn -N install
-          mvn -N install -f marginalia/pom.xml
 
       - name: Install the platform, the protocol and sherpa-onnx
         # the platform with its test JAR (the server's tests extend the platform's PlatformTestBase), built without its own tests
-        run: mvn -DskipTests install -pl marginalia/marginalia/platform,joi-protocol,joi-sherpa
+        run: mvn -DskipTests install -pl llm-vaadin-commons,joi-protocol,joi-sherpa
 
       - name: Test
         run: mvn test -pl joi-protocol,joi-server,joi-node

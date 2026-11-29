@@ -4,20 +4,20 @@ import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.workspace.parts.*;
-import com.github.enerccio.marginalia.domain.security.AdminGuard;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.security.service.UserService;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.loc.LocalizationKey;
-import com.github.enerccio.marginalia.ui.LLMInteract;
-import com.github.enerccio.marginalia.ui.RestorableState;
-import com.github.enerccio.marginalia.ui.dialogs.UserDialog;
-import com.github.enerccio.marginalia.ui.widgets.HTabSheet;
-import com.github.enerccio.marginalia.ui.widgets.LanguageSelector;
-import com.github.enerccio.marginalia.ui.widgets.ThemeSwitch;
-import com.github.enerccio.marginalia.ui.workspace.BaseWorkspace;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.domain.security.AdminGuard;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.security.service.UserService;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.loc.LocalizationKey;
+import com.github.enerccio.llm.commons.ui.LLMInteract;
+import com.github.enerccio.llm.commons.ui.RestorableState;
+import com.github.enerccio.llm.commons.ui.dialogs.UserDialog;
+import com.github.enerccio.llm.commons.ui.widgets.HTabSheet;
+import com.github.enerccio.llm.commons.ui.widgets.LanguageSelector;
+import com.github.enerccio.llm.commons.ui.widgets.ThemeSwitch;
+import com.github.enerccio.llm.commons.ui.workspace.BaseWorkspace;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.google.gson.JsonObject;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasEnabled;
@@ -38,7 +38,7 @@ import java.util.Map;
 /**
  * Joi's page after the login: the parts as tabs on the left, under them the Administration button (for
  * administrators; it shows the admin part in place of the tabs' content, as Marginalia's workspace does) and the account
- * actions (language, theme, password, logout). Its {@link com.github.enerccio.marginalia.ui.Restorable} state is the selected tab and the state of the
+ * actions (language, theme, password, logout). Its {@link com.github.enerccio.llm.commons.ui.Restorable} state is the selected tab and the state of the
  * parts, kept in the user setting by {@link WorkspaceAutosave}.
  */
 @Configurable

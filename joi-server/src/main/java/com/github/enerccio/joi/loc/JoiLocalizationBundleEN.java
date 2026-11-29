@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.loc;
 
-import com.github.enerccio.marginalia.loc.Language;
-import com.github.enerccio.marginalia.loc.TextBundleBase;
+import com.github.enerccio.llm.commons.loc.Language;
+import com.github.enerccio.llm.commons.loc.TextBundleBase;
 
 /**
  * Joi's texts in English, the default language: every key of {@link J_L} has one here.

@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.components;
 
 import com.github.enerccio.joi.domain.collections.TextLLMType;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

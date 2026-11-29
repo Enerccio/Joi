@@ -4,7 +4,7 @@ import com.github.enerccio.joi.domain.chat.turn.TurnController;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnStepBase;
 import com.github.enerccio.joi.domain.chat.turn.TurnStepType;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 
 /**
  * The functions she may call: none of her own yet, the listeners of {@link TurnEvents#COLLECT_TOOLS} add theirs (the

@@ -1,4 +1,4 @@
-# Stages: builder (the platform from the Marginalia submodule, the protocol and the server, built into the WAR with the
+# Stages: builder (the platform from the llm-vaadin-commons submodule, the protocol and the server, built into the WAR with the
 # production frontend bundle), extensions-build and extensions (the extensions that come with Joi, as JARs) and runtime (the image, the default target, so it must stay the last stage). The node is
 # not part of the image: it runs on the user's machines. Build from the repository root, with the submodule checked out
 # (git clone --recurse-submodules, or git submodule update --init).
@@ -7,11 +7,10 @@ FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /build
 
 # Cache dependencies. The POMs of the reactor come first (the root POM lists joi-sherpa and joi-node, so their POMs must be there too,
-# their sources are not: neither is built here). The platform's parent (marginalia/pom.xml) and the root POM are installed, then the platform's
+# their sources are not: neither is built here). The root POM is installed (the platform has no parent POM), then the platform's
 # dependencies are fetched; what only the server needs (the build plugins, Vaadin's) is downloaded by the build below
 COPY pom.xml ./pom.xml
-COPY marginalia/pom.xml ./marginalia/pom.xml
-COPY marginalia/marginalia/platform/pom.xml ./marginalia/marginalia/platform/pom.xml
+COPY llm-vaadin-commons/pom.xml ./llm-vaadin-commons/pom.xml
 COPY joi-protocol/pom.xml ./joi-protocol/pom.xml
 COPY joi-sherpa/pom.xml ./joi-sherpa/pom.xml
 COPY joi-server/pom.xml ./joi-server/pom.xml
@@ -22,14 +21,13 @@ COPY joi-extensions/google-genai/pom.xml ./joi-extensions/google-genai/pom.xml
 COPY joi-extensions/grok/pom.xml ./joi-extensions/grok/pom.xml
 COPY joi-extensions/marginalia-books/pom.xml ./joi-extensions/marginalia-books/pom.xml
 RUN mvn install -N -B -f pom.xml \
-    && mvn install -N -B -f marginalia/pom.xml \
-    && mvn dependency:go-offline -B -f marginalia/marginalia/platform/pom.xml
+    && mvn dependency:go-offline -B -f llm-vaadin-commons/pom.xml
 
 # The sources, then the WAR (the platform and the protocol are built first, -am). Tests are skipped; run them outside.
-# install, not just package: the platform's JAR and the parent POMs go into the local Maven repository, where the extensions
+# install, not just package: the platform's JAR and the parent POM go into the local Maven repository, where the extensions
 # find them (the extensions stage below starts from this stage); the WAR's copy there is deleted again. The frontend tooling
 # (node_modules, Node.js in ~/.vaadin, the npm cache) is deleted in the same step, so it never gets into a layer.
-COPY marginalia/marginalia/platform/src ./marginalia/marginalia/platform/src
+COPY llm-vaadin-commons/src ./llm-vaadin-commons/src
 COPY joi-protocol/src ./joi-protocol/src
 COPY joi-server/src ./joi-server/src
 # the commit the build is made from (git.properties, shown by Administration -> Update); the builder stage only, never in the image

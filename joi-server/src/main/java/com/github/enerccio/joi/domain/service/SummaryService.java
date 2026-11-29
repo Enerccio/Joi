@@ -4,8 +4,8 @@ import com.github.enerccio.joi.domain.memory.SummaryCoverage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Summary;
 import com.github.enerccio.joi.domain.repository.SummaryRepository;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.util.Date;
 import java.util.List;

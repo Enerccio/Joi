@@ -1,8 +1,8 @@
 package com.github.enerccio.joi.domain.chat;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.marginalia.domain.model.impl.AI;
-import com.github.enerccio.marginalia.domain.service.InferenceSession;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.service.InferenceSession;
 
 /**
  * The cache key of Joi's requests to a model, as Marginalia does it: an {@link InferenceSession} open around the call that

@@ -31,7 +31,7 @@ in alphabetical order to find such tests (`mvn test -pl joi-server -Dsurefire.ru
 
 ## The base class
 
-Tests extend the platform's `PlatformTestBase` (from the platform's test-jar, so install it after each submodule bump) and start
+Tests extend the platform's `PlatformTestBase` (from llm-vaadin-commons' test-jar, so install it after each submodule bump) and start
 `src/test/resources/META-INF/spring/test-application-config.xml`. It gives `login()`, `loginAdmin()`, `createUser()`, `loginAs(user)`, `createAI()`, and
 `llm`, a `MockLLMScenario`: queue the replies the fake model sends with `MockLLMResponse` (text, reasoning, tool calls) and read what it was sent with
 `MockLLMRequest`.

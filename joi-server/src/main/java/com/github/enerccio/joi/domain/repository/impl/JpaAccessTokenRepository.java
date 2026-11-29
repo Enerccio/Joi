@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.repository.impl;
 
 import com.github.enerccio.joi.domain.model.impl.AccessToken;
 import com.github.enerccio.joi.domain.repository.AccessTokenRepository;
-import com.github.enerccio.marginalia.domain.repository.impl.JpaExtendableRepository;
+import com.github.enerccio.llm.commons.domain.repository.impl.JpaExtendableRepository;
 
 import java.util.List;
 

@@ -1,9 +1,9 @@
 package com.github.enerccio.marginalia.extensions.googlegenai;
 
-import com.github.enerccio.marginalia.domain.service.ExtensionService;
-import com.github.enerccio.marginalia.domain.service.InferenceServices;
-import com.github.enerccio.marginalia.domain.service.OsgiService;
-import com.github.enerccio.marginalia.extensions.MarginaliaExtension;
+import com.github.enerccio.llm.commons.domain.service.ExtensionService;
+import com.github.enerccio.llm.commons.domain.service.InferenceServices;
+import com.github.enerccio.llm.commons.domain.service.OsgiService;
+import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
 import org.osgi.framework.Bundle;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Configurable;
  * The AIs created with it stay in the database and work again when the extension is loaded.
  */
 @Configurable
-public class GoogleGenAiExtension implements MarginaliaExtension {
+public class GoogleGenAiExtension implements ApplicationExtension {
 
     @Autowired
     private InferenceServices inferenceServices;
