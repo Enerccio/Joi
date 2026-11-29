@@ -5,7 +5,7 @@ order: 765
 covers:
   - joi-ios
   - tools/install_ios_device.sh
-verified: 5663d7e
+verified: 5ca6a21
 ---
 
 # The iOS app
