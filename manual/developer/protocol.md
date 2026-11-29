@@ -10,7 +10,7 @@ covers:
   - joi-android/protocol
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
-verified: 5360701
+verified: 1662902
 ---
 
 # The protocol
@@ -112,7 +112,7 @@ The Swift types are generated from the schemas as for every other message.
 **Images (1.11).** `POST /api/v1/jois/{id}/images` is the one call whose body `JoiApiServlet` does not read: for it (`JoiApi.isImageUpload`) the servlet passes the request's stream on
 (`ApiCall.stream`, `bodyStream()`) and refuses by `Content-Length` over 20 MB (413 `bad_image`) before anything is read; `JoiApi.upload` checks the credentials first, streams the body to a
 file in the user's uploads (capped again while it copies), and `ChatImageService.store` has `ChatImages.normalize` make the kept JPEG. Then `ChatRequest.images` (at most `MAX_IMAGES`, 4) or
-`Say.images` names the uploads, and `text` may be empty when there is an image. `JoiInfo.images` is whether she can look at images (her chat model sees, or a multimodal deep reasoning model describes for it);
+`Say.images` names the uploads, and `text` may be empty when there is an image. `JoiInfo.images` is whether she can look at images (her chat model sees, or a multimodal deep reasoning model, else chat model, describes for it: hers, or else the user's);
 without it a chat or `say` with images is 409 `no_vision` (an `error` frame on the node socket) before anything is stored. `bad_image`: no readable image, too large (413) or an id that is not the
 user's. A client that has no way to know (an older server: the field is absent) does not offer images. See [A chat turn](chat-turn.md).
 
