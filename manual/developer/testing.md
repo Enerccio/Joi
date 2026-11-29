@@ -5,7 +5,7 @@ order: 690
 covers:
   - joi-server/src/test
   - joi-node/src/test
-verified: 221a3f7
+verified: 3c30d18
 ---
 
 # Testing
@@ -49,7 +49,7 @@ registered on the turn must be unregistered after the test: the chat service is 
 | `domain` | services, the turn (`ChatTurnTest`, also a turn that fails after some rounds, a round skipped after a gesture, and a kept tool replayed in the next prompts while one that only did something is not; the node's `keepResult` in `NodeServiceTest`, an extension's `keepResults` in `ExtensionPointsTest`), the web tools (against fake servers: `FakeWeb`; her own search in her turn in `DirectWebToolsTest`), events, the administrator's purge of an assistant and her rows (`service/JoiCleanupTest`), conversion (`ModelConversionTest` and `AnimationConversionTest` need Blender), the speech call's one more try (`service/impl/TtsLeaseRetryTest`: which failures of a lock step are tried again) |
 | `domain/node` | `NodeServiceTest` drives the node WebSocket through a fake transport, checking every frame against the schemas (also two nodes in two profiles: the part and the outfit frame change the node's profile only and only its nodes get the `body` event, and a turn the server starts goes to the node used last; also the `mood` frame after the manifest, a mood change by the user and `set_mood`; the `stance` frame through her turns, a gesture refused while she holds it, to a node that connects later, ended by her and by the user; the greeting as one turn with the summary due and what waited, and with a Looking Glass frame that came while it waited; her turn on a node offers the functions of her workspace; the pictures of a tool result shown to a multimodal model (kept with her message and deleted with it), and described for one that is not; `set_expression` sending the `expression` frame) |
 | `domain/animations` | `StanceLogTest`: the ledger of her stances (the last first, at most five, said with fixed times and reasons) |
-| `ui/dialogs/joi` | the parts of the Joi dialog (`JoiMemoriesPartTest`, `JoiChatsPartTest`, `JoiAnimationsPartTest`, `JoiSummariesTest`, `JoiFilesPartTest`: the dialog opens with no error); `MessagePromptViewerTest`: a turn's stored prompt under its roles, her history newest first without the notes, the prompt info and history dialogs open |
+| `ui/dialogs/joi` | the parts of the Joi dialog (`JoiMemoriesPartTest`, `JoiChatsPartTest` (also a message sent from the tab spoken on a fake `/tts` server: its clip kept, the card's play button; the speech server on this machine needs an administrator's login), `JoiAnimationsPartTest`, `JoiSummariesTest`, `JoiFilesPartTest`: the dialog opens with no error); `MessagePromptViewerTest`: a turn's stored prompt under its roles, her history newest first without the notes, the prompt info and history dialogs open |
 | `ui/workspace/parts` | `PersonaAndSettingsTest` also shows a panel an extension registers in `UserExtensionContainer` in User Settings → Extensions, and takes it away when it is unregistered |
 | `ui/jobs` | `AssistantsRunsTest`: what the assistants do now (the second list of `/jobs`); the job log is checked in `ChatTurnTest` and `SummarizerTest` with `Jobs.addSink` (never `Jobs.reset()`) |
 | `domain/workspace` | `AssistantWorkspaceTest`: a workspace per assistant, the file functions, the administrator's limits, ownership, the admin panel; the task writing a file is in `WebTasksTest`, the clipboard offer through a fake node in `NodeServiceTest` |
