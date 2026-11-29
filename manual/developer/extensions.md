@@ -12,7 +12,8 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/ExtensionTaskTemplateData.java
   - joi-server/src/main/resources/META-INF/spring/extensions-config.xml
   - joi-extensions
-verified: 440f533
+  - llm-vaadin-commons-extensions
+verified: 9762625
 ---
 
 # Extensions
