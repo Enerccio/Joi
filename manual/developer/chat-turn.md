@@ -5,7 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
-verified: d89f19e
+verified: 221a3f7
 ---
 
 # A chat turn
@@ -68,7 +68,7 @@ words or calls to `STORE` once (never one that was stopped, or failed before it 
 conversation: the web chat and the nodes (as a `log` frame) show it and the model never sees it. The turn still ends as a failure: the caller's future fails, the node gets `error`,
 the job and the outcome are `FAILED`. `ChatTurnTest` has the case (the second round uses its budget after a call).
 
-Who hooks in: her memories in the prompt, the server tools (`remember`, `recall`, `play_animation`, `set_stance`, `end_stance`, `set_expression`, `set_mood`, `change_body_part`, `list_outfits`,
+Who hooks in: her memories in the prompt, her section about the web (`WebTools` at `AFTER_TEMPLATE_DATA`, only when she can search), the server tools (`remember`, `recall`, `play_animation`, `set_stance`, `end_stance`, `set_expression`, `set_mood`, `change_body_part`, `list_outfits`,
 `set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`) and the nodes' tools and approvals (`NodeService` registers a
 `COLLECT_TOOLS` listener).
 
