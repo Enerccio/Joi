@@ -127,7 +127,7 @@ public class PayloadStep extends TurnStepBase {
             notes = new ArrayList<>();
             for (String image : images) {
                 try {
-                    notes.add(chatImageService.describe(joi, image, said));
+                    notes.add(chatImageService.describe(joi, image, said, Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE))));
                 } catch (Exception e) {
                     throw new IllegalStateException("The image could not be described for her: " + e.getMessage(), e);
                 }

@@ -55,6 +55,8 @@ or off, and by whom.
 - What is said is private. Each message shows a lock in the Chats tab.
 - What she writes down is a private memory. So is a memory you add in the Memories tab.
 - Her system prompt says that privacy mode is on.
+- An image you send is seen only by a private model: the private model of the turn when it takes images, else a private model that
+  takes images describes it. Without one she can't take images in privacy mode (the attach button is off), so an image never goes out.
 
 **Afterwards, when she talks on an external model:**
 
@@ -70,8 +72,7 @@ texts, an external one the public texts. You can read and edit both in the [Summ
 model only the public text is written, and what was private is in no summary.
 
 **Not covered yet:** in privacy mode, the deep reasoning role (and her tasks on it), her web tools and speech are not kept local by
-it. Neither is an image you send: when the private model can't take images, the image and your words are described by her deep
-reasoning or chat model, whichever takes images, and that one may be external. Use local ones, or switch the web tools off, if that
+it. Use local ones, or switch the web tools off, if that
 matters.
 
 ## What she may do

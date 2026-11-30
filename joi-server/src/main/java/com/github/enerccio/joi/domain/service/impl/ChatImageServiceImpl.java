@@ -8,6 +8,8 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.AppearanceService;
 import com.github.enerccio.joi.domain.service.ChatImageService;
+import com.github.enerccio.joi.domain.service.JoiService;
+import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.templates.ImageDescriptionTemplateData;
 import com.github.enerccio.llm.commons.Configuration;
@@ -75,6 +77,12 @@ public class ChatImageServiceImpl implements ChatImageService {
 
     @Autowired
     private InferenceServices inferenceServices;
+
+    @Autowired
+    private PrivacyService privacyService;
+
+    @Autowired
+    private JoiService joiService;
 
     /** When the uploads of a user were swept last (the sweep reads all of the user's resources: once in a while is enough). */
     private final java.util.Map<Long, Long> swept = new java.util.concurrent.ConcurrentHashMap<>();
@@ -252,6 +260,12 @@ public class ChatImageServiceImpl implements ChatImageService {
 
     @Override
     public boolean canSee(com.github.enerccio.joi.domain.model.impl.Joi joi, AI chatModel) throws Exception {
+        Joi fresh = joi.getId() == null ? joi : joiService.find(joi.getId());
+        if (fresh != null && fresh.isPrivacyMode()) {
+            // a private turn runs on a private model and an image it cannot take is described by a private one, or by none
+            AI turn = privacyService.privateChatModel(fresh);
+            return (turn != null && turn.isMultimodal()) || privacyService.privateDescriber(fresh) != null;
+        }
         return (chatModel != null && chatModel.isMultimodal()) || describer(joi) != null;
     }
 
@@ -262,9 +276,16 @@ public class ChatImageServiceImpl implements ChatImageService {
 
     @Override
     public String describe(Joi joi, String uuid, String text) throws Exception {
-        AI ai = describer(joi);
+        return describe(joi, uuid, text, false);
+    }
+
+    @Override
+    public String describe(Joi joi, String uuid, String text, boolean privately) throws Exception {
+        AI ai = privately ? privacyService.privateDescriber(joi) : describer(joi);
         if (ai == null) {
-            throw new IllegalStateException("Neither her deep reasoning model nor her chat model takes images: mark one Multimodal in Models");
+            throw new IllegalStateException(privately
+                    ? "No private model takes images: in privacy mode an image is only described by a model marked Private and Multimodal in Models"
+                    : "Neither her deep reasoning model nor her chat model takes images: mark one Multimodal in Models");
         }
         LLMAttachment attachment = attachment(uuid);
         if (attachment == null) {

@@ -119,6 +119,23 @@ public class PrivacyServiceImpl implements PrivacyService {
         return null;
     }
 
+    @Override
+    public AI privateDescriber(Joi joi) throws Exception {
+        Joi fresh = joiService.find(joi.getId());
+        var setting = personaService.getUserSetting();
+        Long reasoning = fresh != null && fresh.getReasoningModel() != null ? fresh.getReasoningModel() : setting.getReasoningModel();
+        Long chat = fresh != null && fresh.getChatModel() != null ? fresh.getChatModel() : setting.getChatModel();
+        List<AI> ais = aiService.findAllForUser().stream().filter(ai -> !ai.isDeleted() && PrivateModel.is(ai) && ai.isMultimodal()).toList();
+        for (Long id : new Long[]{reasoning, chat}) {
+            for (AI ai : ais) {
+                if (id != null && id.equals(ai.getId())) {
+                    return ai;
+                }
+            }
+        }
+        return ais.isEmpty() ? null : ais.getFirst();
+    }
+
     private static AI first(List<AI> ais, TextLLMType type) {
         return ais.stream().filter(ai -> !ai.isDeleted() && PrivateModel.is(ai) && TextModelTypes.get(ai).contains(type)).findFirst().orElse(null);
     }

@@ -388,9 +388,7 @@ public class JoiChatsPart implements JoiDialogPart {
     public void load(Joi joi) throws Exception {
         this.joi = joi;
         privacyBox.setValue(joi.isPrivacyMode());
-        canSee = chatImageService.canSee(joi, chatService.chatModel(joi));
-        attach.setEnabled(canSee);
-        attach.getElement().setAttribute("title", loc.getValue(canSee ? J_L.LABEL_ATTACH_IMAGE : J_L.MSG_CHAT_NO_VISION));
+        refreshVision();
         shown.clear();
         cards.clear();
         boxes.clear();
@@ -444,11 +442,23 @@ public class JoiChatsPart implements JoiDialogPart {
                     // a node or she switched privacy mode: the switch shows it
                     if (PrivacyServiceImpl.ENTERED.equals(message.getEventKind()) || PrivacyServiceImpl.LEFT.equals(message.getEventKind())) {
                         privacyBox.setValue(PrivacyServiceImpl.ENTERED.equals(message.getEventKind()));
+                        refreshVision();
                     }
                     answered(null, message);
                 });
             }
         });
+    }
+
+    /** Whether she can look at images now (in privacy mode only private models count): the attach button follows it. */
+    private void refreshVision() {
+        try {
+            canSee = chatImageService.canSee(joi, chatService.chatModel(joi));
+        } catch (Exception e) {
+            canSee = false;
+        }
+        attach.setEnabled(canSee);
+        attach.getElement().setAttribute("title", loc.getValue(canSee ? J_L.LABEL_ATTACH_IMAGE : J_L.MSG_CHAT_NO_VISION));
     }
 
     /** The user switched privacy mode; when it can't be turned on (no private chat model) they are told, and the switch goes back. */

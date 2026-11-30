@@ -251,6 +251,11 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
             throw new NoModelException(joiService.name(joi) + " has no chat model: choose one in her About tab or in User Settings");
         }
         if (!chatImageService.canSee(joi, ai)) {
+            Joi fresh = joiService.find(joi.getId());
+            if (fresh != null && fresh.isPrivacyMode()) {
+                throw new NoVisionException(joiService.name(joi) + " cannot look at images in privacy mode: no model marked Private takes images "
+                        + "(mark one Private and Multimodal in the Models tab), and an image is not sent to an external one.");
+            }
             throw new NoVisionException(joiService.name(joi) + " cannot look at images: neither her chat model nor her deep reasoning model "
                     + "(hers in her About tab, or yours in User Settings when hers is empty) takes images. Mark one Multimodal in the Models tab.");
         }

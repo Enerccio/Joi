@@ -65,6 +65,8 @@ class PrivacyTest extends PlatformTestBase {
     private MemoryService memories;
     @Autowired
     private AIService aiService;
+    @Autowired
+    private ChatImageService chatImages;
 
     private final SummaryDays days = new SummaryDays(LocalTime.parse(JoiDefaults.DAY_BOUNDARY), AppClock.INSTANCE.getZone());
     private Joi joi;
@@ -315,5 +317,41 @@ class PrivacyTest extends PlatformTestBase {
         // not hers: nothing
         Joi other = joiService.create("Other");
         assertThat(summaries.edit(other, summary.getId(), "X", "Y")).isNull();
+    }
+
+    @Test
+    void anImageInPrivacyModeIsSeenOrDescribedOnlyByAPrivateModel() throws Exception {
+        // she sees through her external deep reasoning model; the private chat model cannot take images
+        OpenAICompatible looks = createAI();
+        looks.setMultimodal(true);
+        looks = (OpenAICompatible) aiService.save(looks);
+        joi = joiService.find(joi.getId());
+        joi.setReasoningModel(looks.getId());
+        joi = joiService.save(joi);
+        AI local = privateModel();
+        assertThat(chatImages.canSee(joi, external)).isTrue();
+
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        joi = joiService.find(joi.getId());
+        assertThat(privacy.privateDescriber(joi)).isNull();
+        assertThat(chatImages.canSee(joi, external)).isFalse();
+        assertThatThrownBy(() -> chatService.checkImages(joi, List.of("an-image"))).isInstanceOf(ChatService.NoVisionException.class)
+                .hasMessageContaining("privacy mode");
+        assertThatThrownBy(() -> chatImages.describe(joi, "an-image", "", true)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("No private model takes images");
+
+        // a private model that takes images describes them; the external one never does in a private turn
+        OpenAICompatible privateEyes = createAI();
+        privateEyes.setMultimodal(true);
+        PrivateModel.set(privateEyes, true);
+        privateEyes = (OpenAICompatible) aiService.save(privateEyes);
+        assertThat(privacy.privateDescriber(joi).getId()).isEqualTo(privateEyes.getId());
+        assertThat(chatImages.canSee(joi, external)).isTrue();
+        assertThat(local.getId()).isNotEqualTo(privateEyes.getId());
+
+        // out of privacy mode her usual describer is back
+        privacy.set(joi, false, PrivacyService.By.USER, null);
+        joi = joiService.find(joi.getId());
+        assertThat(chatImages.describer(joi).getId()).isEqualTo(looks.getId());
     }
 }

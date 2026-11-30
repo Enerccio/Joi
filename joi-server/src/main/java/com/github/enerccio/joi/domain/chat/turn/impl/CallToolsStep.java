@@ -116,7 +116,7 @@ public class CallToolsStep extends TurnStepBase {
             } else {
                 String note;
                 try {
-                    note = chatImageService.describe(joi, picture.image(), "");
+                    note = chatImageService.describe(joi, picture.image(), "", Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE)));
                 } catch (Exception e) {
                     note = "(it could not be described: " + e.getMessage() + ")";
                 }

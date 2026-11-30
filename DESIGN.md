@@ -1286,6 +1286,10 @@ function.
 - **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
   summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
   something private happened then, not what.
+- **Images.** In privacy mode only private models see an image: the turn's private model when it takes images, else
+  `PrivacyService.privateDescriber` (her deep reasoning, then chat model, when private and multimodal, else the first private
+  multimodal model) describes it. `ChatImageService.canSee` counts only those in the mode, so without one an image is refused
+  (`no_vision`) before anything is stored; a picture a tool brings in a private turn is described the same way, or not at all.
 - **Memories** have a private switch (`Memory.privateMode`, a column from V1), on for what she writes down in privacy mode
   (`remember` in a private turn) and for a memory the user adds while the mode is on. A private memory is recalled only into
   a prompt for a private model (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
@@ -1300,8 +1304,7 @@ function.
   list of functions stays the same; it applies from her next turn.
 
 **Not built yet:** speech, web search and the other roles staying local in privacy mode (the deep reasoning role, delegated
-tasks, the web tools are not checked; an image in a private turn is described by `ChatImageService.describer`, her deep
-reasoning or chat model that takes images, when the private model does not, and that one may be external); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
+tasks, the web tools are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
 on the clients).
 
 ### Memory

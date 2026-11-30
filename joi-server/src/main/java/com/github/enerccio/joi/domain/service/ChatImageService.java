@@ -69,6 +69,8 @@ public interface ChatImageService {
 
     /**
      * Whether she can look at images: her chat model takes images, or a model that does can describe them for it ({@link #describer}).
+     * In privacy mode only private models count: the model of her private turns, or a private one that describes
+     * ({@code PrivacyService.privateDescriber}), so an image never leaves the house in a private turn.
      */
     boolean canSee(com.github.enerccio.joi.domain.model.impl.Joi joi, AI chatModel) throws Exception;
 
@@ -85,4 +87,10 @@ public interface ChatImageService {
      * @param text what the user wrote with the image, may be empty
      */
     String describe(Joi joi, String uuid, String text) throws Exception;
+
+    /**
+     * {@link #describe(Joi, String, String)}, by a private model when {@code privately} (a private turn:
+     * {@code PrivacyService.privateDescriber}); without one it fails rather than send the image out.
+     */
+    String describe(Joi joi, String uuid, String text, boolean privately) throws Exception;
 }

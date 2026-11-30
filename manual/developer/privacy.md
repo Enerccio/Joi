@@ -53,9 +53,13 @@ is none. Whether the turn's model is private (`PrivateModel.is(controller.getAi(
 private turn; `MemoryServiceImpl.create` makes a memory the user adds private while the mode is on. `PrivacyService.prompt` is
 `ChatTemplateData.privacy` (`{{#privacy}}` in the master template).
 
-Not checked in a private turn: an image the private model cannot take is described by `ChatImageService.describer` (her deep
-reasoning or chat model that takes images, which may be external), and the deep reasoning role, her tasks, the web tools and
-speech run where they always do (see `DESIGN.md` → Privacy mode, Not built yet).
+Images: in privacy mode `ChatImageService.canSee` counts only the private chat model (when multimodal) and
+`PrivacyService.privateDescriber`, so `ChatService.checkImages` refuses an image (`NoVisionException`) when no private model takes
+images, and the Chats tab's attach button follows the mode (`refreshVision`). In a private turn `PayloadStep` and `CallToolsStep`
+call `describe(..., privately = true)`, which uses only the private describer and fails without one.
+
+Not checked in a private turn: the deep reasoning role, her tasks, the web tools and speech run where they always do (see
+`DESIGN.md` → Privacy mode, Not built yet).
 
 ## Summaries
 
@@ -81,6 +85,7 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 ## Tests
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
-external and a private model read, her function and private memories, the two passes of a summary and of a roll-up, and the edit.
+external and a private model read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
+described only by a private model).
 `NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
 and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

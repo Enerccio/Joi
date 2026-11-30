@@ -46,6 +46,12 @@ public interface PrivacyService {
      */
     AI privateModel(Joi joi, AI preferred) throws Exception;
 
+    /**
+     * The private model that describes an image in a private turn whose model cannot see: her deep reasoning model, then her chat
+     * model, when it is private and takes images, else the first private model of the user that takes images; null for none.
+     */
+    AI privateDescriber(Joi joi) throws Exception;
+
     /** What her system prompt says while privacy mode is on ({@code PRIVACY_PROMPT}), null while it is off. */
     String prompt(Joi joi) throws Exception;
 
