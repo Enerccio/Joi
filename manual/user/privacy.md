@@ -42,7 +42,9 @@ ever gets what is public.
 - On the JavaFX node: the **Private** button under the chat.
 - On the terminal node: `/private on` and `/private off`.
 - On the phone (iOS, Android): **Privacy mode** in the menu over her body; a lock shows while it is on.
-- Ask her: "let's go private", "privacy mode off". She switches it with her function `set_privacy_mode`, from her next reply on.
+- Ask her: "let's go private", "privacy mode off". She switches it with her function `set_privacy_mode`, from her next reply on:
+  the message that asks her still goes to the model she is on, and the reply in which she turns it off is still private. So say the
+  private thing once she has turned it on.
 
 Every client shows the mode as the server has it, so switching it on one shows it on all. A note in the chat says when it was turned on
 or off, and by whom.
@@ -67,8 +69,10 @@ notes in their place. The same goes for a day, a week, a month and a year made f
 texts, an external one the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
 model only the public text is written, and what was private is in no summary.
 
-**Not covered yet:** in privacy mode, the deep reasoning role, her web tools and speech are not kept local by it. Use local ones, or
-switch the web tools off, if that matters.
+**Not covered yet:** in privacy mode, the deep reasoning role (and her tasks on it), her web tools and speech are not kept local by
+it. Neither is an image you send: when the private model can't take images, the image and your words are described by her deep
+reasoning or chat model, whichever takes images, and that one may be external. Use local ones, or switch the web tools off, if that
+matters.
 
 ## What she may do
 

@@ -53,6 +53,10 @@ is none. Whether the turn's model is private (`PrivateModel.is(controller.getAi(
 private turn; `MemoryServiceImpl.create` makes a memory the user adds private while the mode is on. `PrivacyService.prompt` is
 `ChatTemplateData.privacy` (`{{#privacy}}` in the master template).
 
+Not checked in a private turn: an image the private model cannot take is described by `ChatImageService.describer` (her deep
+reasoning or chat model that takes images, which may be external), and the deep reasoning role, her tasks, the web tools and
+speech run where they always do (see `DESIGN.md` → Privacy mode, Not built yet).
+
 ## Summaries
 
 `SummarizerServiceImpl.Work` writes the two texts (see [Summaries](summaries.md#two-texts)):

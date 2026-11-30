@@ -1300,7 +1300,8 @@ function.
   list of functions stays the same; it applies from her next turn.
 
 **Not built yet:** speech, web search and the other roles staying local in privacy mode (the deep reasoning role, delegated
-tasks, the web tools are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
+tasks, the web tools are not checked; an image in a private turn is described by `ChatImageService.describer`, her deep
+reasoning or chat model that takes images, when the private model does not, and that one may be external); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
 on the clients).
 
 ### Memory
