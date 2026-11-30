@@ -1,5 +1,7 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.chat.PrivacyNotes;
+
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
@@ -290,6 +292,90 @@ class PrivacyTest extends PlatformTestBase {
         assertThat(requests.getLast().getModel()).isEqualTo(PRIVATE_MODEL);
         assertThat(requests.get(requests.size() - 2).getLastMessage().content()).contains("notes.md").doesNotContain("secret");
         assertThat(requests.getLast().getLastMessage().content()).doesNotContain("the secret");
+    }
+
+    /** Where two prompts first differ, and how much of the first one that keeps, for the message of a failed check. */
+    private static String firstDifference(MockLLMRequest before, MockLLMRequest after) {
+        var a = before.getMessages();
+        var b = after.getMessages();
+        for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+            if (!a.get(i).equals(b.get(i))) {
+                String x = a.get(i).content();
+                String y = b.get(i).content();
+                int at = 0;
+                while (at < Math.min(x.length(), y.length()) && x.charAt(at) == y.charAt(at)) {
+                    at++;
+                }
+                return "message " + i + " of " + a.size() + " (" + a.get(i).role() + ") at char " + at + ":\n  before: "
+                        + x.substring(Math.max(0, at - 80), Math.min(x.length(), at + 120)) + "\n  after:  "
+                        + y.substring(Math.max(0, at - 80), Math.min(y.length(), at + 120));
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void theNextTurnStartsAsTheLastOneDidOnAPrivateModelWithPrivacyModeOff() throws Exception {
+        AI local = privateModel();
+        joi.setChatModel(local.getId());
+        joi = joiService.save(joi);
+        message(ago(Duration.ofMinutes(30)), "Hello", "Hi.", false);
+        message(ago(Duration.ofMinutes(20)), "My secret diagnosis", "I'll keep it.", true);
+        message(ago(Duration.ofMinutes(19)), "More of it", "Kept.", true);
+        message(ago(Duration.ofMinutes(10)), "The weather?", "Sunny.", false);
+        memories.remember(joi, null, "The secret diagnosis.", "weather", MemoryImportance.IMPORTANT, true);
+        memories.remember(joi, null, "Likes sunny weather.", "weather", MemoryImportance.IMPORTANT, false);
+
+        List<MockLLMRequest> turns = new java.util.ArrayList<>();
+        for (String said : List.of("One", "Two", "Three", "Four")) {
+            llm.enqueue(MockLLMResponse.text("Reply to " + said + "."));
+            chat(said);
+            turns.add(llm.getCompletionRequests().getLast());
+        }
+        for (int i = 1; i < turns.size(); i++) {
+            var before = turns.get(i - 1).getMessages();
+            var after = turns.get(i).getMessages();
+            // all of the last prompt but its last message (the words said then, with what was recalled for them) starts the next one
+            assertThat(after.subList(0, before.size() - 1)).as("turn %d against turn %d: %s", i + 1, i, firstDifference(turns.get(i - 1), turns.get(i)))
+                    .isEqualTo(before.subList(0, before.size() - 1));
+        }
+    }
+
+    @Test
+    void inPrivacyModeTheNextTurnStartsAsTheLastOneDidAndTheTimesAreOfTheSwitch() throws Exception {
+        privateModel();
+        message(ago(Duration.ofMinutes(30)), "Hello", "Hi.", false);
+        message(ago(Duration.ofMinutes(20)), "My secret diagnosis", "I'll keep it.", true);
+        message(ago(Duration.ofMinutes(10)), "The weather?", "Sunny.", false);
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        String since = PrivacyNotes.moment(joiService.find(joi.getId()).getPrivacySince().toInstant());
+
+        List<MockLLMRequest> turns = new java.util.ArrayList<>();
+        for (String said : List.of("One", "Two", "Three")) {
+            llm.enqueue(MockLLMResponse.text("Reply to " + said + "."));
+            chat(said);
+            turns.add(llm.getCompletionRequests().getLast());
+        }
+        assertThat(turns.getFirst().getMessages("system").getFirst()).contains("Privacy mode is on (since " + since + ")");
+        for (int i = 1; i < turns.size(); i++) {
+            var before = turns.get(i - 1).getMessages();
+            var after = turns.get(i).getMessages();
+            assertThat(after.subList(0, before.size() - 1)).as("turn %d against turn %d: %s", i + 1, i, firstDifference(turns.get(i - 1), turns.get(i)))
+                    .isEqualTo(before.subList(0, before.size() - 1));
+        }
+    }
+
+    @Test
+    void theNotesSayWhenPrivacyModeWasSwitchedNotTheTimeOfTheTurn() throws Exception {
+        privateModel();
+        Instant entered = ago(Duration.ofHours(3));
+        message(entered, "My secret diagnosis", "I'll keep it.", true);
+        message(ago(Duration.ofHours(2)), "The weather?", "Sunny.", false);
+        llm.enqueue(MockLLMResponse.text("Yes."));
+
+        chat("Hi");
+
+        assertThat(llm.getCompletionRequests().getLast().getPromptText()).contains("[" + PrivacyNotes.moment(entered) + ": privacy mode was turned on.");
     }
 
     @Test

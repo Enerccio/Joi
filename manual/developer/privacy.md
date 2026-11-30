@@ -26,6 +26,7 @@ Privacy mode keeps a talk in the house while she otherwise uses an external mode
 | `PrivateModel` | the mark of a text model on the user's own network, in the AI's `joi` attributes (`{"joi": {"private": true}}`), set in `JoiAIDialog` |
 | `PrivacyService` | `set` (the switch, its note and the nodes), `turnModel` / `privateChatModel` (the model of a private turn), `privateModel` (the model of a full text), `prompt` (her system prompt's section), `watch` |
 | `PrivacyNotes` | the public view of a list of messages: each run of private ones becomes a `Hidden` piece, rendered as the notes `PRIVACY_ENTERED` and `PRIVACY_LEFT` |
+| `PrivacyTemplateData` | `{{at}}`, when the mode was turned on or off, for `PRIVACY_PROMPT` and the notes; not `{{time}}`, the platform's macro of the current time, which would change the prompt every turn |
 | `PrivacyTools` | her function `set_privacy_mode(on)`, offered in every turn |
 | `ChatMessage.privateMode`, `Memory.privateMode`, `Summary.privateMode` | columns from V1 (no migration); `Summary.fullSummary` and `fullModelUsed` are extended attributes |
 
@@ -90,6 +91,7 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
 external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
-described only by a private model), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode).
+described only by a private model), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
+mode on, and a private model with it off), and the notes give the time of the switch, not of the turn.
 `NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
 and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

@@ -133,7 +133,8 @@ with the code.
   The API's configuration is `api/ApiConfiguration` (`joi.api.no-auth`, `joi.api.no-auth-user`, `joi.api.public-url`;
   no auth is on in `jetty:run` through the pom); what the administrator offers is `ApiAccess` (in the app settings).
   Template data extends `domain/templates/JoiTemplateData` (`{{char}}` / `{{user}}`); don't name a variable after a
-  SillyTavern macro (`personality`, `persona`, `description`, `scenario`...): the platform swallows it. Text areas for
+  SillyTavern macro (`personality`, `persona`, `description`, `scenario`, `time`, `date`, `weekday`, `summary`, `model`...; the list is the
+  platform's `TemplateData`): the platform swallows it. Text areas for
   prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*`, styles in `frontend/styles/joi-styles.css` + `JoiCssStyles`. Tests
   extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml`.
 - `joi-node/` — the reference node (`com.github.enerccio.joi.node`): `ServerClient` (HTTP API, device grant, her

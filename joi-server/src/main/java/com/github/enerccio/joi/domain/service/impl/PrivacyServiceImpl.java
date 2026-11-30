@@ -146,7 +146,7 @@ public class PrivacyServiceImpl implements PrivacyService {
             return null;
         }
         PrivacyTemplateData data = new PrivacyTemplateData();
-        data.setTime(PrivacyNotes.moment(joi.getPrivacySince().toInstant()));
+        data.setAt(PrivacyNotes.moment(joi.getPrivacySince().toInstant()));
         return StringUtils.defaultIfBlank(personaService.render(joi, JoiPromptField.PRIVACY_PROMPT, data), null);
     }
 

@@ -85,7 +85,7 @@ public final class PrivacyNotes {
 
     private static String note(PersonaService persona, Joi joi, JoiPromptField field, Instant time) throws Exception {
         PrivacyTemplateData data = new PrivacyTemplateData();
-        data.setTime(moment(time));
+        data.setAt(moment(time));
         return StringUtils.strip(persona.render(joi, field, data));
     }
 

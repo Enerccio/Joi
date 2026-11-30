@@ -208,19 +208,19 @@ You may say a word about it if it matters: something you promised, or something 
     /** What her system prompt says while privacy mode is on ({@code PrivacyTemplateData}). */
     public String privacyPrompt() {
         return """
-Privacy mode is on (since {{time}}): {{user}} asked that what is said now stays in the house. You run on a model on {{user}}'s own network, and what is said now is kept private: it is never sent to a model outside, and the summaries an outside model reads leave it out. Use set_privacy_mode to turn it off when {{user}} asks.""";
+Privacy mode is on (since {{at}}): {{user}} asked that what is said now stays in the house. You run on a model on {{user}}'s own network, and what is said now is kept private: it is never sent to a model outside, and the summaries an outside model reads leave it out. Use set_privacy_mode to turn it off when {{user}} asks.""";
     }
 
     /** The note that privacy mode was turned on, where the private messages are left out for an external model ({@code PrivacyTemplateData}). */
     public String privacyEntered() {
         return """
-[{{time}}: privacy mode was turned on. What was said while it was on is kept, but it is private and left out here.]""";
+[{{at}}: privacy mode was turned on. What was said while it was on is kept, but it is private and left out here.]""";
     }
 
     /** The note that privacy mode was turned off, after the private messages left out for an external model ({@code PrivacyTemplateData}). */
     public String privacyLeft() {
         return """
-[{{time}}: privacy mode was turned off.]""";
+[{{at}}: privacy mode was turned off.]""";
     }
 
     /** Pulls the facts worth remembering out of a conversation ({@code FactsTemplateData}). */

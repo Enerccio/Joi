@@ -8,15 +8,18 @@ import com.github.enerccio.joi.loc.J_L;
  */
 public class PrivacyTemplateData extends JoiTemplateData {
 
-    /** When privacy mode was turned on (her system prompt, the note that it was entered) or off (the note that it was left), in words. */
+    /**
+     * When privacy mode was turned on (her system prompt, the note that it was entered) or off (the note that it was left), in words.
+     * {@code {{at}}}, not {@code {{time}}}: that is the platform's macro of the current time, which would win.
+     */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_PRIVACY_TIME)
-    private String time;
+    private String at;
 
-    public String getTime() {
-        return time;
+    public String getAt() {
+        return at;
     }
 
-    public void setTime(String time) {
-        this.time = time;
+    public void setAt(String at) {
+        this.at = at;
     }
 }
