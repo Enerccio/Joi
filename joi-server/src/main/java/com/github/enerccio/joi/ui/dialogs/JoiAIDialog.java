@@ -3,6 +3,7 @@ package com.github.enerccio.joi.ui.dialogs;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.components.CallTextGuard;
 import com.github.enerccio.joi.domain.components.TextModelTypes;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.llm.commons.ui.dialogs.AIDialog;
@@ -25,6 +26,7 @@ public class JoiAIDialog extends AIDialog {
 
     private MultiSelectComboBox<TextLLMType> typesBox;
     private Checkbox guardBox;
+    private Checkbox privateBox;
 
     public JoiAIDialog() {
         this(null);
@@ -44,13 +46,16 @@ public class JoiAIDialog extends AIDialog {
         typesBox.setValue(TextModelTypes.get(ai));
         guardBox = new Checkbox(loc.getValue(J_L.LABEL_GUARD_CALL_TEXT), CallTextGuard.enabled(ai));
         guardBox.setHelperText(loc.getValue(J_L.HELP_GUARD_CALL_TEXT));
-        return List.of(typesBox, guardBox);
+        privateBox = new Checkbox(loc.getValue(J_L.LABEL_PRIVATE_MODEL), PrivateModel.is(ai));
+        privateBox.setHelperText(loc.getValue(J_L.HELP_PRIVATE_MODEL));
+        return List.of(typesBox, guardBox, privateBox);
     }
 
     @Override
     protected void applyApplicationFields(AI ai) {
         TextModelTypes.set(ai, typesBox.getValue());
         CallTextGuard.set(ai, guardBox.getValue());
+        PrivateModel.set(ai, privateBox.getValue());
     }
 
     /**
@@ -58,6 +63,11 @@ public class JoiAIDialog extends AIDialog {
      */
     public MultiSelectComboBox<TextLLMType> getTypesBox() {
         return typesBox;
+    }
+
+    /** The checkbox of the private mark, for tests. */
+    public Checkbox getPrivateBox() {
+        return privateBox;
     }
 
     /**

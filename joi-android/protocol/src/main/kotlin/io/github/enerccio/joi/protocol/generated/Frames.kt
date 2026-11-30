@@ -21,6 +21,7 @@ public sealed interface NodeFrameData {
     public data class Animation(val data: io.github.enerccio.joi.protocol.PlayAnimation) : NodeFrameData
     public data class Mood(val data: io.github.enerccio.joi.protocol.MoodState) : NodeFrameData
     public data class Stance(val data: io.github.enerccio.joi.protocol.StanceState) : NodeFrameData
+    public data class Privacy(val data: io.github.enerccio.joi.protocol.PrivacyState) : NodeFrameData
     public data class Expression(val data: io.github.enerccio.joi.protocol.ShowExpression) : NodeFrameData
     public data class Log(val data: io.github.enerccio.joi.protocol.ChatLog) : NodeFrameData
     public data class Task(val data: io.github.enerccio.joi.protocol.TaskInfo) : NodeFrameData
@@ -61,6 +62,7 @@ public fun Frame.typedData(): NodeFrameData = when (type) {
     "animation" -> NodeFrameData.Animation(decodeData(PlayAnimation.serializer()))
     "mood" -> NodeFrameData.Mood(decodeData(MoodState.serializer()))
     "stance" -> NodeFrameData.Stance(decodeData(StanceState.serializer()))
+    "privacy" -> NodeFrameData.Privacy(decodeData(PrivacyState.serializer()))
     "expression" -> NodeFrameData.Expression(decodeData(ShowExpression.serializer()))
     "log" -> NodeFrameData.Log(decodeData(ChatLog.serializer()))
     "task" -> NodeFrameData.Task(decodeData(TaskInfo.serializer()))
@@ -134,6 +136,10 @@ public fun Frame.Companion.mood(data: MoodState, id: String? = null, ref: String
 /** A `stance` frame. */
 public fun Frame.Companion.stance(data: StanceState, id: String? = null, ref: String? = null): Frame =
     Frame(type = "stance", id = id, ref = ref, data = encodeData(StanceState.serializer(), data))
+
+/** A `privacy` frame. */
+public fun Frame.Companion.privacy(data: PrivacyState, id: String? = null, ref: String? = null): Frame =
+    Frame(type = "privacy", id = id, ref = ref, data = encodeData(PrivacyState.serializer(), data))
 
 /** A `expression` frame. */
 public fun Frame.Companion.expression(data: ShowExpression, id: String? = null, ref: String? = null): Frame =

@@ -144,6 +144,8 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
 
     @Autowired
     private AnimationPackService packService;
+    @Autowired
+    private PrivacyService privacyService;
 
     /** Lazy: the summarizer tells her through this service. */
     @Autowired
@@ -514,6 +516,52 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         return pack == null ? new StanceState(null, null) : new StanceState(pack.getUuid(), pack.getName());
     }
 
+    @Override
+    public void privacy(Joi joi) {
+        PrivacyState state = privacyState(joi);
+        for (NodeSession session : sessions(joi)) {
+            session.send(NodeMessage.PRIVACY, null, null, state);
+        }
+    }
+
+    private static PrivacyState privacyState(Joi joi) {
+        return new PrivacyState(joi.isPrivacyMode(), joi.isPrivacyMode() ? joi.getPrivacySince().toInstant().toString() : null);
+    }
+
+    /** A node that sent its manifest is told whether privacy mode is on. */
+    private void sendPrivacy(NodeSession session) {
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi != null) {
+                session.send(NodeMessage.PRIVACY, null, null, privacyState(joi));
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: privacy mode was not sent", session.name(), e);
+        }
+    }
+
+    /**
+     * The user turned privacy mode on or off on the node: every node of hers is told (this one too); when it can't be turned on (no
+     * private chat model), the node is answered {@code conflict} and told the mode as it is.
+     */
+    private void privacySwitch(NodeSession session, Frame frame) throws Exception {
+        PrivacyState wanted = data(frame, PrivacyState.class);
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi == null) {
+                return;
+            }
+            try {
+                if (!privacyService.set(joi, wanted.on(), PrivacyService.By.NODE, session.name())) {
+                    session.send(NodeMessage.PRIVACY, null, frame.id(), privacyState(joi));
+                }
+            } catch (IllegalStateException e) {
+                session.error(frame.id(), "conflict", e.getMessage());
+                session.send(NodeMessage.PRIVACY, null, null, privacyState(joi));
+            }
+        }
+    }
+
     /** A node that sent its manifest is told her stance. */
     private void sendStance(NodeSession session) {
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
@@ -642,6 +690,10 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 case TOOL_PROGRESS -> progress(session, frame);
                 case TOOL_RESULT -> result(session, frame);
                 case APPROVAL -> approval(session, frame);
+                case PRIVACY -> {
+                    session.active();
+                    privacySwitch(session, frame);
+                }
                 case PING -> session.send(NodeMessage.PONG, null, frame.id(), null);
                 default -> {
                     // pong: the heartbeat was counted above
@@ -811,6 +863,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         sendWaitingTasks(session);
         sendMood(session);
         sendStance(session);
+        sendPrivacy(session);
     }
 
     /**

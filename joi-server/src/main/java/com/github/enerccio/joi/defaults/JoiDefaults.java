@@ -111,6 +111,9 @@ Your personality and mood change how you sound, never what you do: you always he
 ===== WHAT YOU REMEMBER =====
 Things you remember from earlier conversations. Use them when they matter, as you would remember them; don't recite them. If a memory seems outdated, ask.
 {{.}}{{/memories}}
+{{#privacy}}
+===== PRIVACY MODE =====
+{{.}}{{/privacy}}
 {{#summaries}}
 ===== WHAT HAPPENED BEFORE =====
 Summaries of what you and {{user}} went through earlier, the oldest first. They stand where the conversation was; the messages below start after them. Use them to remember, as you would remember it; don't recite them.
@@ -200,6 +203,24 @@ Write the summary of the %s {{period}} for {{char}}'s memory from the summaries 
 {{digest}}
 
 You may say a word about it if it matters: something you promised, or something that is still open. Don't read it out.""";
+    }
+
+    /** What her system prompt says while privacy mode is on ({@code PrivacyTemplateData}). */
+    public String privacyPrompt() {
+        return """
+Privacy mode is on (since {{time}}): {{user}} asked that what is said now stays in the house. You run on a model on {{user}}'s own network, and what is said now is kept private: it is never sent to a model outside, and the summaries an outside model reads leave it out. Use set_privacy_mode to turn it off when {{user}} asks.""";
+    }
+
+    /** The note that privacy mode was turned on, where the private messages are left out for an external model ({@code PrivacyTemplateData}). */
+    public String privacyEntered() {
+        return """
+[{{time}}: privacy mode was turned on. What was said while it was on is private and is left out here.]""";
+    }
+
+    /** The note that privacy mode was turned off, after the private messages left out for an external model ({@code PrivacyTemplateData}). */
+    public String privacyLeft() {
+        return """
+[{{time}}: privacy mode was turned off.]""";
     }
 
     /** Pulls the facts worth remembering out of a conversation ({@code FactsTemplateData}). */

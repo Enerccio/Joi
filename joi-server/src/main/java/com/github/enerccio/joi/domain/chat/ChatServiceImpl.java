@@ -377,7 +377,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         private final String runId = UUID.randomUUID().toString();
         // a value may be null (no speech error)
         private final Map<String, Object> properties = Collections.synchronizedMap(new HashMap<>());
-        private final AI ai;
+        private volatile AI ai;
         private final TurnInput input;
         private final Listener listener;
         private final RequestAttributes requestAttributes;
@@ -650,6 +650,11 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         @Override
         public AI getAi() {
             return ai;
+        }
+
+        @Override
+        public void setAi(AI ai) {
+            this.ai = ai;
         }
 
         @Override

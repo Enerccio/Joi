@@ -28,6 +28,12 @@ A grid with one row per memory: name, type, who it is from (**You** or **Her**) 
 | **Medium** | when it matches |
 | **Trivial** | last, and the first to go |
 
+## Private memories
+
+A memory can be **Private**: the switch beside its type, with a lock in its row. A private memory is recalled only into prompts for a
+private model (one on your own network), never for an external one. What she writes down in [privacy mode](../privacy.md#privacy-mode)
+is private, and so is a memory you add while the mode is on. You can switch it off.
+
 ## How memories reach the prompt
 
 Her system prompt carries the **important** memories every turn, oldest first, so a new one goes at the end. The others come

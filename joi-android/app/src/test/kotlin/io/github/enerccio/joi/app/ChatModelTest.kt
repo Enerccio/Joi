@@ -30,6 +30,7 @@ import io.github.enerccio.joi.protocol.NodeFrameData
 import io.github.enerccio.joi.protocol.PartKept
 import io.github.enerccio.joi.protocol.PartRefused
 import io.github.enerccio.joi.protocol.PlayAnimation
+import io.github.enerccio.joi.protocol.PrivacyState
 import io.github.enerccio.joi.protocol.ServerEvent
 import io.github.enerccio.joi.protocol.StanceState
 import io.github.enerccio.joi.protocol.TaskInfo
@@ -491,6 +492,27 @@ class ChatModelTest {
         val (answer, id) = startSwitch(chat)
         chat.apply(frame(id, NodeFrameData.PartRefused(PartRefused(part = "mesh:Hat", state = "off", reason = "Not in front of you."))))
         assertEquals(ChatModel.PartAnswer.Refused("Not in front of you."), answer.await())
+    }
+
+    @Test fun privacyModeIsSwitchedThroughTheServerAndShownAsItSays() = runTest {
+        val chat = model(withSpeech = false)
+        chat.start()
+        assertFalse(chat.privacyOn)
+        chat.setPrivacy(true)
+        val sent = link.sentFrames.last()
+        assertEquals("privacy", sent.type)
+        // nothing changes until the server says so
+        assertFalse(chat.privacyOn)
+        chat.apply(frame(null, NodeFrameData.Privacy(PrivacyState(on = true))))
+        assertTrue(chat.privacyOn)
+        // refused (no private model): the user is told, the mode stays as the server said
+        chat.setPrivacy(false)
+        val id = link.sentFrames.last().id
+        chat.apply(frame(id, NodeFrameData.Error(ApiError(code = "conflict", message = "No private model"))))
+        assertTrue(chat.privacyOn)
+        assertEquals("No private model", chat.messages.last().text)
+        chat.apply(frame(null, NodeFrameData.Privacy(PrivacyState(on = false))))
+        assertFalse(chat.privacyOn)
     }
 
     @Test fun anErrorOfThePartIsNotATurnsError() = runTest {

@@ -30,6 +30,7 @@ Type a line and press Return: it is your message. Her reply streams in; her anim
 | `/image <file> [words]` | sends an image file with the words (or alone); she must be able to look at images: see [Chats](../jois/chats.md#showing-her-an-image) |
 | `/stop` | stops her reply |
 | `/sleep` | she falls asleep |
+| `/private on`, `/private off` | turns [privacy mode](../privacy.md#privacy-mode) on or off; the node says when it changes |
 | `/quit` | ends the node |
 | `/yes`, `/always`, `/no [reason]` | answer the oldest task of hers that waits for you |
 | `/tasks` | lists her tasks |

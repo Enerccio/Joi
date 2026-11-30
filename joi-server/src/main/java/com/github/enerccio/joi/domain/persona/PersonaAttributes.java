@@ -205,4 +205,16 @@ public interface PersonaAttributes {
     String getSummaryEvent();
 
     void setSummaryEvent(String summaryEvent);
+
+    String getPrivacyPrompt();
+
+    void setPrivacyPrompt(String privacyPrompt);
+
+    String getPrivacyEntered();
+
+    void setPrivacyEntered(String privacyEntered);
+
+    String getPrivacyLeft();
+
+    void setPrivacyLeft(String privacyLeft);
 }

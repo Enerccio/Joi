@@ -103,4 +103,10 @@ public interface NodeService {
      * Called by the user's own thread. A node that connects is told by itself, after its manifest.
      */
     void stance(Joi joi);
+
+    /**
+     * Tells her nodes whether privacy mode is on (a {@code privacy} frame): after it changed. A node that connects is told by itself,
+     * after its manifest.
+     */
+    void privacy(Joi joi);
 }

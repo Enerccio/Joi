@@ -253,6 +253,21 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String summaryEvent;
 
+    /** What her system prompt says while privacy mode is on ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyPrompt;
+
+    /** The note that privacy mode was turned on, in place of the private messages for an external model ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyEntered;
+
+    /** The note that privacy mode was turned off, after the private messages left out for an external model ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyLeft;
+
     /** The animations she plays in her states, JSON ({@code AnimationRoles}); null for none chosen. */
     @ExtendedAttribute
     @Transient
@@ -290,6 +305,14 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @ExtendedAttribute
     @Transient
     private Date moodSince;
+
+    /**
+     * Since when privacy mode is on (see {@code DESIGN.md} → Privacy mode), null while it is off: what is said meanwhile is private, her
+     * turns run on a private model, and her memories are private. Switched by {@code PrivacyService}.
+     */
+    @ExtendedAttribute
+    @Transient
+    private Date privacySince;
 
     @Override
     public String getAssistantName() {
@@ -605,6 +628,36 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
         this.summaryEvent = summaryEvent;
     }
 
+    @Override
+    public String getPrivacyPrompt() {
+        return privacyPrompt;
+    }
+
+    @Override
+    public void setPrivacyPrompt(String privacyPrompt) {
+        this.privacyPrompt = privacyPrompt;
+    }
+
+    @Override
+    public String getPrivacyEntered() {
+        return privacyEntered;
+    }
+
+    @Override
+    public void setPrivacyEntered(String privacyEntered) {
+        this.privacyEntered = privacyEntered;
+    }
+
+    @Override
+    public String getPrivacyLeft() {
+        return privacyLeft;
+    }
+
+    @Override
+    public void setPrivacyLeft(String privacyLeft) {
+        this.privacyLeft = privacyLeft;
+    }
+
     public String getProfiles() {
         return profiles;
     }
@@ -636,6 +689,19 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
 
     public void setMoodSince(Date moodSince) {
         this.moodSince = moodSince;
+    }
+
+    public Date getPrivacySince() {
+        return privacySince;
+    }
+
+    public void setPrivacySince(Date privacySince) {
+        this.privacySince = privacySince;
+    }
+
+    /** Whether privacy mode is on. */
+    public boolean isPrivacyMode() {
+        return privacySince != null;
     }
 
     public String getStanceReason() {

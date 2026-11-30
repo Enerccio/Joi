@@ -8,6 +8,8 @@ public final class TurnProperties {
 
     /** The id of the turn (a UUID), from the start. */
     public static final String RUN_ID = "joi.runId";
+    /** Whether privacy mode was on when the turn began (Boolean): its message is private, and so is what she writes down in it. */
+    public static final String PRIVATE = "joi.private";
     /** A piece of text ({@code String}), at the chunk events. */
     public static final String CHUNK = "joi.chunk";
     /** The text of the round ({@code String}), at {@link TurnEvents#AFTER_INFERENCE}. */

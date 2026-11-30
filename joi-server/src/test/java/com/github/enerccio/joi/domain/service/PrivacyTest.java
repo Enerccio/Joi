@@ -1,0 +1,319 @@
+package com.github.enerccio.joi.domain.service;
+
+import com.github.enerccio.joi.domain.chat.ChatService;
+import com.github.enerccio.joi.domain.chat.turn.TurnInput;
+import com.github.enerccio.joi.domain.collections.ChatMessageType;
+import com.github.enerccio.joi.domain.collections.MemoryImportance;
+import com.github.enerccio.joi.domain.collections.SummaryType;
+import com.github.enerccio.joi.domain.collections.TextLLMType;
+import com.github.enerccio.joi.domain.components.PrivateModel;
+import com.github.enerccio.joi.domain.components.TextModelTypes;
+import com.github.enerccio.joi.domain.model.impl.ChatMessage;
+import com.github.enerccio.joi.domain.model.impl.Joi;
+import com.github.enerccio.joi.domain.model.impl.Memory;
+import com.github.enerccio.joi.domain.model.impl.Summary;
+import com.github.enerccio.joi.domain.service.impl.PrivacyServiceImpl;
+import com.github.enerccio.joi.defaults.JoiDefaults;
+import com.github.enerccio.joi.domain.summary.SummaryDays;
+import com.github.enerccio.joi.domain.summary.SummaryDays.Span;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
+import com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible;
+import com.github.enerccio.llm.commons.domain.service.AIService;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.utils.AppClock;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.Date;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Privacy mode end to end, with the fake model: the switch (the user's, hers), her turns on the private model, what an external model
+ * gets of private messages and memories (notes, nothing), the summaries written twice (the full text by the private model, the public one
+ * by the summary model without the private messages), and the user's edit of both texts.
+ */
+class PrivacyTest extends PlatformTestBase {
+
+    private static final String PRIVATE_MODEL = "private-model";
+
+    @Autowired
+    private PrivacyService privacy;
+    @Autowired
+    private SummarizerService summarizer;
+    @Autowired
+    private SummaryService summaries;
+    @Autowired
+    private ChatMessageService chatMessages;
+    @Autowired
+    private JoiService joiService;
+    @Autowired
+    private ChatService chatService;
+    @Autowired
+    private MemoryService memories;
+    @Autowired
+    private AIService aiService;
+
+    private final SummaryDays days = new SummaryDays(LocalTime.parse(JoiDefaults.DAY_BOUNDARY), AppClock.INSTANCE.getZone());
+    private Joi joi;
+    private AI external;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        login();
+        external = createAI();
+        joi = joiService.create("Mira");
+        joi.setChatModel(external.getId());
+        joi = joiService.save(joi);
+    }
+
+    private AI privateModel() throws Exception {
+        OpenAICompatible ai = createAI();
+        ai.setModel(PRIVATE_MODEL);
+        ai.setModelName(PRIVATE_MODEL);
+        TextModelTypes.set(ai, Set.of(TextLLMType.CHAT));
+        PrivateModel.set(ai, true);
+        return aiService.save(ai);
+    }
+
+    private ChatService.Result chat(String text) throws Exception {
+        return chatService.chat(joiService.find(joi.getId()), new TurnInput(text, null, false, false), null).get(30, TimeUnit.SECONDS);
+    }
+
+    private ChatMessage message(Instant at, String input, String response, boolean secret) throws Exception {
+        ChatMessage message = new ChatMessage();
+        message.setJoi(joi);
+        message.setType(ChatMessageType.USER);
+        message.setSentAt(Date.from(at));
+        message.setInput(input);
+        message.setResponse(response);
+        message.setPrivateMode(secret);
+        return chatMessages.save(message);
+    }
+
+    private static Instant ago(Duration duration) {
+        return AppClock.now().toInstant().minus(duration);
+    }
+
+    private <T> T await(Callable<T> found, String what) throws Exception {
+        long until = System.currentTimeMillis() + 30_000;
+        while (System.currentTimeMillis() < until) {
+            T value = found.call();
+            if (value != null) {
+                return value;
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("Waited for " + what);
+    }
+
+    private String state() throws Exception {
+        return summaries.findAllOf(joi).stream().map(s -> s.getId() + ":" + s.isPartial() + ":" + s.getCoverTo().getTime())
+                .collect(Collectors.joining(",")) + "/" + llm.getCompletionRequests().size();
+    }
+
+    private void settle() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            String before = state();
+            summarizer.check(joi);
+            await(() -> summarizer.jobs(joi).isEmpty() ? Boolean.TRUE : null, "the summary jobs to end");
+            if (before.equals(state())) {
+                return;
+            }
+        }
+        throw new AssertionError("The summaries never settled");
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+
+    @Test
+    void privacyModeNeedsAPrivateChatModel() throws Exception {
+        assertThatThrownBy(() -> privacy.set(joi, true, PrivacyService.By.USER, null)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("private chat model");
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isFalse();
+    }
+
+    @Test
+    void inPrivacyModeHerTurnsRunOnThePrivateModelAndAreKeptPrivate() throws Exception {
+        privateModel();
+        assertThat(privacy.set(joi, true, PrivacyService.By.USER, null)).isTrue();
+        assertThat(privacy.set(joi, true, PrivacyService.By.USER, null)).isFalse();
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isTrue();
+        // the switch is a note in the conversation
+        assertThat(chatMessages.findLatest(joi, 10)).anyMatch(m -> PrivacyServiceImpl.ENTERED.equals(m.getEventKind()));
+
+        llm.enqueue(MockLLMResponse.text("Our secret."));
+        ChatService.Result result = chat("A secret plan");
+
+        assertThat(llm.getCompletionRequests().getLast().getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(llm.getCompletionRequests().getLast().getMessages("system").getFirst()).contains("Privacy mode is on");
+        ChatMessage stored = chatMessages.find(result.message().getId());
+        assertThat(stored.isPrivateMode()).isTrue();
+        assertThat(stored.getExternalModel()).isFalse();
+    }
+
+    @Test
+    void anExternalModelGetsNotesInPlaceOfThePrivateMessagesAndNoPrivateMemory() throws Exception {
+        privateModel();
+        message(ago(Duration.ofMinutes(3)), "Hello", "Hi.", false);
+        message(ago(Duration.ofMinutes(2)), "My secret diagnosis", "I'll keep it.", true);
+        message(ago(Duration.ofMinutes(1)), "The weather?", "Sunny.", false);
+        memories.remember(joi, null, "The secret diagnosis.", "weather", MemoryImportance.MEDIUM, true);
+        memories.remember(joi, null, "Likes sunny weather.", "weather", MemoryImportance.MEDIUM, false);
+        llm.enqueue(MockLLMResponse.text("Yes."));
+
+        chat("Tell me about the weather");
+
+        MockLLMRequest request = llm.getCompletionRequests().getLast();
+        assertThat(request.getModel()).isNotEqualTo(PRIVATE_MODEL);
+        String prompt = request.getPromptText();
+        assertThat(prompt).doesNotContain("diagnosis").doesNotContain("I'll keep it.")
+                .contains("privacy mode was turned on").contains("privacy mode was turned off")
+                .contains("The weather?").contains("Likes sunny weather.");
+    }
+
+    @Test
+    void aPrivateModelGetsEverything() throws Exception {
+        AI local = privateModel();
+        joi.setChatModel(local.getId());
+        joi = joiService.save(joi);
+        message(ago(Duration.ofMinutes(2)), "My secret diagnosis", "I'll keep it.", true);
+        memories.remember(joi, null, "The secret diagnosis.", "weather", MemoryImportance.MEDIUM, true);
+        llm.enqueue(MockLLMResponse.text("Yes."));
+
+        chat("Tell me about the weather");
+
+        String prompt = llm.getCompletionRequests().getLast().getPromptText();
+        assertThat(prompt).contains("My secret diagnosis").contains("The secret diagnosis.").doesNotContain("privacy mode was turned on");
+    }
+
+    @Test
+    void herFunctionTurnsPrivacyModeOnAndWhatSheWritesDownThenIsPrivate() throws Exception {
+        privateModel();
+        llm.enqueue(MockLLMResponse.toolCall("set_privacy_mode", "{\"on\":true}"), MockLLMResponse.text("Private now."));
+        chat("Let's go private");
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isTrue();
+
+        llm.enqueue(MockLLMResponse.toolCall("remember", "{\"text\":\"Has a secret.\",\"keywords\":\"secret\"}"), MockLLMResponse.text("Noted."));
+        chat("Remember my secret");
+        Memory written = memories.findAll(joi).stream().filter(m -> "Has a secret.".equals(m.getText())).findFirst().orElseThrow();
+        assertThat(written.isPrivateMode()).isTrue();
+        // one the user adds in privacy mode is private too
+        assertThat(memories.create(joiService.find(joi.getId())).isPrivateMode()).isTrue();
+
+        llm.enqueue(MockLLMResponse.toolCall("set_privacy_mode", "{\"on\":false}"), MockLLMResponse.text("Back."));
+        chat("Privacy off");
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isFalse();
+        assertThat(chatMessages.findLatest(joi, 20)).anyMatch(m -> PrivacyServiceImpl.LEFT.equals(m.getEventKind()));
+    }
+
+    @Test
+    void aSummaryOfPrivateMessagesHasAFullTextByThePrivateModelAndAPublicOneWithoutThem() throws Exception {
+        AI local = privateModel();
+        message(ago(Duration.ofMinutes(190)), "Plan for Friday?", "A dentist at ten.", false);
+        message(ago(Duration.ofMinutes(185)), "My secret diagnosis", "I'll keep it.", true);
+        message(ago(Duration.ofMinutes(180)), "And Saturday?", "A hike.", false);
+        llm.enqueue(MockLLMResponse.text("Full: dentist, the diagnosis, a hike."), MockLLMResponse.text("Public: dentist and a hike."));
+
+        settle();
+
+        Summary made = summaries.findAllOf(joi).getFirst();
+        assertThat(made.getFullSummary()).isEqualTo("Full: dentist, the diagnosis, a hike.");
+        assertThat(made.getFullModelUsed()).isEqualTo(local.getName());
+        assertThat(made.getSummary()).isEqualTo("Public: dentist and a hike.");
+        assertThat(made.isPrivateMode()).isTrue();
+        List<MockLLMRequest> requests = llm.getCompletionRequests();
+        assertThat(requests.get(0).getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(0).getPromptText()).contains("My secret diagnosis");
+        assertThat(requests.get(1).getModel()).isNotEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(1).getPromptText()).doesNotContain("diagnosis").contains("privacy mode was turned on")
+                .contains("privacy mode was turned off").contains("Plan for Friday?").contains("And Saturday?");
+        // her prompt shows the text for its model
+        assertThat(summarizer.prompt(joi, false)).contains("Public: dentist and a hike.").doesNotContain("diagnosis");
+        assertThat(summarizer.prompt(joi, true)).contains("Full: dentist, the diagnosis, a hike.");
+    }
+
+    @Test
+    void aSummaryOfOnlyPrivateMessagesIsTheNotesInPublic() throws Exception {
+        privateModel();
+        message(ago(Duration.ofMinutes(190)), "My secret diagnosis", "I'll keep it.", true);
+        llm.enqueue(MockLLMResponse.text("Full: the diagnosis."));
+
+        settle();
+
+        Summary made = summaries.findAllOf(joi).getFirst();
+        assertThat(made.getFullSummary()).isEqualTo("Full: the diagnosis.");
+        assertThat(made.getSummary()).contains("privacy mode was turned on").contains("privacy mode was turned off").doesNotContain("diagnosis");
+        // the public model was not asked
+        assertThat(llm.getCompletionRequests()).hasSize(1);
+    }
+
+    @Test
+    void aRollUpOfSummariesWithFullTextsIsWrittenTwice() throws Exception {
+        privateModel();
+        Span day = days.spanOf(SummaryType.DAY, ago(Duration.ofDays(3)));
+        Summary morning = new Summary();
+        morning.setJoi(joi);
+        morning.setSummaryType(SummaryType.DAY);
+        morning.setCoverFrom(Date.from(day.from().plus(Duration.ofHours(3))));
+        morning.setCoverTo(Date.from(day.from().plus(Duration.ofHours(4))));
+        morning.setPartial(true);
+        morning.setSummary("Morning: [privacy mode was on].");
+        morning.setFullSummary("Morning: the diagnosis.");
+        morning.setPrivateMode(true);
+        summaries.save(morning);
+        Summary evening = new Summary();
+        evening.setJoi(joi);
+        evening.setSummaryType(SummaryType.DAY);
+        evening.setCoverFrom(Date.from(day.from().plus(Duration.ofHours(14))));
+        evening.setCoverTo(Date.from(day.from().plus(Duration.ofHours(15))));
+        evening.setPartial(true);
+        evening.setSummary("Evening: a walk.");
+        summaries.save(evening);
+        llm.enqueue(MockLLMResponse.text("Day full."), MockLLMResponse.text("Day public."));
+
+        settle();
+
+        Summary merged = summaries.findAllOf(joi).getFirst();
+        assertThat(merged.getFullSummary()).isEqualTo("Day full.");
+        assertThat(merged.getSummary()).isEqualTo("Day public.");
+        List<MockLLMRequest> requests = llm.getCompletionRequests();
+        assertThat(requests.get(0).getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(0).getPromptText()).contains("Morning: the diagnosis.").contains("Evening: a walk.");
+        assertThat(requests.get(1).getPromptText()).contains("Morning: [privacy mode was on].").doesNotContain("diagnosis");
+    }
+
+    @Test
+    void theUserEditsBothTextsOfASummary() throws Exception {
+        Summary summary = new Summary();
+        summary.setJoi(joi);
+        summary.setSummaryType(SummaryType.DAY);
+        summary.setCoverFrom(Date.from(ago(Duration.ofDays(2))));
+        summary.setCoverTo(Date.from(ago(Duration.ofDays(1))));
+        summary.setSummary("Old.");
+        summary = summaries.save(summary);
+
+        Summary edited = summaries.edit(joi, summary.getId(), "Public now.", "Everything, the secret too.");
+        assertThat(edited.getSummary()).isEqualTo("Public now.");
+        assertThat(edited.getFullSummary()).isEqualTo("Everything, the secret too.");
+        assertThat(edited.isPrivateMode()).isTrue();
+        // the same text twice, or none, is no full text
+        assertThat(summaries.edit(joi, summary.getId(), "Same.", "Same.").getFullSummary()).isNull();
+        assertThat(summaries.edit(joi, summary.getId(), "Public.", " ").isPrivateMode()).isFalse();
+        // not hers: nothing
+        Joi other = joiService.create("Other");
+        assertThat(summaries.edit(other, summary.getId(), "X", "Y")).isNull();
+    }
+}

@@ -124,11 +124,18 @@ struct ChatView: View {
     /// Over her body: what she wears (when she has parts to switch) and the menu.
     private var controls: some View {
         HStack(spacing: 14) {
+            if chat.privacyOn {
+                // privacy mode: what is said now stays in the house
+                Image(systemName: "lock.fill").accessibilityLabel("Privacy mode is on")
+            }
             if !avatar.parts.isEmpty || !avatar.outfits.isEmpty {
                 Button { showingParts = true } label: { Image(systemName: "tshirt") }
                     .accessibilityLabel("Her look")
             }
             Menu {
+                Button { Task { await chat.setPrivacy(!chat.privacyOn) } } label: {
+                    Label(chat.privacyOn ? "Leave privacy mode" : "Privacy mode", systemImage: chat.privacyOn ? "lock.open" : "lock")
+                }
                 if chat.voice != nil {
                     Button { showingHandsFree = true } label: { Label("Hands-free", systemImage: "ear") }
                 }

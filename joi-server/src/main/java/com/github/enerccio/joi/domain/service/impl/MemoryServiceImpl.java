@@ -35,6 +35,8 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
         memory.setJoi(joi);
         memory.setImportance(MemoryImportance.MEDIUM);
         memory.setApproved(true);
+        // written in privacy mode: private, until the user says otherwise
+        memory.setPrivateMode(joi.isPrivacyMode());
         return save(memory);
     }
 
@@ -49,13 +51,16 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
         stored.setImportance(memory.getImportance() == null ? MemoryImportance.MEDIUM : memory.getImportance());
         stored.setKeywords(memory.getKeywords());
         stored.setText(memory.getText());
+        stored.setPrivateMode(memory.isPrivateMode());
         return save(stored);
     }
 
     @Override
     @CommonTx
-    public Memory remember(Joi joi, String name, String text, String keywords, MemoryImportance importance) throws Exception {
+    public Memory remember(Joi joi, String name, String text, String keywords, MemoryImportance importance, boolean privateMode)
+            throws Exception {
         Memory memory = new Memory();
+        memory.setPrivateMode(privateMode);
         memory.setJoi(joi);
         memory.setImportance(importance == null ? MemoryImportance.MEDIUM : importance);
         memory.setApproved(false);
@@ -67,7 +72,7 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
 
     @Override
     @CommonTxReadOnly
-    public List<Memory> search(Joi joi, String query, int limit) throws Exception {
+    public List<Memory> search(Joi joi, String query, int limit, boolean withPrivate) throws Exception {
         Set<String> words = words(query);
         if (words.isEmpty()) {
             return List.of();
@@ -75,6 +80,9 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
         List<Memory> found = new ArrayList<>();
         Map<Memory, Integer> scores = new HashMap<>();
         for (Memory memory : getRepository().findAll(joi)) {
+            if (memory.isPrivateMode() && !withPrivate) {
+                continue;
+            }
             String keywords = StringUtils.defaultString(memory.getKeywords()).toLowerCase(Locale.ROOT);
             String rest = (StringUtils.defaultString(memory.getName()) + " " + StringUtils.defaultString(memory.getText())).toLowerCase(Locale.ROOT);
             int score = 0;
@@ -94,8 +102,9 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
 
     @Override
     @CommonTxReadOnly
-    public String important(Joi joi, int limit) throws Exception {
+    public String important(Joi joi, int limit, boolean withPrivate) throws Exception {
         List<Memory> chosen = getRepository().findAll(joi).stream()
+                .filter(memory -> withPrivate || !memory.isPrivateMode())
                 .filter(memory -> memory.getImportance() == MemoryImportance.IMPORTANT && StringUtils.isNotBlank(memory.getText()))
                 // oldest first: a new memory goes at the end, so the lines before it stay as they were
                 .sorted(Comparator.comparing(Memory::getId)).toList();
@@ -103,14 +112,39 @@ public class MemoryServiceImpl extends ExtendableServiceImpl<Memory, MemoryRepos
     }
 
     @Override
+    @CommonTx
+    public Memory remember(Joi joi, String name, String text, String keywords, MemoryImportance importance) throws Exception {
+        return remember(joi, name, text, keywords, importance, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public List<Memory> search(Joi joi, String query, int limit) throws Exception {
+        return search(joi, query, limit, true);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String important(Joi joi, int limit) throws Exception {
+        return important(joi, limit, true);
+    }
+
+    @Override
     @CommonTxReadOnly
     public String recalled(Joi joi, String said, int limit) throws Exception {
+        return recalled(joi, said, limit, true);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String recalled(Joi joi, String said, int limit, boolean withPrivate) throws Exception {
         String lower = StringUtils.defaultString(said).toLowerCase(Locale.ROOT);
         if (lower.isBlank()) {
             return null;
         }
         // the newest first (the list is)
         List<Memory> chosen = getRepository().findAll(joi).stream()
+                .filter(memory -> withPrivate || !memory.isPrivateMode())
                 .filter(memory -> memory.getImportance() != MemoryImportance.IMPORTANT && StringUtils.isNotBlank(memory.getText())
                         && keywordList(memory.getKeywords()).stream().anyMatch(lower::contains)).toList();
         return lines(chosen, limit);

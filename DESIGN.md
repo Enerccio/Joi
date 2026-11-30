@@ -128,6 +128,10 @@ one; the server treats every node the same.
     and the `eyes`, as the user has them set) is sent after the manifest and on every change of her mood (`ChatService.watchMoods`,
     `NodeService.mood`): the day's roll, the user's switch in the Joi dialog, her own `set_mood`, a change of the mood's face in User Settings. The
     node follows it at once; the reply's and the info's `mood` stay as the name for the UI only.
+  - **Privacy mode as a frame (1.19, built).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server) goes both
+    ways: the server sends it after the manifest and on every change (`NodeService.privacy`, to every node of hers, the one that switched
+    it too); a node sends it with `on` to switch the mode, answered by `error` `conflict` with the frame's id when the user has no private
+    chat model. See Privacy mode.
   - **Kept tool results (1.18, built).** A tool of the manifest may say `keepResult`: her calls of it and what it answered stay in
     her history (see A chat turn → Her tool results in the history). A node older than 1.18 sends none, so nothing of it is kept.
   - **Her stance as a frame (1.17, built). The node frame `stance` (`StanceState`: the uuid and `name` of the animation she holds, nulls
@@ -1250,47 +1254,54 @@ standing approvals through the API (terminal: `/tasks`, `/auto`, `/auto on|off <
 
 ### Privacy mode
 
-A per-conversation switch for when the topic should not leave the house while an external provider is configured:
+A switch per assistant for when the topic should not leave the house while an external provider is configured. **Built**
+(the first form): the switch, private turns, two texts per summary, private memories, the switch on every client and her
+function.
 
-- **Quick to turn on:** a button in the UI, a voice command ("private mode"), a Stream Deck key. Joi shows it — a HUD
-  lock icon and a change in the avatar (e.g. a different rim colour) — so it is always visible which mode is on.
-- **Everything goes local:** every model role of that conversation uses the local models (the heavy role falls back to
-  a local model too, or `delegate` is off); speech-to-text and TTS stay local; tools that send data out (web search,
-  external MCP servers, external APIs) are off or always ASK.
-- **Afterwards:** the conversation is summarized by the local model, or not summarized at all — your choice per
-  conversation (or a default). Facts pulled from it are tagged **private**.
-- **It stays private later:** private conversations, their summaries and private facts are only put into prompts that
-  go to local models; they are left out of day / week roll-ups and of search results while an external model is in use.
-- **Switching mid-conversation** applies from that point on: what was already sent to an external provider can't be
-  taken back, so the UI offers to start a fresh private thread instead. Each turn records which provider saw it.
+- **The switch** is `Joi.privacySince` (an extended attribute; null is off), switched by `PrivacyService.set` (the user in
+  the web UI, the user on a node, or she with her function), which writes it through `JoiService.update`, puts a note in the
+  conversation (`privacy.entered`, `privacy.left`) and tells every node of hers (`privacy` frame, protocol 1.19). Turning it
+  on needs a **private chat model**; without one it is refused and stays off.
+- **Private models.** A text model is **Private (runs on my own network)** by a mark in its dialog (`PrivateModel`, in the
+  AI's `joi` attributes like the call-text guard): nothing sent to it leaves the house. A model without the mark is external.
+- **Her turns.** The mode is read when a turn begins (`PrepareStep`), not when it was asked for: a turn before it in line may
+  have switched it. A turn in privacy mode runs on her chat model when it is private, else on the first private model marked
+  Chat (`PrivacyService.privateChatModel`); with none the turn fails. Its message is private (`ChatMessage.privateMode`, a
+  column from V1), and every message records whether an external model answered it (`externalModel`). Her system prompt has a
+  section while the mode is on (`PRIVACY_PROMPT`, `{{#privacy}}`).
+- **What an external model gets.** A turn on an external model gets no private message: each run of them in her history is
+  two notes, that privacy mode was entered and left (`PRIVACY_ENTERED`, `PRIVACY_LEFT`, with their times; `PrivacyNotes`),
+  put before the next words of the user. It gets the public text of the summaries and no private memory. A turn on a private
+  model gets everything. The notes are the same every time, so the model server's cache of the prompt holds.
+- **Summaries: two texts, two passes.** A summary has a **public text** (`summary`) and a **full text** (`fullSummary`, with
+  the model that wrote it). A summary of messages with private ones in them is written twice: a private model reads all the
+  messages and writes the full text (`PrivacyService.privateModel`: her summary model when it is private, else the first
+  private model marked Summary, small jobs, Chat, deep reasoning); then her summary model reads them with each run of private
+  messages replaced by the two notes and writes the public text. When nothing public is left, the notes are the public text and
+  the summary model is not asked. Every roll-up (the day of its parts, a week, a month, a year) does the same: when any of its
+  sources has a full text, a private model gets the full texts and the summary model the public ones. One source alone gives
+  both its texts to the longer summary. Without a private model only the public text is written, and what was private is in no
+  summary. `summary.created` tells her the public text. `SummarizerService.prompt(joi, full)` gives the full texts to a private
+  model and the public ones to an external one.
+- **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
+  summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
+  something private happened then, not what.
+- **Memories** have a private switch (`Memory.privateMode`, a column from V1), on for what she writes down in privacy mode
+  (`remember` in a private turn) and for a memory the user adds while the mode is on. A private memory is recalled only into
+  a prompt for a private model (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
+  and the switch.
+- **The web UI.** The Chats tab has the switch (`Privacy mode`) and a lock on private messages; the Summaries tab shows the
+  full text under the public one, with a lock, and edits both (`SummaryService.edit`: a blank full text, or the same as the
+  public one, is none); the Models tab's text model dialog has the mark.
+- **The clients.** Every node shows the mode and switches it with the `privacy` frame: the JavaFX node a **Private** toggle under
+  the chat, the terminal node `/private on|off`, the iOS and Android apps a lock over her body and **Privacy mode** in the menu.
+  What a node shows is the server's word, not the click: the server answers every node.
+- **Her function** `set_privacy_mode(on)` (`PrivacyTools`) switches it when the user asks. It is offered in every turn, so her
+  list of functions stays the same; it applies from her next turn.
 
-**Not built at all yet:** no switch, no flag on a message, no "local" mark on a model. The summaries are built without it
-(see Memory → Summaries), so they will need the design below when the mode comes.
-
-**Summaries in privacy mode (designed, not built): two tracks, not tainting.**
-
-- A summary that has any private source is not simply marked private: one private chat would make that day, week, month
-  and year private, and an external model would lose a week for one conversation. Instead each assistant has **two
-  tracks**. The **public track** is made only of public messages and public summaries; the **private track** of private
-  messages and private summaries. Roll-ups (day → week → month → year) stay inside their track. A public summary can never
-  hold private text, because private text never reaches it: nothing has to be filtered at read time.
-- **What marks it:** a flag on each message (the mode when it was sent, so switching in the middle works) and a flag on
-  each summary (its track). Both are extended attributes: no migration, so the V1 freeze does not affect them.
-- **The planner** (`SummaryPlan`, pure) and the queue take the track as a parameter and see only that track's messages and
-  summaries; "at least one day summary" and "covered up to" are per track. The private track has jobs only when private
-  messages exist.
-- **Who writes it:** a private-track job runs only on a model marked **local** (a flag on the text model, like "On my own
-  network" on a web source). With no local model, or when the user chose not to summarize private conversations, the private
-  track is not written and those messages age out of the prompt.
-- **Who reads it:** a turn on an external model gets the public track and the public history only; a turn on a local model
-  gets both. The prompt (`SummarizerService.prompt`, `findLatestExchangesSince`, `PrepareStep`) asks for the turn's model's
-  view, and "covered up to" is per track, so there is no gap where private messages were.
-- **Events:** the `summary.created` event of a private summary carries no digest text and is itself marked private, or its
-  stored message could reach an external model.
-- **The manual Summarize button** summarizes the selection per track: a selection of both kinds makes one summary in each.
-- **UI:** a lock on private messages and private summaries; a summary shows its track.
-- **Open:** whether an external model should see a marker ("a private conversation happened here"). Default no: it hides the
-  content but shows that something was hidden.
+**Not built yet:** speech, web search and the other roles staying local in privacy mode (the deep reasoning role, delegated
+tasks, the web tools are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
+on the clients).
 
 ### Memory
 
@@ -1371,8 +1382,11 @@ UI — nothing is deleted):
   one assistant never run side by side and run in the order days, weeks, months, years. The platform's gate and GPU lock still apply to each request.
 - **She is told** (`SUMMARY_EVENT`, the cause `summary_created`, the event `summary.created`): every summary a model wrote is an event with its text,
   through a node, or queued until one connects.
-- **The user** reads and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses **Summarize**: all the
-  messages from the end of the last summary to the last one checked are summarized, with no gap.
+- **Two texts.** A summary of private messages (or of summaries that have a full text) has a public text and a full one, written in two
+  passes: the full one by a private model, the public one by the summary model with notes in place of the private messages. Her prompt
+  shows the full texts to a private model and the public ones to an external one. See Privacy mode.
+- **The user** reads, edits (both texts) and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses
+  **Summarize**: all the messages from the end of the last summary to the last one checked are summarized, with no gap.
 - **Planned: the sources of a summary, and how to look into them.**
   - **A message knows it was summarized.** `ChatMessage` gets a flag (a column, since the prompt and the queries read it) saying that a summary
     covers it, and which one: a link to the summary of the lowest rank that was made from it (the part of a day). A deleted summary clears the flag
@@ -1390,7 +1404,7 @@ UI — nothing is deleted):
     only when the user says so). Deleting messages from the dialog asks too, and says that the summary that holds their words stays.
   - **Not built yet:** the flag, the kept sources and the dialogs; today a merged part is soft-deleted and the messages have no mark.
 - **Not built:** the rolling summary of a live conversation that outgrows the prompt budget (`ROLLING`), facts pulled out of a conversation when
-  it is summarized, search of the summaries by a tool, privacy mode: a summary made of private messages (`privateMode` is stored) is still shown to every model.
+  it is summarized, search of the summaries by a tool.
 
 ### Moods
 
@@ -2784,7 +2798,8 @@ running on the user's server since 2026-11-27; a restore works as Marginalia's: 
 (`verification.md`). The Flyway V1 freeze is done (2026-11-23): `V1__platform.sql` is never edited again, later changes are V2 and up. **After it,** because each is an addition and none changes the server's schema: the node's harness
 (it is only more tools in the manifest; ship it whole, with its ALLOW / ASK / DENY policy and audit; files and the shell built
 2026-11-27, see Node → Harness), voice in (audio in is
-a new minor version of the protocol), and the privacy mode (not built at all yet; see Privacy mode).
+a new minor version of the protocol), and the privacy mode (its first form built 2026-11-30: the switch, private turns, two texts per
+summary, private memories; the other roles and speech staying local are not; see Privacy mode).
 
 **Packaging** (2026-11-22): the desktop app (`joi-desktop`, see *The desktop app* under Node) and the GitHub builds (`server.yml`: the WAR, the
 extension JARs and the image; `desktop.yml`: the app per platform). Built; the Windows and Linux builds are tried by the CI only.

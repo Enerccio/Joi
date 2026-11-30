@@ -51,6 +51,8 @@ ends.
 - **Images.** The **Image…** button next to the field chooses an image file; **Ctrl+V** / **Cmd+V** pastes one from the clipboard (when it
   holds a picture and no text). The images wait as small pictures with a ✕ to take one away; **Send** (or **Talk**) sends them with your words, or alone (at most
   four, 20 MB each). The button is off when she cannot look at images: see [Chats](../jois/chats.md#showing-her-an-image).
+- **Private** under the chat turns [privacy mode](../privacy.md#privacy-mode) on or off; it reads *Private: on* while it is on,
+  wherever it was switched.
 - **The controls** panel between the chat and her body (see below).
 - **On the Looking Glass** moves her onto a Looking Glass display: see [The Looking Glass](looking-glass.md).
 - Messages of the system show as notes in the chat.

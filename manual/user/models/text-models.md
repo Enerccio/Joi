@@ -27,6 +27,7 @@ Open **Models → Text Models** and press **Add model** (the pencil edits, the c
 | **Image placement**, **Function definitions** | where images and function definitions go in a request, for models that care |
 | **Function call rule**, **Rule placement** | a sentence added to every request that offers functions, such as *You act only through function calls*, for models that write a call as text instead of making it |
 | **Ask again when a reply opens with a call written as text** | holds back the first words of a reply and asks again when it opens with a written call |
+| **Private (runs on my own network)** | nothing sent to it leaves the house: [privacy mode](../privacy.md#privacy-mode) runs her turns on it, and it reads the private messages, the full texts of the summaries and the private memories. A model without the mark gets only what is public |
 | **Connections** | how many requests may be on the way at once (1 for a server with a single slot) |
 | **Timeout**, **Retries** | request limits |
 | **GPU lock** | the GPU lock the model runs under, when models and speech servers share a card |

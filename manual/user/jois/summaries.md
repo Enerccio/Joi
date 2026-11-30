@@ -49,6 +49,17 @@ that a longer one covers is dimmed: it is no longer in her prompt. Above the lis
 
 The trash button deletes a summary. She forgets what it says, and the messages it covered are summarized again after the next pause.
 
+## Private parts: two texts
+
+When some of the messages were said in [privacy mode](../privacy.md#privacy-mode), the summary has two texts. The **public text**
+leaves the private messages out and says where privacy mode was turned on and off; an external model reads only this. The **full
+text** has everything and is written by a private model; only a private model reads it. The tab shows the full text under the public
+one, with a lock, and the line under the card names the model that wrote it.
+
+**Editing.** The pen of a card opens both texts. **Save** keeps them. A full text left empty, or the same as the public one, means the
+summary has nothing private: it then has only its public text. Use it to fix what a summary got wrong, or to take something private
+out of the public text.
+
 ## Summarizing by hand
 
 In the **Chats** tab check a message and press **Summarize**. A summary never leaves a gap: it starts where the one before it ended,

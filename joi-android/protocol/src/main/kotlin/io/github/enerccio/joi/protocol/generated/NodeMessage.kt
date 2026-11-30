@@ -7,7 +7,7 @@ package io.github.enerccio.joi.protocol
 import kotlinx.serialization.Serializable
 
 /**
- * The types of frames: node to server (hello, manifest, say, stop, display, part, tool_progress, tool_result, approval) and server to node (welcome, turn, animation, mood, stance, expression, part_kept, part_refused, reasoning, text, tool, reply, audio, done, tool_call, tool_cancel, event, error); ping and pong both ways.
+ * The types of frames: node to server (hello, manifest, say, stop, display, part, tool_progress, tool_result, approval) and server to node (welcome, turn, animation, mood, stance, expression, part_kept, part_refused, reasoning, text, tool, reply, audio, done, tool_call, tool_cancel, event, error); ping, pong and privacy both ways.
  *
  * A value of a newer server that this version does not know is kept as it is (minor versions only add things): see `isKnown`.
  */
@@ -32,6 +32,7 @@ public value class NodeMessage(public val value: String) {
         public val ANIMATION: NodeMessage = NodeMessage("animation")
         public val MOOD: NodeMessage = NodeMessage("mood")
         public val STANCE: NodeMessage = NodeMessage("stance")
+        public val PRIVACY: NodeMessage = NodeMessage("privacy")
         public val EXPRESSION: NodeMessage = NodeMessage("expression")
         public val LOG: NodeMessage = NodeMessage("log")
         public val TASK: NodeMessage = NodeMessage("task")
@@ -53,6 +54,6 @@ public value class NodeMessage(public val value: String) {
         public val ERROR: NodeMessage = NodeMessage("error")
 
         /** The values of this version. */
-        public val known: List<NodeMessage> = listOf(HELLO, WELCOME, MANIFEST, SAY, STOP, DISPLAY, PART, OUTFIT, PART_KEPT, PART_REFUSED, ANIMATION, MOOD, STANCE, EXPRESSION, LOG, TASK, TURN, REASONING, TEXT, TOOL, REPLY, AUDIO, DONE, TOOL_CALL, TOOL_PROGRESS, TOOL_RESULT, TOOL_CANCEL, APPROVAL, EVENT, PING, PONG, ERROR)
+        public val known: List<NodeMessage> = listOf(HELLO, WELCOME, MANIFEST, SAY, STOP, DISPLAY, PART, OUTFIT, PART_KEPT, PART_REFUSED, ANIMATION, MOOD, STANCE, PRIVACY, EXPRESSION, LOG, TASK, TURN, REASONING, TEXT, TOOL, REPLY, AUDIO, DONE, TOOL_CALL, TOOL_PROGRESS, TOOL_RESULT, TOOL_CANCEL, APPROVAL, EVENT, PING, PONG, ERROR)
     }
 }

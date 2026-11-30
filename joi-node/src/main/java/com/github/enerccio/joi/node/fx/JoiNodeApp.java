@@ -1098,6 +1098,11 @@ public class JoiNodeApp extends Application {
             }
 
             @Override
+            public void privacy(com.github.enerccio.joi.protocol.node.PrivacyState privacy) {
+                Platform.runLater(() -> chat.setPrivacy(privacy.on()));
+            }
+
+            @Override
             public void stance(com.github.enerccio.joi.protocol.node.StanceState held) {
                 Platform.runLater(() -> {
                     stance.set(held.animation());
@@ -1223,6 +1228,7 @@ public class JoiNodeApp extends Application {
             director.speechEnded();
         };
         chat.setOnStop(stopHer);
+        chat.setOnPrivacy(on -> socket.privacy(on));
         wireVoice(loaded.summary().name(), chat, controls, stopHer);
 
         avatarPane.setLookingGlassPanel(new LookingGlassTuningPane(nodeSetting(node -> node.lookingGlassTuning), tuning -> {
@@ -1551,6 +1557,13 @@ public class JoiNodeApp extends Application {
         private java.util.function.BiConsumer<String, List<java.nio.file.Path>> onSayImages = (text, files) -> {
         };
         private final Button stop = new Button("Stop");
+        /**
+         * Privacy mode: shows whether it is on (the server says so after the manifest and when it changes anywhere) and asks the server
+         * to switch it; the state shown is the server's, not the click's.
+         */
+        private final ToggleButton privacy = new ToggleButton("Private");
+        private java.util.function.Consumer<Boolean> onPrivacy = on -> {
+        };
         /** Talking to her (push-to-talk): a click starts listening, another sends what was said; it also ends at a pause. */
         private final Button talk = new Button("Talk");
         private Runnable onTalk = () -> {
@@ -1595,6 +1608,13 @@ public class JoiNodeApp extends Application {
             send.setOnAction(e -> send());
             stop.setOnAction(e -> onStop.run());
             talk.setOnAction(e -> onTalk.run());
+            privacy.setTooltip(new Tooltip("Privacy mode: what is said stays in the house, on a private model"));
+            privacy.setOnAction(e -> {
+                boolean wanted = privacy.isSelected();
+                // the server's answer sets it
+                privacy.setSelected(!wanted);
+                onPrivacy.accept(wanted);
+            });
             talking(VoiceInput.State.IDLE);
             attach.setOnAction(e -> chooseImage());
             // a picture on the clipboard is attached instead of pasted (text still pastes as text)
@@ -1614,10 +1634,11 @@ public class JoiNodeApp extends Application {
             for (Button button : List.of(talk, attach, send, stop)) {
                 button.setMinWidth(Region.USE_PREF_SIZE);
             }
+            privacy.setMinWidth(Region.USE_PREF_SIZE);
             HBox typing = new HBox(8, input, send);
             HBox.setHgrow(input, Priority.ALWAYS);
             typing.setAlignment(Pos.BOTTOM_LEFT);
-            VBox bottom = new VBox(6, typing, new HBox(8, talk, attach, stop));
+            VBox bottom = new VBox(6, typing, new HBox(8, talk, attach, stop, privacy));
             bottom.setPadding(new Insets(8));
             offline.setPadding(new Insets(6, 8, 0, 8));
             offline.setAlignment(Pos.CENTER_LEFT);
@@ -1787,6 +1808,23 @@ public class JoiNodeApp extends Application {
                 add("You: " + text);
                 onSayWithParts.accept(text);
             }
+        }
+
+        void setOnPrivacy(java.util.function.Consumer<Boolean> onPrivacy) {
+            this.onPrivacy = onPrivacy;
+        }
+
+        /** Privacy mode as the server says it is (the server's note in the chat says when it changed). */
+        void setPrivacy(boolean on) {
+            if (privacy.isSelected() != on) {
+                privacy.setSelected(on);
+            }
+            privacy.setText(on ? "Private: on" : "Private");
+        }
+
+        /** The privacy switch, for tests. */
+        ToggleButton privacyButton() {
+            return privacy;
         }
 
         void setOnStop(Runnable onStop) {

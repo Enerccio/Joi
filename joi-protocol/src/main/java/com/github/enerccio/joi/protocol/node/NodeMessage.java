@@ -37,6 +37,11 @@ public enum NodeMessage {
     STANCE("stance", Direction.TO_NODE, StanceState.class),
     /** {@link ShowExpression}: she shows an expression on her face for a few seconds (since 1.15), a function of hers. */
     EXPRESSION("expression", Direction.TO_NODE, ShowExpression.class),
+    /**
+     * {@link PrivacyState}: privacy mode, both ways (since 1.19): the server tells every node of hers after the manifest and when it
+     * changes, a node turns it on or off.
+     */
+    PRIVACY("privacy", Direction.BOTH, PrivacyState.class),
     /** {@link ChatLog}: a note in her conversation, not given to the model (since 1.6). */
     LOG("log", Direction.TO_NODE, ChatLog.class),
     /** {@link TaskInfo}: a task of hers is made or changed its status; one that {@code waits} is for the node to ask the user about (since 1.7). */

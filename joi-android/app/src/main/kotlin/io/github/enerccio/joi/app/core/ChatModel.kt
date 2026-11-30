@@ -21,9 +21,11 @@ import io.github.enerccio.joi.protocol.JoiAnimations
 import io.github.enerccio.joi.protocol.NodeFrameData
 import io.github.enerccio.joi.protocol.OutfitSwitch
 import io.github.enerccio.joi.protocol.PartSwitch
+import io.github.enerccio.joi.protocol.PrivacyState
 import io.github.enerccio.joi.protocol.TaskInfo
 import io.github.enerccio.joi.protocol.outfit
 import io.github.enerccio.joi.protocol.part
+import io.github.enerccio.joi.protocol.privacy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +117,16 @@ class ChatModel(
     var outfitFailure by mutableStateOf<String?>(null)
         private set
     private var outfitRef: String? = null
+
+    /**
+     * Whether privacy mode is on, as the server last said (`privacy` frame, since 1.19): what is said is private and her turns run on a
+     * private model. It changes only by the server's word, here or when it was switched elsewhere.
+     */
+    var privacyOn by mutableStateOf(false)
+        private set
+
+    /** The id of the switch of privacy mode the server has not answered, null when none. */
+    private var privacyRef: String? = null
     private val partWaiters = mutableMapOf<String, CompletableDeferred<PartAnswer>>()
     private var partCounter = 0
     /** The server tells that something changed (`body`, `joi`: the app loads it again). */
@@ -258,6 +270,24 @@ class ChatModel(
         scope.launch {
             delay(20_000)
             endOutfit(ref, "The server did not answer.")
+        }
+    }
+
+    /**
+     * Asks the server to turn privacy mode on or off (since 1.19). [privacyOn] follows the server's answer to every node; when the user
+     * has no private chat model the answer is an error, shown in the chat.
+     */
+    suspend fun setPrivacy(on: Boolean) {
+        partCounter += 1
+        val ref = "v-$partCounter"
+        privacyRef = ref
+        try {
+            link.send(Frame.privacy(PrivacyState(on = on), id = ref))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            privacyRef = null
+            messages.add(ChatMessage(ChatMessage.Role.ERROR, "Privacy mode was not switched: ${describe(e)}"))
         }
     }
 
@@ -463,6 +493,11 @@ class ChatModel(
             is NodeFrameData.Error -> when {
                 ref != null && partWaiters.containsKey(ref) -> answerPart(ref, PartAnswer.Failed(data.data.message))
                 ref != null && ref == outfitRef -> endOutfit(ref, data.data.message)
+                ref != null && ref == privacyRef -> {
+                    // no private model: the mode stays as it is, and the user is told why
+                    privacyRef = null
+                    messages.add(ChatMessage(ChatMessage.Role.ERROR, data.data.message))
+                }
                 else -> director.failed(ref, data.data)
             }
             is NodeFrameData.Animation -> director.gesture(data.data.animation, data.data.loop ?: false)
@@ -471,6 +506,10 @@ class ChatModel(
                 bodyShown()
             }
             is NodeFrameData.Mood -> player?.setMood(data.data)
+            is NodeFrameData.Privacy -> {
+                privacyOn = data.data.on
+                privacyRef = null
+            }
             is NodeFrameData.Expression -> player?.showExpression(data.data)
             is NodeFrameData.Event -> {
                 // her body was read again: the outfit is on

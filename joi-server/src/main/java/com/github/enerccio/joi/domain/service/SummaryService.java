@@ -32,4 +32,12 @@ public interface SummaryService extends ExtendableService<Summary, SummaryReposi
 
     /** The summaries a prompt shows of {@code [from, to)}: the overlapping ones no longer one covers ({@link SummaryCoverage}), oldest first. */
     List<Summary> findForPrompt(Joi joi, Date from, Date to) throws Exception;
+
+    /**
+     * The user's edit of the texts of a summary of the assistant: the public one (what an external model reads) and the full one (what a
+     * private model reads; blank, or the same as the public one, for none). A summary with a full text is private.
+     *
+     * @return the summary as stored, null when it is not one of hers (or is gone)
+     */
+    Summary edit(Joi joi, Long id, String publicText, String fullText) throws Exception;
 }

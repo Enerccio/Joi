@@ -88,6 +88,13 @@ connection (also while the user is asked whether their words go with it) is told
 A node trusts the server only so far: the reference node names a cached download by its `sha256` only when that is 64 hex digits, and a frame it
 can't handle is logged and the socket reads on.
 
+## Privacy mode
+
+Since 1.19 the frame `privacy` (`PrivacyState`) tells a node whether privacy mode is on: after its manifest and each time it changes. A node that
+offers the switch sends `privacy` with `on`; it shows the server's answer, not its own click, since the server answers every node and may refuse
+(`error` `conflict` with the frame's id: the user has no private chat model). The reference node has `NodeSocket.privacy(on)` and
+`Listener.privacy`; the JavaFX node a **Private** toggle under the chat, the terminal node `/private on|off`. See [Privacy mode](privacy.md).
+
 ## Profiles
 
 The user may give her profiles (home, work) and assign each node to one by the `nodeId` of its `hello` (see [Bodies and models](bodies.md)). A

@@ -27,6 +27,10 @@ public class ChatTemplateData extends JoiTemplateData {
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_PAST_SUMMARIES)
     private String summaries;
 
+    /** What privacy mode asks of her while it is on ({@code PRIVACY_PROMPT}), null while it is off. */
+    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_PRIVACY)
+    private String privacy;
+
     /** Short summaries of the other active conversations. */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_CONVERSATIONS)
     private String conversations;
@@ -101,6 +105,14 @@ public class ChatTemplateData extends JoiTemplateData {
 
     public void setSummaries(String summaries) {
         this.summaries = summaries;
+    }
+
+    public String getPrivacy() {
+        return privacy;
+    }
+
+    public void setPrivacy(String privacy) {
+        this.privacy = privacy;
     }
 
     public String getConversations() {

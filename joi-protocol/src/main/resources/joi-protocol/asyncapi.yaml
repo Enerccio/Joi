@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Joi node WebSocket
-  version: "1.18"
+  version: "1.19"
   description: |
     The live connection between a node and a Joi server: who the node is, the tools it offers and their calls, the
     user talking to her through it and her answer in text and speech, approvals, and what changes on the server. The
@@ -82,6 +82,14 @@ info:
          `set_expression` function, outside any turn's frames. The node fades it in over her mood's face, holds it and
          fades it out; it wins over the mood's and an animation's expression while it is held, not over the eyes of her
          state. A null `expression` ends the one shown. The node ignores an expression the model does not have.
+       - **Privacy mode** (since 1.19). `privacy` (a `PrivacyState`: `on`, and `since` when it was turned on) goes both ways.
+         The server sends it after the node's manifest and each time the mode changes: the user switches it in the web UI or
+         on a node, or she switches it with her `set_privacy_mode` function when asked; every node of hers gets it, the one
+         that switched it too. A node sends it (`on` only) to turn the mode on or off; when the user has no private chat
+         model the server answers `error` (`conflict`) with the frame's id and the mode stays off. While it is on, what is
+         said is private: her turns run on a model marked private (on the user's own network), and private messages, the
+         full text of the summaries and private memories are never sent to an external model. A node shows the mode (a lock)
+         and offers the switch, or ignores the frame.
        - **Her outfits** (since 1.12). `GET .../body` lists the body's outfits (`BodyInfo.outfits`: id, name, description, and
          which one she `worn`). The node sends `outfit` (an `OutfitSwitch`: the outfit's id) when the user puts one on. The server
          keeps it in the profile of the node, tells her as it does a part (a turn with the cause `part_switched`, her events), and
@@ -199,6 +207,7 @@ channels:
       mood: { $ref: "#/components/messages/mood" }
       stance: { $ref: "#/components/messages/stance" }
       expression: { $ref: "#/components/messages/expression" }
+      privacy: { $ref: "#/components/messages/privacy" }
       log: { $ref: "#/components/messages/log" }
       task: { $ref: "#/components/messages/task" }
       reasoning: { $ref: "#/components/messages/reasoning" }
@@ -232,6 +241,7 @@ operations:
       - { $ref: "#/channels/node/messages/tool_progress" }
       - { $ref: "#/channels/node/messages/tool_result" }
       - { $ref: "#/channels/node/messages/approval" }
+      - { $ref: "#/channels/node/messages/privacy" }
       - { $ref: "#/channels/node/messages/ping" }
       - { $ref: "#/channels/node/messages/pong" }
   nodeReceives:
@@ -247,6 +257,7 @@ operations:
       - { $ref: "#/channels/node/messages/mood" }
       - { $ref: "#/channels/node/messages/stance" }
       - { $ref: "#/channels/node/messages/expression" }
+      - { $ref: "#/channels/node/messages/privacy" }
       - { $ref: "#/channels/node/messages/log" }
       - { $ref: "#/channels/node/messages/task" }
       - { $ref: "#/channels/node/messages/reasoning" }
@@ -320,6 +331,10 @@ components:
       name: stance
       summary: The animation she holds now, looped in place of idle and talking, or none (since 1.17)
       payload: { $ref: "#/components/schemas/stanceFrame" }
+    privacy:
+      name: privacy
+      summary: Privacy mode, on or off; the server tells the nodes, a node switches it (since 1.19)
+      payload: { $ref: "#/components/schemas/privacyFrame" }
     expression:
       name: expression
       summary: She shows an expression on her face for a few seconds, her own choice (since 1.15)
@@ -462,6 +477,11 @@ components:
       allOf:
         - $ref: "schemas/Frame.schema.json"
         - properties: { type: { const: stance }, data: { $ref: "schemas/StanceState.schema.json" } }
+          required: [ data ]
+    privacyFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: privacy }, data: { $ref: "schemas/PrivacyState.schema.json" } }
           required: [ data ]
     expressionFrame:
       allOf:

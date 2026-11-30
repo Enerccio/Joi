@@ -26,6 +26,10 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.markdown.Markdown;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.github.enerccio.joi.ui.widgets.PromptAreas;
+import com.github.enerccio.llm.commons.ui.widgets.ResizableTextArea;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
@@ -64,6 +68,7 @@ public class JoiSummariesPart implements JoiDialogPart {
     private Joi joi;
     private Registration watching;
     private int shown;
+    private final List<SummaryEditor> editors = new ArrayList<>();
 
     @Override
     public J_L caption() {
@@ -139,6 +144,7 @@ public class JoiSummariesPart implements JoiDialogPart {
         if (joi == null) {
             return;
         }
+        editors.clear();
         List<Summary> all = summaryService.findAllOf(joi);
         Set<Long> inPrompt = SummaryCoverage.uncovered(all).stream().map(Summary::getId).collect(Collectors.toCollection(HashSet::new));
         list.removeAll();
@@ -198,6 +204,19 @@ public class JoiSummariesPart implements JoiDialogPart {
         kind.addClassName(JoiCssStyles.CHAT_EVENT_KIND);
         Markdown text = new Markdown(StringUtils.defaultString(summary.getSummary()));
         text.addClassName(JoiCssStyles.CHAT_MARKDOWN);
+        Div texts = new Div(text);
+        if (StringUtils.isNotBlank(summary.getFullSummary())) {
+            // the public text above is what an external model reads; this one, with what was private, only a private model
+            Span label = new Span(loc.getValue(J_L.LABEL_SUMMARY_FULL_TEXT));
+            label.addClassName(JoiCssStyles.CHAT_EVENT_KIND);
+            var lock = Solid.LOCK.create();
+            lock.addClassName(JoiCssStyles.PRIVATE_LOCK);
+            Markdown full = new Markdown(summary.getFullSummary());
+            full.addClassName(JoiCssStyles.CHAT_MARKDOWN);
+            Div block = new Div(lock, label, full);
+            block.addClassName(JoiCssStyles.SUMMARY_FULL);
+            texts.add(block);
+        }
 
         List<String> meta = new ArrayList<>();
         if (summary.getOrigin() != null) {
@@ -209,16 +228,64 @@ public class JoiSummariesPart implements JoiDialogPart {
         if (StringUtils.isNotBlank(summary.getModelUsed())) {
             meta.add(summary.getModelUsed());
         }
+        if (StringUtils.isNotBlank(summary.getFullModelUsed())) {
+            meta.add(loc.getValue(J_L.LABEL_SUMMARY_FULL_BY) + " " + summary.getFullModelUsed());
+        }
         Span info = new Span(String.join(" · ", meta));
         info.addClassName(JoiCssStyles.CHAT_META);
         Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_SUMMARY), () -> delete(summary)));
         delete.setThemeName("error tertiary small");
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
-        Div footer = new Div(info, delete);
+        Button edit = new Button(Solid.PEN.create(), e -> {
+            texts.setVisible(false);
+            card.addComponentAtIndex(1, editor(summary, card, texts));
+            e.getSource().setEnabled(false);
+        });
+        edit.setThemeName("tertiary small");
+        edit.setTooltipText(loc.getValue(L.LABEL_EDIT));
+        edit.setAriaLabel(loc.getValue(L.LABEL_EDIT));
+        Div footer = new Div(info, edit, delete);
         footer.addClassName(JoiCssStyles.CHAT_FOOTER);
-        card.add(kind, text, footer);
+        card.add(kind, texts, footer);
         return card;
+    }
+
+    /** The two texts of a summary to edit, in its card in place of the texts; saved by its button, the card made again. */
+    private Component editor(Summary summary, Div card, Div texts) {
+        TextArea publicText = new TextArea(loc.getValue(J_L.LABEL_SUMMARY_PUBLIC_TEXT));
+        publicText.setValue(StringUtils.defaultString(summary.getSummary()));
+        publicText.setHelperText(loc.getValue(J_L.HELP_SUMMARY_PUBLIC_TEXT));
+        publicText.setWidthFull();
+        ResizableTextArea.install(loc, publicText, PromptAreas.TEXT_HEIGHT);
+        TextArea fullText = new TextArea(loc.getValue(J_L.LABEL_SUMMARY_FULL_TEXT));
+        fullText.setValue(StringUtils.defaultString(summary.getFullSummary()));
+        fullText.setHelperText(loc.getValue(J_L.HELP_SUMMARY_FULL_TEXT));
+        fullText.setWidthFull();
+        ResizableTextArea.install(loc, fullText, PromptAreas.TEXT_HEIGHT);
+        Button save = new Button(loc.getValue(L.LABEL_SAVE), e -> save(summary, publicText.getValue(), fullText.getValue()));
+        save.setThemeName("primary small");
+        VerticalLayout editor = new VerticalLayout();
+        Button cancel = new Button(loc.getValue(L.LABEL_CANCEL), e -> reloadQuietly());
+        cancel.setThemeName("tertiary small");
+        editor.add(publicText, fullText, new HorizontalLayout(save, cancel));
+        editor.setPadding(false);
+        editor.addClassName(JoiCssStyles.SUMMARY_EDITOR);
+        editors.add(new SummaryEditor(summary, publicText, fullText));
+        return editor;
+    }
+
+    private void save(Summary summary, String publicText, String fullText) {
+        try {
+            summaryService.edit(joi, summary.getId(), publicText, fullText);
+            reload();
+        } catch (Exception e) {
+            UIUtils.internalServerError(loc, e);
+        }
+    }
+
+    /** An opened editor, for tests. */
+    record SummaryEditor(Summary summary, TextArea publicText, TextArea fullText) {
     }
 
     private String typeName(SummaryType type) {
@@ -254,6 +321,11 @@ public class JoiSummariesPart implements JoiDialogPart {
     /** How many summaries are shown. */
     public int getShown() {
         return shown;
+    }
+
+    /** Opens the editor of the summary's card as its button does and saves the texts as the editor's button does, for tests. */
+    void editForTest(Summary summary, String publicText, String fullText) {
+        save(summary, publicText, fullText);
     }
 
     /** The cards of the summaries, newest first. */

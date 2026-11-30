@@ -1,6 +1,8 @@
 package com.github.enerccio.joi.domain.service.impl;
 
 import com.github.enerccio.joi.domain.chat.WebResults;
+import com.github.enerccio.joi.domain.chat.PrivacyNotes;
+import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
 import com.github.enerccio.joi.domain.chat.JoiInference;
 import com.github.enerccio.llm.commons.domain.service.InferenceSession;
@@ -126,6 +128,8 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     private UserService userService;
     @Autowired
     private User currentUser;
+    @Autowired
+    private PrivacyService privacyService;
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final SummaryQueue queue = new SummaryQueue(executor);
@@ -204,11 +208,11 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     }
 
     @Override
-    public String prompt(Joi joi) throws Exception {
+    public String prompt(Joi joi, boolean full) throws Exception {
         SummaryText text = new SummaryText(days(joi, personaService.getUserSetting()));
         List<SummaryText.Entry> entries = summaryService.findForPrompt(joi, EPOCH, FAR).stream()
-                .filter(s -> s.getSummaryType() != SummaryType.ROLLING || StringUtils.isNotBlank(s.getSummary()))
-                .map(s -> new SummaryText.Entry(s.getSummaryType(), s.isPartial(), s.getCoverFrom().toInstant(), s.getCoverTo().toInstant(), s.getSummary()))
+                .filter(s -> s.getSummaryType() != SummaryType.ROLLING || StringUtils.isNotBlank(s.text(full)))
+                .map(s -> new SummaryText.Entry(s.getSummaryType(), s.isPartial(), s.getCoverFrom().toInstant(), s.getCoverTo().toInstant(), s.text(full)))
                 .toList();
         String list = text.list(entries);
         return list.isEmpty() ? null : list;
@@ -650,12 +654,43 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         private final Config config;
         private final State state;
 
+        /** The private model that writes the full texts, looked up when a summary of private messages is made; null for none. */
+        private AI privateAi;
+        private boolean privateLooked;
+
         Work(Joi joi, AI ai, InferenceService service, Config config, State state) {
             this.joi = joi;
             this.ai = ai;
             this.service = service;
             this.config = config;
             this.state = state;
+        }
+
+        /** Asks the summary model: the public text. */
+        private ModelRound.Result complete(String prompt) throws Exception {
+            return ModelRound.complete(service, prompt, () -> false);
+        }
+
+        /**
+         * Asks a private model for the full text (of private messages, or of summaries with full texts); null when the user has no
+         * private model: the summary then has its public text only, and what was private is not in any summary.
+         */
+        private Full completePrivate(String prompt) throws Exception {
+            if (!privateLooked) {
+                privateLooked = true;
+                privateAi = privacyService.privateModel(joi, ai);
+            }
+            if (privateAi == null) {
+                log.warn("A summary of {} has private messages and there is no private model to write its full text: it has the public text only",
+                        joi.getUuid());
+                return null;
+            }
+            if (privateAi.getId().equals(ai.getId())) {
+                return new Full(complete(prompt).text(), privateAi.getName());
+            }
+            try (InferenceSession _ = JoiInference.open(JoiInference.SUMMARIZE, joi, privateAi)) {
+                return new Full(ModelRound.complete(inferenceServices.forAIOrThrow(privateAi), prompt, () -> false).text(), privateAi.getName());
+            }
         }
 
         // ------------------------------------------------------------------------------------ from the messages
@@ -734,9 +769,26 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             Instant from = messages.getFirst().getSentAt().toInstant();
             Instant last = messages.getLast().getSentAt().toInstant();
             SummaryTemplateData data = new SummaryTemplateData();
-            data.setConversation(transcript(messages));
             data.setSpan(config.text().span(from, last));
-            ModelRound.Result result = ModelRound.complete(service, personaService.render(joi, JoiPromptField.SUMMARY_PROMPT, data), () -> false);
+            data.setConversation(transcript(messages.stream().<PrivacyNotes.Piece>map(PrivacyNotes.Said::new).toList()));
+            boolean secret = PrivacyNotes.anyPrivate(messages);
+            Full full = null;
+            ModelRound.Result result;
+            if (secret) {
+                // two passes: a private model reads it all, the summary model reads it with the private messages left out (notes in
+                // their place); with nothing public left, the notes are the public text
+                full = completePrivate(personaService.render(joi, JoiPromptField.SUMMARY_PROMPT, data));
+                List<PrivacyNotes.Piece> view = PrivacyNotes.publicView(messages, joi.isPrivacyMode());
+                String open = transcript(view);
+                if (view.stream().noneMatch(piece -> piece instanceof PrivacyNotes.Said)) {
+                    result = new ModelRound.Result(open, null, 0, 0);
+                } else {
+                    data.setConversation(open);
+                    result = complete(personaService.render(joi, JoiPromptField.SUMMARY_PROMPT, data));
+                }
+            } else {
+                result = complete(personaService.render(joi, JoiPromptField.SUMMARY_PROMPT, data));
+            }
             Summary summary = new Summary();
             summary.setJoi(joi);
             summary.setSummaryType(SummaryType.DAY);
@@ -745,15 +797,21 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             summary.setPartial(true);
             summary.setOrigin(origin);
             summary.setMessageCount(messages.size());
-            summary.setPrivateMode(messages.stream().anyMatch(ChatMessage::isPrivateMode));
-            return keep(summary, result);
+            summary.setPrivateMode(secret);
+            return keep(summary, result, full);
         }
 
-        private String transcript(List<ChatMessage> messages) throws Exception {
+        /** The conversation as the summary prompt reads it; a run of private messages left out is its notes. */
+        private String transcript(List<PrivacyNotes.Piece> pieces) throws Exception {
             String character = joiService.name(joi);
             String user = StringUtils.defaultIfBlank(joi.getUserName(), personaService.userName());
             StringBuilder out = new StringBuilder();
-            for (ChatMessage message : messages) {
+            for (PrivacyNotes.Piece piece : pieces) {
+                if (piece instanceof PrivacyNotes.Hidden hidden) {
+                    out.append(PrivacyNotes.notes(personaService, joi, hidden)).append('\n');
+                    continue;
+                }
+                ChatMessage message = ((PrivacyNotes.Said) piece).message();
                 String when = config.text().moment(message.getSentAt().toInstant());
                 if (StringUtils.isNotBlank(message.getInput()) || !message.imageUuids().isEmpty()) {
                     out.append('[').append(when).append("] ");
@@ -812,8 +870,14 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             PeriodData data = new PeriodData(parts, day);
             DaySummaryTemplateData template = new DaySummaryTemplateData();
             template.setDay(config.text().period(SummaryType.DAY, false, day.from(), day.to()));
-            template.setSummaries(data.text(config));
-            ModelRound.Result result = ModelRound.complete(service, personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template), () -> false);
+            boolean secret = data.secret();
+            Full full = null;
+            if (secret) {
+                template.setSummaries(data.text(config, true));
+                full = completePrivate(personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template));
+            }
+            template.setSummaries(data.text(config, false));
+            ModelRound.Result result = complete(personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template));
             Summary merged = new Summary();
             merged.setJoi(joi);
             merged.setSummaryType(SummaryType.DAY);
@@ -821,8 +885,8 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             merged.setCoverTo(Date.from(day.to()));
             merged.setOrigin("roll");
             merged.setMessageCount(parts.stream().mapToInt(p -> p.getMessageCount() == null ? 0 : p.getMessageCount()).sum());
-            merged.setPrivateMode(parts.stream().anyMatch(Summary::isPrivateMode));
-            Summary saved = keep(merged, result);
+            merged.setPrivateMode(secret || parts.stream().anyMatch(Summary::isPrivateMode));
+            Summary saved = keep(merged, result, full);
             for (Summary part : parts) {
                 summaryService.delete(part, false);
             }
@@ -847,24 +911,38 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             summary.setOrigin("roll");
             summary.setPrivateMode(sources.stream().anyMatch(Summary::isPrivateMode));
             if (sources.size() == 1) {
-                // nothing to put together: the one summary takes the whole time
-                summary.setSummary(sources.getFirst().getSummary());
-                summary.setModelUsed(sources.getFirst().getModelUsed());
+                // nothing to put together: the one summary takes the whole time, both its texts
+                Summary only = sources.getFirst();
+                summary.setSummary(only.getSummary());
+                summary.setModelUsed(only.getModelUsed());
+                summary.setFullSummary(only.getFullSummary());
+                summary.setFullModelUsed(only.getFullModelUsed());
                 summaryService.save(summary);
                 return List.of();
             }
+            PeriodData sourceData = new PeriodData(sources, period);
             PeriodSummaryTemplateData data = new PeriodSummaryTemplateData();
             data.setPeriod(config.text().period(type, false, period.from(), period.to()));
-            data.setSummaries(new PeriodData(sources, period).text(config));
             JoiPromptField field = switch (kind) {
                 case WEEK -> JoiPromptField.WEEK_SUMMARY_PROMPT;
                 case MONTH -> JoiPromptField.MONTH_SUMMARY_PROMPT;
                 default -> JoiPromptField.YEAR_SUMMARY_PROMPT;
             };
-            return List.of(keep(summary, ModelRound.complete(service, personaService.render(joi, field, data), () -> false)));
+            Full full = null;
+            if (sourceData.secret()) {
+                // the full texts to a private model, the public ones to the summary model
+                data.setSummaries(sourceData.text(config, true));
+                full = completePrivate(personaService.render(joi, field, data));
+            }
+            data.setSummaries(sourceData.text(config, false));
+            return List.of(keep(summary, complete(personaService.render(joi, field, data)), full));
         }
 
-        private Summary keep(Summary summary, ModelRound.Result result) throws Exception {
+        private Summary keep(Summary summary, ModelRound.Result result, Full full) throws Exception {
+            if (full != null && StringUtils.isNotBlank(full.text())) {
+                summary.setFullSummary(full.text());
+                summary.setFullModelUsed(full.model());
+            }
             summary.setSummary(result.text());
             summary.setReasoning(StringUtils.defaultIfBlank(result.reasoning(), null));
             summary.setSummaryTokens(result.completionTokens());
@@ -873,13 +951,23 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         }
     }
 
+    /** The full text of a summary and the private model that wrote it. */
+    private record Full(String text, String model) {
+    }
+
     /** The summaries a longer one is made of, as the prompt reads them. */
     private record PeriodData(List<Summary> summaries, Span period) {
 
-        String text(Config config) {
+        /** The texts, the full ones (for a private model) or the public ones. */
+        String text(Config config, boolean full) {
             return config.text().list(summaries.stream().sorted(java.util.Comparator.comparing(Summary::getCoverFrom))
-                    .map(s -> new SummaryText.Entry(s.getSummaryType(), s.isPartial(), s.getCoverFrom().toInstant(), s.getCoverTo().toInstant(), s.getSummary()))
+                    .map(s -> new SummaryText.Entry(s.getSummaryType(), s.isPartial(), s.getCoverFrom().toInstant(), s.getCoverTo().toInstant(), s.text(full)))
                     .toList());
+        }
+
+        /** Whether any of them has a full text: the longer one is written twice, its full text by a private model. */
+        boolean secret() {
+            return summaries.stream().anyMatch(s -> StringUtils.isNotBlank(s.getFullSummary()));
         }
     }
 
@@ -892,6 +980,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         SummaryEventTemplateData data = new SummaryEventTemplateData();
         data.setKind(SummaryText.name(summary.getSummaryType(), summary.isPartial()));
         data.setSpan(config.text().period(summary.getSummaryType(), summary.isPartial(), summary.getCoverFrom().toInstant(), summary.getCoverTo().toInstant()));
+        // the public text: what she is told is stored as a message, and goes to whichever model she is on then
         data.setDigest(summary.getSummary());
         return personaService.render(joi, JoiPromptField.SUMMARY_EVENT, data).strip();
     }

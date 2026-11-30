@@ -11,7 +11,9 @@ import com.github.enerccio.llm.commons.domain.repository.GpuLockRepository;
 import com.github.enerccio.llm.commons.domain.security.model.User;
 import com.github.enerccio.llm.commons.domain.service.AIService;
 import com.github.enerccio.llm.commons.domain.service.impl.ExtendableServiceImpl;
+import com.github.enerccio.llm.commons.domain.traits.CommonTx;
 import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Date;
@@ -42,6 +44,21 @@ public class SummaryServiceImpl extends ExtendableServiceImpl<Summary, SummaryRe
     @CommonTxReadOnly
     public List<Summary> findAllOf(Joi joi) throws Exception {
         return getRepository().findOverlapping(joi, EPOCH, FAR);
+    }
+
+    @Override
+    @CommonTx
+    public Summary edit(Joi joi, Long id, String publicText, String fullText) throws Exception {
+        Summary summary = id == null ? null : find(id);
+        if (summary == null || summary.isDeleted() || summary.getJoi() == null || joi == null || !summary.getJoi().getId().equals(joi.getId())
+                || joi.getOwner() == null || !joi.getOwner().getId().equals(currentUser.getId())) {
+            return null;
+        }
+        String full = StringUtils.isBlank(fullText) || StringUtils.strip(fullText).equals(StringUtils.strip(publicText)) ? null : fullText.strip();
+        summary.setSummary(StringUtils.strip(publicText));
+        summary.setFullSummary(full);
+        summary.setPrivateMode(full != null);
+        return save(summary);
     }
 
     @Override

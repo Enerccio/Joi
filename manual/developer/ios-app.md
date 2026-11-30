@@ -61,7 +61,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
 - **`ChatModel`**: her history, the user's words, her answer as the `text` frames come (a message per turn, found by the `ref` of the frame; a turn the server
   started, `turn`, makes its own), `reply` setting the whole text, `audio` handed to the `SpeechPlaying` (`SpeechPlayer`: `AVAudioPlayer` one piece after the
   other), the status of the connection (`connecting`, `connected`, `reconnecting`, `offline`) and a note when a turn is cut off by a lost connection. It needs
-  `NodeLink` and `HistorySource` (which `NodeConnection` and `JoiClient` are), so its tests have neither server nor socket.
+  `NodeLink` and `HistorySource` (which `NodeConnection` and `JoiClient` are), so its tests have neither server nor socket. Privacy mode (1.19):
+  `privacyOn` is the server's `privacy` frame, `setPrivacy(_:)` sends the switch, and an `error` with its id is shown in the chat; the view shows a
+  lock over her body and **Privacy mode** in the menu.
 - **Images.** `ChatModel.send(_:images:)` takes files: each goes through `ImagePreparer` (ImageIO: a thumbnail at 1568 pixels with the orientation applied, written as JPEG; nothing is held whole in
   memory), is uploaded (`HistorySource.uploadImage`) and its id goes in `say`; it returns whether the message was sent, and the view keeps the words and images in the field when it was not. It refuses
   without an upload when `canSeeImages` is false (`JoiInfo.images`, read by `AppModel` and again on the server's `joi` event) or when there are more than four. `ChatMessage.imageCount` is what the

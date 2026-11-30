@@ -46,7 +46,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * The node in a terminal: logs in to the server (a token in {@code JOI_TOKEN}, the device grant, or none when the
  * server runs without auth), picks her (the one chosen last, else asks), downloads her body's files into the cache,
  * connects and chats in text. What her body would play is printed ({@link AvatarDirector}); a non-looping animation
- * is taken as played after a moment. Commands: {@code /stop}, {@code /sleep}, {@code /quit}; and for a task of hers
+ * is taken as played after a moment. Commands: {@code /stop}, {@code /sleep}, {@code /quit}, {@code /private on|off} (privacy mode,
+ * shown when it changes); and for a task of hers
  * that waits for the user's answer ({@code task} frame): {@code /yes}, {@code /always} (the tool from now on, kept by
  * the server) and {@code /no [reason]}, which answer the oldest question; {@code /tasks} lists her tasks, {@code /auto}
  * the tools approved ahead of time, {@code /auto on <tool>} and {@code /auto off <tool>} approve one or take it back;
@@ -184,6 +185,11 @@ public final class JoiNodeCli {
             }
 
             @Override
+            public void privacy(com.github.enerccio.joi.protocol.node.PrivacyState privacy) {
+                out.println(privacy.on() ? "[privacy mode on: what is said now stays private; /private off to end it]" : "[privacy mode off]");
+            }
+
+            @Override
             public void toolUsed(String turn, ToolUse use) {
                 out.println("  (" + use.name() + (use.ok() ? "" : " failed") + ")");
             }
@@ -259,7 +265,7 @@ public final class JoiNodeCli {
         synchronized (lock) {
             director.start();
         }
-        out.println("Connected as \"" + node.name + "\". Talk to " + chosen.name() + " (/stop, /sleep, /quit).");
+        out.println("Connected as \"" + node.name + "\". Talk to " + chosen.name() + " (/stop, /sleep, /private on|off, /quit).");
         for (String line; closed.getCount() > 0 && (line = in.readLine()) != null; ) {
             line = line.strip();
             if (line.isEmpty()) {
@@ -273,6 +279,8 @@ public final class JoiNodeCli {
                     return;
                 }
                 case "/stop" -> socket.stop(null);
+                case "/private", "/private on" -> socket.privacy(true);
+                case "/private off" -> socket.privacy(false);
                 case "/yes", "/no", "/session" -> {
                     CompletableFuture<NodeTools.Scope> harnessAsked = harnessAsking.get();
                     CompletableFuture<Boolean> asked = asking.get();

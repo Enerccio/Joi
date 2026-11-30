@@ -27,6 +27,49 @@ Joi runs on your machine, and what it sends out is what you set up.
   own network** allows only the sources and page readers you marked **On my own network**; others are refused.
 - **Pictures for descriptions** (snapshots of a body, your images) go to your multimodal model.
 
+## Privacy mode
+
+Privacy mode is for a talk that should not leave the house while she otherwise uses a model outside it. It is a switch per
+assistant.
+
+**What you need.** At least one text model that runs on your own network, marked **Private (runs on my own network)** in its dialog
+(Models tab) and used for **Chat**. Without one, privacy mode can't be turned on. A model without the mark is *external*: it only
+ever gets what is public.
+
+**How to switch it.**
+
+- In the web UI: **Privacy mode** at the top of her [Chats](jois/chats.md) tab.
+- On the JavaFX node: the **Private** button under the chat.
+- On the terminal node: `/private on` and `/private off`.
+- On the phone (iOS, Android): **Privacy mode** in the menu over her body; a lock shows while it is on.
+- Ask her: "let's go private", "privacy mode off". She switches it with her function `set_privacy_mode`, from her next reply on.
+
+Every client shows the mode as the server has it, so switching it on one shows it on all. A note in the chat says when it was turned on
+or off, and by whom.
+
+**While it is on:**
+
+- Her turns run on a private model: her chat model when it is marked private, else the first private model used for Chat.
+- What is said is private. Each message shows a lock in the Chats tab.
+- What she writes down is a private memory. So is a memory you add in the Memories tab.
+- Her system prompt says that privacy mode is on.
+
+**Afterwards, when she talks on an external model:**
+
+- Her history leaves the private messages out. In their place there are two notes, that privacy mode was turned on and that it
+  was turned off, with their times.
+- Private memories are not recalled.
+- Summaries give the external model their **public text** only (see below).
+
+**Summaries.** A summary of a time with private messages in it has two texts. The **full text** is written by a private model from
+all the messages. The **public text** is written by the summary model from the messages with the private ones left out and the two
+notes in their place. The same goes for a day, a week, a month and a year made from such summaries. A private model reads the full
+texts, an external one the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
+model only the public text is written, and what was private is in no summary.
+
+**Not covered yet:** in privacy mode, the deep reasoning role, her web tools and speech are not kept local by it. Use local ones, or
+switch the web tools off, if that matters.
+
 ## What she may do
 
 Her tools are under a permission chain. A server tool asks you before it runs unless you allowed it, and an administrator can

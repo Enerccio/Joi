@@ -69,6 +69,20 @@ class JoiMemoriesPartTest extends PlatformTestBase {
     }
 
     @Test
+    void aMemoryIsMadePrivateByItsSwitchAndOneAddedInPrivacyModeIsPrivate() throws Exception {
+        Joi joi = joiService.create("Mira");
+        JoiMemoriesPart part = memories(joi);
+        Memory added = part.addForTest();
+        assertThat(added.isPrivateMode()).isFalse();
+        part.privateForTest(added, true);
+        assertThat(memoryService.findAll(joi).getFirst().isPrivateMode()).isTrue();
+
+        joi.setPrivacySince(new java.util.Date());
+        joi = joiService.save(joi);
+        assertThat(memories(joi).addForTest().isPrivateMode()).isTrue();
+    }
+
+    @Test
     void shiftClickChecksARangeAndTheCheckedAreDeleted() throws Exception {
         Joi joi = joiService.create("Mira");
         Joi other = joiService.create("Kairo");

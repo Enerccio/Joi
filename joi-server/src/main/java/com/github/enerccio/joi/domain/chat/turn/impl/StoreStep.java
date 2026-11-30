@@ -17,6 +17,7 @@ import com.github.enerccio.llm.commons.domain.service.inference.LLMAttachment;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +70,8 @@ public class StoreStep extends TurnStepBase {
             message.setToolImages(toolImages == null || toolImages.isEmpty() ? null : ChatMessage.toJson(toolImages));
             message.setMood(controller.getMood().key());
             message.setModelUsed(controller.getAi().getName());
+            message.setPrivateMode(Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE)));
+            message.setExternalModel(!PrivateModel.is(controller.getAi()));
             message.setPromptTokens(controller.getPromptTokens());
             message.setTokenCount(controller.getCompletionTokens());
             message.setRequest(sent);

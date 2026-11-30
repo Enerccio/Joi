@@ -37,6 +37,9 @@ public interface TurnController {
 
     AI getAi();
 
+    /** Puts the turn on another model: a private one when privacy mode is on ({@code PrepareStep}). Before the payload is made. */
+    void setAi(AI ai);
+
     Mood getMood();
 
     void setMood(Mood mood);

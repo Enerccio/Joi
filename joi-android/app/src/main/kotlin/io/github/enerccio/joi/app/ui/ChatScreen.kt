@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material.icons.filled.MoreVert
@@ -132,14 +134,25 @@ fun ChatScreen(chat: ChatModel, avatar: AvatarModel, model: AppModel, askNotific
 @Composable
 private fun AvatarControls(avatar: AvatarModel, chat: ChatModel, onParts: () -> Unit, onHandsFree: () -> Unit, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val tint = Color.White.copy(alpha = 0.8f)
-    Row(Modifier.padding(4.dp)) {
+    Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (chat.privacyOn) {
+            // privacy mode: what is said now stays in the house
+            Icon(Icons.Filled.Lock, contentDescription = "Privacy mode is on", tint = tint, modifier = Modifier.padding(horizontal = 8.dp))
+        }
         if (avatar.parts.isNotEmpty() || avatar.outfits.isNotEmpty()) {
             IconButton(onClick = onParts) { Icon(Icons.Filled.Checkroom, contentDescription = "Her look", tint = tint) }
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menu", tint = tint) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                val on = chat.privacyOn
+                DropdownMenuItem(text = { Text(if (on) "Leave privacy mode" else "Privacy mode") },
+                    leadingIcon = { Icon(if (on) Icons.Filled.LockOpen else Icons.Filled.Lock, null) }, onClick = {
+                        menu = false
+                        scope.launch { chat.setPrivacy(!on) }
+                    })
                 if (chat.voice != null) {
                     DropdownMenuItem(text = { Text("Hands-free") }, leadingIcon = { Icon(Icons.Filled.Hearing, null) }, onClick = {
                         menu = false

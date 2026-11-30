@@ -22,8 +22,8 @@ Each step (`TurnStepType`) is a bean listed under the chat service in `services-
 
 | Step | What it does |
 |---|---|
-| `PREPARE` | today's mood (a new one is written with `JoiService.saveMood`, never by saving the turn's copy of her), the data of her system prompt |
-| `PAYLOAD` | the prompt and the latest messages |
+| `PREPARE` | today's mood (a new one is written with `JoiService.saveMood`, never by saving the turn's copy of her), privacy mode (a private turn moves to a private model, `setAi`), the data of her system prompt |
+| `PAYLOAD` | the prompt and the latest messages (for an external model, notes in place of the private ones) |
 | `TOOLS` | what she may call |
 | `INFERENCE` | one round of the model |
 | `CALL_TOOLS` | the calls of that round |
@@ -77,6 +77,13 @@ request that opens, a body with no outfit, a file in the workspace, a node that 
 body functions, `list_files` and the other file functions, `offer_file_to_clipboard`) are therefore offered in every turn and fail with a message when there is nothing to work on; a schema carries an `enum` of names only
 when it has a name (an empty `enum` is no schema). What the user or a node decides stays conditional, and so does `view_image`, which depends on the model (it is there when her chat model is multimodal; the pictures it asks for come in a message after the results of the round, added by `CallToolsStep`, which adds the pictures of the nodes' tool results the same way, from `ToolImages`, described for a model that cannot see them: see *Pictures in a tool result* in [The protocol](protocol.md)): a denied server tool, a search with no source, the tools of a node's manifest.
 `NodeServiceTest.theToolsAreTheSameWhetherARequestIsOpenOrNot` has the case.
+
+## Privacy mode
+
+`PrepareStep` reads privacy mode when the turn begins (`TurnProperties.PRIVATE`) and puts a private turn on a private model. Whether the
+turn's model is private decides what the prompt holds: the full or the public texts of the summaries, private memories or not, and the
+private messages or the notes that stand for them (`PrivacyNotes`). `StoreStep` stores the message's `privateMode` and `externalModel`.
+See [Privacy mode](privacy.md).
 
 ## Her mood
 

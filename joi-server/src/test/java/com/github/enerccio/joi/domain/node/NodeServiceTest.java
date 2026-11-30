@@ -1081,6 +1081,44 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold() throws Exception {
+        Node desk = connect("Bearer " + token);
+        desk.hello("n1", "desk", joi.getUuid(), "1.19");
+        desk.next("welcome");
+        desk.manifest(1);
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        Node phone = connect("Bearer " + token);
+        phone.hello("n2", "phone", joi.getUuid(), "1.19");
+        phone.next("welcome");
+        phone.manifest(1);
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+
+        // no private chat model: refused, and the node is told the mode as it is
+        desk.frame("privacy", "p1", "{\"on\": true}");
+        JsonObject refused = desk.next("error");
+        assertThat(refused.get("ref").getAsString()).isEqualTo("p1");
+        assertThat(refused.getAsJsonObject("data").get("code").getAsString()).isEqualTo("conflict");
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible local = createAI();
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(local, java.util.Set.of(com.github.enerccio.joi.domain.collections.TextLLMType.CHAT));
+        com.github.enerccio.joi.domain.components.PrivateModel.set(local, true);
+        aiService.save(local);
+        desk.frame("privacy", "p2", "{\"on\": true}");
+        assertThat(desk.next("log").getAsJsonObject("data").get("kind").getAsString()).isEqualTo("privacy.entered");
+        JsonObject on = desk.next("privacy").getAsJsonObject("data");
+        assertThat(on.get("on").getAsBoolean()).isTrue();
+        assertThat(on.get("since").getAsString()).isNotBlank();
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isTrue();
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isTrue();
+
+        phone.frame("privacy", null, "{\"on\": false}");
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isFalse();
+    }
+
+    @Test
     void herMoodGoesToTheNodeAfterTheManifestAndOnEveryChange() throws Exception {
         llm.enqueue(MockLLMResponse.text("Hello."), MockLLMResponse.text("Nice."));
         joi.setMood("calm");

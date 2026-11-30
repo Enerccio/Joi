@@ -270,6 +270,21 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Transient
     private String summaryEvent;
 
+    /** What her system prompt says while privacy mode is on ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyPrompt;
+
+    /** The note that privacy mode was turned on, in place of the private messages for an external model ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyEntered;
+
+    /** The note that privacy mode was turned off, after the private messages left out for an external model ({@code PrivacyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String privacyLeft;
+
     public String getAssistantName() {
         return assistantName;
     }
@@ -541,6 +556,30 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
 
     public void setSummaryEvent(String summaryEvent) {
         this.summaryEvent = summaryEvent;
+    }
+
+    public String getPrivacyPrompt() {
+        return privacyPrompt;
+    }
+
+    public void setPrivacyPrompt(String privacyPrompt) {
+        this.privacyPrompt = privacyPrompt;
+    }
+
+    public String getPrivacyEntered() {
+        return privacyEntered;
+    }
+
+    public void setPrivacyEntered(String privacyEntered) {
+        this.privacyEntered = privacyEntered;
+    }
+
+    public String getPrivacyLeft() {
+        return privacyLeft;
+    }
+
+    public void setPrivacyLeft(String privacyLeft) {
+        this.privacyLeft = privacyLeft;
     }
 
     @Override

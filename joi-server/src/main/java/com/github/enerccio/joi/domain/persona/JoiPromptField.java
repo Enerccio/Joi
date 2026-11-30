@@ -21,6 +21,7 @@ import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.templates.WebTaskTemplateData;
 import com.github.enerccio.joi.domain.templates.SelfImageTemplateData;
 import com.github.enerccio.joi.domain.templates.SummaryEventTemplateData;
+import com.github.enerccio.joi.domain.templates.PrivacyTemplateData;
 import com.github.enerccio.joi.domain.templates.SummaryTemplateData;
 import com.github.enerccio.joi.domain.templates.PeriodSummaryTemplateData;
 import com.github.enerccio.llm.commons.domain.templates.TemplateData;
@@ -49,6 +50,12 @@ public enum JoiPromptField {
             PersonaAttributes::setYearSummaryPrompt, JoiDefaults::yearSummaryPrompt),
     SUMMARY_EVENT("summaryEvent", SummaryEventTemplateData.class, PersonaAttributes::getSummaryEvent,
             PersonaAttributes::setSummaryEvent, JoiDefaults::summaryEvent),
+    PRIVACY_PROMPT("privacyPrompt", PrivacyTemplateData.class, PersonaAttributes::getPrivacyPrompt,
+            PersonaAttributes::setPrivacyPrompt, JoiDefaults::privacyPrompt),
+    PRIVACY_ENTERED("privacyEntered", PrivacyTemplateData.class, PersonaAttributes::getPrivacyEntered,
+            PersonaAttributes::setPrivacyEntered, JoiDefaults::privacyEntered),
+    PRIVACY_LEFT("privacyLeft", PrivacyTemplateData.class, PersonaAttributes::getPrivacyLeft,
+            PersonaAttributes::setPrivacyLeft, JoiDefaults::privacyLeft),
     FACTS_PROMPT("factsPrompt", FactsTemplateData.class, PersonaAttributes::getFactsPrompt, PersonaAttributes::setFactsPrompt,
             JoiDefaults::factsPrompt),
     BODY_PROMPT("bodyPrompt", BodyTemplateData.class, PersonaAttributes::getBodyPrompt, PersonaAttributes::setBodyPrompt,

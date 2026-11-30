@@ -358,11 +358,13 @@
     <bean class="com.github.enerccio.joi.domain.chat.BodyTools" />
     <!-- she plays an animation of her body herself, and holds one as her stance -->
     <bean class="com.github.enerccio.joi.domain.service.impl.StanceServiceImpl" />
+    <bean class="com.github.enerccio.joi.domain.service.impl.PrivacyServiceImpl" />
     <bean class="com.github.enerccio.joi.domain.chat.AnimationTools" />
     <bean class="com.github.enerccio.joi.domain.chat.MoodTools" />
     <bean class="com.github.enerccio.joi.domain.chat.ExpressionTools" />
     <!-- she writes down and looks up what she remembers -->
     <bean class="com.github.enerccio.joi.domain.chat.MemoryTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.PrivacyTools" />
     <!-- she searches the web and reads pages through tasks of the stronger model -->
     <bean class="com.github.enerccio.joi.domain.chat.WebTools" />
     <bean class="com.github.enerccio.joi.domain.chat.DirectWebTools" />

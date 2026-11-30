@@ -3,6 +3,8 @@ package com.github.enerccio.joi.domain.chat.turn.impl;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
 import com.github.enerccio.joi.domain.chat.WebResults;
+import com.github.enerccio.joi.domain.chat.PrivacyNotes;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import com.github.enerccio.joi.domain.summary.MessageTokens;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
@@ -87,14 +89,26 @@ public class PayloadStep extends TurnStepBase {
         // before them, see MessageStamps
         boolean first = true;
         boolean sees = controller.getAi().isMultimodal();
-        for (ChatMessage earlier : window) {
-            if (StringUtils.isNotBlank(earlier.getInput()) || !earlier.imageUuids().isEmpty()) {
+        // a model outside the house never gets a private message: each run of them is notes that privacy mode was entered and left,
+        // put before the next words of the user
+        boolean local = PrivateModel.is(controller.getAi());
+        String hiddenNotes = null;
+        for (PrivacyNotes.Piece piece : local ? window.stream().<PrivacyNotes.Piece>map(PrivacyNotes.Said::new).toList()
+                : PrivacyNotes.publicView(window, joi.isPrivacyMode())) {
+            if (piece instanceof PrivacyNotes.Hidden hidden) {
+                hiddenNotes = join(hiddenNotes, PrivacyNotes.notes(personaService, joi, hidden));
+                continue;
+            }
+            ChatMessage earlier = ((PrivacyNotes.Said) piece).message();
+            if (StringUtils.isNotBlank(earlier.getInput()) || !earlier.imageUuids().isEmpty() || hiddenNotes != null) {
                 // an image is in the message the same way in every prompt that holds it: the file as it was kept, or the note written once
                 // a long web result she was told (a task's event) is a note after its turn: WebResults.brief, the same note every time
                 payload.add(withImages(LLMChatMessage.of(LLMRole.USER,
-                                MessageStamps.stamped(personaService, joi, WebResults.brief(StringUtils.defaultString(earlier.getInput())), earlier.getSentAt(), previous, first)),
+                                MessageStamps.stamped(personaService, joi, join(hiddenNotes, WebResults.brief(StringUtils.defaultString(earlier.getInput()))),
+                                        earlier.getSentAt(), previous, first)),
                         joi, earlier.imageUuids(), earlier.imageNoteTexts(), sees));
                 first = false;
+                hiddenNotes = null;
             }
             payload.addAll(keptCalls(earlier));
             if (StringUtils.isNotBlank(earlier.getResponse())) {
@@ -105,7 +119,7 @@ public class PayloadStep extends TurnStepBase {
         // what was said now: its time line, and the memories that fit it after it (they are not stored, so they are in
         // this prompt only; the always recalled ones are in the system prompt)
         String said = inputText(controller);
-        StringBuilder text = new StringBuilder(MessageStamps.stamped(personaService, joi, said, controller.getSent(), previous, first));
+        StringBuilder text = new StringBuilder(MessageStamps.stamped(personaService, joi, join(hiddenNotes, said), controller.getSent(), previous, first));
         List<String> images = controller.getInput().images();
         List<String> notes = List.of();
         if (!images.isEmpty() && !sees) {
@@ -120,7 +134,7 @@ public class PayloadStep extends TurnStepBase {
             }
             controller.getProperties().put(TurnProperties.IMAGE_NOTES, notes);
         }
-        String recalled = memoryService.recalled(joi, said, RECALLED);
+        String recalled = memoryService.recalled(joi, said, RECALLED, local);
         if (recalled != null) {
             RecalledMemoriesTemplateData data = new RecalledMemoriesTemplateData();
             data.setMemories(recalled);
@@ -132,6 +146,14 @@ public class PayloadStep extends TurnStepBase {
         payload.add(withImages(LLMChatMessage.of(LLMRole.USER, text.toString()), joi, images, notes, sees));
         controller.setPayload(payload);
         controller.emitEvent(TurnEvents.AFTER_PREPARE_PAYLOAD, controller::next);
+    }
+
+    /** The notes of the private messages left out, then the text; either alone when the other is null or blank. */
+    private static String join(String notes, String text) {
+        if (StringUtils.isBlank(notes)) {
+            return text;
+        }
+        return StringUtils.isBlank(text) ? notes : notes + "\n" + text;
     }
 
     /**

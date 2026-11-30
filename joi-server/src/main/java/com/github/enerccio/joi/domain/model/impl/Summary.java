@@ -35,7 +35,10 @@ public class Summary extends ExtendableEntity {
     @Column(nullable = false)
     private Date coverTo;
 
-    /** Made of private messages: only for local models, left out of roll-ups for external ones. */
+    /**
+     * Made of private messages (or of summaries that were): it has a {@link #fullSummary}, and its {@link #summary} leaves them out. The
+     * column is older than the two texts; nothing is left out of a roll-up for it any more.
+     */
     @Column(nullable = false)
     private boolean privateMode;
 
@@ -57,10 +60,27 @@ public class Summary extends ExtendableEntity {
     @Transient
     private Integer messageCount;
 
+    /**
+     * The public text: what an external model reads. Of private messages it was written without them, with notes that privacy mode was
+     * entered and left in their place; else it is the only text.
+     */
     @ExtendedAttribute
     @Fulltextable
     @Transient
     private String summary;
+
+    /**
+     * The full text, of every message, the private ones too, written by a private model: what a private model reads. Null when there is
+     * nothing private in it (the public text is the whole), or when no private model could write it.
+     */
+    @ExtendedAttribute
+    @Transient
+    private String fullSummary;
+
+    /** The model that wrote {@link #fullSummary}. */
+    @ExtendedAttribute
+    @Transient
+    private String fullModelUsed;
 
     @ExtendedAttribute
     @Transient
@@ -153,6 +173,27 @@ public class Summary extends ExtendableEntity {
 
     public void setSummary(String summary) {
         this.summary = summary;
+    }
+
+    public String getFullSummary() {
+        return fullSummary;
+    }
+
+    public void setFullSummary(String fullSummary) {
+        this.fullSummary = fullSummary;
+    }
+
+    public String getFullModelUsed() {
+        return fullModelUsed;
+    }
+
+    public void setFullModelUsed(String fullModelUsed) {
+        this.fullModelUsed = fullModelUsed;
+    }
+
+    /** The text a model reads: the full one for a private model when there is one, else the public one. */
+    public String text(boolean full) {
+        return full && fullSummary != null && !fullSummary.isBlank() ? fullSummary : summary;
     }
 
     public Long getSummaryTokens() {

@@ -282,7 +282,7 @@ import Testing
 
     @Test func hello1() throws {
         let json = #"""
-{"protocol":"1.18","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
+{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
 """#
         try roundTrip(Hello.self, json)
     }
@@ -455,6 +455,20 @@ import Testing
         try roundTrip(MoodState.self, json)
     }
 
+    @Test func privacyState1() throws {
+        let json = #"""
+{"on":true,"since":"2026-11-30T10:15:00Z"}
+"""#
+        try roundTrip(PrivacyState.self, json)
+    }
+
+    @Test func privacyState2() throws {
+        let json = #"""
+{"on":false,"since":null}
+"""#
+        try roundTrip(PrivacyState.self, json)
+    }
+
     @Test func stanceState1() throws {
         let json = #"""
 {"animation":"7f1c2e9a-0b1d-4c5e-9f00-3a2b1c0d4e5f","name":"Dance"}
@@ -583,7 +597,7 @@ import Testing
 
     @Test func frame1() throws {
         let json = #"""
-{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.18","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
+{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
 """#
         try roundTrip(Frame.self, json)
         try typedFrame(json)

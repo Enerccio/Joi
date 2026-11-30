@@ -101,7 +101,34 @@ class JoiSummariesTest extends PlatformTestBase {
         throw new AssertionError("Waited for " + what);
     }
 
+    /** The texts of the card, in order: the public one, then the full one when it has one. */
+    private static List<String> markdowns(Component component) {
+        if (component instanceof Markdown markdown) {
+            return List.of(markdown.getContent());
+        }
+        return component.getChildren().flatMap(child -> markdowns(child).stream()).toList();
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
+
+    @Test
+    void aSummaryShowsItsFullTextUnderItsPublicOneAndTheUserEditsBoth() throws Exception {
+        long day = 24 * HOUR;
+        Summary summary = summary(SummaryType.DAY, 10 * day, 11 * day, "Public: a walk.");
+        summary.setFullSummary("Full: a walk and the secret.");
+        summary.setPrivateMode(true);
+        summary = summaries.save(summary);
+
+        JoiSummariesPart part = dialog().getSummariesPart();
+        assertThat(markdowns(part.getList().getChildren().findFirst().orElseThrow())).containsExactly("Public: a walk.", "Full: a walk and the secret.");
+
+        part.editForTest(summary, "Public: a walk, edited.", "");
+        Summary stored = summaries.find(summary.getId());
+        assertThat(stored.getSummary()).isEqualTo("Public: a walk, edited.");
+        assertThat(stored.getFullSummary()).isNull();
+        assertThat(stored.isPrivateMode()).isFalse();
+        assertThat(markdowns(part.getList().getChildren().findFirst().orElseThrow())).containsExactly("Public: a walk, edited.");
+    }
 
     @Test
     void theSummariesTabListsWhatSheRemembersAndDimsWhatALongerSummaryCovers() throws Exception {
@@ -114,8 +141,7 @@ class JoiSummariesTest extends PlatformTestBase {
         JoiSummariesPart part = dialog().getSummariesPart();
         assertThat(part.getShown()).isEqualTo(4);
         List<Component> cards = part.getList().getChildren().toList();
-        List<String> texts = cards.stream().map(card -> card.getChildren().filter(Markdown.class::isInstance).map(m -> ((Markdown) m).getContent())
-                .findFirst().orElse("")).toList();
+        List<String> texts = cards.stream().map(card -> markdowns(card).stream().findFirst().orElse("")).toList();
         // the latest start first
         assertThat(texts).containsExactly("Later.", "Tuesday.", "The week.", "Monday.");
         // the days inside the week are covered, the week and the later day are what her prompt shows

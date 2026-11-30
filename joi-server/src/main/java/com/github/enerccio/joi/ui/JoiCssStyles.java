@@ -66,6 +66,12 @@ public final class JoiCssStyles {
     /** The queue of the summaries above the list of the Summaries tab. */
     public static final String SUMMARY_JOBS = "summary-jobs";
     public static final String SUMMARY_PANEL = "summary-panel";
+    /** The full text of a summary, under its public text: private, with a lock. */
+    public static final String SUMMARY_FULL = "summary-full";
+    /** The fields of a summary's two texts, opened in its card. */
+    public static final String SUMMARY_EDITOR = "summary-editor";
+    /** The lock of something private (a memory, a summary, privacy mode on). */
+    public static final String PRIVATE_LOCK = "private-lock";
 
     /** The grid of the Memories tab. */
     public static final String MEMORY_GRID = "memory-grid";

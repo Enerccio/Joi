@@ -92,6 +92,14 @@ The settings are a chain (the assistant, the user setting, the default): `pauseM
 
 The model that writes a summary is given no images: `SummarizerServiceImpl.transcript` writes "[attached an image: note]" for a message that had one, with the note the describer made when there is one.
 
+## Two texts
+
+A summary has a public text (`summary`) and, when private messages went into it, a full text (`fullSummary`, written by `fullModelUsed`).
+`Summary.text(full)` is what a model reads: the full text for a private model when there is one. `Work.summarizeMessages`, `rollDay` and
+`rollPeriod` write both when something private is in their sources: the full text by a private model (`completePrivate`), the public one by
+the summary model from the messages with notes in place of the private ones (`PrivacyNotes`) or from the public texts. `prompt(joi, full)`
+shows one or the other. The event tells her the public text. See [Privacy mode](privacy.md).
+
 ## The event
 
 Each summary a model wrote is told to her through `NodeService.tell` with the cause `summary_created` (see [Events](events.md)), or queued as
@@ -100,10 +108,11 @@ greeting waits for it, so a summary due as the node connects is told in the gree
 
 ## The UI
 
-`SummaryFields` (`ui/widgets`) holds the settings, the same in `UserSettingsPart` and her About tab. `JoiSummariesPart` is the Summaries tab; the
+`SummaryFields` (`ui/widgets`) holds the settings, the same in `UserSettingsPart` and her About tab. `JoiSummariesPart` is the Summaries tab (both texts, the full one under a lock; the pen edits both through
+`SummaryService.edit`); the
 Summarize button is in `JoiChatsPart` (`SummarizerService.rangeUpTo`, `summarize`).
 
 ## Tests
 
-`SummaryDaysTest`, `SummaryPlanTest` and `SummaryQueueTest` are pure. `SummarizerTest` runs the whole thing with the fake model, `JoiSummariesTest`
-the tabs and the settings.
+`SummaryDaysTest`, `SummaryPlanTest` and `SummaryQueueTest` are pure. `SummarizerTest` runs the whole thing with the fake model, `PrivacyTest`
+the two texts, `JoiSummariesTest` the tabs, the settings and the edit.

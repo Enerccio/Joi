@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Enerccio/joi/protocol/v1/PrivacyState.schema.json",
+  "title": "PrivacyState",
+  "description": "privacy (since 1.19): privacy mode of the assistant. The server sends it when a node has sent its manifest, and each time the mode changes (the user switches it in the web UI or on a node, she switches it with her set_privacy_mode function); every node of hers gets it, the one that switched it too. A node sends it to turn the mode on or off; the server answers a node it cannot turn it on for (the user has no private chat model) with error (conflict) and the frame's id. While it is on, what is said is private: her turns run on a model marked private (on the user's own network) and it is never sent to an external model. A node shows the mode (a lock) and offers the switch, or ignores the frame.",
+  "type": "object",
+  "properties": {
+    "on": {
+      "type": "boolean",
+      "description": "Whether privacy mode is on (sent by the server), or is to be (sent by a node)."
+    },
+    "since": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When it was turned on, ISO 8601; null while it is off. The server sets it, a node leaves it out."
+    }
+  },
+  "required": [
+    "on"
+  ]
+}

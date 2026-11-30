@@ -93,6 +93,13 @@ public class NodeSocket {
         default void stance(com.github.enerccio.joi.protocol.node.StanceState stance) {
         }
 
+        /**
+         * Privacy mode of the assistant (since 1.19): after the manifest, and each time it changes (here, on another node, in the web UI,
+         * by her). While it is on, what is said is private and her turns run on a private model; the node shows it.
+         */
+        default void privacy(com.github.enerccio.joi.protocol.node.PrivacyState privacy) {
+        }
+
         /** She plays an animation of her own choice (her {@code play_animation}): see {@link AvatarDirector#gesture}. */
         default void animation(PlayAnimation animation) {
         }
@@ -383,6 +390,20 @@ public class NodeSocket {
     }
 
     /**
+     * Asks the server to turn privacy mode on or off (since 1.19). It answers with {@link Listener#privacy} to every node, or
+     * {@link Listener#failed} ({@code conflict}) when the user has no private chat model. Not sent while the node is not connected.
+     *
+     * @return whether it was sent
+     */
+    public boolean privacy(boolean on) {
+        if (!connected()) {
+            return false;
+        }
+        send(NodeMessage.PRIVACY, null, null, new com.github.enerccio.joi.protocol.node.PrivacyState(on, null));
+        return true;
+    }
+
+    /**
      * Tells the server a part of her body is to be put in another state (since 1.5): it keeps it on the body and tells
      * her. The server answers {@link Listener#partKept} once it is kept, {@link Listener#partRefused} when she did not
      * allow it, or {@link Listener#failed} (all with the id). Not sent (nor kept) while the node is not connected.
@@ -631,6 +652,7 @@ public class NodeSocket {
             case ANIMATION -> listener.animation(data(frame, PlayAnimation.class));
             case MOOD -> listener.mood(data(frame, com.github.enerccio.joi.protocol.node.MoodState.class));
             case STANCE -> listener.stance(data(frame, com.github.enerccio.joi.protocol.node.StanceState.class));
+            case PRIVACY -> listener.privacy(data(frame, com.github.enerccio.joi.protocol.node.PrivacyState.class));
             case EXPRESSION -> listener.expression(data(frame, com.github.enerccio.joi.protocol.node.ShowExpression.class));
             case LOG -> listener.log(data(frame, com.github.enerccio.joi.protocol.http.ChatLog.class));
             case TASK -> listener.task(data(frame, com.github.enerccio.joi.protocol.http.TaskInfo.class));

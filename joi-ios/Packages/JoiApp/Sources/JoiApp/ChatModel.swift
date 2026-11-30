@@ -81,6 +81,11 @@ public final class ChatModel: AvatarOutput {
     /// Why the last outfit was not put on, nil when it was (or none was tried).
     public private(set) var outfitFailure: String?
     private var outfitRef: String?
+    /// Whether privacy mode is on, as the server last said (`privacy` frame, since 1.19): what is said is private and her turns run on a
+    /// private model. It changes only by the server's word, here or when it was switched elsewhere.
+    public private(set) var privacyOn = false
+    /// The id of the switch of privacy mode the server has not answered, nil when none.
+    private var privacyRef: String?
     private var partWaiters: [String: CheckedContinuation<PartAnswer, Never>] = [:]
     private var partCounter = 0
     /// The server tells that something changed (`body`, `joi`: the app loads it again).
@@ -172,6 +177,20 @@ public final class ChatModel: AvatarOutput {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
             self?.endOutfit(ref, failure: "The server did not answer.")
+        }
+    }
+
+    /// Asks the server to turn privacy mode on or off (since 1.19). `privacyOn` follows the server's answer to every node; when the user
+    /// has no private chat model the answer is an error, shown in the chat.
+    public func setPrivacy(_ on: Bool) async {
+        partCounter += 1
+        let ref = "p-\(partCounter)"
+        privacyRef = ref
+        do {
+            try await link.send(Frame.privacy(PrivacyState(on: on), id: ref))
+        } catch {
+            privacyRef = nil
+            messages.append(ChatMessage(role: .error, text: "Privacy mode was not switched: \(Self.describe(error))"))
         }
     }
 
@@ -422,6 +441,10 @@ public final class ChatModel: AvatarOutput {
                 answerPart(ref, .failed(error.message))
             } else if let ref = incoming.ref, ref == outfitRef {
                 endOutfit(ref, failure: error.message)
+            } else if let ref = incoming.ref, ref == privacyRef {
+                // no private model: the mode stays as it is, and the user is told why
+                privacyRef = nil
+                messages.append(ChatMessage(role: .error, text: error.message))
             } else {
                 director.failed(incoming.ref, error)
             }
@@ -432,6 +455,9 @@ public final class ChatModel: AvatarOutput {
             bodyShown()
         case .mood(let mood):
             player?.setMood(mood)
+        case .privacy(let privacy):
+            privacyOn = privacy.on
+            privacyRef = nil
         case .expression(let shown):
             player?.showExpression(shown)
         case .event(let event):

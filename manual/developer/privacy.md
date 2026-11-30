@@ -1,0 +1,82 @@
+---
+label: Privacy mode
+icon: lock
+order: 746
+covers:
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/PrivacyService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivacyServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyNotes.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
+  - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
+verified: c93e619
+---
+
+# Privacy mode
+
+Privacy mode keeps a talk in the house while she otherwise uses an external model (see `DESIGN.md` → Privacy mode, and the user's page
+[Privacy](../user/privacy.md#privacy-mode)). This page is about how it is built.
+
+## The pieces
+
+| Piece | What |
+|---|---|
+| `Joi.privacySince` | the switch: when it was turned on, null while off (an extended attribute; `isPrivacyMode()`) |
+| `PrivateModel` | the mark of a text model on the user's own network, in the AI's `joi` attributes (`{"joi": {"private": true}}`), set in `JoiAIDialog` |
+| `PrivacyService` | `set` (the switch, its note and the nodes), `turnModel` / `privateChatModel` (the model of a private turn), `privateModel` (the model of a full text), `prompt` (her system prompt's section), `watch` |
+| `PrivacyNotes` | the public view of a list of messages: each run of private ones becomes a `Hidden` piece, rendered as the notes `PRIVACY_ENTERED` and `PRIVACY_LEFT` |
+| `PrivacyTools` | her function `set_privacy_mode(on)`, offered in every turn |
+| `ChatMessage.privateMode`, `Memory.privateMode`, `Summary.privateMode` | columns from V1 (no migration); `Summary.fullSummary` and `fullModelUsed` are extended attributes |
+
+## The switch
+
+`PrivacyService.set(joi, on, by, node)` reads her again, does nothing when the mode is already so, refuses to turn it on without a private
+chat model (`IllegalStateException`), writes `privacySince` through `JoiService.update` (so a change of anything else meanwhile is kept),
+writes a note (`ChatService.log`, kinds `privacy.entered` and `privacy.left`), sends the `privacy` frame to her nodes
+(`NodeService.privacy`) and calls the watchers. The callers are the Chats tab's switch (`JoiChatsPart`, `By.USER`), a node's `privacy`
+frame (`NodeServiceImpl.privacySwitch`, `By.NODE`; a refusal is `error` `conflict` with the frame's id, then the mode as it is) and her
+function (`By.HER`). The Chats tab follows a switch made elsewhere through the note of the `logged` feed.
+
+## A turn
+
+`PrepareStep` reads the mode when the turn begins and puts it in `TurnProperties.PRIVATE`. A private turn moves to
+`PrivacyService.privateChatModel` with `TurnController.setAi` when its model is not private, and fails with `NoModelException` when there
+is none. Whether the turn's model is private (`PrivateModel.is(controller.getAi())`) decides what it reads:
+
+- `memoryService.important` and `recalled` with `withPrivate`, `MemoryTools.recall` too;
+- `summarizerService.prompt(joi, full)`: `Summary.text(full)`, the full text when there is one;
+- `PayloadStep`: an external model gets `PrivacyNotes.publicView` of the history; the notes of a run go before the next words of the user
+  (`join`), the words of this turn too when the run is at the end. A private model gets the messages as they are.
+
+`StoreStep` stores `privateMode` from the property and `externalModel` from the model. `MemoryTools.remember` writes a private memory in a
+private turn; `MemoryServiceImpl.create` makes a memory the user adds private while the mode is on. `PrivacyService.prompt` is
+`ChatTemplateData.privacy` (`{{#privacy}}` in the master template).
+
+## Summaries
+
+`SummarizerServiceImpl.Work` writes the two texts (see [Summaries](summaries.md#two-texts)):
+
+- `summarizeMessages`: with a private message among them, `completePrivate` asks `PrivacyService.privateModel` (her summary model when it is
+  private, else a private model by role) for the full text from the whole transcript, in its own `InferenceSession`; the summary model gets
+  the transcript of `PrivacyNotes.publicView`. With nothing public left, the notes are the public text and no model is asked.
+- `rollDay` and `rollPeriod`: when a source has a full text (`PeriodData.secret`), the private model reads `PeriodData.text(config, true)`
+  and the summary model `text(config, false)`. One source alone passes both texts on.
+- `keep(summary, result, full)` stores both; without a private model `full` is null and only the public text is written.
+
+`SummaryService.edit(joi, id, public, full)` is the user's edit (the Summaries tab): a blank full text, or the same as the public one, is
+none, and `privateMode` follows whether there is a full text.
+
+## The clients
+
+The `privacy` frame (`PrivacyState`, protocol 1.19, see [The protocol](protocol.md)) goes both ways. `NodeSocket.privacy(on)` sends it and
+`Listener.privacy` gets the server's state. The JavaFX node's `ChatPane` has a `ToggleButton` that shows the server's word (a click sends
+and puts the button back until the answer comes), `JoiNodeCli` takes `/private on|off`, and the apps' `ChatModel` keep `privacyOn` and send
+with `setPrivacy` (an error with the frame's id is shown in the chat).
+
+## Tests
+
+`PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
+external and a private model read, her function and private memories, the two passes of a summary and of a roll-up, and the edit.
+`NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
+and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

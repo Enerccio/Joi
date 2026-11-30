@@ -19,6 +19,7 @@ public enum NodeFrameData: Hashable, Sendable {
     case animation(PlayAnimation)
     case mood(MoodState)
     case stance(StanceState)
+    case privacy(PrivacyState)
     case expression(ShowExpression)
     case log(ChatLog)
     case task(TaskInfo)
@@ -61,6 +62,7 @@ extension Frame {
         case "animation": return .animation(try decodeData(PlayAnimation.self))
         case "mood": return .mood(try decodeData(MoodState.self))
         case "stance": return .stance(try decodeData(StanceState.self))
+        case "privacy": return .privacy(try decodeData(PrivacyState.self))
         case "expression": return .expression(try decodeData(ShowExpression.self))
         case "log": return .log(try decodeData(ChatLog.self))
         case "task": return .task(try decodeData(TaskInfo.self))
@@ -147,6 +149,11 @@ extension Frame {
     /// A `stance` frame.
     public static func stance(_ data: StanceState, id: String? = nil, ref: String? = nil) throws -> Frame {
         Frame(type: "stance", id: id, ref: ref, data: try encodeData(data))
+    }
+
+    /// A `privacy` frame.
+    public static func privacy(_ data: PrivacyState, id: String? = nil, ref: String? = nil) throws -> Frame {
+        Frame(type: "privacy", id: id, ref: ref, data: try encodeData(data))
     }
 
     /// A `expression` frame.

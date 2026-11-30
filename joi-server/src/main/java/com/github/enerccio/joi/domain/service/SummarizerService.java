@@ -31,8 +31,17 @@ public interface SummarizerService {
     /** The time up to which the messages are summarized: no summary covers one sent after it. The beginning of time for none. */
     Date coveredUpTo(Joi joi) throws Exception;
 
-    /** The summaries of the past as her prompt shows them, the oldest first; null when there are none. */
-    String prompt(Joi joi) throws Exception;
+    /** The summaries of the past as her prompt shows them to an external model (their public texts), the oldest first; null for none. */
+    default String prompt(Joi joi) throws Exception {
+        return prompt(joi, false);
+    }
+
+    /**
+     * The summaries of the past as her prompt shows them, the oldest first; null when there are none.
+     *
+     * @param full whether the model is private: it reads the full texts, an external one the public texts
+     */
+    String prompt(Joi joi, boolean full) throws Exception;
 
     /** The time a summary covers, in words, as her prompt says it: a day, a week, a month, a year, or a part of a day with its times. */
     String period(Joi joi, Summary summary) throws Exception;

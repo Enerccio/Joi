@@ -412,6 +412,27 @@ struct FakeHistory: HistorySource {
         #expect(chat.messages.isEmpty)
     }
 
+    @Test func privacyModeIsSwitchedThroughTheServerAndShownAsItSays() async throws {
+        let chat = model(withSpeech: false)
+        await chat.start()
+        #expect(!chat.privacyOn)
+        await chat.setPrivacy(true)
+        let sent = try #require(link.sentFrames.last)
+        #expect(sent.type == "privacy")
+        // nothing changes until the server says so
+        #expect(!chat.privacyOn)
+        chat.apply(frame(nil, .privacy(PrivacyState(on: true, since: Date()))))
+        #expect(chat.privacyOn)
+        // refused (no private model): the user is told, the mode stays as the server said
+        await chat.setPrivacy(false)
+        let id = try #require(link.sentFrames.last?.id)
+        chat.apply(frame(id, .error(ApiError(code: "conflict", message: "No private model"))))
+        #expect(chat.privacyOn)
+        #expect(chat.messages.last?.text == "No private model")
+        chat.apply(frame(nil, .privacy(PrivacyState(on: false))))
+        #expect(!chat.privacyOn)
+    }
+
     @Test func herRefusalIsTheAnswer() async throws {
         let chat = model(withSpeech: false)
         await chat.start()

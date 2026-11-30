@@ -11,6 +11,7 @@ import com.github.enerccio.joi.domain.service.MemoryService;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -54,7 +55,10 @@ public class MemoryTools implements InitializingBean, DisposableBean {
         registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
             try {
                 Joi joi = event.getJoi();
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(remember(joi), recall(joi)), this)));
+                // in privacy mode what she writes down is private; a model outside the house finds no private memory
+                boolean secret = Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE));
+                boolean local = PrivateModel.is(event.getAi());
+                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(remember(joi, secret), recall(joi, local)), this)));
                 // what she found in her memory stays in her history: she can go on from it in the next turns
                 TurnProperties.keep(event.getProperties(), List.of(RECALL));
             } catch (Exception e) {
@@ -72,7 +76,7 @@ public class MemoryTools implements InitializingBean, DisposableBean {
         }
     }
 
-    private FunctionDefinition remember(Joi joi) {
+    private FunctionDefinition remember(Joi joi, boolean secret) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -97,7 +101,7 @@ public class MemoryTools implements InitializingBean, DisposableBean {
                     }
                     try {
                         MemoryImportance level = importance(text(arguments, "importance"));
-                        memoryService.remember(joi, null, text, keywords, level);
+                        memoryService.remember(joi, null, text, keywords, level, secret);
                         continuation.complete("Remembered.");
                     } catch (Exception e) {
                         log.warn("She could not remember: {}", e.getMessage(), e);
@@ -106,7 +110,7 @@ public class MemoryTools implements InitializingBean, DisposableBean {
                 });
     }
 
-    private FunctionDefinition recall(Joi joi) {
+    private FunctionDefinition recall(Joi joi, boolean local) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         schema.putObject("properties").putObject("query").put("type", "string")
@@ -121,7 +125,7 @@ public class MemoryTools implements InitializingBean, DisposableBean {
                 return;
             }
             try {
-                List<Memory> found = memoryService.search(joi, query, RECALL_LIMIT);
+                List<Memory> found = memoryService.search(joi, query, RECALL_LIMIT, local);
                 continuation.complete(found.isEmpty() ? "You remember nothing about that."
                         : found.stream().map(memory -> "- " + StringUtils.normalizeSpace(memory.getText()))
                         .collect(Collectors.joining("\n")));

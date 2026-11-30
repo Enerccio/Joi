@@ -542,6 +542,22 @@
     overflow-y: auto;
 }
 
+/* the full text of a summary, with private messages in it: only private models read it */
+.summary-full {
+    margin-top: var(--lumo-space-s);
+    padding-left: var(--lumo-space-s);
+    border-left: 3px solid var(--lumo-warning-color, var(--lumo-primary-color));
+}
+
+.summary-editor {
+    width: 100%;
+}
+
+.private-lock {
+    color: var(--lumo-warning-text-color, var(--lumo-primary-text-color));
+    margin-right: var(--lumo-space-xs);
+}
+
 .summary-jobs {
     padding: var(--lumo-space-xs) 0;
     color: var(--lumo-secondary-text-color);

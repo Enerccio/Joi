@@ -17,6 +17,7 @@ import com.github.enerccio.llm.commons.ui.widgets.ResizableTextArea;
 import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridMultiSelectionModel;
 import com.vaadin.flow.component.grid.dataview.GridListDataView;
@@ -90,7 +91,7 @@ public class JoiMemoriesPart implements JoiDialogPart {
         selection = (GridMultiSelectionModel<Memory>) grid.setSelectionMode(Grid.SelectionMode.MULTI);
         selection.addClientItemToggleListener(e -> toggled(e.getItem(), e.isSelected(), e.isShiftKey()));
         grid.addSelectionListener(e -> deleteSelectedButton.setEnabled(!e.getAllSelectedItems().isEmpty()));
-        grid.addColumn(this::title)
+        grid.addComponentColumn(this::titleCell)
                 .setHeader(loc.getValue(J_L.LABEL_MEMORY_NAME))
                 .setFlexGrow(1);
         grid.addColumn(memory -> importance(memory.getImportance()))
@@ -143,6 +144,18 @@ public class JoiMemoriesPart implements JoiDialogPart {
             return StringUtils.abbreviate(StringUtils.normalizeSpace(memory.getText()), 120);
         }
         return loc.getValue(J_L.LABEL_NEW_MEMORY);
+    }
+
+    /** The row's text, after a lock when the memory is private. */
+    private Component titleCell(Memory memory) {
+        Span title = new Span(title(memory));
+        if (!memory.isPrivateMode()) {
+            return title;
+        }
+        var lock = Solid.LOCK.create();
+        lock.addClassName(JoiCssStyles.PRIVATE_LOCK);
+        lock.getElement().setAttribute("title", loc.getValue(J_L.LABEL_MEMORY_PRIVATE));
+        return new Span(lock, title);
     }
 
     private String importance(MemoryImportance importance) {
@@ -215,7 +228,17 @@ public class JoiMemoriesPart implements JoiDialogPart {
                 }
             });
 
-            HorizontalLayout top = new HorizontalLayout(name, type);
+            Checkbox secret = new Checkbox(loc.getValue(J_L.LABEL_MEMORY_PRIVATE), memory.isPrivateMode());
+            secret.setHelperText(loc.getValue(J_L.HELP_MEMORY_PRIVATE));
+            secret.addValueChangeListener(e -> {
+                if (e.isFromClient()) {
+                    memory.setPrivateMode(e.getValue());
+                    store(memory);
+                }
+            });
+
+            HorizontalLayout top = new HorizontalLayout(name, type, secret);
+            top.setAlignItems(FlexComponent.Alignment.BASELINE);
             top.setWidthFull();
             top.setFlexGrow(1, name);
             layout = new VerticalLayout(top, keywords, text);
@@ -327,6 +350,11 @@ public class JoiMemoriesPart implements JoiDialogPart {
     }
 
     /** Edits a memory as its fields do, for tests. */
+    void privateForTest(Memory memory, boolean on) {
+        memory.setPrivateMode(on);
+        store(memory);
+    }
+
     void editForTest(Memory memory, String name, MemoryImportance importance, String keywords, String text) {
         memory.setName(name);
         memory.setImportance(importance);

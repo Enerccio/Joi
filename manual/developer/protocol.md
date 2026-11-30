@@ -32,7 +32,7 @@ changes the schema, the record and the docs together with the code.**
 
 ## Versioning
 
-`JoiProtocol.VERSION` is `major.minor` (now 1.18), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
+`JoiProtocol.VERSION` is `major.minor` (now 1.19), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
 ## The HTTP API
@@ -61,6 +61,11 @@ is the device grant (RFC 8628): the device asks `/oauth/device_authorization` fo
 `/oauth/token` and gets an access token (`joia_...`, an hour by default) and a refresh token (`joir_...`, 90 days; each refresh gives a new pair). **No auth** is the
 configuration's (`joi.api.no-auth`): a call without credentials acts as `joi.api.no-auth-user`, else the first administrator; a credential that is sent must
 still be valid. Credentials are `AccessToken` rows (prefix and SHA-256).
+
+**Privacy mode (1.19).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server, ISO 8601) goes both ways
+(`Direction.BOTH`). The server sends it after the manifest (`NodeServiceImpl.sendPrivacy`) and when the mode changes (`NodeService.privacy`,
+to every node of hers). A node sends `{"on": true}` or `false` to switch it (`privacySwitch`): when nothing changed the sender gets the state
+back, and without a private chat model it gets `error` `conflict` with the frame's id and then the state. See [Privacy mode](privacy.md).
 
 **Kept tool results (1.18).** A tool of the manifest may have `keepResult` (`ToolDefinition.keepResult`, `isKeepResult()`; leave it out for
 no). `NodeServiceImpl` marks its function (`<node>__<tool>`) as kept while the tools of a turn are collected (`TurnProperties.keep`), so her

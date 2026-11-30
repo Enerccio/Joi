@@ -283,7 +283,7 @@ class FixtureTests {
 
     @Test fun hello1() {
         val json = """
-{"protocol":"1.18","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
+{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
 """
         roundTrip(Hello.serializer(), json)
     }
@@ -456,6 +456,20 @@ class FixtureTests {
         roundTrip(MoodState.serializer(), json)
     }
 
+    @Test fun privacyState1() {
+        val json = """
+{"on":true,"since":"2026-11-30T10:15:00Z"}
+"""
+        roundTrip(PrivacyState.serializer(), json)
+    }
+
+    @Test fun privacyState2() {
+        val json = """
+{"on":false,"since":null}
+"""
+        roundTrip(PrivacyState.serializer(), json)
+    }
+
     @Test fun stanceState1() {
         val json = """
 {"animation":"7f1c2e9a-0b1d-4c5e-9f00-3a2b1c0d4e5f","name":"Dance"}
@@ -584,7 +598,7 @@ class FixtureTests {
 
     @Test fun frame1() {
         val json = """
-{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.18","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
+{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
 """
         roundTrip(Frame.serializer(), json)
         typedFrame(json)

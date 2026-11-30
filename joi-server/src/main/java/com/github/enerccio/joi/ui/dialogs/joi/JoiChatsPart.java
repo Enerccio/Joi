@@ -51,6 +51,8 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.server.StreamResource;
 import org.apache.commons.lang3.StringUtils;
+import com.github.enerccio.joi.domain.service.PrivacyService;
+import com.github.enerccio.joi.domain.service.impl.PrivacyServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
@@ -108,6 +110,9 @@ public class JoiChatsPart implements JoiDialogPart {
     @Autowired
     private User currentUser;
 
+    @Autowired
+    private PrivacyService privacyService;
+
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private VerticalLayout layout;
     private ScrollPanel panel;
@@ -125,6 +130,8 @@ public class JoiChatsPart implements JoiDialogPart {
     private Div toolbar;
     private Button deleteSelectedButton;
     private Button summarizeButton;
+    /** Privacy mode of the assistant: switched here, and kept as it is when it is switched elsewhere (a node, her function). */
+    private Checkbox privacyBox;
     /** What was asked for and has no reply yet, by turn, oldest first: shown below the transcript, and its card. */
     private final Map<String, Waiting> waiting = new LinkedHashMap<>();
     private Registration watching;
@@ -170,7 +177,14 @@ public class JoiChatsPart implements JoiDialogPart {
         Button historyButton = new Button(loc.getValue(J_L.LABEL_PROMPT_HISTORY), Solid.CLOCK_ROTATE_LEFT.create(),
                 e -> promptViewer.openHistory(joi));
         historyButton.setTooltipText(loc.getValue(J_L.HELP_PROMPT_HISTORY));
-        toolbar = new Div(hint, historyButton, summarizeButton, deleteSelectedButton);
+        privacyBox = new Checkbox(loc.getValue(J_L.LABEL_PRIVACY_MODE));
+        privacyBox.setTooltipText(loc.getValue(J_L.HELP_PRIVACY_MODE));
+        privacyBox.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                switchPrivacy(e.getValue());
+            }
+        });
+        toolbar = new Div(hint, privacyBox, historyButton, summarizeButton, deleteSelectedButton);
         toolbar.addClassName(JoiCssStyles.CHAT_TOOLBAR);
 
         layout = new VerticalLayout(empty, toolbar, panel, compose());
@@ -373,6 +387,7 @@ public class JoiChatsPart implements JoiDialogPart {
     @Override
     public void load(Joi joi) throws Exception {
         this.joi = joi;
+        privacyBox.setValue(joi.isPrivacyMode());
         canSee = chatImageService.canSee(joi, chatService.chatModel(joi));
         attach.setEnabled(canSee);
         attach.getElement().setAttribute("title", loc.getValue(canSee ? J_L.LABEL_ATTACH_IMAGE : J_L.MSG_CHAT_NO_VISION));
@@ -425,9 +440,28 @@ public class JoiChatsPart implements JoiDialogPart {
 
             @Override
             public void logged(ChatMessage message) {
-                ui.access(() -> answered(null, message));
+                ui.access(() -> {
+                    // a node or she switched privacy mode: the switch shows it
+                    if (PrivacyServiceImpl.ENTERED.equals(message.getEventKind()) || PrivacyServiceImpl.LEFT.equals(message.getEventKind())) {
+                        privacyBox.setValue(PrivacyServiceImpl.ENTERED.equals(message.getEventKind()));
+                    }
+                    answered(null, message);
+                });
             }
         });
+    }
+
+    /** The user switched privacy mode; when it can't be turned on (no private chat model) they are told, and the switch goes back. */
+    private void switchPrivacy(boolean on) {
+        try {
+            privacyService.set(joi, on, PrivacyService.By.USER, null);
+        } catch (IllegalStateException e) {
+            privacyBox.setValue(!on);
+            Notification.warning(e.getMessage());
+        } catch (Exception e) {
+            privacyBox.setValue(!on);
+            UIUtils.internalServerError(loc, e);
+        }
     }
 
     private void unwatch() {
@@ -567,6 +601,17 @@ public class JoiChatsPart implements JoiDialogPart {
     @Override
     public void shown() throws Exception {
         load(joi);
+    }
+
+    /** The privacy switch of the toolbar, for tests. */
+    Checkbox getPrivacyBox() {
+        return privacyBox;
+    }
+
+    /** Switches privacy mode as the user does, for tests. */
+    void switchPrivacyForTest(boolean on) {
+        privacyBox.setValue(on);
+        switchPrivacy(on);
     }
 
     private void loadEarlier() {
@@ -851,6 +896,13 @@ public class JoiChatsPart implements JoiDialogPart {
         }
         Span info = new Span(String.join(" · ", meta));
         info.addClassName(JoiCssStyles.CHAT_META);
+        if (message.isPrivateMode()) {
+            // said in privacy mode: never sent to an external model
+            var lock = Solid.LOCK.create();
+            lock.addClassName(JoiCssStyles.PRIVATE_LOCK);
+            lock.getElement().setAttribute("title", loc.getValue(J_L.LABEL_PRIVATE_MESSAGE));
+            info.addComponentAsFirst(lock);
+        }
 
         Checkbox box = new Checkbox(checked.contains(message.getId()));
         box.addClickListener(e -> clicked(message, e.isShiftKey()));

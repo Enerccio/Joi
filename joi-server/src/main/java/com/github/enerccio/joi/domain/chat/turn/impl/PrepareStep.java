@@ -9,6 +9,11 @@ import com.github.enerccio.joi.domain.service.BodyService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.MemoryService;
 import com.github.enerccio.joi.domain.service.SummarizerService;
+import com.github.enerccio.joi.domain.service.PrivacyService;
+import com.github.enerccio.joi.domain.chat.ChatService;
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.components.PrivateModel;
+import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.joi.domain.templates.ChatTemplateData;
 import com.github.enerccio.joi.tts.model.Actor;
 import org.apache.commons.lang3.StringUtils;
@@ -32,6 +37,9 @@ public class PrepareStep extends TurnStepBase {
     @Autowired
     private SummarizerService summarizerService;
 
+    @Autowired
+    private PrivacyService privacyService;
+
     /** How many memories her prompt recalls at most. */
     private static final int MEMORIES = 20;
 
@@ -40,6 +48,18 @@ public class PrepareStep extends TurnStepBase {
         controller.emitEvent(TurnEvents.BEFORE_PREPARE, () -> {
             Joi joi = joiService.find(controller.getJoi().getId());
             controller.setJoi(joi);
+            // privacy mode is read when the turn begins, not when it was asked for: a turn before it in line may have switched it
+            boolean secret = joi.isPrivacyMode();
+            controller.getProperties().put(TurnProperties.PRIVATE, secret);
+            if (secret && !PrivateModel.is(controller.getAi())) {
+                AI model = privacyService.privateChatModel(joi);
+                if (model == null) {
+                    throw new ChatService.NoModelException("Privacy mode is on and there is no private chat model: mark a model that runs "
+                            + "on your own network Private and Chat in the Models tab, or turn privacy mode off");
+                }
+                controller.setAi(model);
+            }
+            boolean local = PrivateModel.is(controller.getAi());
             controller.setMood(chatService.todaysMood(joi));
 
             ChatTemplateData data = new ChatTemplateData();
@@ -51,8 +71,9 @@ public class PrepareStep extends TurnStepBase {
             if (!com.github.enerccio.joi.domain.bodies.Profiles.idOf(profile).equals(last)) {
                 profileService.used(joi, profile);
             }
-            data.setMemories(memoryService.important(joi, MEMORIES));
-            data.setSummaries(summarizerService.prompt(joi));
+            data.setMemories(memoryService.important(joi, MEMORIES, local));
+            data.setSummaries(summarizerService.prompt(joi, local));
+            data.setPrivacy(privacyService.prompt(joi));
             Actor voice = chatService.ttsModel(joi) == null ? null : chatService.voiceActor(joi);
             data.setVoice(voice == null ? null : StringUtils.defaultIfBlank(voice.getDescription(), null));
             controller.setTemplateData(data);

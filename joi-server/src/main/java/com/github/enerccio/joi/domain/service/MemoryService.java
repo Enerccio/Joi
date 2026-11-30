@@ -36,12 +36,21 @@ public interface MemoryService extends ExtendableService<Memory, MemoryRepositor
     Memory remember(Joi joi, String name, String text, String keywords, MemoryImportance importance) throws Exception;
 
     /**
+     * {@link #remember(Joi, String, String, String, MemoryImportance)}, private when she writes it down in privacy mode: it is recalled
+     * only into prompts for a private model.
+     */
+    Memory remember(Joi joi, String name, String text, String keywords, MemoryImportance importance, boolean privateMode) throws Exception;
+
+    /**
      * Her memories that fit the words, the best first ({@code recall}): a memory scores by the words of the query found
      * in its keywords, its name and its text, the keywords counting most.
      *
      * @param limit at most this many
      */
     List<Memory> search(Joi joi, String query, int limit) throws Exception;
+
+    /** {@link #search(Joi, String, int)}; the private memories left out unless {@code withPrivate} (the model is private). */
+    List<Memory> search(Joi joi, String query, int limit, boolean withPrivate) throws Exception;
 
     /**
      * The memories in her system prompt ({@code {{#memories}}}): the important ones, always, at most {@code limit}, one
@@ -50,12 +59,18 @@ public interface MemoryService extends ExtendableService<Memory, MemoryRepositor
      */
     String important(Joi joi, int limit) throws Exception;
 
+    /** {@link #important(Joi, int)}; the private memories left out unless {@code withPrivate} (the model is private). */
+    String important(Joi joi, int limit, boolean withPrivate) throws Exception;
+
     /**
      * The memories that fit what was said, for the message ({@code RECALLED_MEMORIES}): the ones with a keyword in the
      * words said, the important ones left out (they are in her system prompt), at most {@code limit}, one line each.
      * Null when there is none.
      */
     String recalled(Joi joi, String said, int limit) throws Exception;
+
+    /** {@link #recalled(Joi, String, int)}; the private memories left out unless {@code withPrivate} (the model is private). */
+    String recalled(Joi joi, String said, int limit, boolean withPrivate) throws Exception;
 
     /**
      * Deletes her memories (soft); an id that isn't one of hers is skipped.

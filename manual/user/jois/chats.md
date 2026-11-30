@@ -39,6 +39,11 @@ Her models are the ones in her About tab, or yours in User Settings where hers a
 
 When neither is the case the attach button is off, and a message with an image is refused with a note that says why.
 
+## Privacy mode
+
+**Privacy mode** at the top of the tab turns it on or off for her (see [Privacy mode](../privacy.md#privacy-mode)). It follows the mode
+when it is switched on a node or by her. A message said in privacy mode shows a lock next to its time.
+
 ## What a card shows
 
 ![Her Chats tab: two exchanges, with reasoning and the functions she used](../../images/joi-chats.png)
