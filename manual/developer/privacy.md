@@ -58,6 +58,9 @@ Images: in privacy mode `ChatImageService.canSee` counts only the private chat m
 images, and the Chats tab's attach button follows the mode (`refreshVision`). In a private turn `PayloadStep` and `CallToolsStep`
 call `describe(..., privately = true)`, which uses only the private describer and fails without one.
 
+Her workspace: `WorkspaceTools` and `CallToolsStep` open it with `JoiWorkspaceService.Access.of(turn model, PRIVATE)`, so an
+external model does not see the private files and what she writes in a private turn is marked (see [Server tools](tools.md#private-files)).
+
 Not checked in a private turn: the deep reasoning role, her tasks, the web tools and speech run where they always do (see
 `DESIGN.md` → Privacy mode, Not built yet).
 
@@ -86,6 +89,6 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
 external and a private model read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
-described only by a private model).
+described only by a private model), and her private files (hidden from the external model, marked when written in privacy mode).
 `NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
 and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

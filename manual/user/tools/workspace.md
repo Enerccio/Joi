@@ -40,7 +40,26 @@ told the paths at the end of the result, so she can say "the script is ready". A
 ## The Files tab
 
 The Joi dialog has a **Files** tab with the workspace: browse the folders, read a text, download a file, upload a text file, an image or a zip, make a folder, delete
-what you do not want, or clear it all. What you put there she can read, and what she writes appears there.
+what you do not want, or clear it all. What you put there she can read, and what she writes appears there. The lock in each row
+marks a file or folder private (see [Private files](#private-files)).
+
+## Private files
+
+A file or folder of her workspace can be **private**: only models that run on your own network (marked **Private** in the Models
+tab, see [Privacy mode](../privacy.md#privacy-mode)) see it. For an external model it is not there: it is not listed or found, it
+can't be read or copied (`@file:` either), and nothing is written over it. Everything in a private folder is private.
+
+- **You mark it** with the lock in its row of the Files tab: an open lock is a file every model sees, a closed one a private one.
+  Click to switch. A file in a private folder shows a closed lock that is off: switch the folder's.
+- **She marks it** by writing in privacy mode: what she writes, makes, unpacks, copies or moves then is private.
+- **The mark follows the file.** When a file is moved or renamed it stays private; a copy of a private file is private, also a copy
+  out of a private folder. When it is deleted, the mark goes with it.
+- An external model can't delete, move or copy a whole folder with something private in it (it does not know it is there); it can
+  change the files it sees one by one.
+- Her tasks follow the model that runs them: an external one does not see the private files.
+
+A private model outside privacy mode sees the private files, and what it writes from them is not marked by itself. When that matters,
+switch privacy mode on first.
 
 ## The limits (administrators)
 

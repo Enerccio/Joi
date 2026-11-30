@@ -74,14 +74,14 @@ class AssistantWorkspaceTest extends PlatformTestBase {
 
     @Test
     void theFileFunctionsAreTheAgentsWithoutTheOnesForCommandResults() throws Exception {
-        List<String> names = workspaceService.fileTools(mira).getDefinitions().stream().map(FunctionDefinition::getName).toList();
+        List<String> names = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL).getDefinitions().stream().map(FunctionDefinition::getName).toList();
         assertThat(names).contains("list_files", "read_file", "write_file", "append_file", "replace_in_file", "grep_files", "move_file",
                 "copy_file", "unzip_file", "merge_files", "delete_file").doesNotContain("list_command_results", "save_command_result");
     }
 
     @Test
     void theFunctionsWorkOnHerWorkspace() throws Exception {
-        FunctionSet tools = workspaceService.fileTools(mira);
+        FunctionSet tools = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
         call(tools, "write_file", "{\"path\":\"/plans/trip.md\",\"content\":\"Go to the sea.\"}");
         assertThat(call(tools, "read_file", "{\"path\":\"/plans/trip.md\"}")).contains("Go to the sea.");
         assertThat(call(tools, "list_files", "{\"recursive\":true}")).contains("trip.md");
@@ -97,7 +97,7 @@ class AssistantWorkspaceTest extends PlatformTestBase {
         appSettings.save(new JoiAppSettings(false).withWorkspaceLimits(new WorkspaceLimits(16, 64, 2)));
         assertThat(workspaceService.limits().maxFileBytes()).isEqualTo(16);
 
-        FunctionSet tools = workspaceService.fileTools(mira);
+        FunctionSet tools = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
         call(tools, "write_file", "{\"path\":\"/small.txt\",\"content\":\"tiny\"}");
         // a file over the limit, and a third file over the number, are refused with a reason
         assertThatThrownBy(() -> call(tools, "write_file", "{\"path\":\"/big.txt\",\"content\":\"" + "x".repeat(40) + "\"}"))
@@ -135,5 +135,103 @@ class AssistantWorkspaceTest extends PlatformTestBase {
         assertThat(limits.maxFiles()).isEqualTo(12);
         assertThat(limits.maxFileBytes()).isEqualTo(8 * 1024);
         assertThat(limits.maxTotalBytes()).isEqualTo(WorkspaceLimits.DEFAULT.maxTotalBytes());
+    }
+    // ---------------------------------------------------------------------------------------------------------------
+    // private files
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private static VirtualPath path(String text) {
+        return VirtualPath.parse(text);
+    }
+
+    @Test
+    void aModelThatIsNotPrivateDoesNotSeeHerPrivateFiles() throws Exception {
+        VirtualFileSystem all = workspaceService.open(mira);
+        write(all, "/notes/shopping.md", "milk");
+        write(all, "/notes/diagnosis.md", "the secret diagnosis");
+        write(all, "/diary/day1.md", "dear diary, the secret");
+        workspaceService.setPrivate(mira, path("/notes/diagnosis.md"), true);
+        workspaceService.setPrivate(mira, path("/diary"), true);
+
+        FunctionSet tools = workspaceService.fileTools(mira, JoiWorkspaceService.Access.PUBLIC);
+        assertThat(call(tools, "list_files", "{\"recursive\":true}")).contains("shopping.md").doesNotContain("diagnosis").doesNotContain("diary");
+        assertThat(call(tools, "grep_files", "{\"pattern\":\"secret\"}")).doesNotContain("diagnosis").doesNotContain("diary");
+        assertThatThrownBy(() -> call(tools, "read_file", "{\"path\":\"/notes/diagnosis.md\"}")).hasStackTraceContaining("no file");
+        assertThatThrownBy(() -> call(tools, "read_file", "{\"path\":\"/diary/day1.md\"}")).isNotNull();
+        // nor through a copy of its text, nor over it
+        assertThatThrownBy(() -> call(tools, "write_file", "{\"path\":\"/leak.md\",\"content\":\"@file:/notes/diagnosis.md\"}")).isNotNull();
+        assertThatThrownBy(() -> call(tools, "write_file", "{\"path\":\"/notes/diagnosis.md\",\"content\":\"gone\"}")).isNotNull();
+        assertThatThrownBy(() -> call(tools, "delete_file", "{\"path\":\"/notes\",\"recursive\":true}")).isNotNull();
+        assertThatThrownBy(() -> call(tools, "copy_file", "{\"from\":\"/notes\",\"to\":\"/copy\"}")).isNotNull();
+        assertThat(all.stat(path("/leak.md"))).isNull();
+        assertThat(all.readText(path("/notes/diagnosis.md"))).isEqualTo("the secret diagnosis");
+
+        // a private model sees everything
+        FunctionSet own = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
+        assertThat(call(own, "read_file", "{\"path\":\"/notes/diagnosis.md\"}")).contains("the secret diagnosis");
+        assertThat(call(own, "list_files", "{\"recursive\":true}")).contains("diagnosis.md").contains("day1.md");
+    }
+
+    @Test
+    void theAccessOfAModel() {
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible external = new com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible();
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible local = new com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible();
+        com.github.enerccio.joi.domain.components.PrivateModel.set(local, true);
+
+        assertThat(JoiWorkspaceService.Access.of(external, false)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
+        assertThat(JoiWorkspaceService.Access.of(external, true)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
+        assertThat(JoiWorkspaceService.Access.of(null, false)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
+        assertThat(JoiWorkspaceService.Access.of(local, false)).isEqualTo(JoiWorkspaceService.Access.ALL);
+        assertThat(JoiWorkspaceService.Access.of(local, true)).isEqualTo(JoiWorkspaceService.Access.PRIVATE_TURN);
+    }
+
+    @Test
+    void theMarksFollowTheFiles() throws Exception {
+        VirtualFileSystem all = workspaceService.open(mira);
+        write(all, "/a.md", "a");
+        write(all, "/vault/b.md", "b");
+        workspaceService.setPrivate(mira, path("/a.md"), true);
+        workspaceService.setPrivate(mira, path("/vault"), true);
+
+        FunctionSet own = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
+        call(own, "move_file", "{\"from\":\"/a.md\",\"to\":\"/moved/A.md\"}");
+        call(own, "copy_file", "{\"from\":\"/moved/A.md\",\"to\":\"/copy.md\"}");
+        // private through its folder: the copy outside it is private too
+        call(own, "copy_file", "{\"from\":\"/vault/b.md\",\"to\":\"/b-copy.md\"}");
+        call(own, "write_file", "{\"path\":\"/plain.md\",\"content\":\"plain\"}");
+
+        assertThat(workspaceService.isPrivate(mira, path("/a.md"))).isFalse();
+        assertThat(workspaceService.isPrivate(mira, path("/moved/a.md"))).as("one name in any case").isTrue();
+        assertThat(workspaceService.isPrivate(mira, path("/copy.md"))).isTrue();
+        assertThat(workspaceService.isPrivate(mira, path("/b-copy.md"))).isTrue();
+        assertThat(workspaceService.isPrivate(mira, path("/vault/b.md"))).isTrue();
+        assertThat(workspaceService.isMarkedPrivate(mira, path("/vault/b.md"))).as("through its folder").isFalse();
+        assertThat(workspaceService.isPrivate(mira, path("/plain.md"))).isFalse();
+
+        // a delete takes the mark away: a new file of that name is not private
+        call(own, "delete_file", "{\"path\":\"/copy.md\"}");
+        write(all, "/copy.md", "new");
+        assertThat(workspaceService.isPrivate(mira, path("/copy.md"))).isFalse();
+
+        // the marks are kept on the disk, outside the workspace
+        assertThat(workspaceService.privatePaths(mira)).extracting(VirtualPath::toString).containsExactlyInAnyOrder("/b-copy.md", "/moved/a.md", "/vault");
+        assertThat(all.list(VirtualPath.ROOT)).extracting(e -> e.path().getName()).doesNotContain(mira.getUuid() + ".private.json");
+
+        workspaceService.clear(mira);
+        assertThat(workspaceService.privatePaths(mira)).isEmpty();
+    }
+
+    @Test
+    void whatSheWritesInPrivacyModeIsPrivate() throws Exception {
+        FunctionSet turn = workspaceService.fileTools(mira, JoiWorkspaceService.Access.PRIVATE_TURN);
+        call(turn, "write_file", "{\"path\":\"/health/notes.md\",\"content\":\"private words\"}");
+
+        assertThat(workspaceService.isPrivate(mira, path("/health/notes.md"))).isTrue();
+        assertThat(workspaceService.open(mira, JoiWorkspaceService.Access.PUBLIC).stat(path("/health/notes.md"))).isNull();
+    }
+
+    @Test
+    void onlyWhatIsThereIsMarked() {
+        assertThatThrownBy(() -> workspaceService.setPrivate(mira, path("/nothing.md"), true)).isInstanceOf(IllegalArgumentException.class);
     }
 }

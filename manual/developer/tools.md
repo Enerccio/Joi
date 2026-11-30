@@ -6,6 +6,8 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools
   - joi-server/src/main/java/com/github/enerccio/joi/domain/web
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/JoiWorkspaceServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/JoiWorkspaceService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivateFiles.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiFilesPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
@@ -131,10 +133,10 @@ Files tab share it). `open(joi)` checks the owner with `JoiService.findForUser`,
 `JoiAppSettings.workspaceLimits()` (`WorkspaceLimits`: file, whole, files, image, archive; a value that is not positive is the platform's default), edited in
 `AppSettingsPanel` (kilobytes in the fields) and read on every open, so a change holds at once. `clear(joi)` empties it. The folder of a purged assistant is not removed.
 
-`fileTools(joi)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
-`save_command_result` (Joi has no command runner). `imageTools(joi, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).
+Every view but the user's is opened with an `Access` (see [Private files](#private-files)). `fileTools(joi, access)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
+`save_command_result` (Joi has no command runner). `imageTools(joi, access, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, access, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).
 
-`WorkspaceTools` is hers: in `COLLECT_TOOLS` it adds `fileTools(joi)`, `list_chat_images`, `save_chat_image(path, image?)` and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
+`WorkspaceTools` is hers: in `COLLECT_TOOLS` it adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)` and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
 the node's `offer_to_clipboard` (`NodeService.callTool`) with the text, so the text does not pass through her turn. All are offered in every turn (a tool that
 comes and goes moves the server's cache of the prompt, see `chat-turn.md`); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
 `ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `ToolEffects` counts
@@ -145,9 +147,36 @@ the loop grow by that), and `WebTaskServiceImpl` takes a snapshot of the workspa
 she is told where they are. `web_search` and `fetch_page` say in their descriptions that a file is asked for in the question.
 
 **Images.** `list_chat_images` and `save_chat_image` work on the images of the user's messages (`ChatImageService`): the ones of the message being answered (`TurnInput.images`, not linked to a message until `STORE`), then those of the latest 200
-messages (`ChatMessageService.findLatest`), newest first, at most 12, none that are gone; a number is a place in that list, so it holds for the turn that listed it. `save_chat_image` writes the kept JPEG with `VirtualFileSystem.writeImage`, so the limits
+messages (`ChatMessageService.findLatest`), newest first, at most 12, none that are gone and, for a model that is not private, none of a private message; a number is a place in that list, so it holds for the turn that listed it. `save_chat_image` writes the kept JPEG with `VirtualFileSystem.writeImage`, so the limits
 of the workspace (the image size too) hold. `view_image` is added only when `event.getAi().isMultimodal()`; `WorkspaceTools` puts the turn's `ShownImages` in `TurnProperties.SHOWN_IMAGES`, and `CallToolsStep.afterCalls` adds the message from `shownImages` to the payload before the
 next round. A task does the same in `WebResearch.run` (`withImages`, only when the task's model is multimodal; `MAX_IMAGE_CALLS` more rounds). `list_chat_images` and `view_image` are read-only for `ToolEffects`; `save_chat_image` is not.
 
 The user's view is the **Files** tab of the Joi dialog (`ui/dialogs/joi/JoiFilesPart`), the platform's `WorkspaceBrowser` over a `Source` that goes through the service. Its content is built in `load`, once the part has her: the browser lists the
-files as it is built (`JoiFilesPartTest`).
+files as it is built (`JoiFilesPartTest`). Its `Source.actions` adds a lock to each row (`lockButton`): closed when the file or folder is marked, closed and off when a
+folder above it is, and a click calls `setPrivate`.
+
+### Private files
+
+A file or folder can be marked private; a model that is not private (`PrivateModel`) does not see it, nor what is below a private folder
+(`DESIGN.md` → Privacy mode, Files). The pieces:
+
+- **The marks** are `PrivateFiles`: a sorted set of virtual paths in lower case (names that differ in case are one name in the workspace),
+  kept in `<data>/joi-workspaces/<uuid>.private.json`, next to the workspace and outside anything a model can name, written whole through a
+  temporary file. One instance per assistant, cached by the service and shared by its views. `isMarked` is the path itself, `isPrivate` the
+  path or a folder above it.
+- **The access.** `JoiWorkspaceService.Access.of(model, privacyMode)`: `PUBLIC` for a model that is not private, `PRIVATE_TURN` for a private
+  model in privacy mode, else `ALL`. `open(joi)` is `ALL` (the user's view). `open(joi, PUBLIC)` is the platform's
+  `VirtualFileSystem.hiding(privateFiles::isMarked)`: the platform asks for the path and each folder above it, and a hidden path is not
+  listed, walked, read (`@file:` too, it reads through the file system), written over, nor a folder with one in it deleted, moved or
+  copied whole. Every view is `listening(privateFiles.listener(access == PRIVATE_TURN))`: under the workspace's lock a move or copy carries
+  the marks at and below its source (a copy keeps the old ones; something private through a folder above it is marked where it lands), a
+  delete drops them, a clear drops all, and in a private turn what is written, created, moved or copied is marked.
+- **Who gets which.** `WorkspaceTools` (her file functions, `view_image`, `save_chat_image`, `offer_file_to_clipboard`), `CallToolsStep`
+  (the pictures of `view_image`) and `WebTaskServiceImpl` (a task: the access of the task's model, with the mode as it is) pass the access;
+  the Files tab uses `open(joi)`.
+- `setPrivate(joi, path, on)` refuses to mark what is not there; `clear` drops the marks with the files. The marks of a purged assistant
+  stay on the disk with her folder.
+
+`AssistantWorkspaceTest` checks what a public view and the functions show and refuse, the access of a model, that the marks follow moves,
+copies and deletes, and the marking of a private turn; `PrivacyTest.herPrivateFilesAreKeptFromAnExternalModelAndWhatSheWritesInPrivacyModeIsPrivate`
+runs it through her turns, `JoiFilesPartTest` the lock.

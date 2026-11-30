@@ -501,7 +501,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 }
                 TaskLoop.Transcript transcript = transcript(task, ai);
                 ServerTool tool = ServerTool.of(task.getTool());
-                VirtualFileSystem files = workspaceService.open(joi);
+                VirtualFileSystem files = workspaceService.open(joi, JoiWorkspaceService.Access.of(ai, joi.isPrivacyMode()));
                 Map<String, String> before = snapshot(files);
                 if (tool == null) {
                     // a task of an extension: its own functions, its own template
@@ -588,12 +588,14 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         String instruction = personaService.render(joi, JoiPromptField.WEB_TASK_PROMPT, instruction(joi, task, withSearch, search));
         WebResearch research = new WebResearch(inferenceServices.forAIOrThrow(ai), search, pages, withSearch, executor,
                 () -> stopping.contains(id), transcript);
-        research.withFiles(workspaceService.fileTools(joi));
+        // a task's model that is not private does not see her private files (privacy mode does not keep a task on a private model yet)
+        JoiWorkspaceService.Access access = JoiWorkspaceService.Access.of(ai, joi.isPrivacyMode());
+        research.withFiles(workspaceService.fileTools(joi, access));
         research.withKept(kept(joi, search));
         if (ai.isMultimodal()) {
             // a model that does not see images is not offered view_image
             ShownImages shown = new ShownImages();
-            research.withImages(workspaceService.imageTools(joi, shown), () -> workspaceService.shownImages(joi, shown));
+            research.withImages(workspaceService.imageTools(joi, access, shown), () -> workspaceService.shownImages(joi, access, shown));
         }
         try (InferenceSession _ = JoiInference.open(JoiInference.TASK, joi, ai)) {
             return research.run(ai, instruction);

@@ -65,7 +65,8 @@ public class CallToolsStep extends TurnStepBase {
     private void afterCalls(TurnController controller, List<LLMToolCall> calls) throws Exception {
         // the pictures she asked for with view_image: a tool result is text only, so they come in a message of their own after the results
         if (controller.getProperties().get(TurnProperties.SHOWN_IMAGES) instanceof ShownImages shown) {
-            var looked = workspaceService.shownImages(controller.getJoi(), shown);
+            var looked = workspaceService.shownImages(controller.getJoi(), JoiWorkspaceService.Access.of(controller.getAi(),
+                    Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE))), shown);
             if (looked != null) {
                 controller.getPayload().add(looked);
             }

@@ -4,6 +4,7 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
+import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.llm.commons.Configuration;
 import com.github.enerccio.llm.commons.domain.service.InferenceServices;
 import com.github.enerccio.llm.commons.domain.service.agent.AgentFileTools;
@@ -31,7 +32,10 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** {@link JoiWorkspaceService}: {@code <data>/joi-workspaces/<uuid of the assistant>}, the limits from the administrator's settings. */
+/**
+ * {@link JoiWorkspaceService}: {@code <data>/joi-workspaces/<uuid of the assistant>}, the limits from the administrator's settings, the
+ * private marks in {@code <uuid>.private.json} next to it ({@link PrivateFiles}).
+ */
 public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
 
     /** The folder of the workspaces in the data folder. */
@@ -54,22 +58,45 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
 
     /** One lock for each workspace: her turn and her tasks change the same files. */
     private final ConcurrentMap<String, Lock> locks = new ConcurrentHashMap<>();
+    /** The private marks of each workspace, shared by its views. */
+    private final ConcurrentMap<String, PrivateFiles> marks = new ConcurrentHashMap<>();
 
-    @Override
-    @CommonTxReadOnly
-    public VirtualFileSystem open(Joi joi) throws Exception {
+    /** The assistant as stored, when she is the current user's. */
+    private Joi stored(Joi joi) throws Exception {
         Joi stored = joi == null || joi.getUuid() == null ? null : joiService.findForUser(joi.getUuid());
         if (stored == null) {
             throw new IllegalArgumentException("The assistant does not exist");
         }
-        Path folder = configuration.getDataFolder().toPath().resolve(FOLDER).resolve(stored.getUuid());
-        return VirtualFileSystem.ofWorkspace(folder, limits(), locks.computeIfAbsent(stored.getUuid(), uuid -> new ReentrantLock()));
+        return stored;
+    }
+
+    private PrivateFiles marks(Joi stored) {
+        return marks.computeIfAbsent(stored.getUuid(), uuid -> new PrivateFiles(
+                configuration.getDataFolder().toPath().resolve(FOLDER).resolve(uuid + ".private.json")));
     }
 
     @Override
     @CommonTxReadOnly
-    public FunctionSet fileTools(Joi joi) throws Exception {
-        AgentFileToolsImpl tools = new AgentFileToolsImpl(open(joi));
+    public VirtualFileSystem open(Joi joi) throws Exception {
+        return open(joi, Access.ALL);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public VirtualFileSystem open(Joi joi, Access access) throws Exception {
+        Joi stored = stored(joi);
+        Path folder = configuration.getDataFolder().toPath().resolve(FOLDER).resolve(stored.getUuid());
+        PrivateFiles privateFiles = marks(stored);
+        VirtualFileSystem files = VirtualFileSystem.ofWorkspace(folder, limits(), locks.computeIfAbsent(stored.getUuid(), uuid -> new ReentrantLock()))
+                .listening(privateFiles.listener(access == Access.PRIVATE_TURN));
+        // the view asks for each path and each folder above it
+        return access == Access.PUBLIC ? files.hiding(privateFiles::isMarked) : files;
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public FunctionSet fileTools(Joi joi, Access access) throws Exception {
+        AgentFileToolsImpl tools = new AgentFileToolsImpl(open(joi, access));
         FunctionSet all = inferenceServices.getFunctionRegistry().bind(AgentFileTools.class, tools);
         // the same functions as an agent's, without the two for the results of commands
         List<FunctionDefinition> offered = all.getDefinitions().stream().filter(definition -> !NOT_OFFERED.contains(definition.getName())).toList();
@@ -78,18 +105,18 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
 
     @Override
     @CommonTxReadOnly
-    public FunctionSet imageTools(Joi joi, ShownImages shown) throws Exception {
-        return inferenceServices.getFunctionRegistry().bind(ImageTools.class, new ImageToolsImpl(open(joi), shown));
+    public FunctionSet imageTools(Joi joi, Access access, ShownImages shown) throws Exception {
+        return inferenceServices.getFunctionRegistry().bind(ImageTools.class, new ImageToolsImpl(open(joi, access), shown));
     }
 
     @Override
     @CommonTxReadOnly
-    public LLMChatMessage shownImages(Joi joi, ShownImages shown) throws Exception {
+    public LLMChatMessage shownImages(Joi joi, Access access, ShownImages shown) throws Exception {
         List<VirtualPath> looked = shown.take();
         if (looked.isEmpty()) {
             return null;
         }
-        VirtualFileSystem files = open(joi);
+        VirtualFileSystem files = open(joi, access);
         StringBuilder text = new StringBuilder(looked.size() == 1 ? "The image you asked to look at: " : "The images you asked to look at, in this order: ");
         LLMChatMessage message = LLMChatMessage.of(LLMRole.USER, "");
         for (int i = 0; i < looked.size(); i++) {
@@ -116,6 +143,36 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
     @Override
     @CommonTxReadOnly
     public void clear(Joi joi) throws Exception {
+        // the listener takes the marks away with the files
         open(joi).clearWorkspace();
+        marks(stored(joi)).clear();
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public boolean isPrivate(Joi joi, VirtualPath path) throws Exception {
+        return marks(stored(joi)).isPrivate(path);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public boolean isMarkedPrivate(Joi joi, VirtualPath path) throws Exception {
+        return marks(stored(joi)).isMarked(path);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public void setPrivate(Joi joi, VirtualPath path, boolean on) throws Exception {
+        VirtualFileSystem files = open(joi);
+        if (on && files.stat(path) == null) {
+            throw new IllegalArgumentException("There is nothing at " + path);
+        }
+        marks(stored(joi)).mark(path, on);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public List<VirtualPath> privatePaths(Joi joi) throws Exception {
+        return marks(stored(joi)).marks();
     }
 }

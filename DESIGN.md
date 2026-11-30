@@ -1124,7 +1124,9 @@ the number of files, the size of an image and of an archive; an empty value is t
   the question asks for a file (her two functions say so in their descriptions). The paths it wrote or changed are added to the
   task's result, so she is told where they are.
 - **The user sees them:** the Joi dialog's **Files** tab (`JoiFilesPart`, the platform's `WorkspaceBrowser`): browse the folders,
-  read a text, download, upload a text file, an image or a zip, make a folder, delete, clear.
+  read a text, download, upload a text file, an image or a zip, make a folder, delete, clear, and mark a file or folder private with
+  the lock of its row.
+- **Private files (built):** a model that is not private does not see the private files and folders; see Privacy mode → Files.
 - **Ownership:** `JoiWorkspaceService` opens a workspace only for a Joi of the logged-in user (`findForUser`); one lock per
   assistant keeps her functions, her tasks and the user's edits from running into each other.
 - **Images (built):** `list_chat_images` and `save_chat_image(path, image?)` put an image the user sent in the chat into her workspace
@@ -1255,8 +1257,8 @@ standing approvals through the API (terminal: `/tasks`, `/auto`, `/auto on|off <
 ### Privacy mode
 
 A switch per assistant for when the topic should not leave the house while an external provider is configured. **Built**
-(the first form): the switch, private turns, two texts per summary, private memories, the switch on every client and her
-function.
+(the first form): the switch, private turns, two texts per summary, private memories, private files, the switch on every client and
+her function.
 
 - **The switch** is `Joi.privacySince` (an extended attribute; null is off), switched by `PrivacyService.set` (the user in
   the web UI, the user on a node, or she with her function), which writes it through `JoiService.update`, puts a note in the
@@ -1294,6 +1296,13 @@ function.
   (`remember` in a private turn) and for a memory the user adds while the mode is on. A private memory is recalled only into
   a prompt for a private model (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
   and the switch.
+- **Files** of her workspace can be private: a mark on a file or folder (`PrivateFiles`, the virtual paths in
+  `<data>/joi-workspaces/<uuid>.private.json`, outside the workspace). A model that is not private gets a view without them
+  (`JoiWorkspaceService.Access.PUBLIC`, the platform's `VirtualFileSystem.hiding`): not listed, found, read or copied, nothing written
+  over them, no folder with one in it deleted, moved or copied whole. What she writes, makes, copies or moves in a private turn is
+  marked (`Access.PRIVATE_TURN`). The marks follow the files (the platform's `VirtualFileSystem.Listener`): a move takes them along, a
+  copy of something private is private, a delete drops them. The user switches the mark with the lock of a row in the Files tab. A
+  private model outside privacy mode sees the private files, and what it writes is not marked by itself. Her tasks follow their model.
 - **The web UI.** The Chats tab has the switch (`Privacy mode`) and a lock on private messages; the Summaries tab shows the
   full text under the public one, with a lock, and edits both (`SummaryService.edit`: a blank full text, or the same as the
   public one, is none); the Models tab's text model dialog has the mark.
@@ -2803,7 +2812,7 @@ running on the user's server since 2026-11-27; a restore works as Marginalia's: 
 (it is only more tools in the manifest; ship it whole, with its ALLOW / ASK / DENY policy and audit; files and the shell built
 2026-11-27, see Node → Harness), voice in (audio in is
 a new minor version of the protocol), and the privacy mode (its first form built 2026-11-30: the switch, private turns, two texts per
-summary, private memories; the other roles and speech staying local are not; see Privacy mode).
+summary, private memories, private files; the other roles and speech staying local are not; see Privacy mode).
 
 **Packaging** (2026-11-22): the desktop app (`joi-desktop`, see *The desktop app* under Node) and the GitHub builds (`server.yml`: the WAR, the
 extension JARs and the image; `desktop.yml`: the app per platform). Built; the Windows and Linux builds are tried by the CI only.

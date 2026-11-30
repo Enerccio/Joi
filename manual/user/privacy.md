@@ -54,6 +54,7 @@ or off, and by whom.
 - Her turns run on a private model: her chat model when it is marked private, else the first private model used for Chat.
 - What is said is private. Each message shows a lock in the Chats tab.
 - What she writes down is a private memory. So is a memory you add in the Memories tab.
+- A file she writes, makes, copies or moves in [her workspace](tools/workspace.md#private-files) is private.
 - Her system prompt says that privacy mode is on.
 - An image you send is seen only by a private model: the private model of the turn when it takes images, else a private model that
   takes images describes it. Without one she can't take images in privacy mode (the attach button is off), so an image never goes out.
@@ -63,6 +64,7 @@ or off, and by whom.
 - Her history leaves the private messages out. In their place there are two notes, that privacy mode was turned on and that it
   was turned off, with their times.
 - Private memories are not recalled.
+- Her [private files](tools/workspace.md#private-files) are not there for it.
 - Summaries give the external model their **public text** only (see below).
 
 **Summaries.** A summary of a time with private messages in it has two texts. The **full text** is written by a private model from

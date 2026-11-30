@@ -23,6 +23,8 @@ class JoiFilesPartTest extends PlatformTestBase {
 
     @Autowired
     private JoiService joiService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
 
     private UI ui;
     private Logger errors;
@@ -55,6 +57,32 @@ class JoiFilesPartTest extends PlatformTestBase {
         // the tab shown lists the files again
         dialog.getFilesPart().shown();
 
+        assertThat(logged.list).filteredOn(event -> event.getLevel() == Level.ERROR).isEmpty();
+    }
+
+    @Test
+    void theLockOfARowMarksTheFilePrivate() throws Exception {
+        Joi joi = joiService.create("Mira");
+        var files = workspaceService.open(joi);
+        files.writeText(files.parse("/vault/a.md"), "a", false);
+        JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
+        dialog.create();
+        JoiFilesPart part = dialog.getFilesPart();
+        var folder = files.stat(files.parse("/vault"));
+        var file = files.stat(files.parse("/vault/a.md"));
+
+        var lock = part.lockButton(folder);
+        assertThat(lock.getTooltip().getText()).contains("Click to make it private");
+        lock.click();
+        assertThat(workspaceService.isMarkedPrivate(joi, folder.path())).isTrue();
+        assertThat(lock.getTooltip().getText()).contains("only private models see it");
+        // a file in it is private through its folder, its lock is off
+        var inner = part.lockButton(file);
+        assertThat(inner.isEnabled()).isFalse();
+        assertThat(inner.getTooltip().getText()).isEqualTo("Private through its folder");
+
+        lock.click();
+        assertThat(workspaceService.isPrivate(joi, file.path())).isFalse();
         assertThat(logged.list).filteredOn(event -> event.getLevel() == Level.ERROR).isEmpty();
     }
 }

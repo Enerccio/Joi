@@ -1,24 +1,33 @@
 package com.github.enerccio.joi.ui.dialogs.joi;
 
+import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
 import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
+import com.github.enerccio.llm.commons.domain.service.agent.VirtualEntry;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
 import com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits;
 import com.github.enerccio.llm.commons.loc.Localization;
 import com.github.enerccio.llm.commons.ui.widgets.WorkspaceBrowser;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
 import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
+import java.util.List;
+
 /**
  * The Files tab: her workspace, the files she keeps between her turns and her tasks write into. The platform's
  * {@link WorkspaceBrowser} on the same file system her functions use (the same limits, the same lock): browse, read, download,
- * upload, create a folder, delete, clear. What the user puts here, she can read.
+ * upload, create a folder, delete, clear. What the user puts here, she can read. Each row has a lock that marks the file or folder
+ * private (a model that is not private does not see it, {@link JoiWorkspaceService#setPrivate}).
  */
 @Configurable
 public class JoiFilesPart implements JoiDialogPart {
@@ -62,6 +71,11 @@ public class JoiFilesPart implements JoiDialogPart {
                     return WorkspaceLimits.DEFAULT;
                 }
             }
+
+            @Override
+            public List<Component> actions(VirtualEntry entry, Runnable refresh) {
+                return List.of(lockButton(entry));
+            }
         }, () -> false);
         browser.setPhone(UIUtils.isPhone());
         // its content is built in load: the browser lists the files as it is built, and before load there is no assistant
@@ -88,6 +102,47 @@ public class JoiFilesPart implements JoiDialogPart {
         if (built) {
             browser.refresh();
         }
+    }
+
+    /** The lock of a row: shows whether the file or folder is private and switches its mark. */
+    Button lockButton(VirtualEntry entry) {
+        Button button = new Button();
+        button.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        showLock(button, entry);
+        button.addClickListener(event -> {
+            try {
+                workspaceService.setPrivate(joi, entry.path(), !workspaceService.isMarkedPrivate(joi, entry.path()));
+            } catch (IllegalArgumentException e) {
+                Notification.warning(e.getMessage());
+                browser.refresh();
+            } catch (Exception e) {
+                UIUtils.internalServerError(loc, e);
+            }
+            showLock(button, entry);
+        });
+        return button;
+    }
+
+    private void showLock(Button button, VirtualEntry entry) {
+        boolean marked;
+        boolean inherited;
+        try {
+            marked = workspaceService.isMarkedPrivate(joi, entry.path());
+            inherited = !marked && workspaceService.isPrivate(joi, entry.path());
+        } catch (Exception e) {
+            UIUtils.internalServerError(loc, e);
+            return;
+        }
+        var icon = (marked || inherited ? Solid.LOCK : Solid.LOCK_OPEN).create();
+        if (marked || inherited) {
+            icon.addClassName(JoiCssStyles.PRIVATE_LOCK);
+        }
+        button.setIcon(icon);
+        String text = loc.getValue(inherited ? J_L.LABEL_FILE_PRIVATE_FOLDER : marked ? J_L.LABEL_FILE_MAKE_PUBLIC : J_L.LABEL_FILE_MAKE_PRIVATE);
+        button.setTooltipText(text);
+        button.setAriaLabel(text);
+        // a mark of a folder above it is taken away there
+        button.setEnabled(!inherited);
     }
 
     /** The browser, for tests. */

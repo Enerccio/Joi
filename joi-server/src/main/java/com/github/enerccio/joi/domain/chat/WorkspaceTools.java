@@ -11,6 +11,7 @@ import com.github.enerccio.joi.domain.node.NodeSession;
 import com.github.enerccio.joi.domain.service.ChatImageService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
+import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.llm.commons.domain.service.agent.ShownImages;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileException;
@@ -87,14 +88,16 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
             try {
                 Joi joi = event.getJoi();
                 List<String> now = event.getInput() == null ? List.of() : event.getInput().images();
-                FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi))
-                        .and(FunctionSet.bind(List.of(offer(joi), listImages(joi, now), saveImage(joi, now)), this));
+                // a model that is not private does not see her private files; in privacy mode what she writes is private
+                Access access = Access.of(event.getAi(), Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE)));
+                FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi, access))
+                        .and(FunctionSet.bind(List.of(offer(joi, access), listImages(joi, access, now), saveImage(joi, access, now)), this));
                 if (event.getAi() != null && event.getAi().isMultimodal()) {
                     // a model that does not see images is not offered the function, the model is known: the pictures come in a message after
                     // the results of the round (CallToolsStep)
                     ShownImages shown = new ShownImages();
                     event.getProperties().put(TurnProperties.SHOWN_IMAGES, shown);
-                    functions = functions.and(workspaceService.imageTools(joi, shown));
+                    functions = functions.and(workspaceService.imageTools(joi, access, shown));
                 }
                 event.setFunctions(functions);
             } catch (Exception e) {
@@ -112,7 +115,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
         }
     }
 
-    private FunctionDefinition offer(Joi joi) {
+    private FunctionDefinition offer(Joi joi, Access access) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -124,14 +127,14 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                 + "text first and decide whether it is copied), so say what you are offering and why. Use it for what they are to paste "
                 + "somewhere (a script, a command, a text). It does not show them the text in the chat. For a short text of your own, use "
                 + "the clipboard tool of the node directly.", schema,
-                (continuation, arguments) -> offer(joi, text(arguments, "path"), text(arguments, "node"), continuation));
+                (continuation, arguments) -> offer(joi, access, text(arguments, "path"), text(arguments, "node"), continuation));
     }
 
     /** An image the user sent: the words with it, when, and what was written about it for a model that does not see. */
     private record SentImage(String uuid, Date sentAt, String words, String note) {
     }
 
-    private FunctionDefinition listImages(Joi joi, List<String> now) {
+    private FunctionDefinition listImages(Joi joi, Access access, List<String> now) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         schema.putObject("properties");
@@ -139,7 +142,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                 + "it was sent and the words it came with. Use it to find an image they sent earlier; save_chat_image puts one of them in your "
                 + "workspace.", schema, (continuation, arguments) -> {
             try {
-                List<SentImage> images = sentImages(joi, now);
+                List<SentImage> images = sentImages(joi, access, now);
                 if (images.isEmpty()) {
                     continuation.complete("The user has sent you no images.");
                     return;
@@ -163,7 +166,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
         });
     }
 
-    private FunctionDefinition saveImage(Joi joi, List<String> now) {
+    private FunctionDefinition saveImage(Joi joi, Access access, List<String> now) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -181,7 +184,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
             }
             try {
                 int number = arguments != null && arguments.get("image") instanceof Number n ? n.intValue() : 1;
-                List<SentImage> images = sentImages(joi, now);
+                List<SentImage> images = sentImages(joi, access, now);
                 if (images.isEmpty()) {
                     continuation.fail("The user has sent you no images");
                     return;
@@ -202,7 +205,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                     continuation.fail("That image is gone");
                     return;
                 }
-                VirtualFileSystem files = workspaceService.open(joi);
+                VirtualFileSystem files = workspaceService.open(joi, access);
                 var target = files.parse(path);
                 files.writeImage(target, Files.readAllBytes(file.toPath()));
                 continuation.complete("Saved the image as " + target + " (" + file.length() + " bytes).");
@@ -214,8 +217,11 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
         });
     }
 
-    /** The images of the user, the newest first: those of the message being answered, then those of the messages before; none that are gone. */
-    private List<SentImage> sentImages(Joi joi, List<String> now) throws Exception {
+    /**
+     * The images of the user, the newest first: those of the message being answered, then those of the messages before; none that are gone,
+     * and for a model that is not private none of a private message.
+     */
+    private List<SentImage> sentImages(Joi joi, Access access, List<String> now) throws Exception {
         List<SentImage> found = new ArrayList<>();
         java.util.Set<String> seen = new HashSet<>();
         for (String uuid : now) {
@@ -226,6 +232,9 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
         List<ChatMessage> messages = new ArrayList<>(chatMessageService.findLatest(joi, SEARCHED_MESSAGES));
         Collections.reverse(messages);
         for (ChatMessage message : messages) {
+            if (access == Access.PUBLIC && message.isPrivateMode()) {
+                continue;
+            }
             List<String> ids = message.imageUuids();
             List<String> notes = message.imageNoteTexts();
             for (int i = 0; i < ids.size() && found.size() < LISTED_IMAGES; i++) {
@@ -244,7 +253,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
         continuation.fail("It failed: " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
     }
 
-    private void offer(Joi joi, String path, String node, FunctionContinuation<Object> continuation) {
+    private void offer(Joi joi, Access access, String path, String node, FunctionContinuation<Object> continuation) {
         if (path == null) {
             continuation.fail("Give the path of the file");
             return;
@@ -261,7 +270,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
             }
             String text;
             try {
-                VirtualFileSystem files = workspaceService.open(joi);
+                VirtualFileSystem files = workspaceService.open(joi, access);
                 text = files.readText(files.parse(path));
             } catch (VirtualFileException e) {
                 continuation.fail(e.getMessage() + ". Look at your files with list_files");
