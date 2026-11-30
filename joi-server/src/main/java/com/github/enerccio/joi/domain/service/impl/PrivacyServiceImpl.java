@@ -74,7 +74,7 @@ public class PrivacyServiceImpl implements PrivacyService {
         String who = switch (by) {
             case USER -> "the user";
             case NODE -> "the user on " + StringUtils.defaultIfBlank(node, "a node");
-            case HER -> joiService.name(stored) + ", asked to";
+            case HER -> joiService.name(stored) + " at the user's request";
         };
         chatService.log(stored, on ? ENTERED : LEFT, on
                 ? "Privacy mode is on (turned on by " + who + "): what is said now is private, her turns run on a private model."

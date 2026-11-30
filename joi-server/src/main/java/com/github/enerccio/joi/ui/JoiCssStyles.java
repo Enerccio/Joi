@@ -68,6 +68,8 @@ public final class JoiCssStyles {
     public static final String SUMMARY_PANEL = "summary-panel";
     /** The full text of a summary, under its public text: private, with a lock. */
     public static final String SUMMARY_FULL = "summary-full";
+    /** The lock and the label above the full text of a summary, on one line. */
+    public static final String SUMMARY_FULL_HEAD = "summary-full-head";
     /** The fields of a summary's two texts, opened in its card. */
     public static final String SUMMARY_EDITOR = "summary-editor";
     /** The lock of something private (a memory, a summary, privacy mode on). */

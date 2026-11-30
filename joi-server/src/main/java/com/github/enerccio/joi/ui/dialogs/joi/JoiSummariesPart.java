@@ -213,7 +213,9 @@ public class JoiSummariesPart implements JoiDialogPart {
             lock.addClassName(JoiCssStyles.PRIVATE_LOCK);
             Markdown full = new Markdown(summary.getFullSummary());
             full.addClassName(JoiCssStyles.CHAT_MARKDOWN);
-            Div block = new Div(lock, label, full);
+            Div head = new Div(lock, label);
+            head.addClassName(JoiCssStyles.SUMMARY_FULL_HEAD);
+            Div block = new Div(head, full);
             block.addClassName(JoiCssStyles.SUMMARY_FULL);
             texts.add(block);
         }

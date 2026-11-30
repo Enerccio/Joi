@@ -214,7 +214,7 @@ Privacy mode is on (since {{time}}): {{user}} asked that what is said now stays 
     /** The note that privacy mode was turned on, where the private messages are left out for an external model ({@code PrivacyTemplateData}). */
     public String privacyEntered() {
         return """
-[{{time}}: privacy mode was turned on. What was said while it was on is private and is left out here.]""";
+[{{time}}: privacy mode was turned on. What was said while it was on is kept, but it is private and left out here.]""";
     }
 
     /** The note that privacy mode was turned off, after the private messages left out for an external model ({@code PrivacyTemplateData}). */

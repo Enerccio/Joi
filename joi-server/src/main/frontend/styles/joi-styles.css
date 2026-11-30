@@ -549,6 +549,11 @@
     border-left: 3px solid var(--lumo-warning-color, var(--lumo-primary-color));
 }
 
+.summary-full-head {
+    display: flex;
+    align-items: center;
+}
+
 .summary-editor {
     width: 100%;
 }
