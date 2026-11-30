@@ -16,6 +16,8 @@ public final class AppModel {
         case working(String)
         /// The user approves this code in the server's UI.
         case pairing(DeviceAuthorization)
+        /// The server is on plain http: the user is warned before pairing, and pairs anyway (`pairUnencrypted`) or cancels.
+        case unencrypted(String)
         case ready(ChatModel, AvatarModel)
     }
 
@@ -30,6 +32,8 @@ public final class AppModel {
     private var task: Task<Void, Never>?
     /// The pairing offer of a QR code scanned with the camera, for the next `run`.
     private var offer: String?
+    /// The user's answer to the warning of `.unencrypted`.
+    private var unencryptedAnswer: CheckedContinuation<Bool, Never>?
 
     public init(defaults: UserDefaults = .standard, store: CredentialStore = KeychainCredentialStore(),
                 transport: HTTPTransport = URLSessionTransport()) {
@@ -55,7 +59,7 @@ public final class AppModel {
 
     /// Connects to `serverText`: pairs when the server needs it.
     public func connect() {
-        task?.cancel()
+        stop()
         offer = nil
         task = Task { await run() }
     }
@@ -64,7 +68,7 @@ public final class AppModel {
     /// is taken as the user's (a pairing they asked for by scanning), and the server's screen approves the phone: no code to type.
     public func open(_ url: URL) {
         guard let pairing = Self.pairing(from: url) else { return }
-        task?.cancel()
+        stop()
         if case .ready(let chat, _) = phase {
             Task { await chat.stop() }
         }
@@ -87,13 +91,34 @@ public final class AppModel {
     }
 
     public func cancel() {
-        task?.cancel()
+        stop()
         phase = .setup
+    }
+
+    /// Pairs with the server on plain http after the warning of `.unencrypted`.
+    public func pairUnencrypted() {
+        unencryptedAnswer?.resume(returning: true)
+        unencryptedAnswer = nil
+    }
+
+    /// Ends the running task, and a warning it waits on.
+    private func stop() {
+        task?.cancel()
+        unencryptedAnswer?.resume(returning: false)
+        unencryptedAnswer = nil
+    }
+
+    /// The addresses plain http stays on the device (or the Mac of the Simulator): no warning for them.
+    private static let loopback: Set<String> = ["localhost", "127.0.0.1", "::1"]
+
+    /// Whether what is sent to the server can be read on the way: plain http to anything but this device.
+    static func unencrypted(_ server: URL) -> Bool {
+        server.scheme?.lowercased() == "http" && !loopback.contains(server.host()?.lowercased() ?? "")
     }
 
     /// Forgets the pairing and the server's address (the server keeps the device listed until it is revoked there).
     public func signOut() {
-        task?.cancel()
+        stop()
         if case .ready(let chat, _) = phase {
             Task { await chat.stop() }
         }
@@ -125,6 +150,12 @@ public final class AppModel {
             if await !client.signedIn, !info.auth.methods.contains(.noneValue) {
                 guard info.auth.methods.contains(.oauth) else {
                     throw ServerError(status: 0, code: "no_pairing", message: "This server takes tokens only; the app pairs by the device grant (OAuth).")
+                }
+                // plain http: the pairing and her token can be read on the way, so the user says so first
+                if Self.unencrypted(server) {
+                    phase = .unencrypted(server.host() ?? server.absoluteString)
+                    let pair = await withCheckedContinuation { self.unencryptedAnswer = $0 }
+                    guard pair, !Task.isCancelled else { return }
                 }
                 // an offer is used once: the server's screen approves the phone by it, and no code is shown to type
                 let offer = self.offer

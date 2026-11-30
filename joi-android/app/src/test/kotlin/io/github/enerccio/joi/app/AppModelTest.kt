@@ -155,6 +155,9 @@ class AppModelTest {
         val settings = MemorySettings()
         val model = model(settings, MemoryCredentialStore(), http)
         assertTrue(model.open("joi://pair?server=http%3A%2F%2Fphone.test&offer=off-er_1"))
+        // plain http: the user is warned first and pairs anyway
+        until { model.phase is AppModel.Phase.Unencrypted }
+        model.pairUnencrypted()
         until { http.bodies.any { it.contains("pairing_offer") } }
         assertTrue(http.bodies.any { it.contains("pairing_offer=off-er_1") })
         when (val phase = model.phase) {
@@ -178,6 +181,8 @@ class AppModelTest {
         assertTrue(model.error!!.contains("Pair a phone"), model.error)
         // the pairing code pairs, as the link does
         assertTrue(model.scanned("joi://pair?server=http%3A%2F%2Fphone.test&offer=off-er_1"))
+        until { model.phase is AppModel.Phase.Unencrypted }
+        model.pairUnencrypted()
         until { http.bodies.any { it.contains("pairing_offer=off-er_1") } }
         assertEquals("http://phone.test", model.serverText)
         model.cancel()
@@ -196,7 +201,24 @@ class AppModelTest {
         assertEquals(AppModel.Phase.Setup, model.phase)
     }
 
-    @Test fun signingOutForgetsTheServerAndTheCredentials() = runTest {
+    @Test fun plainHttpIsWarnedOfBeforePairingAndCancelAsksNothing() = runTest {
+        val http = RecordingHttp()
+        val model = model(MemorySettings(), MemoryCredentialStore(), http)
+        model.serverText = "http://192.168.1.5:8080"
+        model.connect()
+        until { model.phase is AppModel.Phase.Unencrypted }
+        assertEquals("192.168.1.5", (model.phase as AppModel.Phase.Unencrypted).host)
+        model.cancel()
+        assertEquals(AppModel.Phase.Setup, model.phase)
+        assertFalse(http.bodies.any { it.contains("client_id") }, "no pairing was asked for")
+        // https and this device are not warned of
+        assertFalse(AppModel.unencrypted(java.net.URI("https://joi.example.com")))
+        assertFalse(AppModel.unencrypted(java.net.URI("http://localhost:8080")))
+        assertFalse(AppModel.unencrypted(java.net.URI("http://10.0.2.2:8080")))
+        assertTrue(AppModel.unencrypted(java.net.URI("http://joi.home")))
+    }
+
+        @Test fun signingOutForgetsTheServerAndTheCredentials() = runTest {
         val settings = MemorySettings().apply {
             putString(AppModel.SERVER, "https://joi.example.com")
             putString(AppModel.CREDENTIALS_SERVER, "https://joi.example.com")

@@ -21,6 +21,18 @@ public struct RootView: View {
                 }
             case .pairing(let grant):
                 PairingView(grant: grant, model: model)
+            case .unencrypted(let host):
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("This connection is not encrypted").font(.headline)
+                    Text("\(host) is on plain http. Anyone on the same network can read the pairing, the app's key to your server and "
+                         + "everything you say to her. Pair only on a network you trust; https (for example Tailscale) is safer.")
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Button("Cancel") { model.cancel() }.buttonStyle(.borderedProminent)
+                        Button("Pair anyway") { model.pairUnencrypted() }
+                    }
+                }
+                .padding(24)
             case .ready(let chat, let avatar):
                 ChatView(chat: chat, avatar: avatar, model: model)
             }

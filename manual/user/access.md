@@ -51,6 +51,10 @@ connects to this server and is approved here by itself, so there is no code to t
 The code carries the address of this server: if the window shows `localhost`, change it to the address the phone reaches (the computer's
 address on your network, or the server's public one). The code works once, and only while the window is open (ten minutes at most).
 
+When the address is plain `http://` (not `https://`), the app first warns that the connection is not encrypted: anyone on the same
+network could read the pairing, the app's key to your server and your conversation. Press **Pair anyway** on a network you trust, or
+**Cancel**. Over the internet use `https`: for example Tailscale, whose `tailscale serve` gives your server an `https` address.
+
 The device then gets an access token (an hour by default) and a refresh token (90 days; each refresh gives a new pair). Revoke the
 device in the list to cut it off.
 

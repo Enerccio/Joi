@@ -21,6 +21,7 @@ import io.github.enerccio.joi.protocol.JoiProtocolInfo
 import io.github.enerccio.joi.protocol.Manifest
 import io.github.enerccio.joi.protocol.NodePart
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -59,6 +60,8 @@ class AppModel(
         data class Working(val what: String) : Phase
         /** The user approves this code in the server's UI. */
         data class Pairing(val grant: DeviceAuthorization) : Phase
+        /** The server is on plain http: the user is warned before pairing, and pairs anyway ([pairUnencrypted]) or cancels. */
+        data class Unencrypted(val host: String) : Phase
         data class Ready(val chat: ChatModel, val avatar: AvatarModel) : Phase
     }
 
@@ -121,6 +124,13 @@ class AppModel(
             return uri
         }
 
+        /** The addresses plain http stays on the device (or the emulator's Mac): no warning for them. */
+        private val LOOPBACK = setOf("localhost", "127.0.0.1", "::1", "[::1]", "10.0.2.2")
+
+        /** Whether what is sent to the server can be read on the way: plain http to anything but this device. */
+        fun unencrypted(server: URI): Boolean =
+            server.scheme.equals("http", ignoreCase = true) && server.host?.lowercase() !in LOOPBACK
+
         /** Whether credentials made by the server `owner` (its address as kept, null for not known) may be sent to `server`. */
         fun credentials(owner: String?, server: URI): Boolean = owner == server.toString()
     }
@@ -135,6 +145,8 @@ class AppModel(
     private var job: Job? = null
     /** The pairing offer of a QR code scanned with the camera, for the next run. */
     private var offer: String? = null
+    /** The user's answer to the warning of [Phase.Unencrypted]. */
+    private var unencryptedAnswer: CompletableDeferred<Unit>? = null
 
     /** The app starts: a server that it signed in to before goes on to the chat, else it asks. */
     fun launch() {
@@ -182,6 +194,11 @@ class AppModel(
         return false
     }
 
+    /** Pairs with the server on plain http after the warning of [Phase.Unencrypted]. */
+    fun pairUnencrypted() {
+        unencryptedAnswer?.complete(Unit)
+    }
+
     fun cancel() {
         job?.cancel()
         phase = Phase.Setup
@@ -222,6 +239,14 @@ class AppModel(
             if (!client.signedIn && AuthMethod.NONE !in info.auth.methods) {
                 if (AuthMethod.OAUTH !in info.auth.methods) {
                     throw ServerError(0, "no_pairing", "This server takes tokens only; the app pairs by the device grant (OAuth).")
+                }
+                // plain http: the pairing and her token can be read on the way, so the user says so first (Cancel ends the job)
+                if (unencrypted(server)) {
+                    val answer = CompletableDeferred<Unit>()
+                    unencryptedAnswer = answer
+                    phase = Phase.Unencrypted(host)
+                    answer.await()
+                    unencryptedAnswer = null
                 }
                 // an offer is used once: the server's screen approves the phone by it, and no code is shown to type
                 val offer = this.offer

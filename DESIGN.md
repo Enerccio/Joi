@@ -2438,8 +2438,10 @@ for the first version, which works while the app is open and uses local notifica
 to the background.
 
 **Pairing and reaching the server:** the device grant as it is (the app shows the code and the link, the user approves
-in User Settings → Access → *Connect a device*; the tokens in the Keychain); a QR code in the server's UI (*Pair a phone*, 1.9) opens the app by the camera with no code to type (see Access). ATS needs TLS (the local network needs the permission and an exemption); from outside, a VPN
-(Tailscale / WireGuard).
+in User Settings → Access → *Connect a device*; the tokens in the Keychain); a QR code in the server's UI (*Pair a phone*, 1.9) opens the app by the camera with no code to type (see Access). Plain http is allowed to any server (a server at home often has no certificate; ATS's `NSAllowsArbitraryLoads`, Android's
+cleartext base config), but before pairing over http with anything but the device itself the app warns that the pairing, the token
+and the conversation can be read on the network, and pairs only when the user says so (`AppModel` `.unencrypted` / `Phase.Unencrypted`,
+the same on both). From outside, https: a VPN (Tailscale's `tailscale serve` gives the server an https address) or a proxy with a certificate.
 
 **Build: Maven drives all of it**, as it does the desktop app. Two steps, both behind profiles so that a normal build never
 writes into the source tree or needs Xcode:

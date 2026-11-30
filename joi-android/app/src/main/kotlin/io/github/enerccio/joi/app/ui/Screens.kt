@@ -84,6 +84,20 @@ fun RootScreen(model: AppModel, charging: () -> Boolean, askNotifications: () ->
                 TextButton(onClick = { model.cancel() }) { Text("Cancel") }
             }
             is AppModel.Phase.Pairing -> PairingScreen(phase.grant, model)
+            is AppModel.Phase.Unencrypted -> Column(
+                Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            ) {
+                Text("This connection is not encrypted", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${phase.host} is on plain http. Anyone on the same network can read the pairing, the app's key to your server and " +
+                        "everything you say to her. Pair only on a network you trust; https (for example Tailscale) is safer.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { model.cancel() }) { Text("Cancel") }
+                    TextButton(onClick = { model.pairUnencrypted() }) { Text("Pair anyway") }
+                }
+            }
             is AppModel.Phase.Ready -> {
                 LaunchedEffect(phase.chat) { phase.chat.wake?.setCharging(charging()) }
                 ChatScreen(phase.chat, phase.avatar, model, askNotifications)

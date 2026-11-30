@@ -76,6 +76,12 @@ import JoiClient
         let http = RecordingHTTP()
         let model = AppModel(defaults: defaults, store: MemoryCredentialStore(), transport: http)
         model.open(try #require(URL(string: "joi://pair?server=http%3A%2F%2Fphone.test&offer=off-er_1")))
+        // plain http: the user is warned first and pairs anyway
+        for _ in 0..<100 where !model.isUnencrypted {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(model.isUnencrypted)
+        model.pairUnencrypted()
         for _ in 0..<100 where !http.bodies.contains(where: { $0.contains("pairing_offer") }) {
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -86,6 +92,36 @@ import JoiClient
             Issue.record("a pairing by link waits for the server's screen, it shows no code: \(model.phase) \(model.error ?? "")")
         }
         model.cancel()
+    }
+
+    @Test func plainHttpIsWarnedOfBeforePairingAndCancelAsksNothing() async throws {
+        let suite = "joi-app-model-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let http = RecordingHTTP()
+        let model = AppModel(defaults: defaults, store: MemoryCredentialStore(), transport: http)
+        model.serverText = "http://phone.test"
+        model.connect()
+        for _ in 0..<100 where !model.isUnencrypted {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(model.isUnencrypted)
+        model.cancel()
+        try await Task.sleep(for: .milliseconds(100))
+        if case .setup = model.phase {} else { Issue.record("cancel goes back to the address: \(model.phase)") }
+        #expect(!http.bodies.contains { $0.contains("client_id") }, "no pairing was asked for")
+        // https and this device are not warned of
+        #expect(!AppModel.unencrypted(URL(string: "https://joi.example.com")!))
+        #expect(!AppModel.unencrypted(URL(string: "http://localhost:8080")!))
+        #expect(!AppModel.unencrypted(URL(string: "http://127.0.0.1:8080")!))
+        #expect(AppModel.unencrypted(URL(string: "http://192.168.1.5:8080")!))
+    }
+}
+
+private extension AppModel {
+    var isUnencrypted: Bool {
+        if case .unencrypted = phase { return true }
+        return false
     }
 }
 

@@ -49,8 +49,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         # the server may be on the local network (http://192.168.x.x): allowed without opening the app to every http address
+        # plain http to any server, as one at home often has no certificate: the app warns before it pairs with one (AppModel .unencrypted).
+        # NSAllowsLocalNetworking is left out: with it iOS ignores NSAllowsArbitraryLoads.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: Joi connects to your Joi server on the local network.
         # a photo taken to show her (the library needs no string: the picker runs outside the app)
         NSCameraUsageDescription: Joi uses the camera to take a photo you send to your assistant.

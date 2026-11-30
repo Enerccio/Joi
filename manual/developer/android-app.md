@@ -100,7 +100,10 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
   strip of what is heard, the image button: *Take a photo* through the camera app (`TakePicture` into `cache/photos`, shared by the `FileProvider`) or *Choose from the
   photos* (the Photo Picker, no permission)).
 
-Cleartext HTTP is allowed only to `10.0.2.2`, `127.0.0.1` and `localhost` (`res/xml/network_security_config.xml`): a server elsewhere needs TLS, as on iOS.
+Cleartext HTTP is allowed to every server (`res/xml/network_security_config.xml`), as on iOS. Before pairing over `http` with a server other than
+`localhost`, `127.0.0.1`, `::1` or the emulator's `10.0.2.2` (`AppModel.unencrypted`), `run` stops at `Phase.Unencrypted`: the screen says what can be read
+on the way, **Pair anyway** completes the `CompletableDeferred` (`pairUnencrypted`) and **Cancel** ends the job. A server signed in to before is
+not asked about again. `AppModelTest.plainHttpIsWarnedOfBeforePairingAndCancelAsksNothing` covers it.
 
 ## Building
 

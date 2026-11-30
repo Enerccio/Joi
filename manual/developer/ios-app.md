@@ -161,7 +161,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
 Git, so a capability or a setting is added in `project.yml`, not in Xcode. `App/JoiAppMain.swift` is the whole shell; `App/Renderer` (not in Git) is the renderer page, a folder resource of the target. The bundle id is `io.github.enerccio.joi`. The icon `App/Assets.xcassets/AppIcon.appiconset/AppIcon.png` is drawn by `tools/MakeIcons.java --ios` from the shapes of the server's `joi.svg` (see [The desktop app](desktop.md)).
 Run in the Simulator: build with `xcodebuild -project Joi.xcodeproj -scheme Joi -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build`
 and launch the `.app` in a booted device; the Simulator reaches a server on the Mac at `127.0.0.1` (a development server on 8091 as `CLAUDE.md` describes; ATS
-allows local networking, other `http` addresses need a change in `project.yml`).
+allows every `http` address: `NSAllowsArbitraryLoads` in `project.yml`, without `NSAllowsLocalNetworking`, which would make iOS ignore it). Before
+pairing over `http` with a server other than this device (`AppModel.unencrypted`), `run` waits at `.unencrypted(host)` on a continuation that
+`pairUnencrypted` resumes with `true` and `cancel` (or another `connect`) with `false`; `AppModelTests.plainHttpIsWarnedOfBeforePairingAndCancelAsksNothing`.
 
 ## On a phone
 
