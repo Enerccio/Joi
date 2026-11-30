@@ -8,7 +8,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/SummarizerServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/SummaryServiceImpl.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/impl/SummaryTokensTest.java
-verified: 440f533
+verified: 55c2343
 ---
 
 # Summaries
@@ -55,7 +55,7 @@ context). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
   `auto`) but does not tell her: the future completes with the texts of `SUMMARY_EVENT`, which the turn gives her with its words.
 - A message counts its words (characters / 4), the user's images and her kept tool calls with their results (`MessageTokens.of`, also used by the
   turn's check). The summarizer's transcript has the kept calls too ("(Mira used marginalia_read_part {...}, which answered: ...)"), so a
-  summary carries what she read. An image counts by its pixels with
+  summary carries what she read. A long web result in them is its note in both (`WebResults.brief`), as her prompts show it. An image counts by its pixels with
   Marginalia's `EstimatedImageTokenizer` (750 pixels a token, as sent). The estimate is worked out once when the message is stored
   (`StoreStep`, `ChatImageService.tokens`) and kept on it (`ChatMessage.imageTokens`, an extended attribute), so the trigger reads no file.
   When notes were written for a model that cannot see, the notes' characters count instead. An older message without the estimate counts

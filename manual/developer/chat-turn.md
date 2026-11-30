@@ -5,7 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
-verified: 1662902
+verified: 55c2343
 ---
 
 # A chat turn
@@ -110,6 +110,9 @@ seldom as it can:
   tools were collected, and the call worked; `CallToolsStep` decides it once) is replayed by `PayloadStep.keptCalls`: after the user's message,
   her call with the kept ones only (`LLMChatMessage.ofToolCalls`, ids `kept_<message id>_<n>`), their results, then her reply. Calls that were
   not kept leave no trace. The same stored usages make the same messages in every prompt, so the cache keeps them.
+- **Web results once.** A long web result (a block `[Web result r12: …]`, longer than 1500 characters) in a kept call's result or in an earlier
+  message's input (a task's event) is a note in the later prompts (`WebResults.brief` in `PayloadStep`); it was shown in full in its own turn,
+  and `recall_web_result` brings it back. The note is made from the text alone, so it is the same in every prompt (see [Server tools](tools.md)).
 - **A turn that would overfill the context.** `PayloadStep.overfills` estimates the prompt (the system prompt and the words by characters / 4,
   the history by `MessageTokens`, the turn's images by their pixels). Past `JoiDefaults.HISTORY_PROMPT_PERCENT` (80) of the chat model's
   `maxContext`, it calls `SummarizerService.makeRoom` once (`TurnProperties.ROOM_ASKED`) and returns; when the future completes, the turn goes
