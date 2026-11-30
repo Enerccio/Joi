@@ -116,8 +116,9 @@ class JoisPartTest extends PlatformTestBase {
 
         assertThat(dialog.getHeaderTitle()).isEqualTo("Kairo");
         // About, Bodies, Profiles, Animations, Templates, Memories, Summaries, Chats, Tasks, Files
-        assertThat(dialog.getTabs().getTabCount()).isEqualTo(10);
-        assertThat(dialog.getTabs().getTabAt(9).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_FILES));
+        assertThat(dialog.getTabs().getTabCount()).isEqualTo(11);
+        assertThat(dialog.getTabs().getTabAt(10).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_FILES));
+        assertThat(dialog.getTabs().getTabAt(9).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_EVENTS_TAB));
         assertThat(dialog.getTabs().getTabAt(0).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_ABOUT));
         assertThat(dialog.getTabs().getTabAt(1).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_BODIES));
         assertThat(dialog.getTabs().getTabAt(2).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_PROFILES));

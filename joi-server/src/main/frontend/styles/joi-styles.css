@@ -542,6 +542,11 @@
     overflow-y: auto;
 }
 
+/* the Events tab: her upcoming events, each a card like a summary */
+.events-panel {
+    overflow-y: auto;
+}
+
 /* the full text of a summary, with private messages in it: only private models read it */
 .summary-full {
     margin-top: var(--lumo-space-s);

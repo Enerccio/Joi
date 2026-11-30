@@ -1924,7 +1924,9 @@ design says of rapid actions:
   except a task's result, which she is always told);
 - the rest (a task's result, what is new) as it came.
 
-Every event that went in a merge is marked handled with the one that is told. **Not built:** telling her while a node *is*
+Every event that went in a merge is marked handled with the one that is told. The Joi dialog's **Events** tab lists her
+upcoming events (the waiting ones, oldest first, the order she is told them) and deletes one so she is never told it
+(`JoiEventsPart`, `QueuedEventService.findUpcoming` / `deleteUpcoming`). **Not built:** telling her while a node *is*
 connected (the events the UI queues then wait for the next connection; today only the node's own part switches and the
 tasks are told at once); whether to tell her at the next `say` instead is open.
 

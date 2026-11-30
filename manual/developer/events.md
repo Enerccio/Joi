@@ -4,6 +4,9 @@ icon: bell
 order: 730
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/events
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiEventsPart.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/QueuedEventService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/QueuedEventServiceImpl.java
 verified: 7664595
 ---
 
@@ -28,6 +31,14 @@ merges them first.
 - the rest as it came.
 
 Every event that went in a merge is marked handled with the one that is told.
+
+## The Events tab
+
+The Joi dialog's Events tab (`ui/dialogs/joi/JoiEventsPart`) lists her upcoming events: `QueuedEventService.findUpcoming(joi)`, the waiting
+ones (not handled, not deleted) in the order she is told them, the oldest first, or none when she is not the current user's
+(`JoiService.findForUser`). A card's trash button deletes one after a confirmation: `QueuedEventService.deleteUpcoming(joi, uuid)` soft-deletes
+it when the event is hers, the assistant is the current user's and it still waits; else it returns false. The list is read again when the tab
+is shown, not live. `JoiEventsPartTest` covers the order and the delete.
 
 ## The kinds
 

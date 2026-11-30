@@ -884,6 +884,10 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_FILE_MAKE_PUBLIC, "Private: she sees it only in privacy mode. Click to show it to every model");
         setValue(J_L.LABEL_FILE_PRIVATE_FOLDER, "Private through its folder");
         setValue(J_L.MSG_NO_TASKS, "No tasks yet.");
+        setValue(J_L.LABEL_EVENTS_TAB, "Events");
+        setValue(J_L.HELP_EVENTS_TAB, "What happened while she could not hear it (no node was connected). She is told these at the next connection, in this order. Delete one and she is never told it.");
+        setValue(J_L.MSG_NO_UPCOMING_EVENTS, "No events wait for her.");
+        setValue(J_L.MSG_CONFIRM_DELETE_EVENT, "Delete this event? She is never told it.");
         setValue(J_L.LABEL_TASK_TITLE, "Task");
         setValue(J_L.LABEL_TASK_STATUS, "Status");
         setValue(J_L.LABEL_TASK_CREATED, "Asked");

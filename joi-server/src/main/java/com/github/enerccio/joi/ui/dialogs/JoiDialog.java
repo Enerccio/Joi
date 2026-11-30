@@ -14,6 +14,7 @@ import com.github.enerccio.joi.ui.dialogs.joi.JoiDialogPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiFilesPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiSummariesPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiTasksPart;
+import com.github.enerccio.joi.ui.dialogs.joi.JoiEventsPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiTemplatesPart;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
@@ -70,6 +71,7 @@ public class JoiDialog extends Dialog {
     private JoiAnimationsPart animationsPart;
     private JoiProfilesPart profilesPart;
     private JoiTasksPart tasksPart;
+    private JoiEventsPart eventsPart;
 
     public JoiDialog(Joi joi) {
         this.joi = joi;
@@ -92,7 +94,7 @@ public class JoiDialog extends Dialog {
         aboutPart = new JoiAboutPart(this);
         templatesPart = new JoiTemplatesPart(this);
         for (JoiDialogPart part : List.of(aboutPart, bodiesPart = new JoiBodiesPart(), profilesPart = new JoiProfilesPart(bodiesPart), animationsPart = new JoiAnimationsPart(this), templatesPart, memoriesPart = new JoiMemoriesPart(),
-                summariesPart = new JoiSummariesPart(), chatsPart = new JoiChatsPart(), tasksPart = new JoiTasksPart(), filesPart = new JoiFilesPart())) {
+                summariesPart = new JoiSummariesPart(), chatsPart = new JoiChatsPart(), tasksPart = new JoiTasksPart(), eventsPart = new JoiEventsPart(), filesPart = new JoiFilesPart())) {
             Component content = part.create();
             parts.put(part, content);
             tabs.add(loc.getValue(part.caption()), content);
@@ -219,6 +221,11 @@ public class JoiDialog extends Dialog {
     /** The Tasks tab, for tests. */
     public JoiTasksPart getTasksPart() {
         return tasksPart;
+    }
+
+    /** The Events tab, for tests. */
+    public JoiEventsPart getEventsPart() {
+        return eventsPart;
     }
 
     /** The Templates tab, for tests. */

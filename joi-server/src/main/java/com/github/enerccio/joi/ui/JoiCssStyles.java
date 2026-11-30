@@ -66,6 +66,8 @@ public final class JoiCssStyles {
     /** The queue of the summaries above the list of the Summaries tab. */
     public static final String SUMMARY_JOBS = "summary-jobs";
     public static final String SUMMARY_PANEL = "summary-panel";
+    /** The Events tab: her upcoming events, scrolled. */
+    public static final String EVENTS_PANEL = "events-panel";
     /** The full text of a summary, under its public text: private, with a lock. */
     public static final String SUMMARY_FULL = "summary-full";
     /** The lock and the label above the full text of a summary, on one line. */

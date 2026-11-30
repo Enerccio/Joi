@@ -41,6 +41,12 @@ can still react ("oh, a new outfit?") and greets you once. They are merged first
 - a body described again, an outfit put on again: the last one;
 - an event about a body that is gone, and any older than a week, is dropped (a task's result is always told).
 
+### The Events tab
+
+The **Events** tab of her dialog lists the events that wait for her, in the order she will be told them: the oldest first. Each
+card shows the kind, the text she will read and when it happened. The trash button deletes an event after you confirm: she is never
+told it. The list is read again each time you open the tab.
+
 ## The texts
 
 What she is told is made from templates you can change: see [Persona and personality](persona.md). The greeting when you come
