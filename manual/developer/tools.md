@@ -16,7 +16,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebResultServiceImpl.java
-verified: 9816d9f
+verified: 75c78fa
 ---
 
 # Server tools

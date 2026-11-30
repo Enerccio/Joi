@@ -95,7 +95,7 @@ The model that writes a summary is given no images: `SummarizerServiceImpl.trans
 ## Two texts
 
 A summary has a public text (`summary`) and, when private messages went into it, a full text (`fullSummary`, written by `fullModelUsed`).
-`Summary.text(full)` is what a model reads: the full text for a private model when there is one. `Work.summarizeMessages`, `rollDay` and
+`Summary.text(full)` is what a model reads: the full text for a private turn (privacy mode on) when there is one. `Work.summarizeMessages`, `rollDay` and
 `rollPeriod` write both when something private is in their sources: the full text by a private model (`completePrivate`), the public one by
 the summary model from the messages with notes in place of the private ones (`PrivacyNotes`) or from the public texts. `prompt(joi, full)`
 shows one or the other. The event tells her the public text. See [Privacy mode](privacy.md).
