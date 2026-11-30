@@ -1126,7 +1126,7 @@ the number of files, the size of an image and of an archive; an empty value is t
 - **The user sees them:** the Joi dialog's **Files** tab (`JoiFilesPart`, the platform's `WorkspaceBrowser`): browse the folders,
   read a text, download, upload a text file, an image or a zip, make a folder, delete, clear, and mark a file or folder private with
   the lock of its row.
-- **Private files (built):** a model that is not private does not see the private files and folders; see Privacy mode → Files.
+- **Private files (built):** only a private turn (privacy mode on) sees the private files and folders; see Privacy mode → Files.
 - **Ownership:** `JoiWorkspaceService` opens a workspace only for a Joi of the logged-in user (`findForUser`); one lock per
   assistant keeps her functions, her tasks and the user's edits from running into each other.
 - **Images (built):** `list_chat_images` and `save_chat_image(path, image?)` put an image the user sent in the chat into her workspace
@@ -1271,10 +1271,12 @@ her function.
   Chat (`PrivacyService.privateChatModel`); with none the turn fails. Its message is private (`ChatMessage.privateMode`, a
   column from V1), and every message records whether an external model answered it (`externalModel`). Her system prompt has a
   section while the mode is on (`PRIVACY_PROMPT`, `{{#privacy}}`).
-- **What an external model gets.** A turn on an external model gets no private message: each run of them in her history is
-  two notes, that privacy mode was entered and left (`PRIVACY_ENTERED`, `PRIVACY_LEFT`, with their times; `PrivacyNotes`),
-  put before the next words of the user. It gets the public text of the summaries and no private memory. A turn on a private
-  model gets everything. The notes are the same every time, so the model server's cache of the prompt holds.
+- **Only a private turn gets what is private.** A turn outside privacy mode gets no private message, on an external model and
+  on a private one alike: its reply is public, so what it read of the private things would reach an external model later. Each
+  run of private messages in her history is two notes, that privacy mode was entered and left (`PRIVACY_ENTERED`, `PRIVACY_LEFT`,
+  with their times; `PrivacyNotes`), put before the next words of the user. It gets the public text of the summaries, no private
+  memory and no private file. A private turn (privacy mode on, so a private model) gets everything. The notes are the same every
+  time, so the model server's cache of the prompt holds.
 - **Summaries: two texts, two passes.** A summary has a **public text** (`summary`) and a **full text** (`fullSummary`, with
   the model that wrote it). A summary of messages with private ones in them is written twice: a private model reads all the
   messages and writes the full text (`PrivacyService.privateModel`: her summary model when it is private, else the first
@@ -1284,7 +1286,7 @@ her function.
   sources has a full text, a private model gets the full texts and the summary model the public ones. One source alone gives
   both its texts to the longer summary. Without a private model only the public text is written, and what was private is in no
   summary. `summary.created` tells her the public text. `SummarizerService.prompt(joi, full)` gives the full texts to a private
-  model and the public ones to an external one.
+  turn and the public ones to any other.
 - **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
   summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
   something private happened then, not what.
@@ -1294,15 +1296,15 @@ her function.
   (`no_vision`) before anything is stored; a picture a tool brings in a private turn is described the same way, or not at all.
 - **Memories** have a private switch (`Memory.privateMode`, a column from V1), on for what she writes down in privacy mode
   (`remember` in a private turn) and for a memory the user adds while the mode is on. A private memory is recalled only into
-  a prompt for a private model (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
+  a private turn (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
   and the switch.
 - **Files** of her workspace can be private: a mark on a file or folder (`PrivateFiles`, the virtual paths in
-  `<data>/joi-workspaces/<uuid>.private.json`, outside the workspace). A model that is not private gets a view without them
+  `<data>/joi-workspaces/<uuid>.private.json`, outside the workspace). Every look of a model but a private turn gets a view without them
   (`JoiWorkspaceService.Access.PUBLIC`, the platform's `VirtualFileSystem.hiding`): not listed, found, read or copied, nothing written
   over them, no folder with one in it deleted, moved or copied whole. What she writes, makes, copies or moves in a private turn is
   marked (`Access.PRIVATE_TURN`). The marks follow the files (the platform's `VirtualFileSystem.Listener`): a move takes them along, a
-  copy of something private is private, a delete drops them. The user switches the mark with the lock of a row in the Files tab. A
-  private model outside privacy mode sees the private files, and what it writes is not marked by itself. Her tasks follow their model.
+  copy of something private is private, a delete drops them. The user switches the mark with the lock of a row in the Files tab. Her
+  tasks see them only on a private model in privacy mode.
 - **The web UI.** The Chats tab has the switch (`Privacy mode`) and a lock on private messages; the Summaries tab shows the
   full text under the public one, with a lock, and edits both (`SummaryService.edit`: a blank full text, or the same as the
   public one, is none); the Models tab's text model dialog has the mark.
@@ -1397,7 +1399,7 @@ UI — nothing is deleted):
   through a node, or queued until one connects.
 - **Two texts.** A summary of private messages (or of summaries that have a full text) has a public text and a full one, written in two
   passes: the full one by a private model, the public one by the summary model with notes in place of the private messages. Her prompt
-  shows the full texts to a private model and the public ones to an external one. See Privacy mode.
+  shows the full texts to a private turn and the public ones to any other. See Privacy mode.
 - **The user** reads, edits (both texts) and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses
   **Summarize**: all the messages from the end of the last summary to the last one checked are summarized, with no gap.
 - **Planned: the sources of a summary, and how to look into them.**

@@ -588,7 +588,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         String instruction = personaService.render(joi, JoiPromptField.WEB_TASK_PROMPT, instruction(joi, task, withSearch, search));
         WebResearch research = new WebResearch(inferenceServices.forAIOrThrow(ai), search, pages, withSearch, executor,
                 () -> stopping.contains(id), transcript);
-        // a task's model that is not private does not see her private files (privacy mode does not keep a task on a private model yet)
+        // a task sees her private files only on a private model in privacy mode (privacy mode does not keep a task on a private model yet)
         JoiWorkspaceService.Access access = JoiWorkspaceService.Access.of(ai, joi.isPrivacyMode());
         research.withFiles(workspaceService.fileTools(joi, access));
         research.withKept(kept(joi, search));

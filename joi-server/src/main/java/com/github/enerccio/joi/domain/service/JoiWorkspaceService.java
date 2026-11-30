@@ -18,24 +18,25 @@ import java.util.List;
  * her own; the limits are the administrator's ({@code JoiAppSettings}), the same for all. Her turns and her tasks use the same files
  * through the same lock.
  * <p>
- * Files and folders can be marked <b>private</b> (see {@code DESIGN.md} → Privacy mode): a model that is not private
- * ({@code PrivateModel}) does not see them, nor what is below a private folder, and can't write over them ({@link Access#PUBLIC}).
- * The marks follow the files when they are moved or copied, and what she writes in privacy mode is marked.
+ * Files and folders can be marked <b>private</b> (see {@code DESIGN.md} → Privacy mode): only a private model ({@code PrivateModel}) in
+ * privacy mode sees them. Any other look of a model (an external one, or a private one with privacy mode off) does not see them, nor
+ * what is below a private folder, and can't write over them ({@link Access#PUBLIC}). The marks follow the files when they are moved
+ * or copied, and what she writes in privacy mode is marked.
  */
 public interface JoiWorkspaceService {
 
     /** What a look at her files may see and does. */
     enum Access {
-        /** Everything: the user, and a private model outside privacy mode. */
+        /** Everything: the user (the Files tab). */
         ALL,
         /** Everything, and what is written, created, moved or copied is marked private: a private model in privacy mode. */
         PRIVATE_TURN,
-        /** Everything but the private files and folders: a model that is not private. */
+        /** Everything but the private files and folders: every model outside privacy mode, and one that is not private in it. */
         PUBLIC;
 
-        /** The access of a model: {@link #PUBLIC} when it is not private, else {@link #PRIVATE_TURN} in privacy mode, else {@link #ALL}. */
+        /** The access of a model: {@link #PRIVATE_TURN} for a private model in privacy mode, else {@link #PUBLIC}. */
         public static Access of(AI model, boolean privacyMode) {
-            return !PrivateModel.is(model) ? PUBLIC : privacyMode ? PRIVATE_TURN : ALL;
+            return privacyMode && PrivateModel.is(model) ? PRIVATE_TURN : PUBLIC;
         }
     }
 

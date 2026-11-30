@@ -81,7 +81,7 @@ when it has a name (an empty `enum` is no schema). What the user or a node decid
 ## Privacy mode
 
 `PrepareStep` reads privacy mode when the turn begins (`TurnProperties.PRIVATE`) and puts a private turn on a private model. Whether the
-turn's model is private decides what the prompt holds: the full or the public texts of the summaries, private memories or not, and the
+turn is private (the mode on, so a private model) decides what the prompt holds: the full or the public texts of the summaries, private memories or not, and the
 private messages or the notes that stand for them (`PrivacyNotes`), and whether her workspace functions see her private files
 (`JoiWorkspaceService.Access`, in `WorkspaceTools` and `CallToolsStep`). `StoreStep` stores the message's `privateMode` and `externalModel`.
 See [Privacy mode](privacy.md).

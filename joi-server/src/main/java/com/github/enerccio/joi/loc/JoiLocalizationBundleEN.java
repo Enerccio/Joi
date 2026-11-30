@@ -879,9 +879,9 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_TASKS, "What she started with her tools (web search, reading a page). A task that waits runs only after you approve it.");
         setValue(J_L.HELP_WORKSPACE_LIMITS, "Each assistant has a workspace of her own: files she keeps between her turns, which her tasks write into too. These limits are the same for every assistant (a size is in kilobytes). A value of 0 is the default.");
         setValue(J_L.HELP_FILES_TAB, "Her workspace: the files she and her tasks keep. You can look at them, download, upload and delete them; she sees what you put here. "
-                + "The lock marks a file or folder private: only models that run on your own network see it, and what she writes in privacy mode is private.");
+                + "The lock marks a file or folder private: she sees it only in privacy mode, and what she writes in privacy mode is private.");
         setValue(J_L.LABEL_FILE_MAKE_PRIVATE, "Every model sees it. Click to make it private");
-        setValue(J_L.LABEL_FILE_MAKE_PUBLIC, "Private: only private models see it. Click to show it to every model");
+        setValue(J_L.LABEL_FILE_MAKE_PUBLIC, "Private: she sees it only in privacy mode. Click to show it to every model");
         setValue(J_L.LABEL_FILE_PRIVATE_FOLDER, "Private through its folder");
         setValue(J_L.MSG_NO_TASKS, "No tasks yet.");
         setValue(J_L.LABEL_TASK_TITLE, "Task");

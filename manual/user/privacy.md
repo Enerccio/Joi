@@ -59,18 +59,19 @@ or off, and by whom.
 - An image you send is seen only by a private model: the private model of the turn when it takes images, else a private model that
   takes images describes it. Without one she can't take images in privacy mode (the attach button is off), so an image never goes out.
 
-**Afterwards, when she talks on an external model:**
+**Afterwards, with privacy mode off,** on any model, including one marked private (what she says then is not private, so it
+would reach an external model later):
 
 - Her history leaves the private messages out. In their place there are two notes, that privacy mode was turned on and that it
   was turned off, with their times.
 - Private memories are not recalled.
 - Her [private files](tools/workspace.md#private-files) are not there for it.
-- Summaries give the external model their **public text** only (see below).
+- Summaries give their **public text** only (see below).
 
 **Summaries.** A summary of a time with private messages in it has two texts. The **full text** is written by a private model from
 all the messages. The **public text** is written by the summary model from the messages with the private ones left out and the two
-notes in their place. The same goes for a day, a week, a month and a year made from such summaries. A private model reads the full
-texts, an external one the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
+notes in their place. The same goes for a day, a week, a month and a year made from such summaries. Her turns in privacy mode read the full
+texts, all the others the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
 model only the public text is written, and what was private is in no summary.
 
 **Not covered yet:** in privacy mode, the deep reasoning role (and her tasks on it), her web tools and speech are not kept local by

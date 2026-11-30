@@ -45,8 +45,9 @@ marks a file or folder private (see [Private files](#private-files)).
 
 ## Private files
 
-A file or folder of her workspace can be **private**: only models that run on your own network (marked **Private** in the Models
-tab, see [Privacy mode](../privacy.md#privacy-mode)) see it. For an external model it is not there: it is not listed or found, it
+A file or folder of her workspace can be **private**: she sees it only in [privacy mode](../privacy.md#privacy-mode), where she runs
+on a model of your own network. Outside privacy mode it is not there for her, on any model, including one marked **Private**
+(what she says then is not private, so it would reach an external model later): it is not listed or found, it
 can't be read or copied (`@file:` either), and nothing is written over it. Everything in a private folder is private.
 
 - **You mark it** with the lock in its row of the Files tab: an open lock is a file every model sees, a closed one a private one.
@@ -54,12 +55,11 @@ can't be read or copied (`@file:` either), and nothing is written over it. Every
 - **She marks it** by writing in privacy mode: what she writes, makes, unpacks, copies or moves then is private.
 - **The mark follows the file.** When a file is moved or renamed it stays private; a copy of a private file is private, also a copy
   out of a private folder. When it is deleted, the mark goes with it.
-- An external model can't delete, move or copy a whole folder with something private in it (it does not know it is there); it can
+- Outside privacy mode she can't delete, move or copy a whole folder with something private in it (it does not know it is there); it can
   change the files it sees one by one.
-- Her tasks follow the model that runs them: an external one does not see the private files.
+- Her tasks see them only when they run on a private model in privacy mode.
 
-A private model outside privacy mode sees the private files, and what it writes from them is not marked by itself. When that matters,
-switch privacy mode on first.
+You see them all in the Files tab.
 
 ## The limits (administrators)
 

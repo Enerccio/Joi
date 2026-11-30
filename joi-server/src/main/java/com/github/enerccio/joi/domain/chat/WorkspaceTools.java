@@ -88,7 +88,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
             try {
                 Joi joi = event.getJoi();
                 List<String> now = event.getInput() == null ? List.of() : event.getInput().images();
-                // a model that is not private does not see her private files; in privacy mode what she writes is private
+                // only a private turn sees her private files (outside one her reply is public); in it what she writes is private
                 Access access = Access.of(event.getAi(), Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE)));
                 FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi, access))
                         .and(FunctionSet.bind(List.of(offer(joi, access), listImages(joi, access, now), saveImage(joi, access, now)), this));
@@ -219,7 +219,7 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
 
     /**
      * The images of the user, the newest first: those of the message being answered, then those of the messages before; none that are gone,
-     * and for a model that is not private none of a private message.
+     * and outside a private turn none of a private message.
      */
     private List<SentImage> sentImages(Joi joi, Access access, List<String> now) throws Exception {
         List<SentImage> found = new ArrayList<>();

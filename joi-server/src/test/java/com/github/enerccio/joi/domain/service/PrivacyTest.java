@@ -189,18 +189,40 @@ class PrivacyTest extends PlatformTestBase {
     }
 
     @Test
-    void aPrivateModelGetsEverything() throws Exception {
+    void aPrivateTurnGetsEverything() throws Exception {
         AI local = privateModel();
         joi.setChatModel(local.getId());
         joi = joiService.save(joi);
         message(ago(Duration.ofMinutes(2)), "My secret diagnosis", "I'll keep it.", true);
         memories.remember(joi, null, "The secret diagnosis.", "weather", MemoryImportance.MEDIUM, true);
+        privacy.set(joi, true, PrivacyService.By.USER, null);
         llm.enqueue(MockLLMResponse.text("Yes."));
 
         chat("Tell me about the weather");
 
         String prompt = llm.getCompletionRequests().getLast().getPromptText();
-        assertThat(prompt).contains("My secret diagnosis").contains("The secret diagnosis.").doesNotContain("privacy mode was turned on");
+        assertThat(prompt).contains("My secret diagnosis").contains("The secret diagnosis.");
+    }
+
+    @Test
+    void aPrivateModelWithPrivacyModeOffGetsOnlyWhatIsPublic() throws Exception {
+        // her reply is public then: what she read of the private things would reach an external model later
+        AI local = privateModel();
+        joi.setChatModel(local.getId());
+        joi = joiService.save(joi);
+        message(ago(Duration.ofMinutes(2)), "My secret diagnosis", "I'll keep it.", true);
+        memories.remember(joi, null, "The secret diagnosis.", "weather", MemoryImportance.MEDIUM, true);
+        memories.remember(joi, null, "Likes sunny weather.", "weather", MemoryImportance.MEDIUM, false);
+        llm.enqueue(MockLLMResponse.toolCall("recall", "{\"query\":\"weather\"}"), MockLLMResponse.text("Yes."));
+
+        chat("Tell me about the weather");
+
+        var requests = llm.getCompletionRequests();
+        assertThat(requests.getLast().getModel()).isEqualTo(PRIVATE_MODEL);
+        String prompt = requests.get(requests.size() - 2).getPromptText();
+        assertThat(prompt).doesNotContain("My secret diagnosis").doesNotContain("The secret diagnosis.")
+                .contains("privacy mode was turned on").contains("Likes sunny weather.");
+        assertThat(requests.getLast().getLastMessage().content()).doesNotContain("The secret diagnosis.");
     }
 
     @Test
@@ -248,6 +270,26 @@ class PrivacyTest extends PlatformTestBase {
         assertThat(requests.get(requests.size() - 2).getLastMessage().content()).contains("the secret diagnosis");
         assertThat(workspace.isPrivate(joi, files.parse("/notes/plan.md"))).isTrue();
         assertThat(workspace.open(joi, JoiWorkspaceService.Access.PUBLIC).stat(files.parse("/notes/plan.md"))).isNull();
+    }
+
+    @Test
+    void aPrivateChatModelDoesNotSeeHerPrivateFilesWithPrivacyModeOff() throws Exception {
+        AI local = privateModel();
+        joi.setChatModel(local.getId());
+        joi = joiService.save(joi);
+        var files = workspace.open(joi);
+        files.writeText(files.parse("/images/notes.md"), "public notes", false);
+        files.writeText(files.parse("/images/secret.md"), "the secret", false);
+        workspace.setPrivate(joi, files.parse("/images/secret.md"), true);
+
+        llm.enqueue(MockLLMResponse.toolCall("list_files", "{\"path\":\"/images\"}"),
+                MockLLMResponse.toolCall("read_file", "{\"path\":\"/images/secret.md\"}"), MockLLMResponse.text("Only notes."));
+        chat("Read the files in /images");
+
+        var requests = llm.getCompletionRequests();
+        assertThat(requests.getLast().getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(requests.size() - 2).getLastMessage().content()).contains("notes.md").doesNotContain("secret");
+        assertThat(requests.getLast().getLastMessage().content()).doesNotContain("the secret");
     }
 
     @Test

@@ -27,7 +27,7 @@ import java.util.List;
  * The Files tab: her workspace, the files she keeps between her turns and her tasks write into. The platform's
  * {@link WorkspaceBrowser} on the same file system her functions use (the same limits, the same lock): browse, read, download,
  * upload, create a folder, delete, clear. What the user puts here, she can read. Each row has a lock that marks the file or folder
- * private (a model that is not private does not see it, {@link JoiWorkspaceService#setPrivate}).
+ * private (only her turns in privacy mode see it, {@link JoiWorkspaceService#setPrivate}).
  */
 @Configurable
 public class JoiFilesPart implements JoiDialogPart {

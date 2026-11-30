@@ -20,8 +20,8 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * The files and folders of an assistant's workspace that are marked private (see {@code DESIGN.md} → Privacy mode, Files): a
- * model that is not private does not see them, nor what is below a private folder. The marks are virtual paths in a file next to
+ * The files and folders of an assistant's workspace that are marked private (see {@code DESIGN.md} → Privacy mode, Files): only
+ * a private model in privacy mode sees them, any other does not see them, nor what is below a private folder. The marks are virtual paths in a file next to
  * the workspace, {@code <uuid>.private.json}, outside what any model can name. Names that differ only in case are one name, as in
  * the workspace. As the {@link VirtualFileSystem.Listener} of a view the marks follow its changes: a move or a copy takes them
  * along (a copy of something private is private), a delete drops them, and in a private turn ({@code marking}) what is written,
@@ -62,7 +62,7 @@ public final class PrivateFiles {
                         stored.stream().filter(s -> s != null && !s.isBlank()).map(s -> s.toLowerCase(Locale.ROOT)).forEach(marked::add);
                     }
                 } catch (IOException | RuntimeException e) {
-                    // the file is the only record of the marks: unreadable, nothing is shown to a model that is not private until it is fixed
+                    // the file is the only record of the marks: unreadable, no model is shown her files until it is fixed
                     log.error("The private marks of {} can't be read: {}", file, e.getMessage(), e);
                     throw new IllegalStateException("The private marks of the workspace can't be read", e);
                 }

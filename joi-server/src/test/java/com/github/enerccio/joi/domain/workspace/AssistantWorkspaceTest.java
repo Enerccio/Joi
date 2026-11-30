@@ -145,7 +145,7 @@ class AssistantWorkspaceTest extends PlatformTestBase {
     }
 
     @Test
-    void aModelThatIsNotPrivateDoesNotSeeHerPrivateFiles() throws Exception {
+    void aModelOutsideAPrivateTurnDoesNotSeeHerPrivateFiles() throws Exception {
         VirtualFileSystem all = workspaceService.open(mira);
         write(all, "/notes/shopping.md", "milk");
         write(all, "/notes/diagnosis.md", "the secret diagnosis");
@@ -166,8 +166,8 @@ class AssistantWorkspaceTest extends PlatformTestBase {
         assertThat(all.stat(path("/leak.md"))).isNull();
         assertThat(all.readText(path("/notes/diagnosis.md"))).isEqualTo("the secret diagnosis");
 
-        // a private model sees everything
-        FunctionSet own = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
+        // a private model in privacy mode sees everything
+        FunctionSet own = workspaceService.fileTools(mira, JoiWorkspaceService.Access.PRIVATE_TURN);
         assertThat(call(own, "read_file", "{\"path\":\"/notes/diagnosis.md\"}")).contains("the secret diagnosis");
         assertThat(call(own, "list_files", "{\"recursive\":true}")).contains("diagnosis.md").contains("day1.md");
     }
@@ -181,7 +181,7 @@ class AssistantWorkspaceTest extends PlatformTestBase {
         assertThat(JoiWorkspaceService.Access.of(external, false)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
         assertThat(JoiWorkspaceService.Access.of(external, true)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
         assertThat(JoiWorkspaceService.Access.of(null, false)).isEqualTo(JoiWorkspaceService.Access.PUBLIC);
-        assertThat(JoiWorkspaceService.Access.of(local, false)).isEqualTo(JoiWorkspaceService.Access.ALL);
+        assertThat(JoiWorkspaceService.Access.of(local, false)).as("a private model outside privacy mode").isEqualTo(JoiWorkspaceService.Access.PUBLIC);
         assertThat(JoiWorkspaceService.Access.of(local, true)).isEqualTo(JoiWorkspaceService.Access.PRIVATE_TURN);
     }
 

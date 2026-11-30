@@ -89,9 +89,9 @@ public class PayloadStep extends TurnStepBase {
         // before them, see MessageStamps
         boolean first = true;
         boolean sees = controller.getAi().isMultimodal();
-        // a model outside the house never gets a private message: each run of them is notes that privacy mode was entered and left,
-        // put before the next words of the user
-        boolean local = PrivateModel.is(controller.getAi());
+        // only a private turn gets the private messages; any other (a model outside the house, or a private one with privacy mode off,
+        // whose reply is public) gets notes that privacy mode was entered and left for each run of them, before the next words of the user
+        boolean local = Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE)) && PrivateModel.is(controller.getAi());
         String hiddenNotes = null;
         for (PrivacyNotes.Piece piece : local ? window.stream().<PrivacyNotes.Piece>map(PrivacyNotes.Said::new).toList()
                 : PrivacyNotes.publicView(window, joi.isPrivacyMode())) {

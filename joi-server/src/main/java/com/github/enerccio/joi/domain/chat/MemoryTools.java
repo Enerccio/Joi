@@ -55,9 +55,10 @@ public class MemoryTools implements InitializingBean, DisposableBean {
         registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
             try {
                 Joi joi = event.getJoi();
-                // in privacy mode what she writes down is private; a model outside the house finds no private memory
+                // in privacy mode what she writes down is private; only a private turn finds a private memory (outside one her reply is
+                // public, so what she found would be read later by a model outside the house)
                 boolean secret = Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE));
-                boolean local = PrivateModel.is(event.getAi());
+                boolean local = secret && PrivateModel.is(event.getAi());
                 event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(remember(joi, secret), recall(joi, local)), this)));
                 // what she found in her memory stays in her history: she can go on from it in the next turns
                 TurnProperties.keep(event.getProperties(), List.of(RECALL));

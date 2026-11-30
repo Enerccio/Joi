@@ -59,7 +59,8 @@ public class PrepareStep extends TurnStepBase {
                 }
                 controller.setAi(model);
             }
-            boolean local = PrivateModel.is(controller.getAi());
+            // private memories and the full texts of the summaries only in a private turn: outside one her reply is public
+            boolean local = secret && PrivateModel.is(controller.getAi());
             controller.setMood(chatService.todaysMood(joi));
 
             ChatTemplateData data = new ChatTemplateData();

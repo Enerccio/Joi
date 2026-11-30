@@ -75,7 +75,7 @@ class JoiFilesPartTest extends PlatformTestBase {
         assertThat(lock.getTooltip().getText()).contains("Click to make it private");
         lock.click();
         assertThat(workspaceService.isMarkedPrivate(joi, folder.path())).isTrue();
-        assertThat(lock.getTooltip().getText()).contains("only private models see it");
+        assertThat(lock.getTooltip().getText()).contains("only in privacy mode");
         // a file in it is private through its folder, its lock is off
         var inner = part.lockButton(file);
         assertThat(inner.isEnabled()).isFalse();

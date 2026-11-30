@@ -147,7 +147,7 @@ the loop grow by that), and `WebTaskServiceImpl` takes a snapshot of the workspa
 she is told where they are. `web_search` and `fetch_page` say in their descriptions that a file is asked for in the question.
 
 **Images.** `list_chat_images` and `save_chat_image` work on the images of the user's messages (`ChatImageService`): the ones of the message being answered (`TurnInput.images`, not linked to a message until `STORE`), then those of the latest 200
-messages (`ChatMessageService.findLatest`), newest first, at most 12, none that are gone and, for a model that is not private, none of a private message; a number is a place in that list, so it holds for the turn that listed it. `save_chat_image` writes the kept JPEG with `VirtualFileSystem.writeImage`, so the limits
+messages (`ChatMessageService.findLatest`), newest first, at most 12, none that are gone and, outside a private turn, none of a private message; a number is a place in that list, so it holds for the turn that listed it. `save_chat_image` writes the kept JPEG with `VirtualFileSystem.writeImage`, so the limits
 of the workspace (the image size too) hold. `view_image` is added only when `event.getAi().isMultimodal()`; `WorkspaceTools` puts the turn's `ShownImages` in `TurnProperties.SHOWN_IMAGES`, and `CallToolsStep.afterCalls` adds the message from `shownImages` to the payload before the
 next round. A task does the same in `WebResearch.run` (`withImages`, only when the task's model is multimodal; `MAX_IMAGE_CALLS` more rounds). `list_chat_images` and `view_image` are read-only for `ToolEffects`; `save_chat_image` is not.
 
@@ -157,15 +157,16 @@ folder above it is, and a click calls `setPrivate`.
 
 ### Private files
 
-A file or folder can be marked private; a model that is not private (`PrivateModel`) does not see it, nor what is below a private folder
+A file or folder can be marked private; only a private turn (privacy mode on, a `PrivateModel`) sees it. Any other look of a model does
+not see it, nor what is below a private folder: outside privacy mode her reply is public, so a private model there is no exception
 (`DESIGN.md` → Privacy mode, Files). The pieces:
 
 - **The marks** are `PrivateFiles`: a sorted set of virtual paths in lower case (names that differ in case are one name in the workspace),
   kept in `<data>/joi-workspaces/<uuid>.private.json`, next to the workspace and outside anything a model can name, written whole through a
   temporary file. One instance per assistant, cached by the service and shared by its views. `isMarked` is the path itself, `isPrivate` the
   path or a folder above it.
-- **The access.** `JoiWorkspaceService.Access.of(model, privacyMode)`: `PUBLIC` for a model that is not private, `PRIVATE_TURN` for a private
-  model in privacy mode, else `ALL`. `open(joi)` is `ALL` (the user's view). `open(joi, PUBLIC)` is the platform's
+- **The access.** `JoiWorkspaceService.Access.of(model, privacyMode)`: `PRIVATE_TURN` for a private model in privacy mode, else `PUBLIC`.
+  `open(joi)` is `ALL`, the user's view only. `open(joi, PUBLIC)` is the platform's
   `VirtualFileSystem.hiding(privateFiles::isMarked)`: the platform asks for the path and each folder above it, and a hidden path is not
   listed, walked, read (`@file:` too, it reads through the file system), written over, nor a folder with one in it deleted, moved or
   copied whole. Every view is `listening(privateFiles.listener(access == PRIVATE_TURN))`: under the workspace's lock a move or copy carries
@@ -179,4 +180,4 @@ A file or folder can be marked private; a model that is not private (`PrivateMod
 
 `AssistantWorkspaceTest` checks what a public view and the functions show and refuse, the access of a model, that the marks follow moves,
 copies and deletes, and the marking of a private turn; `PrivacyTest.herPrivateFilesAreKeptFromAnExternalModelAndWhatSheWritesInPrivacyModeIsPrivate`
-runs it through her turns, `JoiFilesPartTest` the lock.
+and `aPrivateChatModelDoesNotSeeHerPrivateFilesWithPrivacyModeOff` run it through her turns, `JoiFilesPartTest` the lock.
