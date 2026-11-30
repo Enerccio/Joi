@@ -27,6 +27,20 @@ you can allow one and deny the other. They use the same sources, page reader and
 | **Ask** (the default) | her call becomes a task that waits for you in the [Tasks](../jois/tasks.md) tab. Approved, it does that one search or page (no model) and she tells you what came back. **Approve all of this tool** makes it run in her reply from then on |
 | **Deny** | she is not given either |
 
+## What she found is kept
+
+Every search, page and research of hers is kept for 30 days, each under a short reference (`r12`). It reaches her in full
+once: as the result of her call, or in the event that tells her a task ended. In her later messages a long one (more than about
+1,500 characters: a page, a list of results) shows only as a line that names it and its reference, so her conversation does not
+grow by a whole page each time and a local model's prompt cache stays useful. A short one, such as a research answer with its
+sources, stays as it was.
+
+When she needs it again she calls `recall_web_result` with the reference and gets the text back as it was then, without going
+to the web. She has it whenever any of her web tools is not denied; it reads only what she was given before.
+
+The same search (the same words, whatever the case and spaces) or the same page asked for again within **Reuse a search or page
+for** minutes (60 by default) comes from what was kept, with the same reference, not from the web. 0 always fetches.
+
 ## She is reminded to look things up
 
 When she can search in a reply, her system prompt has a section **THE WEB**: look it up when you ask about something that
@@ -69,6 +83,7 @@ sources may be anywhere.
 | **Language of the results**, **Safe search**, **User agent** | passed to the sources |
 | **Only sources and readers on my own network** | only sources and readers marked local run; the others are refused |
 | **Searches per task**, **Pages per task** | the limits above |
+| **Reuse a search or page for (minutes)** | how long a search or page she got is reused instead of fetched again (60, 0 never) |
 
 ## Reading pages
 

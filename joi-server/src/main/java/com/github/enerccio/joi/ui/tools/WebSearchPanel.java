@@ -80,6 +80,7 @@ public class WebSearchPanel {
     private Checkbox localOnly;
     private IntegerField maxSearches;
     private IntegerField maxPages;
+    private IntegerField cacheMinutes;
     private Select<PageSourceType> pageType;
     private TextField pageUrl;
     private PasswordField pageToken;
@@ -136,9 +137,11 @@ public class WebSearchPanel {
         userAgent = new TextField(loc.getValue(J_L.LABEL_WEB_USER_AGENT));
         maxSearches = number(J_L.LABEL_WEB_MAX_SEARCHES, 1, 50);
         maxPages = number(J_L.LABEL_WEB_MAX_PAGES, 1, 50);
+        cacheMinutes = number(J_L.LABEL_WEB_CACHE_MINUTES, 0, 7 * 24 * 60);
+        cacheMinutes.setHelperText(loc.getValue(J_L.HELP_WEB_CACHE_MINUTES));
         safeSearch = new Checkbox(loc.getValue(J_L.LABEL_WEB_SAFE_SEARCH));
         localOnly = new Checkbox(loc.getValue(J_L.LABEL_WEB_LOCAL_ONLY));
-        options.add(proxy, proxyAuth, timeout, maxResults, language, userAgent, maxSearches, maxPages, safeSearch, localOnly);
+        options.add(proxy, proxyAuth, timeout, maxResults, language, userAgent, maxSearches, maxPages, cacheMinutes, safeSearch, localOnly);
 
         FormLayout pages = new FormLayout();
         pages.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("40em", 2));
@@ -240,6 +243,7 @@ public class WebSearchPanel {
         localOnly.setValue(config.localOnly());
         maxSearches.setValue(config.maxSearches());
         maxPages.setValue(config.maxPages());
+        cacheMinutes.setValue(config.cacheMinutes());
         PageConfig page = pages.config();
         pageType.setValue(page.type());
         pageUrl.setValue(StringUtils.defaultString(page.url()));
@@ -309,7 +313,7 @@ public class WebSearchPanel {
     private WebSearchConfig draft() {
         return new WebSearchConfig(sources, StringUtils.trimToNull(proxy.getValue()), value(timeout), value(maxResults),
                 StringUtils.trimToNull(language.getValue()), safeSearch.getValue(), StringUtils.trimToNull(userAgent.getValue()),
-                localOnly.getValue(), value(maxSearches), value(maxPages));
+                localOnly.getValue(), value(maxSearches), value(maxPages), cacheMinutes.getValue());
     }
 
     private PageConfig draftPages() {

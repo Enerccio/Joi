@@ -842,6 +842,9 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_WEB_LOCAL_ONLY, "Only sources and readers on my own network");
         setValue(J_L.LABEL_WEB_MAX_SEARCHES, "Searches per task");
         setValue(J_L.LABEL_WEB_MAX_PAGES, "Pages per task");
+        setValue(J_L.LABEL_WEB_CACHE_MINUTES, "Reuse a search or page for (minutes)");
+        setValue(J_L.HELP_WEB_CACHE_MINUTES, "The same search or page asked again within these minutes is answered from what she got before, "
+                + "not fetched again. 0 always fetches. Everything she got is kept 30 days, so she can read it again.");
         setValue(J_L.LABEL_PAGE_READER, "Page reader");
         setValue(J_L.LABEL_PAGE_TYPE, "How a page is read");
         setValue(J_L.LABEL_PAGE_TYPE_DIRECT, "Directly (the server fetches the page)");

@@ -163,6 +163,77 @@ class DirectWebToolsTest extends PlatformTestBase {
     }
 
     @Test
+    void aPageIsReadInFullInItsTurnAsANoteLaterAndAgainFromTheStore() throws Exception {
+        String text = "The meeting is at noon. " + "Bring the minutes of the last one and the plans for the new hall. ".repeat(40);
+        try (FakeWebSupport.Web web = FakeWebSupport.start(FakeWebSupport.html("<html><body><main><p>" + text + "</p></main></body></html>"))) {
+            loginAdmin();
+            settings.savePages(ToolScope.APP, null, new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true), Map.of());
+            loginAs(me);
+            settings.savePages(ToolScope.USER, null, new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true), Map.of());
+            permission(ServerTool.WEB_DIRECT, ToolPermission.ALLOW);
+            String page = web.url() + "/notes";
+            llm.enqueue(MockLLMResponse.toolCall("read_web_page_now", "{\"url\":\"" + page + "\"}"), MockLLMResponse.text("At noon."));
+            chat("When is the meeting? " + page);
+
+            // in its turn: the whole page, in a block with its reference
+            String full = llm.getCompletionRequests().get(1).getLastMessage().content();
+            assertThat(full).contains("[Web result r").contains("the page " + page).contains("plans for the new hall").contains("[End of web result r");
+            String reference = full.substring(full.indexOf("[Web result ") + 12, full.indexOf(':', full.indexOf("[Web result ")));
+            assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("recall_web_result");
+
+            // the next turn: her call is in her history, its result a note that names the reference; the page is not read again when
+            // she asks for it while it is fresh, and recall_web_result brings the text back from the store
+            llm.enqueue(MockLLMResponse.toolCall("read_web_page_now", "{\"url\":\"" + page + "#top\"}"),
+                    MockLLMResponse.toolCall("recall_web_result", "{\"reference\":\"" + reference + "\"}"), MockLLMResponse.text("Still noon."));
+            chat("And what should I bring?");
+            String later = llm.getCompletionRequests().get(2).getRawBody();
+            assertThat(later).contains("read_web_page_now").contains("[Web result " + reference + ": the page " + page + ". You read it then")
+                    .doesNotContain("plans for the new hall");
+            assertThat(web.seen).hasSize(1);
+            assertThat(llm.getCompletionRequests().get(3).getLastMessage().content()).contains("[Web result " + reference).contains("plans for the new hall");
+            assertThat(llm.getCompletionRequests().get(4).getLastMessage().content()).startsWith("(Data from the web as it was then")
+                    .contains("plans for the new hall");
+            // the same note in every later prompt: the model server's cache of the prompt holds
+            llm.enqueue(MockLLMResponse.text("Yes."));
+            chat("Thanks");
+            String last = llm.getCompletionRequests().get(5).getRawBody();
+            assertThat(last).contains("[Web result " + reference + ": the page " + page + ". You read it then").doesNotContain("plans for the new hall");
+            String history = later.substring(later.indexOf("[Web result " + reference), later.indexOf("brings its text back") + 20);
+            assertThat(last).contains(history);
+
+            // an unknown reference names the latest ones
+            llm.enqueue(MockLLMResponse.toolCall("recall_web_result", "{\"reference\":\"r999999\"}"), MockLLMResponse.text("Hm."));
+            chat("And r999999?");
+            assertThat(llm.getCompletionRequests().get(7).getLastMessage().content()).contains("There is no web result r999999")
+                    .contains(reference + " (the page " + page + ")");
+        }
+    }
+
+    @Test
+    void aSearchIsFetchedAgainWhenTheOptionsSayNoCache() throws Exception {
+        try (FakeWebSupport.Web web = FakeWebSupport.start(FakeWebSupport.json(RESULTS))) {
+            SearchSource source = new SearchSource("home", "home", SearchSourceType.SEARXNG, true, false, web.url(), null, List.of(), null);
+            settings.saveSearch(ToolScope.USER, null, new WebSearchConfig(List.of(source), null, 5, 5, null, false, null, false, 0, 3, 0), Map.of());
+            permission(ServerTool.WEB_DIRECT, ToolPermission.ALLOW);
+            llm.enqueue(MockLLMResponse.toolCall("search_web_now", "{\"query\":\"capital Australia\"}"),
+                    MockLLMResponse.toolCall("search_web_now", "{\"query\":\"Capital  australia\"}"), MockLLMResponse.text("Canberra."));
+            chat("What is the capital of Australia?");
+            assertThat(web.seen).hasSize(2);
+
+            // with the default, the same words (case and spaces aside) come from the store
+            searchIn(web.url(), 0);
+            llm.enqueue(MockLLMResponse.toolCall("search_web_now", "{\"query\":\"capital of France\"}"),
+                    MockLLMResponse.toolCall("search_web_now", "{\"query\":\"Capital of  France\"}"), MockLLMResponse.text("Paris."));
+            chat("And of France?");
+            assertThat(web.seen).hasSize(3);
+            // a short result stays in her history as it was
+            llm.enqueue(MockLLMResponse.text("Yes."));
+            chat("Sure?");
+            assertThat(llm.getCompletionRequests().get(6).getRawBody()).contains("Canberra - Wikipedia");
+        }
+    }
+
+    @Test
     void theCapOfSearchesHoldsPerTurn() throws Exception {
         try (FakeWebSupport.Web web = FakeWebSupport.start(FakeWebSupport.json(RESULTS))) {
             searchIn(web.url(), 1);

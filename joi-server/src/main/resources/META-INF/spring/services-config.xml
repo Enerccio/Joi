@@ -222,6 +222,14 @@
         <property name="repository" ref="joiTaskRepository" />
     </bean>
 
+    <!-- what her searches, pages and tasks brought back from the web: the cache, and what she reads again -->
+    <bean id="webResultRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaWebResultRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.WebResultServiceImpl">
+        <property name="repository" ref="webResultRepository" />
+    </bean>
+
     <!-- the transcripts of the tasks -->
     <bean id="joiTaskMessageRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaJoiTaskMessageRepository">
         <property name="entityManager" ref="em" />
@@ -358,6 +366,7 @@
     <!-- she searches the web and reads pages through tasks of the stronger model -->
     <bean class="com.github.enerccio.joi.domain.chat.WebTools" />
     <bean class="com.github.enerccio.joi.domain.chat.DirectWebTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.WebResultTools" />
     <!-- the workspace of an assistant (her own files; her tasks write there too) and her functions to it: the platform's file functions, offer one to the clipboard of a node -->
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiWorkspaceServiceImpl" />
     <bean class="com.github.enerccio.joi.domain.chat.WorkspaceTools" />

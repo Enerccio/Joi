@@ -1,5 +1,8 @@
 package com.github.enerccio.joi.domain.service.impl;
 
+import com.github.enerccio.joi.domain.collections.WebResultKind;
+import com.github.enerccio.joi.domain.chat.WebResults;
+import com.github.enerccio.joi.domain.service.WebResultService;
 import com.github.enerccio.joi.domain.chat.JoiInference;
 import com.github.enerccio.llm.commons.domain.service.InferenceSession;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
@@ -118,6 +121,9 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
     private AIService aiService;
     @Autowired
     private JoiWorkspaceService workspaceService;
+
+    @Autowired
+    private WebResultService webResultService;
     @Autowired
     private InferenceServices inferenceServices;
     @Autowired
@@ -476,6 +482,8 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         active.add(id);
         String status = "failed";
         String result = null;
+        // what she is told: a research's answer kept as a web result she can read again (the task keeps the answer as it is)
+        String told = null;
         String error = null;
         try {
             task.setStatus(JoiTaskStatus.RUNNING);
@@ -509,6 +517,9 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                     result = web(joi, task, tool, ai, transcript, id);
                 }
                 result = withFiles(result, changed(before, snapshot(files)));
+                if (tool != null) {
+                    told = keptResearch(joi, task, result);
+                }
             }
             status = "finished";
         } catch (CancellationException e) {
@@ -534,15 +545,34 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
             if ("cancelled".equals(status)) {
                 note(joi, "task.cancelled", "Cancelled by the user: " + ended.getTool() + " " + quoted(ended));
             }
-            report(joi, ended, status, result, error, status.equals("finished") ? "done" : status);
+            report(joi, ended, status, told != null ? told : result, error, status.equals("finished") ? "done" : status);
         } catch (Exception e) {
             log.error("The end of the task {} was not kept", id, e);
         }
     }
 
+    /** Her store of web results, fresh for the minutes of her search options. */
+    private WebLookup.Kept kept(Joi joi, Search search) {
+        return WebLookup.Kept.of(webResultService, joi, search.config().cacheMinutes());
+    }
+
+    /** A research's answer as a web result she can read again by its reference; null when it is empty or could not be kept. */
+    private String keptResearch(Joi joi, JoiTask task, String result) {
+        if (StringUtils.isBlank(result)) {
+            return null;
+        }
+        try {
+            return WebResults.block(webResultService.keep(joi, WebResultKind.TASK, null, task.getTitle(), result));
+        } catch (Exception e) {
+            log.warn("The result of the task {} was not kept as a web result: {}", task.getId(), e.getMessage(), e);
+            return null;
+        }
+    }
+
     /** Her own search or page that waited for the user: the one search (the query in the instructions) or the page (the url). */
     private String direct(Joi joi, JoiTask task) throws Exception {
-        WebLookup lookup = new WebLookup(settingsService.search(joi), settingsService.pages(joi));
+        Search search = settingsService.search(joi);
+        WebLookup lookup = new WebLookup(search, settingsService.pages(joi), kept(joi, search));
         return task.getUrl() != null ? lookup.page(task.getUrl()) : lookup.search(task.getInstructions(), null);
     }
 
@@ -559,6 +589,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         WebResearch research = new WebResearch(inferenceServices.forAIOrThrow(ai), search, pages, withSearch, executor,
                 () -> stopping.contains(id), transcript);
         research.withFiles(workspaceService.fileTools(joi));
+        research.withKept(kept(joi, search));
         if (ai.isMultimodal()) {
             // a model that does not see images is not offered view_image
             ShownImages shown = new ShownImages();

@@ -20,9 +20,12 @@ import java.util.List;
  * @param localOnly      use only the sources marked local (and pages from a local reader)
  * @param maxSearches    how many searches one task may make
  * @param maxPages       how many pages one task may read
+ * @param cacheMinutes   how long a search or a page she fetched is answered from what was kept instead of being fetched again;
+ *                       null for the default ({@value #CACHE_MINUTES}), 0 for never
  */
 public record WebSearchConfig(List<SearchSource> sources, String proxy, int timeoutSeconds, int maxResults, String language,
-                              boolean safeSearch, String userAgent, boolean localOnly, int maxSearches, int maxPages) {
+                              boolean safeSearch, String userAgent, boolean localOnly, int maxSearches, int maxPages,
+                              Integer cacheMinutes) {
 
     private static final Gson GSON = new Gson();
 
@@ -31,6 +34,7 @@ public record WebSearchConfig(List<SearchSource> sources, String proxy, int time
     public static final int RESULTS = 8;
     public static final int SEARCHES = 6;
     public static final int PAGES = 8;
+    public static final int CACHE_MINUTES = 60;
 
     public WebSearchConfig {
         sources = sources == null ? List.of() : List.copyOf(sources);
@@ -38,6 +42,13 @@ public record WebSearchConfig(List<SearchSource> sources, String proxy, int time
         maxResults = maxResults <= 0 ? RESULTS : Math.min(maxResults, 50);
         maxSearches = maxSearches <= 0 ? SEARCHES : Math.min(maxSearches, 50);
         maxPages = maxPages <= 0 ? PAGES : Math.min(maxPages, 50);
+        cacheMinutes = cacheMinutes == null || cacheMinutes < 0 ? CACHE_MINUTES : Math.min(cacheMinutes, 7 * 24 * 60);
+    }
+
+    /** The options with the default cache. */
+    public WebSearchConfig(List<SearchSource> sources, String proxy, int timeoutSeconds, int maxResults, String language,
+                           boolean safeSearch, String userAgent, boolean localOnly, int maxSearches, int maxPages) {
+        this(sources, proxy, timeoutSeconds, maxResults, language, safeSearch, userAgent, localOnly, maxSearches, maxPages, null);
     }
 
     /** The options in the JSON of the settings; the defaults when it is empty or cannot be read. */
@@ -50,7 +61,7 @@ public record WebSearchConfig(List<SearchSource> sources, String proxy, int time
         } catch (RuntimeException e) {
             // a broken text is no options
         }
-        return new WebSearchConfig(null, null, 0, 0, null, false, null, false, 0, 0);
+        return new WebSearchConfig(null, null, 0, 0, null, false, null, false, 0, 0, null);
     }
 
     /** The JSON to keep. */

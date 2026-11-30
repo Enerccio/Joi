@@ -2,6 +2,7 @@ package com.github.enerccio.joi.domain.chat.turn.impl;
 
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
+import com.github.enerccio.joi.domain.chat.WebResults;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import com.github.enerccio.joi.domain.summary.MessageTokens;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
@@ -89,8 +90,9 @@ public class PayloadStep extends TurnStepBase {
         for (ChatMessage earlier : window) {
             if (StringUtils.isNotBlank(earlier.getInput()) || !earlier.imageUuids().isEmpty()) {
                 // an image is in the message the same way in every prompt that holds it: the file as it was kept, or the note written once
+                // a long web result she was told (a task's event) is a note after its turn: WebResults.brief, the same note every time
                 payload.add(withImages(LLMChatMessage.of(LLMRole.USER,
-                                MessageStamps.stamped(personaService, joi, StringUtils.defaultString(earlier.getInput()), earlier.getSentAt(), previous, first)),
+                                MessageStamps.stamped(personaService, joi, WebResults.brief(StringUtils.defaultString(earlier.getInput())), earlier.getSentAt(), previous, first)),
                         joi, earlier.imageUuids(), earlier.imageNoteTexts(), sees));
                 first = false;
             }
@@ -148,7 +150,8 @@ public class PayloadStep extends TurnStepBase {
             ToolUsage usage = kept.get(i);
             String id = "kept_" + earlier.getId() + "_" + i;
             calls.add(LLMToolCall.of(id, usage.name(), StringUtils.defaultIfBlank(usage.arguments(), "{}")));
-            results.add(LLMChatMessage.ofToolResult(id, StringUtils.defaultString(usage.result())));
+            // a long web result is a note in the later prompts; it was read in full in its own turn
+            results.add(LLMChatMessage.ofToolResult(id, WebResults.brief(StringUtils.defaultString(usage.result()))));
         }
         List<LLMChatMessage> messages = new ArrayList<>();
         messages.add(LLMChatMessage.ofToolCalls("", calls));

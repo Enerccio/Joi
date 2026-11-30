@@ -10,6 +10,10 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResults.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebResultServiceImpl.java
 verified: d89f19e
 ---
 
@@ -95,6 +99,25 @@ one `ApprovableTool`, `ServerTool.WEB_DIRECT` (key `search_web_now`), apart from
 
 Both are read-only in `ToolEffects`. Unlike an extension's tool that runs during the reply (where `ASK` leaves it out), `ASK` has the task to wait in.
 Tests: `DirectWebToolsTest`.
+
+### Kept results, the cache and `recall_web_result`
+
+What a search, a page or a research brings back is a `WebResult` (table `web_results`, migration V3: looked up by assistant, `kind`
+`SEARCH` / `PAGE` / `TASK`, `cache_key` and time; the label and the text are extended attributes), kept `WebResultService.KEPT_DAYS` (30)
+and removed when a newer one is kept. `WebLookup` takes a store (`WebLookup.Kept.of(service, joi, minutes)`): it answers a search or a page
+from a fresh one (`WebResults.searchKey`: the source and the words, case and spaces aside; `pageKey`: the address without the fragment;
+fresh for `WebSearchConfig.cacheMinutes`, default 60, 0 never) and keeps what it fetched; "no results" is not kept. `DirectWebTools`, the
+task's `WebResearch` (`withKept`) and the approved direct task use it. A research's answer is kept as a `TASK` result by
+`WebTaskServiceImpl.keptResearch`, and the event is told the block (the task's own `result` stays the plain answer).
+
+She is given a result as its block (`WebResults.block`): `[Web result r12: the page …]`, the text, `[End of web result r12]`. It is shown
+in full once: as the result of her call (`search_web_now` and `read_web_page_now` are kept, `TurnProperties.keep`), or as the event's
+text. Later, `WebResults.brief` makes every block longer than `BRIEF_CHARS` (1500) a note naming it and `recall_web_result`, in
+`PayloadStep` (the kept calls' results and the earlier messages' input), in `MessageTokens` (so the history's count is what the prompt
+holds) and in the summarizer's text. The note is a function of the text alone, so it is the same in every prompt and the model
+server's cache holds; nothing about it is stored. `WebResultTools` offers `recall_web_result(reference)` when any of the three web
+tools is not denied: the block again from her store (an unknown reference lists her latest eight), kept like the others and
+read-only in `ToolEffects`. Tests: `WebResultsTest`, `DirectWebToolsTest`.
 
 **The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `JoiPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
 `searchNow`, `searchNowAsks`, `research`), using the rules `COLLECT_TOOLS` uses (not denied, a usable source), since the prompt is written

@@ -3,6 +3,7 @@ package com.github.enerccio.joi.domain.summary;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.llm.commons.domain.service.impl.inference.tokenizer.EstimatedImageTokenizer;
+import com.github.enerccio.joi.domain.chat.WebResults;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Collection;
@@ -27,10 +28,11 @@ public final class MessageTokens {
      * are not counted: they are given to the model only in their turn.
      */
     public static int of(ChatMessage message) {
-        long chars = StringUtils.length(message.getInput()) + StringUtils.length(message.getResponse());
+        // as her prompts show it: a long web result is a note there (WebResults.brief)
+        long chars = StringUtils.length(WebResults.brief(message.getInput())) + StringUtils.length(message.getResponse());
         for (ToolUsage usage : ToolUsage.fromJson(message.getToolCalls())) {
             if (usage.kept()) {
-                chars += StringUtils.length(usage.name()) + StringUtils.length(usage.arguments()) + StringUtils.length(usage.result());
+                chars += StringUtils.length(usage.name()) + StringUtils.length(usage.arguments()) + StringUtils.length(WebResults.brief(usage.result()));
             }
         }
         long images = 0;

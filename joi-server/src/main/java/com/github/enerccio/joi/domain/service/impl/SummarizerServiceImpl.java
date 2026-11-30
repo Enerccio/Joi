@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.service.impl;
 
+import com.github.enerccio.joi.domain.chat.WebResults;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
 import com.github.enerccio.joi.domain.chat.JoiInference;
 import com.github.enerccio.llm.commons.domain.service.InferenceSession;
@@ -761,7 +762,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                     } else {
                         out.append(user).append(": ");
                     }
-                    out.append(StringUtils.defaultString(message.getInput()).strip());
+                    out.append(WebResults.brief(StringUtils.defaultString(message.getInput())).strip());
                     // the image is not in a summary: what a model that sees wrote about it, else that there was one
                     List<String> notes = message.imageNoteTexts();
                     for (int i = 0; i < message.imageUuids().size(); i++) {
@@ -774,7 +775,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                     if (usage.kept()) {
                         out.append('(').append(character).append(" used ").append(usage.name())
                                 .append(StringUtils.isBlank(usage.arguments()) || "{}".equals(usage.arguments().strip()) ? "" : " " + usage.arguments().strip())
-                                .append(", which answered: ").append(StringUtils.defaultString(usage.result()).strip()).append(")\n");
+                                .append(", which answered: ").append(WebResults.brief(StringUtils.defaultString(usage.result())).strip()).append(")\n");
                     }
                 }
                 if (StringUtils.isNotBlank(message.getResponse())) {

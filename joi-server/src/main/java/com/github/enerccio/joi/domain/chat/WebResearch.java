@@ -47,7 +47,7 @@ public final class WebResearch {
     private final InferenceService service;
     private final Search search;
     private final Pages pages;
-    private final WebLookup lookup;
+    private WebLookup lookup;
     private final boolean withSearch;
     private final Executor executor;
     private final BooleanSupplier cancelled;
@@ -72,6 +72,12 @@ public final class WebResearch {
         this.cancelled = cancelled;
         this.transcript = transcript;
         this.lookup = new WebLookup(search, pages);
+    }
+
+    /** Keeps what the task finds in her store (a search or page fresh there is not fetched again), see {@link WebLookup.Kept}. */
+    public WebResearch withKept(WebLookup.Kept kept) {
+        this.lookup = new WebLookup(search, pages, kept);
+        return this;
     }
 
     /** Gives the task the file functions of the assistant's workspace: what it writes there stays for her. */

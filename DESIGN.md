@@ -931,7 +931,7 @@ own voice, the thinking pose meanwhile. What is new:
 - **Untrusted content.** An agent reads the web, so everything it fetched is data, marked as such in its prompt. While it holds web tools it has **no write
   tools on a node**, or every one is ASK whatever the policy says; the combination of reading the web and acting on a machine is the dangerous one.
 - **Result.** It can be large, so it uses *A task's result is in the prompt once* (above), which agents need first: shown in full in the next prompt, then
-  a short note, and `fetch_result` brings it back. The agent's own last message is the result; the files it wrote are listed with it.
+  a short note, and `recall_web_result` brings it back (built for the web results; an agent's result would be one more kind). The agent's own last message is the result; the files it wrote are listed with it.
 - **Progress.** A short note per round in the conversation (a log message, never given to the model: "Agent: read 3 pages, writing the summary"), shown on the
   nodes as the web tasks are; the Tasks tab shows the transcript live and has a stop button.
 - **Models and cost.** The role is Deep reasoning (a remote API or a local model that takes the GPU in turns); the user sees the model's name and the limits in
@@ -942,16 +942,19 @@ own voice, the thinking pose meanwhile. What is new:
 - **Open:** whether agents may run in parallel when the models are on different GPUs; whether the user can answer an agent that asks a question (a task
   state `ASKING`) instead of it finishing with the question; whether the round limits depend on the task's stated size.
 
-**A task's result is in the prompt once (designed, not built).** What a task brings back can be huge (a website of
-25k tokens read for her), and it should not weigh on every later prompt. So the result message is shown to the model in
-full **once**, in the prompt of the next message after it came, and is then **replaced in the history** by a short note
-of what she did ("You used web_search with 'bla bla'", the tool and its arguments). The result message carries a flag
-(on `ChatMessage`: whether the full result was *seen*, set when it went into a prompt; the full text stays stored, as
-the task's own). The note has a tool of its own, say `fetch_result` (the task or the message), which brings the original
-result back to her: as **another task result**, so it is again in the prompt once and then a note, never kept. Whether a
-result stays or is shown once is the **task kind's** choice (a flag on the kind of task, later a setting): small results
-(a calculation, a short lookup, a memory) stay in the history as they are, big ones (a page, a file, a long search) are
-shown once. The turn that reads it can still keep what matters of it through `remember`.
+**A result from the web is in the prompt once (built for the web: `WebResult`, `WebResults`, `recall_web_result`).** What
+she gets from the web can be huge (a page of 25k tokens), and it should not weigh on every later prompt. So every search, page
+and research she gets is kept as a `WebResult` (30 days) under a reference, `r12`, and reaches her as a block that names it.
+It is shown in full **once**: as the result of her call (`search_web_now` and `read_web_page_now` stay in her history) or in the
+event that tells her a task ended. In every later prompt a block longer than 1,500 characters is a **note** of what it was and
+its reference (`WebResults.brief`), worked out from the text alone, so it reads the same in each prompt and the model server's
+cache holds; nothing is stored about having seen it. A short block (a research's answer with its sources, usually) stays as it
+is. Her function `recall_web_result(reference)` brings the text back from the store as it was then (offered when any web tool
+is not denied), and it too is in full in its turn and a note later. The history's count of tokens and the summaries read the
+notes. **The cache:** the same search (source and words, case and spaces aside) or page asked again within the user's minutes
+(*Reuse a search or page for*, `WebSearchConfig.cacheMinutes`, 60, 0 never) comes from the store with the same reference, in
+her turn and in the tasks. Not built: the same for an extension's task results (a part of a book), a file she read, and the
+choice per task kind. The turn that reads it can still keep what matters of it through `remember`.
 
 In the UI each text model is marked for what it may be used for (`TextLLMType`, several allowed): **Chat** (the
 conversation role), **Deep reasoning** (the heavy role) and **Auxiliary** (the smaller jobs). A role picks its model
@@ -1198,6 +1201,10 @@ were called live. A real call to the others (Google, Brave, Tavily, Perplexity, 
 to be seen. DuckDuckGo sometimes answers a search with no results page (rate limit or captcha): the task sees it and
 tries again or reads pages instead, and a second source is the cure.
 
+**Kept and reused (built).** What a search or page brings back is kept as a `WebResult` with a reference (`r12`) and given as a block;
+asked again while fresh (*Reuse a search or page for*, 60 minutes) it comes from the store. Long ones are a note in her later prompts
+and `recall_web_result` reads them again (see Model roles → A result from the web is in the prompt once).
+
 **Pages** (`PageConfig`, the `config` of the `fetch_page` metadata, also used by the task of `web_search` to read the
 pages it found, under the permission of `web_search`): `DIRECT` (a plain GET, stripped to text with jsoup), `CRAWL4AI` (the
 native `POST /crawl`, `{"urls":[url]}`, the answer's `fit_markdown`, else `raw_markdown`) and `CRAWL4AI_PROXY` (the user's
@@ -1238,7 +1245,7 @@ the terminal node (`/yes`, `/always`, `/no [reason]` answer the oldest question:
 dialog with Approve, Approve all of this tool, Deny, Later); the approval card in 3D on the Looking Glass comes with the
 other cards. A node without an answer leaves the task waiting, and the dialog still answers it.
 
-**Not built:** the result in the prompt once (`fetch_result`, see Model roles). A node lists, approves and takes back the
+The result in the prompt once is built for the web (`recall_web_result`, see Model roles). A node lists, approves and takes back the
 standing approvals through the API (terminal: `/tasks`, `/auto`, `/auto on|off <tool>`; JavaFX: **Joi → Auto-approved tools**).
 
 ### Privacy mode
