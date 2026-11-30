@@ -10,7 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
-verified: 75c78fa
+verified: f7ad1b7
 ---
 
 # Privacy mode
