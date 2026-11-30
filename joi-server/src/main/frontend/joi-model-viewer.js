@@ -1376,6 +1376,14 @@ class JoiModelViewer extends HTMLElement {
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
+    // the camera looks at her, not at the middle of her bounds: a tail, wings or a cape would put that behind her, and a zoom
+    // would then fly the camera through her (her face cut away, the inside of her hair seen)
+    const hips = this._vrm && this._vrm.humanoid && this._vrm.humanoid.getRawBoneNode('hips');
+    if (hips) {
+      const at = hips.getWorldPosition(new THREE.Vector3());
+      center.x = at.x;
+      center.z = at.z;
+    }
     const height = Math.max(size.y, 1e-3);
     // an FBX from Unity is often in centimetres: the camera follows whatever the size is
     const radius = Math.max(size.x, size.y, size.z) / 2;
@@ -1385,7 +1393,18 @@ class JoiModelViewer extends HTMLElement {
     this._camera.position.set(center.x, center.y + height * 0.05, center.z + distance);
     this._camera.updateProjectionMatrix();
     this._controls.target.copy(center);
+    // a zoom stops in front of her: closer, the camera would be inside her and cut her open (a pan keeps the target at her depth)
+    this._controls.minDistance = height * 0.15;
+    this._controls.maxDistance = distance * 10;
     this._controls.update();
+
+    // an animated body is drawn whole: three.js culls a mesh by the bounds of its rest pose, so up close a part that moved
+    // (her head, an arm) would vanish while it is still in view
+    object.traverse(node => {
+      if (node.isMesh) {
+        node.frustumCulled = false;
+      }
+    });
 
     this._grid = new THREE.GridHelper(radius * 4, 20, 0x888888, 0x444444);
     this._grid.position.set(center.x, box.min.y, center.z);
