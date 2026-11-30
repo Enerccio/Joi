@@ -129,8 +129,10 @@ Make an AVD, start it, and install the APK:
 ```bash
 avdmanager create avd -n joi-pixel -k 'system-images;android-36.1;google_apis_playstore;arm64-v8a' -d pixel_8
 emulator -avd joi-pixel -gpu host
-adb install -r joi-android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r joi-android/app/build/outputs/apk/debug/joi-*-debug.apk
 ```
+
+The APK is named after the version (`base.archivesName` in `app/build.gradle.kts`): `joi-0.1.0-debug.apk`, `joi-<version>-release.apk`.
 
 The emulator reaches the Mac at `10.0.2.2`: a development server on 8091 (see `CLAUDE.md`'s notes on a test instance) is `http://10.0.2.2:8091`. A pairing link can be
 opened with `adb shell am start -a android.intent.action.VIEW -d 'joi://pair?server=...&offer=...'`, and *Talk* with `-d joi://talk`. Her body needs the emulator's

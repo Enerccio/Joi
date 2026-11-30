@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val joiVersionName = (findProperty("joi.versionName") as String?) ?: "0.1.0"
+
+// the APKs are joi-<version>-debug.apk and joi-<version>-release.apk, not app-debug.apk
+base {
+    archivesName = "joi-$joiVersionName"
+}
+
 android {
     namespace = "io.github.enerccio.joi.app"
     // Compose 1.12 is compiled against API 37 (its AARs ask for it); the app still targets 36
@@ -16,7 +23,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = (findProperty("joi.versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("joi.versionName") as String?) ?: "0.1.0"
+        versionName = joiVersionName
     }
 
     buildTypes {
