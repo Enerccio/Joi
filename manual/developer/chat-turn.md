@@ -5,7 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
-verified: 2ba5abf
+verified: aa31285
 ---
 
 # A chat turn
@@ -143,7 +143,7 @@ for the summaries' count (see Summaries).
 
 `PayloadStep.withImages` gives every message of the history and the current one the same form **in every turn**, because the form is part of the cached prompt: a multimodal chat model
 (`AI.isMultimodal`) gets each image as an `LLMAttachment` (the stored JPEG, so the same data URL every time) after the words; any other model gets the template `IMAGE_NOTE` once for each image,
-with the text the describer wrote. The describer is her deep reasoning model, else her chat model, when it is multimodal (each role hers, else the user's: `ChatImageService.describer(joi)` = `AppearanceService.model(joi)`); for the current message of a chat model that cannot see, `PayloadStep` has it
+with the text the describer wrote. The describer is her deep reasoning model, else her chat model, when it is multimodal (each role hers, else the user's: `ChatImageService.describer(joi)` = `AppearanceService.model(joi)`; in a private turn only a private one, `PrivacyService.privateDescriber`, through `describe(..., privately)`); for the current message of a chat model that cannot see, `PayloadStep` has it
 describe the images (`describe`: one blocking round of `IMAGE_DESCRIPTION_PROMPT` with the image and the user's words, five minutes at most) and keeps the notes in the turn's properties
 (`TurnProperties.IMAGE_NOTES`); `StoreStep` stores them as the message's `imageNotes`, so the next prompts read the note and never ask the describer again. A message of the history that has
 images and no words is in the history like any other. The summarizer's transcript has "[attached an image: note]"; deleting a message deletes its files (`ChatMessageServiceImpl.deleteMessages`
