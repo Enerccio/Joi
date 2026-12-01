@@ -64,7 +64,16 @@ rem Remember what runs now, so that a build that fails after the pull is made ag
 >"%DEPLOYED_FILE%" echo %DEPLOYED%
 
 rem Pull the new code
-git pull || goto :fail_pull
+rem The pull may change this file, and cmd reads a batch file line by line while it runs: the pull and the restart of
+rem a changed script are one block, which cmd reads whole before running it
+for /f %%i in ('git rev-parse HEAD:rebuild.bat') do set OLD_SCRIPT=%%i
+(
+    git pull || goto :fail_pull
+    for /f %%i in ('git rev-parse HEAD:rebuild.bat') do if not "%%i"=="%OLD_SCRIPT%" (
+        echo rebuild.bat changed, restarting it
+        "%~f0" %*
+    )
+)
 rem The llm-vaadin-commons submodule (the platform) is built into the image: bring it to the commit the new checkout pins
 git submodule update --init || goto :fail_submodule
 
