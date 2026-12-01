@@ -14,7 +14,8 @@ A turn follows the design of Marginalia's story generation, simplified and witho
 
 A turn is in a **profile** (`TurnInput.profile`, see [Bodies and models](bodies.md)): a node's turn gets the profile of its node, `ChatServiceImpl.chat` gives the one of her last turn to a turn
 from no node, and `PrepareStep` renders her body section for that profile (`BodyService.prompt(joi, profile, last)`, with `{{profile}}` and `{{profileFrom}}` when she moved) and remembers it. Her
-body functions (`BodyTools`, `AnimationTools`) read the profile from the turn's input. It is in `domain/chat/turn`, run by `ChatServiceImpl`.
+body functions (`BodyTools`, `AnimationTools`) read the profile from the turn's input. A private turn gets the private versions of her body's
+descriptions and her private animations (`BodyService.prompt(..., secret)`; see [Privacy mode](privacy.md#a-turn)). It is in `domain/chat/turn`, run by `ChatServiceImpl`.
 
 ## The steps
 
