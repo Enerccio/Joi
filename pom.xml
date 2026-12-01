@@ -29,7 +29,7 @@
     <maven.compiler.target>25</maven.compiler.target>
     <!-- the version of llm-vaadin-commons in the submodule; the versions below follow its POM -->
     <llm-vaadin-commons.version>1.1.0</llm-vaadin-commons.version>
-    <vaadin.version>25.2.3</vaadin.version>
+    <vaadin.version>25.3.7</vaadin.version>
     <spring.version>7.0.8</spring.version>
     <junit.version>6.0.3</junit.version>
     <aspectj.version>1.9.25.1</aspectj.version>
