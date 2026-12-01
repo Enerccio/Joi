@@ -125,6 +125,59 @@ class ToolPermissionTest extends PlatformTestBase {
         assertThat(chain.effective()).isEqualTo(ToolPermission.ASK);
     }
 
+    private void mark(ToolScope scope, Boolean on) throws Exception {
+        ToolMetadata metadata = metadataService.edit(scope, joi, TOOL);
+        metadata.setPrivate(on);
+        metadataService.save(metadata);
+    }
+
+    @Test
+    void aPrivateToolIsOfferedOnlyInAPrivateTurnAndTheMarkFollowsTheChain() throws Exception {
+        ToolPermissionService.Privacy none = permissionService.privacy(joi, TOOL);
+        assertThat(none.effective()).isFalse();
+        assertThat(none.source()).isNull();
+        assertThat(permissionService.offered(joi, false, TOOL)).isTrue();
+
+        // the user's mark: private, so only a private turn (privacy mode on) gets it
+        mark(ToolScope.USER, true);
+        assertThat(permissionService.privacy(joi, TOOL).source()).isEqualTo(ToolScope.USER);
+        assertThat(permissionService.offered(joi, false, TOOL)).isFalse();
+        assertThat(permissionService.offered(joi, true, TOOL)).isTrue();
+
+        // the assistant's mark comes first
+        mark(ToolScope.JOI, false);
+        assertThat(permissionService.isPrivate(joi, TOOL)).isFalse();
+        assertThat(permissionService.privacy(joi, TOOL).source()).isEqualTo(ToolScope.JOI);
+        // and inherits again when it is taken back
+        mark(ToolScope.JOI, null);
+        assertThat(permissionService.isPrivate(joi, TOOL)).isTrue();
+
+        // a denied tool is offered to no model
+        set(ToolScope.USER, ToolPermission.DENY);
+        assertThat(permissionService.offered(joi, true, TOOL)).isFalse();
+    }
+
+    @Test
+    void theAdministratorsPrivateMarkHoldsBelowIt() throws Exception {
+        loginAdmin();
+        mark(ToolScope.APP, true);
+        loginAs(me);
+        mark(ToolScope.JOI, false);
+        ToolPermissionService.Privacy privacy = permissionService.privacy(joi, TOOL);
+        assertThat(privacy.value()).isFalse();
+        assertThat(privacy.effective()).isTrue();
+        assertThat(privacy.capped()).isTrue();
+        assertThat(privacy.source()).isEqualTo(ToolScope.APP);
+        assertThat(permissionService.offered(joi, false, TOOL)).isFalse();
+        // the administrator's "not private" is only a default: the user may still mark it private
+        loginAdmin();
+        mark(ToolScope.APP, false);
+        loginAs(me);
+        mark(ToolScope.JOI, true);
+        assertThat(permissionService.isPrivate(joi, TOOL)).isTrue();
+        assertThat(permissionService.privacy(joi, TOOL).capped()).isFalse();
+    }
+
     @Test
     void onlyAdministratorsWriteTheAdministratorsPlace() throws Exception {
         ToolMetadata metadata = metadataService.edit(ToolScope.APP, null, TOOL);

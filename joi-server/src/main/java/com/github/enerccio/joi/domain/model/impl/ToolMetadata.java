@@ -12,7 +12,8 @@ import jakarta.persistence.*;
 /**
  * The settings of one server tool in one place of the chain (see {@code DESIGN.md} → Tool permissions): of one
  * assistant, of one user, or of the administrator. The three columns find it; everything else is the dynamic JSON of
- * its attributes, so a new option needs no migration: {@code permission} (absent: inherit), {@code config} (the tool's
+ * its attributes, so a new option needs no migration: {@code permission} (absent: inherit), {@code private} (absent: inherit),
+ * {@code config} (the tool's
  * options) and {@code secrets} (keys and tokens by name, each protected with {@code InferenceServices.protectSecret}:
  * {@code ToolMetadataService} does it, nothing else touches them).
  */
@@ -23,6 +24,8 @@ public class ToolMetadata extends ExtendableEntity {
     public static final String PERMISSION = "permission";
     public static final String CONFIG = "config";
     public static final String SECRETS = "secrets";
+    /** The tool is offered only in privacy mode (absent: inherit). */
+    public static final String PRIVATE = "private";
     /** The user approved every use of the tool for the assistant ahead of time (its own place only). */
     public static final String AUTO_APPROVE = "autoApprove";
 
@@ -75,6 +78,24 @@ public class ToolMetadata extends ExtendableEntity {
             attributes().remove(PERMISSION);
         } else {
             attributes().addProperty(PERMISSION, permission.name().toLowerCase());
+        }
+    }
+
+    /**
+     * Whether the tool is private here: offered only in her turns in privacy mode (private turns, on a model marked private) and its
+     * tasks run only in privacy mode. Null for nothing (inherit).
+     */
+    public Boolean getPrivate() {
+        JsonElement value = attributes().get(PRIVATE);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() ? value.getAsBoolean() : null;
+    }
+
+    /** Marks the tool private or not here; null inherits. */
+    public void setPrivate(Boolean on) {
+        if (on == null) {
+            attributes().remove(PRIVATE);
+        } else {
+            attributes().addProperty(PRIVATE, on);
         }
     }
 

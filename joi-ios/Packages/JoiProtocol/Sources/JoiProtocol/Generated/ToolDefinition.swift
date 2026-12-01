@@ -15,12 +15,15 @@ public struct ToolDefinition: Codable, Hashable, Sendable {
     public var tier: ToolTier
     /// Whether her calls of the tool and what it answers stay in her history: her later prompts give them again, so she can go on from what she read (a file, a page). Leave it out (false) for a tool that only does something (since 1.18).
     public var keepResult: Bool?
+    /// Whether the tool is offered only in her turns in privacy mode (they run on a model the server has marked private, one on the user's own machine or network, and their messages are private): the user marked it private on the node, so neither its calls nor what it answers reach an external model, now or later. Left out of every other turn. Leave it out (false) for a tool every model may use (since 1.20).
+    public var privateOnly: Bool?
 
-    public init(name: String, description: String, parameters: [String: JSONValue], tier: ToolTier, keepResult: Bool? = nil) {
+    public init(name: String, description: String, parameters: [String: JSONValue], tier: ToolTier, keepResult: Bool? = nil, privateOnly: Bool? = nil) {
         self.name = name
         self.description = description
         self.parameters = parameters
         self.tier = tier
         self.keepResult = keepResult
+        self.privateOnly = privateOnly
     }
 }

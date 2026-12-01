@@ -57,7 +57,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * shows one; the harness ({@link Harness}, the files and the shell of this machine): {@code /files on|off}, {@code /images allow|folders|ask|off}, {@code /shell ask|off},
  * {@code /roots}, {@code /roots add <path>} and {@code /roots remove <path>}, and a call it asks about is answered with {@code /yes},
  * {@code /session} (the same again until the node quits) or {@code /no}; the browser companion: {@code /browser on|off},
- * {@code /browser <tool> allow|asked|ask|off} and {@code /browser connect} (registers this node as Firefox's native host, {@link BrowserHost}); {@code /image <file> [words]} sends an image (streamed to the server) with the words.
+ * {@code /browser <tool> allow|asked|ask|off} and {@code /browser connect} (registers this node as Firefox's native host, {@link BrowserHost}); {@code /image <file> [words]} sends an image (streamed to the server) with the words;
+ * {@code /tools} lists the node's tools, {@code /tools private <tool>} and {@code /tools public <tool>} mark one private (offered
+ * only in privacy mode) or not ({@link NodeTools#setPrivate}).
  * <p>
  * {@code java ... JoiNodeCli [http://server:port]}
  */
@@ -135,7 +137,7 @@ public final class JoiNodeCli {
         harness.imageUploader(file -> client.uploadImage(joiId, file).id());
         List<NodeTool> tools = new ArrayList<>(List.of(notifications, clipboardOffers));
         tools.addAll(harness.tools());
-        NodeTools nodeTools = new NodeTools(tools);
+        NodeTools nodeTools = new NodeTools(tools).privacyFrom(settings);
         NodeSocket socket = new NodeSocket(new NodeSocket.Listener() {
             @Override
             public void turnStarted(String turn, String cause) {
@@ -362,6 +364,7 @@ public final class JoiNodeCli {
                         out.println("[not kept: " + e.getMessage() + "]");
                     }
                 }
+                case "/tools" -> toolsState(nodeTools);
                 case "/tasks" -> tasks(client, chosen.id());
                 case "/auto" -> autoApproved(client, chosen.id(), null, null);
                 case "/sleep" -> {
@@ -391,6 +394,14 @@ public final class JoiNodeCli {
                         } catch (IOException e) {
                             out.println("[not kept: " + e.getMessage() + "]");
                         }
+                    } else if (line.startsWith("/tools private ") || line.startsWith("/tools public ")) {
+                        boolean on = line.startsWith("/tools private ");
+                        try {
+                            nodeTools.setPrivate(line.substring(on ? 15 : 14).strip(), on);
+                            toolsState(nodeTools);
+                        } catch (IllegalArgumentException | IOException e) {
+                            out.println("[not kept: " + e.getMessage() + "]");
+                        }
                     } else if (line.startsWith("/image ")) {
                         image(client, chosen.id(), socket, line.substring(7).strip());
                     } else if (line.startsWith("/auto ")) {
@@ -405,6 +416,15 @@ public final class JoiNodeCli {
         socket.close();
         browserLink.close();
         later.shutdownNow();
+    }
+
+    /** The tools of this node and which are private (offered only in privacy mode). */
+    private void toolsState(NodeTools nodeTools) {
+        out.println("[tools of this node; she gets the private ones only in privacy mode:]");
+        for (String name : nodeTools.names()) {
+            out.println("  " + name + (nodeTools.isPrivate(name) ? "  (private)" : ""));
+        }
+        out.println("[/tools private <tool> or /tools public <tool>]");
     }
 
     /**

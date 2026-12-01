@@ -6,8 +6,8 @@ package io.github.enerccio.joi.protocol
 
 /** The version and the paths of Joi's API. */
 public object JoiProtocolInfo {
-    public const val VERSION: String = "1.19"
-    public const val NODE_VERSION: String = "1.19"
+    public const val VERSION: String = "1.20"
+    public const val NODE_VERSION: String = "1.20"
     public const val API: String = "/api/v1"
     public const val NODE: String = "/api/v1/node"
     public const val OAUTH: String = "/oauth"

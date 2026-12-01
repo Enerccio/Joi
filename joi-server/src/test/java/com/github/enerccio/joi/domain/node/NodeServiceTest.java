@@ -330,6 +330,37 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aToolTheUserMarkedPrivateOnTheNodeGoesOnlyIntoAPrivateTurn() throws Exception {
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.20");
+        node.next("welcome");
+        node.frame("manifest", null, "{\"version\": 1, \"os\": \"macos\", \"tools\": ["
+                + "{\"name\": \"note\", \"description\": \"Notes a thing down\", \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\"},"
+                + "{\"name\": \"read_file\", \"description\": \"Reads a file\", \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\","
+                + " \"privateOnly\": true}]}");
+        llm.enqueue(MockLLMResponse.text("Hi."), MockLLMResponse.text("Hi again."), MockLLMResponse.text("Hi in private."));
+
+        // privacy mode is off: the private tool is not offered at all
+        node.frame("say", "t1", "{\"text\": \"Hello\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").doesNotContain("desk__read_file");
+
+        // her chat model marked private is not enough: outside privacy mode her reply is public
+        com.github.enerccio.llm.commons.domain.model.impl.AI chat = aiService.find(joi.getChatModel());
+        com.github.enerccio.joi.domain.components.PrivateModel.set(chat, true);
+        aiService.save(chat);
+        node.frame("say", "t2", "{\"text\": \"Hello again\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").doesNotContain("desk__read_file");
+
+        // in privacy mode she gets it
+        node.frame("privacy", "p1", "{\"on\": true}");
+        node.frame("say", "t3", "{\"text\": \"Hello in private\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").contains("desk__read_file");
+    }
+
+    @Test
     void sheCallsAToolOfTheNodeInATurnItStarted() throws Exception {
         Node node = connect("Bearer " + token);
         node.hello("n1", "desk", joi.getUuid(), "1.2");

@@ -115,7 +115,7 @@ public final class ProtocolSamples {
         capabilities.addProperty("microphone", true);
         Manifest manifest = new Manifest(3, "macos 26.1", "aarch64", capabilities,
                 List.of(new ToolDefinition("read_file", "Reads a text file", parameters, ToolTier.ALLOW),
-                        new ToolDefinition("shell", "Runs a command", parameters, ToolTier.ASK)));
+                        new ToolDefinition("shell", "Runs a command", parameters, ToolTier.ASK, null, true)));
         out.add(manifest);
         out.add(new Manifest(0, null, null, null, List.of()));
         out.add(new Say("What's on my calendar?", null, null));

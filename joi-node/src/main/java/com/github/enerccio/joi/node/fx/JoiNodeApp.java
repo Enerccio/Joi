@@ -111,6 +111,15 @@ public class JoiNodeApp extends Application {
             setDisable(true);
         }
     };
+    /**
+     * The tools of this node marked private (offered only in privacy mode), a check per tool: filled once she is
+     * loaded.
+     */
+    private final Menu privateToolsMenu = new Menu("Private tools") {
+        {
+            setDisable(true);
+        }
+    };
     /** The menu item of the tools approved ahead of time: it works once she is loaded. */
     private final MenuItem approvals = new MenuItem("Auto-approved tools…") {
         {
@@ -269,7 +278,7 @@ public class JoiNodeApp extends Application {
         MenuItem copy = editItem("Copy", KeyCode.C, TextInputControl::copy);
         MenuItem paste = editItem("Paste", KeyCode.V, TextInputControl::paste);
         MenuItem all = editItem("Select All", KeyCode.A, TextInputControl::selectAll);
-        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, approvals, notifyMenu, clipMenu, harnessItem, browserItem));
+        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, approvals, notifyMenu, clipMenu, harnessItem, browserItem, privateToolsMenu));
         bar.setUseSystemMenuBar(true);
         return bar;
     }
@@ -804,7 +813,13 @@ public class JoiNodeApp extends Application {
         harness.imageUploader(file -> uploads.uploadImage(joiId, file).id());
         java.util.List<com.github.enerccio.joi.node.NodeTool> tools = new java.util.ArrayList<>(java.util.List.of(notifications, clipboardOffers));
         tools.addAll(harness.tools());
-        nodeTools = new NodeTools(tools);
+        try {
+            nodeTools = new NodeTools(tools).privacyFrom(settings);
+        } catch (IOException e) {
+            nodeTools = new NodeTools(tools);
+            chat.note("The private marks of the tools could not be read: " + e.getMessage());
+        }
+        privateTools(nodeTools, chat);
         harnessItem.setOnAction(e -> HarnessDialogs.settings(stage, harness, chat::note));
         harnessItem.setDisable(false);
         browserItem.setOnAction(e -> HarnessDialogs.browser(stage, harness, settings.dir(), chat::note));
@@ -2152,5 +2167,27 @@ public class JoiNodeApp extends Application {
             content.putString(text);
             javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
         }
+    }
+
+    /** Fills the menu of private tools: a check per tool of the node; a change is kept and sent to the server as a new manifest. */
+    private void privateTools(NodeTools tools, ChatPane chat) {
+        privateToolsMenu.getItems().clear();
+        MenuItem help = new MenuItem("She gets the checked tools only in privacy mode");
+        help.setDisable(true);
+        privateToolsMenu.getItems().addAll(help, new SeparatorMenuItem());
+        for (String name : tools.names()) {
+            CheckMenuItem item = new CheckMenuItem(name);
+            item.setSelected(tools.isPrivate(name));
+            item.setOnAction(e -> {
+                try {
+                    tools.setPrivate(name, item.isSelected());
+                } catch (IOException | IllegalArgumentException ex) {
+                    item.setSelected(tools.isPrivate(name));
+                    chat.note("Not kept: " + ex.getMessage());
+                }
+            });
+            privateToolsMenu.getItems().add(item);
+        }
+        privateToolsMenu.setDisable(false);
     }
 }

@@ -113,6 +113,31 @@ class ToolsUiTest extends PlatformTestBase {
     }
 
     @Test
+    void thePrivacyOfAToolIsStoredAndSaysWhatIsInForce() throws Exception {
+        ToolPermissionsPanel panel = new ToolPermissionsPanel(ToolScope.USER);
+        panel.create();
+        panel.load(null);
+        assertThat(panel.getPrivacy(ServerTool.FETCH_PAGE).getValue()).isNull();
+        assertThat(panel.getState(ServerTool.FETCH_PAGE)).contains("Any model");
+
+        panel.getPrivacy(ServerTool.FETCH_PAGE).setValue(true);
+        ComponentUtil.fireEvent(panel.getPrivacy(ServerTool.FETCH_PAGE),
+                new AbstractField.ComponentValueChangeEvent<>(panel.getPrivacy(ServerTool.FETCH_PAGE), panel.getPrivacy(ServerTool.FETCH_PAGE), null, true));
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPrivate()).isTrue();
+        assertThat(panel.getState(ServerTool.FETCH_PAGE)).contains("Private").contains("your settings");
+        // the permission is untouched
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPermission()).isNull();
+
+        // inherit again
+        panel.getPrivacy(ServerTool.FETCH_PAGE).setValue(null);
+        ComponentUtil.fireEvent(panel.getPrivacy(ServerTool.FETCH_PAGE),
+                new AbstractField.ComponentValueChangeEvent<>(panel.getPrivacy(ServerTool.FETCH_PAGE), panel.getPrivacy(ServerTool.FETCH_PAGE), null, true));
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPrivate()).isNull();
+        panel.load(null);
+        assertThat(panel.getPrivacy(ServerTool.FETCH_PAGE).getValue()).isNull();
+    }
+
+    @Test
     void theAssistantsOwnPermissionIsItsLink() throws Exception {
         ToolPermissionsPanel panel = new ToolPermissionsPanel(ToolScope.JOI);
         panel.create();

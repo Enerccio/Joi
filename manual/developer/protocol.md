@@ -32,7 +32,7 @@ changes the schema, the record and the docs together with the code.**
 
 ## Versioning
 
-`JoiProtocol.VERSION` is `major.minor` (now 1.19), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
+`JoiProtocol.VERSION` is `major.minor` (now 1.20), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
 ## The HTTP API
@@ -66,6 +66,10 @@ still be valid. Credentials are `AccessToken` rows (prefix and SHA-256).
 (`Direction.BOTH`). The server sends it after the manifest (`NodeServiceImpl.sendPrivacy`) and when the mode changes (`NodeService.privacy`,
 to every node of hers). A node sends `{"on": true}` or `false` to switch it (`privacySwitch`): when nothing changed the sender gets the state
 back, and without a private chat model it gets `error` `conflict` with the frame's id and then the state. See [Privacy mode](privacy.md).
+
+**Private tools (1.20).** A tool of the manifest may have `privateOnly` (`ToolDefinition.privateOnly`, `isPrivateOnly()`; leave it out for
+no): the user marked it private on the node. `NodeServiceImpl` offers it only in a private turn (privacy mode on, `TurnProperties.privateTurn`). A
+node older than 1.20 sends none. See [Server tools → Private tools](tools.md#private-tools).
 
 **Kept tool results (1.18).** A tool of the manifest may have `keepResult` (`ToolDefinition.keepResult`, `isKeepResult()`; leave it out for
 no). `NodeServiceImpl` marks its function (`<node>__<tool>`) as kept while the tools of a turn are collected (`TurnProperties.keep`), so her

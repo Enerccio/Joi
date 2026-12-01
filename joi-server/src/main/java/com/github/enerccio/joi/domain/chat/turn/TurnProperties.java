@@ -51,6 +51,14 @@ public final class TurnProperties {
     /** How the turn went ({@link TurnOutcome}), at {@link TurnEvents#AFTER_CLEANUP}. */
     public static final String OUTCOME = "joi.outcome";
 
+    /**
+     * Whether the turn is private: privacy mode was on when it began, and so it runs on a model marked private. Only such a turn gets what
+     * is private (private memories, files, the full texts of the summaries, private tools): outside one her reply is public.
+     */
+    public static boolean privateTurn(java.util.Map<String, Object> properties, com.github.enerccio.llm.commons.domain.model.impl.AI ai) {
+        return Boolean.TRUE.equals(properties.get(PRIVATE)) && com.github.enerccio.joi.domain.components.PrivateModel.is(ai);
+    }
+
     /** Marks the functions as ones whose results stay in her history, from a listener of {@code COLLECT_TOOLS}. */
     @SuppressWarnings("unchecked")
     public static void keep(java.util.Map<String, Object> properties, java.util.Collection<String> functions) {

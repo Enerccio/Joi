@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
@@ -69,7 +70,7 @@ public class WebTools implements InitializingBean, DisposableBean {
         prompt = chatService.addEventListener(TurnEvents.AFTER_TEMPLATE_DATA, (event, chain) -> {
             try {
                 if (event.getTemplateData() != null) {
-                    event.getTemplateData().setWeb(webPrompt(event.getJoi()));
+                    event.getTemplateData().setWeb(webPrompt(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi())));
                 }
             } catch (Exception e) {
                 log.warn("Her section about the web was not written: {}", e.getMessage(), e);
@@ -79,13 +80,15 @@ public class WebTools implements InitializingBean, DisposableBean {
         registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
             try {
                 Joi joi = event.getJoi();
+                boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
                 List<FunctionDefinition> offered = new java.util.ArrayList<>();
-                // a search with nowhere to search could only fail: it is offered when a source may be used
-                if (permissionService.effective(joi, ServerTool.WEB_SEARCH) != ToolPermission.DENY
+                // a search with nowhere to search could only fail: it is offered when a source may be used; a private tool only in a
+                // private turn
+                if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)
                         && !settingsService.search(joi).config().usable().isEmpty()) {
                     offered.add(webSearch(joi));
                 }
-                if (permissionService.effective(joi, ServerTool.FETCH_PAGE) != ToolPermission.DENY) {
+                if (permissionService.offered(joi, local, ServerTool.FETCH_PAGE)) {
                     offered.add(fetchPage(joi));
                 }
                 if (!offered.isEmpty()) {
@@ -111,21 +114,22 @@ public class WebTools implements InitializingBean, DisposableBean {
 
     /**
      * Her section about the web ({@link JoiPromptField#WEB_PROMPT}), with the ways to search she is offered in this turn (as
-     * {@code COLLECT_TOOLS} offers them: not denied, and a source that may be used); null when she has none.
+     * {@code COLLECT_TOOLS} offers them in the turn: not denied, not private outside a private turn, and a source that may be used);
+     * null when she has none.
      */
-    String webPrompt(Joi joi) throws Exception {
+    String webPrompt(Joi joi, boolean local) throws Exception {
         if (settingsService.search(joi).config().usable().isEmpty()) {
             return null;
         }
         WebPromptTemplateData data = new WebPromptTemplateData();
         ToolPermission direct = permissionService.effective(joi, ServerTool.WEB_DIRECT);
-        if (direct != ToolPermission.DENY) {
+        if (permissionService.offered(joi, local, ServerTool.WEB_DIRECT)) {
             data.setSearchNow(DirectWebTools.SEARCH);
             if (direct == ToolPermission.ASK && !taskService.autoApproves(joi, ServerTool.WEB_DIRECT)) {
                 data.setSearchNowAsks("yes");
             }
         }
-        if (permissionService.effective(joi, ServerTool.WEB_SEARCH) != ToolPermission.DENY) {
+        if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)) {
             data.setResearch(ServerTool.WEB_SEARCH.function());
         }
         if (data.getSearchNow() == null && data.getResearch() == null) {

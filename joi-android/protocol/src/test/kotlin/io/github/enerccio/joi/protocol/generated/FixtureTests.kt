@@ -283,7 +283,7 @@ class FixtureTests {
 
     @Test fun hello1() {
         val json = """
-{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
+{"protocol":"1.20","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
 """
         roundTrip(Hello.serializer(), json)
     }
@@ -325,7 +325,7 @@ class FixtureTests {
 
     @Test fun manifest1() {
         val json = """
-{"version":3,"os":"macos 26.1","arch":"aarch64","capabilities":{"microphone":true},"tools":[{"name":"read_file","description":"Reads a text file","parameters":{"type":"object","properties":{"path":{"type":"string"}}},"tier":"allow","keepResult":null},{"name":"shell","description":"Runs a command","parameters":{"type":"object","properties":{"path":{"type":"string"}}},"tier":"ask","keepResult":null}]}
+{"version":3,"os":"macos 26.1","arch":"aarch64","capabilities":{"microphone":true},"tools":[{"name":"read_file","description":"Reads a text file","parameters":{"type":"object","properties":{"path":{"type":"string"}}},"tier":"allow","keepResult":null,"privateOnly":null},{"name":"shell","description":"Runs a command","parameters":{"type":"object","properties":{"path":{"type":"string"}}},"tier":"ask","keepResult":null,"privateOnly":true}]}
 """
         roundTrip(Manifest.serializer(), json)
     }
@@ -598,7 +598,7 @@ class FixtureTests {
 
     @Test fun frame1() {
         val json = """
-{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.19","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
+{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.20","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
 """
         roundTrip(Frame.serializer(), json)
         typedFrame(json)

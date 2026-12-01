@@ -34,6 +34,13 @@ The permission is read when she calls the tool, not when the turn starts, so a c
 
 The tools of [extensions](../extensions/index.md) follow the same chain; their built-in default is the extension's (Allow or Ask).
 
+## Private tools
+
+Next to the permission, each tool has a **Privacy** select: *Inherit*, **Private: privacy mode only** or **Any model**. She gets a
+private tool only in [privacy mode](../privacy.md#privacy-mode); outside it she does not get it at all, so what she would ask it and
+what it finds never leave the house. A task of a private tool runs only in privacy mode too. The mark follows the same chain as the permission, and the administrator's *Private* holds for everybody below it. The tools of
+a node are marked on the node. See [Privacy → Private tools](../privacy.md#private-tools).
+
 ## Standing approval
 
 When a task asks, you can answer **Approve all of this tool**: this task and every later one of that tool for that assistant run

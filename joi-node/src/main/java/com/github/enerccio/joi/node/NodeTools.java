@@ -6,14 +6,20 @@ import com.github.enerccio.joi.protocol.node.ToolCall;
 import com.github.enerccio.joi.protocol.node.ToolDefinition;
 import com.github.enerccio.joi.protocol.node.ToolResult;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The tools of the node the user decides on ({@link NodeTool}): the manifest with the ones that are on, the routing of a call to
  * its tool, and the frames to the server (the approvals of a call that asks the user, and a new manifest when a choice changes,
- * so she gets a tool, or loses it, at once). {@link NodeSocket} is the {@link Frames} once connected.
+ * so she gets a tool, or loses it, at once). {@link NodeSocket} is the {@link Frames} once connected. A tool the user marked
+ * private goes into the manifest with {@code privateOnly}: the server offers it only in her turns in privacy mode (on a model it has
+ * marked private, their messages private), so what it reads on this machine never reaches an external model. The marks are kept in {@code node.json}
+ * ({@link NodeSettings.Node#privateTools}).
  */
 public final class NodeTools {
 
@@ -45,7 +51,9 @@ public final class NodeTools {
 
     private final List<NodeTool> tools;
     private final AtomicLong version = new AtomicLong(1);
+    private final Set<String> privateTools = new LinkedHashSet<>();
     private volatile Frames frames;
+    private NodeSettings settings;
 
     public NodeTools(NodeTool... tools) {
         this(List.of(tools));
@@ -54,6 +62,53 @@ public final class NodeTools {
     public NodeTools(List<NodeTool> tools) {
         this.tools = List.copyOf(tools);
         this.tools.forEach(tool -> tool.bind(this));
+    }
+
+    /** Reads the user's private marks from the settings, and keeps them there when they change. */
+    public synchronized NodeTools privacyFrom(NodeSettings settings) throws IOException {
+        this.settings = settings;
+        privateTools.clear();
+        List<String> kept = settings.node().privateTools;
+        if (kept != null) {
+            privateTools.addAll(kept);
+        }
+        return this;
+    }
+
+    /** The names of all the tools of the node, on or off. */
+    public List<String> names() {
+        return tools.stream().map(NodeTool::name).toList();
+    }
+
+    /** Whether the user marked the tool private. */
+    public synchronized boolean isPrivate(String name) {
+        return privateTools.contains(name);
+    }
+
+    /** The tools the user marked private, in the order they were marked. */
+    public synchronized Set<String> privateTools() {
+        return Set.copyOf(privateTools);
+    }
+
+    /**
+     * Marks a tool private (offered only in privacy mode) or not; kept in the settings when there are any, and she is sent the new
+     * manifest. A name the node has no tool of is refused.
+     */
+    public void setPrivate(String name, boolean on) throws IOException {
+        if (!names().contains(name)) {
+            throw new IllegalArgumentException("This node has no tool " + name);
+        }
+        synchronized (this) {
+            boolean changed = on ? privateTools.add(name) : privateTools.remove(name);
+            if (!changed) {
+                return;
+            }
+            if (settings != null) {
+                settings.node().privateTools = privateTools.isEmpty() ? null : new ArrayList<>(privateTools);
+                settings.saveNode();
+            }
+        }
+        changed();
     }
 
     /** Where a new manifest and the approvals go once connected. */
@@ -71,7 +126,7 @@ public final class NodeTools {
         for (NodeTool tool : tools) {
             ToolDefinition definition = tool.offered();
             if (definition != null) {
-                offered.add(definition);
+                offered.add(isPrivate(tool.name()) ? definition.withPrivateOnly(true) : definition);
             }
         }
         return new Manifest(version, System.getProperty("os.name") + " " + System.getProperty("os.version"),

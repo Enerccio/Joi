@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Joi node WebSocket
-  version: "1.19"
+  version: "1.20"
   description: |
     The live connection between a node and a Joi server: who the node is, the tools it offers and their calls, the
     user talking to her through it and her answer in text and speech, approvals, and what changes on the server. The
@@ -25,6 +25,8 @@ info:
        her as `<name>__<tool>` from then on (model APIs allow no dots in names), and stop being offered when the connection closes.
        A tool with `keepResult` (since 1.18) has her calls of it and what it answered kept in her history: her later prompts give
        them again, so she can go on from what she read (a file, a page). Leave it out for a tool that only does something.
+       A tool with `privateOnly` (since 1.20) is offered only in her turns in privacy mode (private turns, on a model the server has
+       marked private): the user marked it private on the node, so neither its calls nor what it answers reach an external model.
     4. Then, in any order:
        - **Talking.** The node sends `say` with an `id`: that id is the turn. The server answers with frames whose
          `ref` is that id: `reasoning` and `text` pieces while the model writes, `tool` when she used a tool,

@@ -62,6 +62,10 @@ class DirectWebToolsTest extends PlatformTestBase {
     private WebTaskService tasks;
     @Autowired
     private QueuedEventService queuedEvents;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.PrivacyService privacy;
 
     private Joi joi;
     private User me;
@@ -320,6 +324,36 @@ class DirectWebToolsTest extends PlatformTestBase {
         llm.enqueue(MockLLMResponse.text("Hello once more."));
         chat("Hi");
         assertThat(llm.getCompletionRequests().get(2).getRawBody()).doesNotContain("search_web_now");
+    }
+
+    @Test
+    void aPrivateWebToolIsOfferedOnlyInPrivacyModeAndNamedInHerPromptOnlyThere() throws Exception {
+        searchIn("http://127.0.0.1:1", 0);
+        permission(ServerTool.WEB_DIRECT, ToolPermission.ALLOW);
+        ToolMetadata mark = metadataService.edit(ToolScope.USER, null, ServerTool.WEB_DIRECT);
+        mark.setPrivate(true);
+        metadataService.save(mark);
+        // her chat model is external and privacy mode off: her own search is not offered nor named, web_search (not private) still is
+        llm.enqueue(MockLLMResponse.text("Hello."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("web_search").doesNotContain("search_web_now")
+                .doesNotContain("read_web_page_now");
+        assertThat(llm.getCompletionRequests().getFirst().getPromptText()).doesNotContain("use search_web_now");
+
+        // a private chat model is not enough: outside privacy mode her reply is public
+        com.github.enerccio.llm.commons.domain.model.impl.AI chatModel = aiService.find(joi.getChatModel());
+        com.github.enerccio.joi.domain.components.PrivateModel.set(chatModel, true);
+        aiService.save(chatModel);
+        llm.enqueue(MockLLMResponse.text("Hello again."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().get(1).getRawBody()).doesNotContain("search_web_now");
+
+        // in privacy mode she has it
+        privacy.set(joi, true, com.github.enerccio.joi.domain.service.PrivacyService.By.USER, null);
+        llm.enqueue(MockLLMResponse.text("Hello in private."));
+        chat("Hi");
+        assertThat(llm.getCompletionRequests().get(2).getRawBody()).contains("search_web_now").contains("read_web_page_now");
+        assertThat(llm.getCompletionRequests().get(2).getPromptText()).contains("use search_web_now");
     }
 
     @Test

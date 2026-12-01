@@ -5,6 +5,7 @@ import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.service.ToolMetadataService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService.Chain;
+import com.github.enerccio.joi.domain.service.ToolPermissionService.Privacy;
 import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.tools.ServerTool;
@@ -32,8 +33,8 @@ import java.util.Map;
 /**
  * What she may do with each tool that needs approval, in one place of the chain: the administrator's (Administration →
  * Tools), the user's (User Settings → Tools) or the assistant's (her dialog, Tasks). A row per tool, the server's and then those the
- * loaded extensions declared ({@link ExtensionTool}): a select (Inherit, Allow, Ask, Deny, stored at once) and what is in force for
- * the viewer and where it comes from.
+ * loaded extensions declared ({@link ExtensionTool}): a select (Inherit, Allow, Ask, Deny, stored at once), a select of its privacy
+ * (Inherit, Private: offered only in privacy mode, Any model) and what is in force for the viewer and where it comes from.
  */
 @Configurable
 public class ToolPermissionsPanel {
@@ -53,6 +54,7 @@ public class ToolPermissionsPanel {
     private final ToolScope scope;
     private Joi joi;
     private final Map<ApprovableTool, Select<ToolPermission>> selects = new LinkedHashMap<>();
+    private final Map<ApprovableTool, Select<Boolean>> privacies = new LinkedHashMap<>();
     private final Map<ApprovableTool, Span> states = new LinkedHashMap<>();
 
     public ToolPermissionsPanel(ToolScope scope) {
@@ -78,14 +80,27 @@ public class ToolPermissionsPanel {
                     save(tool, e.getValue());
                 }
             });
+            Select<Boolean> privacy = new Select<>();
+            privacy.setLabel(loc.getValue(J_L.LABEL_TOOL_PRIVACY));
+            privacy.setItems(Boolean.TRUE, Boolean.FALSE);
+            privacy.setItemLabelGenerator(on -> on == null ? "" : privacyLabel(on));
+            privacy.setEmptySelectionAllowed(true);
+            privacy.setEmptySelectionCaption(loc.getValue(J_L.LABEL_PERMISSION_INHERIT));
+            privacy.setWidth("14rem");
+            privacy.addValueChangeListener(e -> {
+                if (e.isFromClient()) {
+                    savePrivacy(tool, e.getValue());
+                }
+            });
             Span state = new Span();
             state.addClassName(CssStyles.HINT_TEXT);
-            HorizontalLayout row = new HorizontalLayout(select, state);
+            HorizontalLayout row = new HorizontalLayout(select, privacy, state);
             row.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.END);
             row.setWidthFull();
             row.setWrap(true);
             layout.add(row);
             selects.put(tool, select);
+            privacies.put(tool, privacy);
             states.put(tool, state);
         }
         return layout;
@@ -98,6 +113,7 @@ public class ToolPermissionsPanel {
             try {
                 ToolMetadata metadata = metadataService.find(scope, scope == ToolScope.JOI ? joi : null, tool);
                 selects.get(tool).setValue(metadata == null ? null : metadata.getPermission());
+                privacies.get(tool).setValue(metadata == null ? null : metadata.getPrivate());
                 showState(tool);
             } catch (Exception e) {
                 UIUtils.internalServerError(loc, e);
@@ -120,6 +136,21 @@ public class ToolPermissionsPanel {
         }
     }
 
+    private void savePrivacy(ApprovableTool tool, Boolean on) {
+        try {
+            ToolMetadata metadata = metadataService.edit(scope, scope == ToolScope.JOI ? joi : null, tool);
+            if (on == null && metadata.getId() == null) {
+                showState(tool);
+                return;
+            }
+            metadata.setPrivate(on);
+            metadataService.save(metadata);
+            showState(tool);
+        } catch (Exception e) {
+            UIUtils.internalServerError(loc, e);
+        }
+    }
+
     /** What is in force for the viewer: along the whole chain, or from this place up on a page of a higher one. */
     private void showState(ApprovableTool tool) throws Exception {
         Chain chain = permissionService.chain(scope == ToolScope.JOI ? joi : null, tool);
@@ -129,7 +160,18 @@ public class ToolPermissionsPanel {
         if (scope != ToolScope.APP && chain.capped()) {
             text += " " + String.format(loc.getValue(J_L.MSG_PERMISSION_CAPPED), label(chain.value()));
         }
+        Privacy privacy = permissionService.privacy(scope == ToolScope.JOI ? joi : null, tool);
+        boolean isPrivate = scope == ToolScope.APP ? Boolean.TRUE.equals(privacy.admin()) : privacy.effective();
+        ToolScope privacySource = scope == ToolScope.APP ? (privacy.admin() != null ? ToolScope.APP : null) : privacy.source();
+        text += " " + String.format(loc.getValue(J_L.MSG_TOOL_PRIVACY_IN_FORCE), privacyLabel(isPrivate), from(privacySource));
+        if (scope != ToolScope.APP && privacy.capped()) {
+            text += " " + loc.getValue(J_L.MSG_TOOL_PRIVACY_CAPPED);
+        }
         states.get(tool).setText(text);
+    }
+
+    private String privacyLabel(boolean on) {
+        return loc.getValue(on ? J_L.LABEL_TOOL_PRIVATE : J_L.LABEL_TOOL_NOT_PRIVATE);
     }
 
     /** The server's tools, then those of the loaded extensions (the rows are made when the panel is). */
@@ -169,6 +211,11 @@ public class ToolPermissionsPanel {
     /** The select of the tool, for tests. */
     public Select<ToolPermission> getSelect(ApprovableTool tool) {
         return selects.get(tool);
+    }
+
+    /** The privacy select of the tool, for tests. */
+    public Select<Boolean> getPrivacy(ApprovableTool tool) {
+        return privacies.get(tool);
     }
 
     /** The line of what is in force for the tool, for tests. */

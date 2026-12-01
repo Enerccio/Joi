@@ -174,12 +174,13 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
     }
 
     /**
-     * Whether a function she calls in her turn may be offered: one that is not declared always is; a declared one only when the chain
-     * allows it (ask leaves it out: nobody can be asked in the middle of a turn).
+     * Whether a function she calls in her turn may be offered to the model of the turn: one that is not declared always is; a declared one
+     * only when the chain allows it (ask leaves it out: nobody can be asked in the middle of a turn) and, when it is private, only in a
+     * private turn.
      */
-    private boolean allowed(com.github.enerccio.joi.domain.model.impl.Joi joi, String function) throws Exception {
+    private boolean allowed(com.github.enerccio.joi.domain.model.impl.Joi joi, boolean local, String function) throws Exception {
         Declared tool = declared.get(function);
-        return tool == null || permissionService.effective(joi, tool.tool()) == ToolPermission.ALLOW;
+        return tool == null || permissionService.effective(joi, tool.tool()) == ToolPermission.ALLOW && permissionService.offered(joi, local, tool.tool());
     }
 
     /** At the start of a turn: the functions of every extension that offers some; one that fails is left out of the turn. */
@@ -193,8 +194,8 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
                         for (FunctionDefinition definition : provider.tools(event.getJoi())) {
                             if (functions.contains(definition.getName())) {
                                 log.warn("The extension {} offers {}, which is taken already: not offered", entry.getKey(), definition.getName());
-                            } else if (!allowed(event.getJoi(), definition.getName())) {
-                                log.debug("The chain of permissions leaves {} out of the turn", definition.getName());
+                            } else if (!allowed(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi()), definition.getName())) {
+                                log.debug("The chain of permissions (or the tool's private mark) leaves {} out of the turn", definition.getName());
                             } else {
                                 offered.add(definition);
                             }

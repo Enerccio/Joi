@@ -204,8 +204,13 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
             Set<String> names = new HashSet<>();
             Set<String> kept = new HashSet<>();
+            // a tool the user marked private on the node goes only into a private turn (privacy mode on, a private model; privateOnly, 1.20)
+            boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
             for (NodeSession session : offering(event.getJoi().getId())) {
                 for (ToolDefinition tool : session.tools()) {
+                    if (tool.isPrivateOnly() && !local) {
+                        continue;
+                    }
                     FunctionDefinition function = function(session, tool);
                     if (function != null && names.add(function.getName())) {
                         functions.add(function);

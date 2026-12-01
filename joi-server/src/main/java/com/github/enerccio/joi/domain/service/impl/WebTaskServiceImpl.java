@@ -47,6 +47,7 @@ import com.github.enerccio.joi.domain.service.WebToolSettingsService.Pages;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService.Search;
 import com.github.enerccio.joi.domain.templates.TaskEventTemplateData;
 import com.github.enerccio.joi.domain.templates.WebTaskTemplateData;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.extensions.JoiExtensions;
@@ -491,6 +492,13 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
             task.setError(null);
             saveTask(task);
 
+            // a private tool works only in privacy mode, on a private model: outside it what it reads would reach an external model (her
+            // reply to the task's event is public)
+            ApprovableTool approvable = tool(task.getTool());
+            boolean secret = approvable != null && permissionService.isPrivate(joi, approvable);
+            if (secret) {
+                privateStill(joi, task);
+            }
             if (ServerTool.of(task.getTool()) == ServerTool.WEB_DIRECT) {
                 // her own search or page, approved: done as she asked, with no model, and what it gave is what she is told
                 result = direct(joi, task);
@@ -498,6 +506,10 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 AI ai = model(joi);
                 if (ai == null) {
                     throw new IllegalStateException("There is no model to do it: choose a deep reasoning or chat model");
+                }
+                if (secret && !PrivateModel.is(ai)) {
+                    throw new IllegalStateException("The tool " + task.getTool() + " is private and the model of the task (" + ai.getName()
+                            + ") is not marked private");
                 }
                 TaskLoop.Transcript transcript = transcript(task, ai);
                 ServerTool tool = ServerTool.of(task.getTool());
@@ -516,16 +528,28 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 } else {
                     result = web(joi, task, tool, ai, transcript, id);
                 }
+                if (secret) {
+                    // privacy mode may have been turned off while it ran: then nothing of it is kept or told
+                    privateStill(joi, task);
+                }
                 result = withFiles(result, changed(before, snapshot(files)));
                 if (tool != null) {
                     told = keptResearch(joi, task, result);
                 }
+            }
+            if (secret) {
+                privateStill(joi, task);
             }
             status = "finished";
         } catch (CancellationException e) {
             status = "cancelled";
         } catch (Exception e) {
             log.info("The task {} failed: {}", id, e.getMessage());
+            if (e instanceof PrivacyOff) {
+                // nothing of a private tool's work is kept or told outside privacy mode
+                result = null;
+                told = null;
+            }
             error = StringUtils.abbreviate(StringUtils.defaultIfBlank(ExceptionUtils.getRootCauseMessage(e), e.toString()), 600);
         } finally {
             active.remove(id);
@@ -684,6 +708,21 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
     private static String describe(SearchSource source) {
         String sites = source.sites().isEmpty() ? "" : ", only " + String.join(", ", source.sites());
         return "- " + source.name() + " (" + source.type().name().toLowerCase() + sites + ")";
+    }
+
+    /** Refuses a task of a private tool when privacy mode is off now (read again: it may have changed while the task ran). */
+    private void privateStill(Joi joi, JoiTask task) throws Exception {
+        Joi now = joiService.find(joi.getId());
+        if (now == null || !now.isPrivacyMode()) {
+            throw new PrivacyOff("The tool " + task.getTool() + " is private and privacy mode is off: it works only in privacy mode");
+        }
+    }
+
+    /** A task of a private tool outside privacy mode. */
+    private static final class PrivacyOff extends IllegalStateException {
+        PrivacyOff(String message) {
+            super(message);
+        }
     }
 
     /** The stronger model of the assistant: hers, else the user's, else the chat model. */

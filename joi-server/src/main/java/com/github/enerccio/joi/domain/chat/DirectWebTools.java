@@ -79,7 +79,8 @@ public class DirectWebTools implements InitializingBean, DisposableBean {
             try {
                 Joi joi = event.getJoi();
                 ToolPermission permission = permissionService.effective(joi, ServerTool.WEB_DIRECT);
-                if (permission != ToolPermission.DENY) {
+                // a private tool only in a private turn
+                if (permissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), ServerTool.WEB_DIRECT)) {
                     boolean now = permission == ToolPermission.ALLOW || taskService.autoApproves(joi, ServerTool.WEB_DIRECT);
                     Turn turn = new Turn(joi);
                     List<FunctionDefinition> offered = new ArrayList<>();

@@ -491,6 +491,20 @@ class WebTasksTest extends PlatformTestBase {
     }
 
     @Test
+    void aPrivateToolsTaskRunsOnlyInPrivacyMode() throws Exception {
+        permission(ServerTool.FETCH_PAGE, ToolPermission.ALLOW);
+        ToolMetadata mark = metadataService.edit(ToolScope.USER, null, ServerTool.FETCH_PAGE);
+        mark.setPrivate(true);
+        metadataService.save(mark);
+        // made by hand (it is offered only in privacy mode): privacy mode is off, so nothing is read and it fails
+        tasks.submit(joi, ServerTool.FETCH_PAGE, "x", "http://127.0.0.1:1/x", null);
+        JoiTask failed = await(JoiTaskStatus.FAILED);
+        assertThat(failed.getError()).contains("is private").contains("privacy mode is off");
+        assertThat(failed.getResult()).isNull();
+        assertThat(llm.getCompletionRequests()).isEmpty();
+    }
+
+    @Test
     void aSearchIsOfferedOnlyWhenASourceMayBeUsedAndAPageAlways() throws Exception {
         permission(ServerTool.WEB_SEARCH, ToolPermission.ALLOW);
         llm.enqueue(MockLLMResponse.text("Hello."));

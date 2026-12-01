@@ -74,6 +74,10 @@ public final class NodeSettings {
          * the default of 1200.
          */
         public Integer voicePauseMs;
+        /**
+         * The tools of this node the user marked private ({@link NodeTool#name()}): offered only in her turns in privacy mode ({@code privateOnly} of the manifest, protocol 1.20). Null for none.
+         */
+        public java.util.List<String> privateTools;
     }
 
     /** {@code credentials.json}: the credentials of each server the node has been connected to, by its address. */

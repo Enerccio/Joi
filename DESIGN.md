@@ -132,6 +132,9 @@ one; the server treats every node the same.
     ways: the server sends it after the manifest and on every change (`NodeService.privacy`, to every node of hers, the one that switched
     it too); a node sends it with `on` to switch the mode, answered by `error` `conflict` with the frame's id when the user has no private
     chat model. See Privacy mode.
+  - **Private tools (1.20, built).** A tool of the manifest may say `privateOnly`: the user marked it private on the node, and the
+    server offers it only in her turns in privacy mode (see Server tools and their permissions → Private tools). A node
+    older than 1.20 sends none, so all its tools go to every model as before.
   - **Kept tool results (1.18, built).** A tool of the manifest may say `keepResult`: her calls of it and what it answered stay in
     her history (see A chat turn → Her tool results in the history). A node older than 1.18 sends none, so nothing of it is kept.
   - **Her stance as a frame (1.17, built). The node frame `stance` (`StanceState`: the uuid and `name` of the animation she holds, nulls
@@ -1099,9 +1102,24 @@ it on also approves the tasks of that tool that wait now. A `DENY` at any level 
 listed in the Auto-approved dialog, where each can be taken back ("Ask again"). `TaskInfo` carries the tool's name and
 description, so a client that approves on its own can write the approval down as JSON.
 
-**In the UI:** `ui/tools`: `ToolPermissionsPanel` (a row per tool: Inherit / Allow / Ask / Deny, stored at once, and the
-one in force), in **Administration → Tools** (the administrator's), **User Settings → Tools** (the user's) and the Joi
-dialog's **Tasks** tab (the assistant's own).
+**In the UI:** `ui/tools`: `ToolPermissionsPanel` (a row per tool: Inherit / Allow / Ask / Deny, its privacy, both stored at
+once, and what is in force), in **Administration → Tools** (the administrator's), **User Settings → Tools** (the user's) and
+the Joi dialog's **Tasks** tab (the assistant's own).
+
+**Private tools (built).** A tool can be marked **private**: she gets it only in a **private turn**, one in privacy mode
+(see Privacy mode: it runs on a model marked private and its message is private). Outside privacy mode she does not get it at all,
+on a private chat model too: not offered, not named in her prompt (the web section names only what she is offered). The rule is
+privacy mode's, not the model's, for the same reason as private memories and files: a reply outside privacy mode is public, so what
+the tool read would reach an external model later (her history, the summaries). For the server's tools and the tools extensions
+declare, the mark is `private` in `ToolMetadata` (absent = inherit) and follows the same chain as the permission: the first one set
+wins, and the administrator's *private* is a ceiling (the administrator's *not private* is only a default).
+`ToolPermissionService.privacy` answers the chain, `offered(joi, privateTurn, tool)` whether the tool goes into the turn: not
+denied, and not private or the turn is private (`TurnProperties.privateTurn`: privacy mode was on when the turn began and the model
+is private). Every place that offers a tool asks it (`WebTools`, `DirectWebTools`, `WebResultTools`, `ExtensionTasks`,
+`JoiExtensions`). A task of a private tool (`web_search`, `fetch_page`, her own search approved, an extension's task) runs only in
+privacy mode on a private model (`WebTaskServiceImpl`), checked again when it ends: privacy mode turned off while it ran fails it,
+and nothing of its result is kept or told. A **node's** tools are marked on the node, where the user decides about them: the
+manifest says `privateOnly` (protocol 1.20) and `NodeService` leaves such a tool out of every turn that is not private.
 
 ### Her workspace (built: `JoiWorkspaceService`, `WorkspaceTools`)
 
@@ -1313,6 +1331,9 @@ her function.
   What a node shows is the server's word, not the click: the server answers every node.
 - **Her function** `set_privacy_mode(on)` (`PrivacyTools`) switches it when the user asks. It is offered in every turn, so her
   list of functions stays the same; it applies from her next turn.
+
+**Private tools** (built) are the other way round: a tool marked private is offered only in privacy mode (see Server tools and
+their permissions → Private tools).
 
 **Not built yet:** speech, web search and the other roles staying local in privacy mode (the deep reasoning role, delegated
 tasks, the web tools are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock

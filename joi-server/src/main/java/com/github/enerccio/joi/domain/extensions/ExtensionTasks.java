@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.extensions;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
@@ -11,7 +12,6 @@ import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
-import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.extensions.ExtensionTask;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
@@ -71,7 +71,7 @@ public class ExtensionTasks implements InitializingBean, DisposableBean {
                 ExtensionTask task = registered.task();
                 String name = task.tool().function();
                 try {
-                    if (functions.contains(name) || permissionService.effective(joi, task.tool()) == ToolPermission.DENY || !task.offered(joi)) {
+                    if (functions.contains(name) || !permissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), task.tool()) || !task.offered(joi)) {
                         continue;
                     }
                     functions = functions.and(FunctionSet.bind(List.of(definition(joi, task)), task));

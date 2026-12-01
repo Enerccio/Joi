@@ -28,6 +28,7 @@ Privacy mode keeps a talk in the house while she otherwise uses an external mode
 | `PrivacyNotes` | the public view of a list of messages: each run of private ones becomes a `Hidden` piece, rendered as the notes `PRIVACY_ENTERED` and `PRIVACY_LEFT` |
 | `PrivacyTemplateData` | `{{at}}`, when the mode was turned on or off, for `PRIVACY_PROMPT` and the notes; not `{{time}}`, the platform's macro of the current time, which would change the prompt every turn |
 | `PrivacyTools` | her function `set_privacy_mode(on)`, offered in every turn |
+| private tools | a tool offered only in a private turn, and its tasks only in privacy mode: `ToolPermissionService.offered`, a node's `privateOnly` (see [Server tools → Private tools](tools.md#private-tools)) |
 | `ChatMessage.privateMode`, `Memory.privateMode`, `Summary.privateMode` | columns from V1 (no migration); `Summary.fullSummary` and `fullModelUsed` are extended attributes |
 
 ## The switch

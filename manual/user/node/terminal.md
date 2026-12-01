@@ -41,6 +41,8 @@ Type a line and press Return: it is your message. Her reply streams in; her anim
 | `/notify test` | shows a test notification |
 | `/clipboard` | says whether she may offer texts for the clipboard |
 | `/clipboard off`, `/clipboard ask`, `/clipboard allow` | sets it; an offer is answered with `/yes` or `/no` |
+| `/tools` | lists the tools of this node and which are private |
+| `/tools private <tool>`, `/tools public <tool>` | marks a tool private (she gets it only in privacy mode) or not; see [Privacy](../privacy.md#private-tools) |
 | `/files`, `/shell`, `/roots` | say what the harness lets her do (see [Files and shell](harness.md)) |
 | `/files on`, `/files off`, `/shell ask`, `/shell off` | turn the file tools and the shell on or off |
 | `/roots add <path>`, `/roots remove <path>` | your folders, where she reads without asking |

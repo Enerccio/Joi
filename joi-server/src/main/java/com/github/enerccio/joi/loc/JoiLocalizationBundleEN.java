@@ -800,7 +800,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_USER_EXTENSIONS, "What the installed extensions offer you: each adds its own panel here (the prompt history, for example). "
                 + "None of them stores anything here until you use it. An administrator installs extensions in Administration → Extensions.");
         setValue(J_L.LABEL_TOOL_PERMISSIONS, "Tools that need approval");
-        setValue(J_L.HELP_TOOL_PERMISSIONS, "Allow: she may use the tool at once. Ask: it waits until you approve it (Tasks tab of the assistant, or the API). Deny: she never gets it. Inherit takes the next level: the assistant's setting, else your own, else the administrator's. What the administrator sets is also a limit: below it a tool can be as strict or stricter.");
+        setValue(J_L.HELP_TOOL_PERMISSIONS, "Allow: she may use the tool at once. Ask: it waits until you approve it (Tasks tab of the assistant, or the API). Deny: she never gets it. Inherit takes the next level: the assistant's setting, else your own, else the administrator's. What the administrator sets is also a limit: below it a tool can be as strict or stricter. Privacy: she gets a private tool only in privacy mode (her turns then run on a model on your own network and stay private), so neither her calls of it nor what it finds reach an external model; outside privacy mode she does not get it at all. The administrator's Private holds below it too.");
         setValue(J_L.LABEL_TOOL_WEB_SEARCH, "Web search");
         setValue(J_L.LABEL_TOOL_FETCH_PAGE, "Read a page");
         setValue(J_L.LABEL_TOOL_WEB_DIRECT, "Search and read in her turn");
@@ -814,6 +814,11 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PERMISSION_FROM_ADMIN, "(from the administrator)");
         setValue(J_L.LABEL_PERMISSION_FROM_BUILTIN, "(built in)");
         setValue(J_L.MSG_PERMISSION_CAPPED, "The administrator's setting is stricter than %s, so it holds.");
+        setValue(J_L.LABEL_TOOL_PRIVACY, "Privacy");
+        setValue(J_L.LABEL_TOOL_PRIVATE, "Private: privacy mode only");
+        setValue(J_L.LABEL_TOOL_NOT_PRIVATE, "Any model");
+        setValue(J_L.MSG_TOOL_PRIVACY_IN_FORCE, "%s %s");
+        setValue(J_L.MSG_TOOL_PRIVACY_CAPPED, "The administrator made it private, so it holds.");
         setValue(J_L.LABEL_WEB_SEARCH, "Web search");
         setValue(J_L.HELP_WEB_SEARCH_APP, "The search sources and the page reader every user gets, unless they set up their own.");
         setValue(J_L.HELP_WEB_SEARCH_USER, "Your own search sources and page reader. Without any, the administrator's are used.");

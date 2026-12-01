@@ -105,12 +105,13 @@ approval ("approve all", `AutoApprovedDialog`, the API's `auto-approved`) and th
 `toolDescription`, so it is there after the extension is gone) work for both. `declareTool` refuses a name a server tool or another extension has.
 
 In `JoiExtensions.collect` a function of a `ToolProvider` whose name is declared is offered only when `effective` is `ALLOW`: a function of her
-turn cannot wait for the user, so Ask leaves it out as Deny does. A function that should ask is a task.
+turn cannot wait for the user, so Ask leaves it out as Deny does. A function that should ask is a task. A declared tool marked private (see [Server tools → Private tools](tools.md#private-tools)) is offered only in a
+private turn (`ToolPermissionService.offered`).
 
 ### Functions that run as tasks
 
 `offerTask` declares the task's tool and keeps the task. `ExtensionTasks` (a `COLLECT_TOOLS` listener, as `WebTools`) offers each one that is not
-denied and is `offered(joi)`; the description gets the sentence that it runs in the background. Her call is checked (`check`), a call with the same
+denied, not private outside a private turn (`ToolPermissionService.offered`), and is `offered(joi)`; the description gets the sentence that it runs in the background. Her call is checked (`check`), a call with the same
 arguments that is still on its way is answered as such, else `WebTaskService.submit(joi, tool, question, null, title, argumentsJson, null)` makes
 the `JoiTask` (`arguments`, `toolDescription`: extended attributes, no migration): `QUEUED` when allowed, `WAITING` when it asks, approved at once
 by a standing approval. All of the task's life is the web tasks' (approve, deny, cancel, the transcript, the notes, one event when it ends).

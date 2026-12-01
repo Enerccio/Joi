@@ -74,6 +74,22 @@ notes in their place. The same goes for a day, a week, a month and a year made f
 texts, all the others the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
 model only the public text is written, and what was private is in no summary.
 
+## Private tools
+
+A tool can be marked **private**. She then gets it **only in privacy mode**: outside it she does not get the tool at all, even when her
+chat model runs on your own network. So what she asks a private tool and what it finds stay private, as everything else in privacy mode
+does: her reply is private, and an external model later sees only that privacy mode was on.
+
+- **The server's tools** (web search, reading pages, her own search) and the tools of extensions: the **Privacy** select next to the
+  permission in **User Settings → Tools**, the **Tasks** tab of her dialog (for her alone) or **Administration → Tools** (for everybody).
+  *Inherit* takes the next level, as the permission does; the administrator's *Private* holds for everybody below it. A task of a private
+  tool (a web search, an extension's task) runs only while privacy mode is on, on a private model. If you turn privacy mode off before it
+  ends, it fails and she is told nothing of what it found.
+- **The tools of a node** (files, shell, browser, clipboard, notifications) are marked on the node: **Joi → Private tools** on the
+  JavaFX node, `/tools private <tool>` and `/tools public <tool>` on the terminal node (`/tools` lists them).
+
+To use a private tool, turn privacy mode on first, then ask her.
+
 **Not covered yet:** in privacy mode, the deep reasoning role (and her tasks on it), her web tools and speech are not kept local by
 it. Use local ones, or switch the web tools off, if that
 matters.

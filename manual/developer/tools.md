@@ -16,6 +16,10 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebResultServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/ToolPermissionService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ToolPermissionServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/ToolMetadata.java
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/tools/ToolPermissionsPanel.java
 verified: 75c78fa
 ---
 
@@ -33,6 +37,22 @@ built-in default. The first one set wins. The administrator's value is also a **
 (`DENY` over `ASK` over `ALLOW`). The permission is read when she calls the tool, not when the turn starts. `ToolPermissionService.chain` answers the
 three values, the effective one and where it came from, so the UI can say "Ask (from the administrator)".
 
+## Private tools
+
+A tool can be **private**: she gets it only in a **private turn** (privacy mode on, so a model marked private and a private message; see
+[Privacy mode](privacy.md)). The rule is privacy mode's, not the model's: outside privacy mode her reply is public, so what the tool read
+would reach an external model later, as a private memory or file would. The mark is `ToolMetadata.private` and follows the chain as the
+permission does: the first one set wins, else not private, and the administrator's *private* is a ceiling (its *not private* is only a
+default). `ToolPermissionService.privacy` answers the three marks, the one in force and where it came from (`Privacy`, with `capped()`);
+`isPrivate(joi, tool)` the one in force; `offered(joi, privateTurn, tool)` whether the tool goes into the turn at all: not denied, and not
+private or the turn is private.
+
+Every place that offers an approvable tool asks `offered` with `TurnProperties.privateTurn(event.getProperties(), event.getAi())`:
+`WebTools` (and its prompt section, which names only what is offered), `DirectWebTools`, `WebResultTools`, `ExtensionTasks` and the
+declared functions of `JoiExtensions`. A task of a private tool runs only in privacy mode on a private model (`WebTaskServiceImpl`): the
+mode is read again before it starts, before its result is kept and when it ends, and a `PrivacyOff` fails it with no result kept or told.
+A node's tools carry their own mark (`privateOnly`, see [Writing a node](nodes.md#a-tool-the-user-switches-on)).
+
 ## Where it is stored
 
 `ToolMetadata` (`tool_metadata`, an `ExtendableEntity`) is the settings of one tool in one place of the chain. The real columns only find it: `scope`
@@ -41,6 +61,7 @@ three values, the effective one and where it came from, so the UI can say "Ask (
 | Attribute | Meaning |
 |---|---|
 | `permission` | absent means inherit |
+| `private` | `true` / `false`, absent means inherit (see Private tools) |
 | `config` | the tool's options, a JSON object |
 | `secrets` | keys and tokens by name, protected with `InferenceServices.protectSecret` (AES-GCM with `secret.key`) and read with `revealSecret`. The service does it, never the caller. A secret is never printed, logged, returned by the API or filled into a field again |
 | `autoApprove` | the standing approval `{name, description}` (assistant scope only) |
@@ -50,10 +71,12 @@ An administrator saves the administrator's only (`AdminGuard.requireAdmin`), a u
 ## Writing a tool
 
 1. Add it to `ServerTool` with its key, default permission and description.
-2. Offer the function in a turn: a listener of `COLLECT_TOOLS` that adds a `FunctionDefinition` when `ToolPermissionService` says it is not denied.
+2. Offer the function in a turn: a listener of `COLLECT_TOOLS` that adds a `FunctionDefinition` when
+   `ToolPermissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), tool)` says so (not denied, and not
+   private outside a private turn).
    Refuse a forced call of a denied tool.
 3. A tool that takes long makes a `JoiTask` and answers at once. The task runs after the reply (see [A chat turn](chat-turn.md)).
-4. Put its options in `config`, its keys in `secrets`; add a panel to `ui/tools` beside `ToolPermissionsPanel`.
+4. Put its options in `config`, its keys in `secrets`; add a panel to `ui/tools` beside `ToolPermissionsPanel` (its rows have the permission and the privacy of each tool).
 5. Write a note in the conversation for every approval, denial, cancel or standing approval (`ChatService.log`).
 
 ## Tasks, approvals and standing approvals

@@ -152,6 +152,12 @@ looks at the same lock (`NodeInstance.running` is the model of the check it make
 
 `allow` of the clipboard tool copies without showing the text: what lands on a clipboard is pasted into a terminal or a form later, and the text can come from a web page through a task, so it is the user's informed choice (off by default, `ask` is the recommended one, the docs warn). The terminal node asks with `/yes` and `/no`, the JavaFX node with a dialog that shows the text (`askClipboard`), and copies on the JavaFX thread. `offer_to_clipboard(text, title?)` takes up to 100 000 characters (`ClipboardOffers.MAX_TEXT`, the same as a file of the server's workspace).
 
+The user can mark any tool of the node **private** (`NodeTools.setPrivate`, kept in `node.json` as `privateTools`, read with
+`NodeTools.privacyFrom(settings)`): its definition goes into the manifest with `privateOnly` (1.20, `ToolDefinition.withPrivateOnly`), and a
+change sends the manifest again. The server (`NodeServiceImpl`, at `COLLECT_TOOLS`) leaves such a tool out of every turn that is not private
+(privacy mode off), so she does not know it there. The JavaFX node has **Joi → Private tools** (a check per tool, `NodeTools.names()`), the terminal node
+`/tools`, `/tools private <tool>` and `/tools public <tool>`.
+
 The server can call a node's tool itself, not only through her function `<node>__<tool>`: `NodeService.sessionsWithTool` lists the nodes that offer it (the one with a turn running first) and `NodeService.callTool` runs it, with the turn id and the same timeout and cancellation. `offer_file_to_clipboard` (see [Server tools](tools.md)) is built on that.
 
 ## The harness

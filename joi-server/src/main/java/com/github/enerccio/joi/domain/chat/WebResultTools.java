@@ -10,7 +10,6 @@ import com.github.enerccio.joi.domain.model.impl.WebResult;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.service.WebResultService;
 import com.github.enerccio.joi.domain.tools.ServerTool;
-import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
@@ -54,7 +53,7 @@ public class WebResultTools implements InitializingBean, DisposableBean {
         registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
             try {
                 Joi joi = event.getJoi();
-                if (usesTheWeb(joi)) {
+                if (usesTheWeb(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()))) {
                     event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(recall(joi)), this)));
                     TurnProperties.keep(event.getProperties(), List.of(RECALL));
                 }
@@ -72,9 +71,9 @@ public class WebResultTools implements InitializingBean, DisposableBean {
         }
     }
 
-    private boolean usesTheWeb(Joi joi) throws Exception {
+    private boolean usesTheWeb(Joi joi, boolean local) throws Exception {
         for (ServerTool tool : List.of(ServerTool.WEB_DIRECT, ServerTool.WEB_SEARCH, ServerTool.FETCH_PAGE)) {
-            if (permissionService.effective(joi, tool) != ToolPermission.DENY) {
+            if (permissionService.offered(joi, local, tool)) {
                 return true;
             }
         }
