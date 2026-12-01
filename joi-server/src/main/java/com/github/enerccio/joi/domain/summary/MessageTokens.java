@@ -49,6 +49,11 @@ public final class MessageTokens {
         return (int) Math.min(Integer.MAX_VALUE, (chars + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + images);
     }
 
+    /** A text, such as a prompt. */
+    public static int of(String text) {
+        return (int) Math.min(Integer.MAX_VALUE, ((long) StringUtils.length(text) + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN);
+    }
+
     /** The messages together. */
     public static long of(Collection<ChatMessage> messages) {
         long sum = 0;

@@ -23,8 +23,15 @@ public final class SummaryText {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", LOCALE);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", LOCALE);
 
-    /** A summary as the prompt shows it. */
-    public record Entry(SummaryType type, boolean partial, Instant from, Instant to, String text) {
+    /**
+     * A summary as the prompt shows it. A {@code group} is no stored summary: it is what a model wrote of a few summaries of a time
+     * too long to be read at once, on the way to the summary of the whole time ({@link #stretch}).
+     */
+    public record Entry(SummaryType type, boolean partial, Instant from, Instant to, String text, boolean group) {
+
+        public Entry(SummaryType type, boolean partial, Instant from, Instant to, String text) {
+            this(type, partial, from, to, text, false);
+        }
     }
 
     private final SummaryDays days;
@@ -53,6 +60,20 @@ public final class SummaryText {
             default:
                 return partial || type == SummaryType.ROLLING ? span(from, to.minusMillis(1)) : DAY.format(days.dateOf(from));
         }
+    }
+
+    /**
+     * Any stretch of time, for a part of a longer summary that is put together from parts: with the times when it is within a day,
+     * else from the first day to the last.
+     */
+    public String stretch(Instant from, Instant to) {
+        LocalDate first = days.dateOf(from);
+        LocalDate last = days.dateOf(to.minusMillis(1));
+        if (first.equals(last)) {
+            return span(from, to.minusMillis(1));
+        }
+        String start = first.getYear() == last.getYear() ? DAY_MONTH.format(first) : DATE.format(first);
+        return start + " to " + DATE.format(last);
     }
 
     /** One moment, as a day and a time. */
@@ -98,6 +119,9 @@ public final class SummaryText {
     }
 
     private String label(Entry entry) {
+        if (entry.group()) {
+            return "Part of the time: " + stretch(entry.from(), entry.to());
+        }
         String kind = switch (entry.type()) {
             case WEEK -> "Week";
             case MONTH -> "Month";

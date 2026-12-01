@@ -547,6 +547,99 @@ class PrivacyTest extends PlatformTestBase {
     }
 
     @Test
+    void aDayWithPrivateMessagesIsSplitForAPrivateModelWithAShorterContext() throws Exception {
+        // the summary model reads a million tokens, the private one 4000: 2000 at once, two of these messages
+        external.setMaxContext(1_000_000);
+        external = aiService.save(external);
+        AI local = privateModel();
+        local.setMaxContext(4000);
+        aiService.save(local);
+        String words = " " + "w".repeat(3000);
+        message(ago(Duration.ofMinutes(190)), "Secret A" + words, "ok", true);
+        message(ago(Duration.ofMinutes(189)), "Public B" + words, "ok", false);
+        message(ago(Duration.ofMinutes(188)), "Secret C" + words, "ok", true);
+        message(ago(Duration.ofMinutes(187)), "Public D" + words, "ok", false);
+        llm.enqueue(MockLLMResponse.text("Full 1."), MockLLMResponse.text("Public 1."), MockLLMResponse.text("Full 2."),
+                MockLLMResponse.text("Public 2."));
+
+        settle();
+
+        assertThat(summaries.findAllOf(joi)).hasSize(2).allSatisfy(s -> assertThat(s.getFullSummary()).startsWith("Full"));
+        List<MockLLMRequest> secret = llm.getCompletionRequests().stream().filter(r -> PRIVATE_MODEL.equals(r.getModel())).toList();
+        assertThat(secret).hasSize(2);
+        assertThat(secret.get(0).getPromptText()).contains("Secret A").doesNotContain("Secret C");
+        assertThat(secret.get(1).getPromptText()).contains("Secret C").doesNotContain("Secret A");
+    }
+
+    @Test
+    void aRollUpTooLongForThePrivateModelIsPutTogetherInParts() throws Exception {
+        external.setMaxContext(1_000_000);
+        external = aiService.save(external);
+        AI local = privateModel();
+        // 3000 tokens at once: two of the full texts (1000 tokens each) and the prompt, not three
+        local.setMaxContext(6000);
+        aiService.save(local);
+        Span day = days.spanOf(SummaryType.DAY, ago(Duration.ofDays(3)));
+        String words = " " + "w".repeat(4000);
+        int hour = 3;
+        for (String name : List.of("Morning", "Noon", "Evening")) {
+            Summary part = new Summary();
+            part.setJoi(joi);
+            part.setSummaryType(SummaryType.DAY);
+            part.setCoverFrom(Date.from(day.from().plus(Duration.ofHours(hour))));
+            part.setCoverTo(Date.from(day.from().plus(Duration.ofHours(hour + 1))));
+            part.setPartial(true);
+            part.setSummary(name + " in public.");
+            part.setFullSummary(name + " in full." + words);
+            part.setPrivateMode(true);
+            summaries.save(part);
+            hour += 5;
+        }
+        llm.enqueue(MockLLMResponse.text("Morning and noon."), MockLLMResponse.text("Day full."), MockLLMResponse.text("Day public."));
+
+        settle();
+
+        Summary merged = summaries.findAllOf(joi).getFirst();
+        assertThat(merged.getFullSummary()).isEqualTo("Day full.");
+        assertThat(merged.getSummary()).isEqualTo("Day public.");
+        List<MockLLMRequest> requests = llm.getCompletionRequests();
+        assertThat(requests).hasSize(3);
+        assertThat(requests.get(0).getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(0).getPromptText()).contains("Morning in full.").contains("Noon in full.").doesNotContain("Evening in full.");
+        assertThat(requests.get(1).getModel()).isEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(1).getPromptText()).contains("[Part of the time: ").contains("Morning and noon.").contains("Evening in full.")
+                .doesNotContain("Noon in full.");
+        // the summary model reads the three public texts at once
+        assertThat(requests.get(2).getModel()).isNotEqualTo(PRIVATE_MODEL);
+        assertThat(requests.get(2).getPromptText()).contains("Morning in public.").contains("Evening in public.").doesNotContain("in full");
+    }
+
+    @Test
+    void inPrivacyModeTheHistoryIsSummarizedForThePrivateChatModel() throws Exception {
+        // her chat model reads a million tokens, her private one 4000: 60 % of it is 2400 tokens of history
+        external.setMaxContext(1_000_000);
+        external = aiService.save(external);
+        AI local = privateModel();
+        local.setMaxContext(4000);
+        aiService.save(local);
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        joi = joiService.find(joi.getId());
+        String words = "x".repeat(2400);
+        // 600 tokens each: five are 3000, over 2400; the newest two (1200, half of it) stay
+        for (int i = 0; i < 5; i++) {
+            message(ago(Duration.ofMinutes(30 - i)), words, "ok", true);
+        }
+        llm.enqueue(MockLLMResponse.text("Full: a long talk."));
+
+        settle();
+
+        List<Summary> made = summaries.findAllOf(joi);
+        assertThat(made).isNotEmpty();
+        assertThat(made.stream().mapToInt(Summary::getMessageCount).sum()).isEqualTo(3);
+        assertThat(made.getFirst().getFullSummary()).isEqualTo("Full: a long talk.");
+    }
+
+    @Test
     void theUserEditsBothTextsOfASummary() throws Exception {
         Summary summary = new Summary();
         summary.setJoi(joi);

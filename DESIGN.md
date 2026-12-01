@@ -1317,6 +1317,12 @@ her function.
   both its texts to the longer summary. Without a private model only the public text is written, and what was private is in no
   summary. `summary.created` tells her the public text. `SummarizerService.prompt(joi, full)` gives the full texts to a private
   turn and the public ones to any other.
+- **A private model with a shorter context.** A private model on the user's own GPU often reads far less than an external one
+  (85 000 tokens against a million). Every size is taken from the model that reads: the messages of a day with private ones in it are
+  cut into parts of half the context of the **shorter** of the two models (both read the whole part); a roll-up too long for its model
+  is put together in parts that each fit, every part summarized with the same prompt for its own stretch of time ("Part of the time"),
+  then the parts, up to four times (`rollUp`), each model on its own texts; and in privacy mode the history is summarized at the
+  share of the context of her **private chat model** (`PrivacyService.turnModel`), so the turn's `makeRoom` makes room enough for it.
 - **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
   summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
   something private happened then, not what.
@@ -1451,6 +1457,9 @@ UI — nothing is deleted):
 - **Two texts.** A summary of private messages (or of summaries that have a full text) has a public text and a full one, written in two
   passes: the full one by a private model, the public one by the summary model with notes in place of the private messages. Her prompt
   shows the full texts to a private turn and the public ones to any other. See Privacy mode.
+- **Too long to read at once.** Messages are summarized in parts of half the model's context. A day, a week, a month or a year whose
+  summaries do not fit half the context of the model that writes it is put together in parts: each part summarized with the same prompt
+  for its own stretch of time, then the parts, up to four times. A private model with a shorter context sets the size where it reads.
 - **The user** reads, edits (both texts) and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses
   **Summarize**: all the messages from the end of the last summary to the last one checked are summarized, with no gap.
 - **Planned: the sources of a summary, and how to look into them.**

@@ -100,8 +100,12 @@ Not checked in a private turn: the search sources and page readers of the web to
 - `summarizeMessages`: with a private message among them, `completePrivate` asks `PrivacyService.privateModel` (the summary model chosen for
   privacy mode, else her summary model when private, else `privateRole` of Summary) for the full text from the whole transcript, in its own `InferenceSession`; the summary model gets
   the transcript of `PrivacyNotes.publicView`. With nothing public left, the notes are the public text and no model is asked.
-- `rollDay` and `rollPeriod`: when a source has a full text (`PeriodData.secret`), the private model reads `PeriodData.text(config, true)`
-  and the summary model `text(config, false)`. One source alone passes both texts on.
+- `rollDay` and `rollPeriod`: when a source has a full text (`PeriodData.secret`), the private model reads `PeriodData.entries(true)`
+  and the summary model `entries(false)`, each through `rollUp` with its own budget (half its context), so a roll-up too long for a small
+  private model is put together in parts. One source alone passes both texts on.
+- `parts`: a day with private messages is cut to the smaller budget of the summary model and the private model (`privateAi`), since the
+  private model reads every part whole. `config` takes the limit of the history from `PrivacyService.turnModel`: in privacy mode the
+  private chat model, so `AUTO` and a turn's `makeRoom` leave a history that fits it.
 - `keep(summary, result, full)` stores both; without a private model `full` is null and only the public text is written.
 
 `SummaryService.edit(joi, id, public, full)` is the user's edit (the Summaries tab): a blank full text, or the same as the public one, is
@@ -117,7 +121,8 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 ## Tests
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
-external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
+external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, a private model with a shorter context (the day's parts, a roll-up in parts, the history
+summarized for the private chat model in privacy mode), the edit, and an image in privacy mode (seen or
 described only by a private model), the private model of each role along the chain (`eachRoleHasAPrivateModelChosenOrFoundAlongTheChain`), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
 mode on, and a private model with it off), and the notes give the time of the switch, not of the turn.
 `ModelAppearanceTest.aPrivateTurnReadsThePrivateVersionsAndEverythingElseThePublicOnes` checks the private versions of her body's descriptions

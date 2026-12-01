@@ -89,6 +89,10 @@ notes in their place. The same goes for a day, a week, a month and a year made f
 texts, all the others the public texts. You can read and edit both in the [Summaries](jois/summaries.md) tab. Without any private
 model only the public text is written, and what was private is in no summary.
 
+A private model on your own computer often reads much less at once than an external one. Joi sizes the work for the model that does it:
+the private model gets the conversation in smaller parts, a long week or month is summarized in pieces first, and in privacy mode the
+conversation is summarized early enough for your private chat model's context.
+
 ## Private tools
 
 A tool can be marked **private**. She then gets it **only in privacy mode**: outside it she does not get the tool at all, even when her

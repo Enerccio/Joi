@@ -103,6 +103,8 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     private static final Date FAR = new Date(Long.MAX_VALUE / 4);
     /** What a model that does not say how long its context is is given of a conversation at once, in tokens. */
     private static final int DEFAULT_CHUNK_TOKENS = 24000;
+    /** How many times the parts of a roll-up too long for its model are put together before it is sent as it is. */
+    private static final int MAX_ROLL_DEPTH = 4;
 
     @Autowired
     private JoiService joiService;
@@ -436,8 +438,12 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         int percent = first(joi.getAutoSummaryPercent(), setting.getAutoSummaryPercent(), JoiDefaults.AUTO_SUMMARY_PERCENT);
         int forced = historyPercent(joi, setting);
         // her history is every message no summary covers, with no count: when it would run out of her chat model's context, the
-        // oldest are summarized, whether she summarizes on her own when it grows or not (then only at the context)
-        AI chat = chatService.chatModel(joi);
+        // oldest are summarized, whether she summarizes on her own when it grows or not (then only at the context); in privacy mode
+        // her turns run on her private chat model, whose context may be much shorter than her chat model's
+        AI chat = privacyService.turnModel(joi);
+        if (chat == null) {
+            chat = chatService.chatModel(joi);
+        }
         int context = historyContext(chat, forced);
         int tokens = JoiDefaults.AUTO_SUMMARY_TOKENS;
         if (context > 0) {
@@ -685,26 +691,42 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             return ModelRound.complete(service, prompt, () -> false);
         }
 
+        /** The private model that writes the full texts; null when the user has none. */
+        private AI privateAi() throws Exception {
+            if (!privateLooked) {
+                privateLooked = true;
+                privateAi = privacyService.privateModel(joi, ai);
+            }
+            return privateAi;
+        }
+
+        /** Asks the private model ({@link #privateAi}, which must be there). */
+        private ModelRound.Result askPrivate(String prompt) throws Exception {
+            AI reader = privateAi();
+            if (reader.getId().equals(ai.getId())) {
+                return complete(prompt);
+            }
+            try (InferenceSession _ = JoiInference.open(JoiInference.SUMMARIZE, joi, reader)) {
+                return ModelRound.complete(inferenceServices.forAIOrThrow(reader), prompt, () -> false);
+            }
+        }
+
+        /** Whether there is a private model for the full texts; says in the log that there is none. */
+        private boolean canWritePrivate() throws Exception {
+            if (privateAi() != null) {
+                return true;
+            }
+            log.warn("A summary of {} has private messages and there is no private model to write its full text: it has the public text only",
+                    joi.getUuid());
+            return false;
+        }
+
         /**
          * Asks a private model for the full text (of private messages, or of summaries with full texts); null when the user has no
          * private model: the summary then has its public text only, and what was private is not in any summary.
          */
         private Full completePrivate(String prompt) throws Exception {
-            if (!privateLooked) {
-                privateLooked = true;
-                privateAi = privacyService.privateModel(joi, ai);
-            }
-            if (privateAi == null) {
-                log.warn("A summary of {} has private messages and there is no private model to write its full text: it has the public text only",
-                        joi.getUuid());
-                return null;
-            }
-            if (privateAi.getId().equals(ai.getId())) {
-                return new Full(complete(prompt).text(), privateAi.getName());
-            }
-            try (InferenceSession _ = JoiInference.open(JoiInference.SUMMARIZE, joi, privateAi)) {
-                return new Full(ModelRound.complete(inferenceServices.forAIOrThrow(privateAi), prompt, () -> false).text(), privateAi.getName());
-            }
+            return canWritePrivate() ? new Full(askPrivate(prompt).text(), privateAi().getName()) : null;
         }
 
         // ------------------------------------------------------------------------------------ from the messages
@@ -757,9 +779,15 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
             return made;
         }
 
-        /** The messages of a day in parts the model can read at once. */
-        private List<List<ChatMessage>> parts(List<ChatMessage> day) {
-            int budget = ai.getMaxContext() != null && ai.getMaxContext() > 0 ? ai.getMaxContext() / 2 : DEFAULT_CHUNK_TOKENS;
+        /**
+         * The messages of a day in parts the model can read at once: with private messages in the day, the private model reads the
+         * whole part too, so a part fits the shorter of the two contexts.
+         */
+        private List<List<ChatMessage>> parts(List<ChatMessage> day) throws Exception {
+            int budget = budget(ai);
+            if (PrivacyNotes.anyPrivate(day) && privateAi() != null) {
+                budget = Math.min(budget, budget(privateAi()));
+            }
             List<List<ChatMessage>> parts = new ArrayList<>();
             List<ChatMessage> part = new ArrayList<>();
             long sum = 0;
@@ -882,16 +910,16 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                 return made.isEmpty() ? List.of() : List.of(whole);
             }
             PeriodData data = new PeriodData(parts, day);
-            DaySummaryTemplateData template = new DaySummaryTemplateData();
-            template.setDay(config.text().period(SummaryType.DAY, false, day.from(), day.to()));
+            String label = config.text().period(SummaryType.DAY, false, day.from(), day.to());
+            RollPrompt prompt = (when, summaries) -> {
+                DaySummaryTemplateData template = new DaySummaryTemplateData();
+                template.setDay(when);
+                template.setSummaries(summaries);
+                return personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template);
+            };
             boolean secret = data.secret();
-            Full full = null;
-            if (secret) {
-                template.setSummaries(data.text(config, true));
-                full = completePrivate(personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template));
-            }
-            template.setSummaries(data.text(config, false));
-            ModelRound.Result result = complete(personaService.render(joi, JoiPromptField.DAY_SUMMARY_PROMPT, template));
+            Full full = secret ? rollUpPrivate(data.entries(true), label, prompt) : null;
+            ModelRound.Result result = rollUp(data.entries(false), label, budget(ai), prompt, this::complete, 0);
             Summary merged = new Summary();
             merged.setJoi(joi);
             merged.setSummaryType(SummaryType.DAY);
@@ -935,21 +963,77 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                 return List.of();
             }
             PeriodData sourceData = new PeriodData(sources, period);
-            PeriodSummaryTemplateData data = new PeriodSummaryTemplateData();
-            data.setPeriod(config.text().period(type, false, period.from(), period.to()));
+            String label = config.text().period(type, false, period.from(), period.to());
             JoiPromptField field = switch (kind) {
                 case WEEK -> JoiPromptField.WEEK_SUMMARY_PROMPT;
                 case MONTH -> JoiPromptField.MONTH_SUMMARY_PROMPT;
                 default -> JoiPromptField.YEAR_SUMMARY_PROMPT;
             };
-            Full full = null;
-            if (sourceData.secret()) {
-                // the full texts to a private model, the public ones to the summary model
-                data.setSummaries(sourceData.text(config, true));
-                full = completePrivate(personaService.render(joi, field, data));
+            RollPrompt prompt = (when, summaries) -> {
+                PeriodSummaryTemplateData data = new PeriodSummaryTemplateData();
+                data.setPeriod(when);
+                data.setSummaries(summaries);
+                return personaService.render(joi, field, data);
+            };
+            // the full texts to a private model, the public ones to the summary model
+            Full full = sourceData.secret() ? rollUpPrivate(sourceData.entries(true), label, prompt) : null;
+            return List.of(keep(summary, rollUp(sourceData.entries(false), label, budget(ai), prompt, this::complete, 0), full));
+        }
+
+        /** The full text of a roll-up, by the private model; null when the user has none. */
+        private Full rollUpPrivate(List<SummaryText.Entry> entries, String label, RollPrompt prompt) throws Exception {
+            if (!canWritePrivate()) {
+                return null;
             }
-            data.setSummaries(sourceData.text(config, false));
-            return List.of(keep(summary, complete(personaService.render(joi, field, data)), full));
+            return new Full(rollUp(entries, label, budget(privateAi()), prompt, this::askPrivate, 0).text(), privateAi().getName());
+        }
+
+        /**
+         * A roll-up of summaries (oldest first) in one prompt when it fits the model ({@code budget}, in tokens); else in parts that each
+         * fit, every part summarized with the same prompt for its own stretch of time, and then the parts the same way, until one prompt
+         * holds them ({@link #MAX_ROLL_DEPTH} times at most, then it is sent as it is). A summary that fits only alone is shortened alone
+         * when nothing else would make the prompt smaller.
+         */
+        private ModelRound.Result rollUp(List<SummaryText.Entry> entries, String label, int budget, RollPrompt prompt, Ask ask, int depth)
+                throws Exception {
+            List<SummaryText.Entry> texts = entries.stream().filter(e -> StringUtils.isNotBlank(e.text())).toList();
+            String whole = prompt.render(label, config.text().list(texts));
+            if (texts.size() < 2 || depth >= MAX_ROLL_DEPTH || MessageTokens.of(whole) <= budget) {
+                return ask.ask(whole);
+            }
+            int room = Math.max(1, budget - MessageTokens.of(prompt.render(label, "")));
+            List<List<SummaryText.Entry>> groups = new ArrayList<>();
+            List<SummaryText.Entry> group = new ArrayList<>();
+            long sum = 0;
+            for (SummaryText.Entry entry : texts) {
+                // the blank line between two of them is not worth counting
+                int size = MessageTokens.of(config.text().list(List.of(entry)));
+                if (!group.isEmpty() && sum + size > room) {
+                    groups.add(group);
+                    group = new ArrayList<>();
+                    sum = 0;
+                }
+                group.add(entry);
+                sum += size;
+            }
+            groups.add(group);
+            if (groups.size() < 2) {
+                return ask.ask(whole);
+            }
+            boolean shortenAlone = groups.size() == texts.size();
+            List<SummaryText.Entry> next = new ArrayList<>();
+            for (List<SummaryText.Entry> part : groups) {
+                SummaryText.Entry first = part.getFirst();
+                if (part.size() == 1 && !shortenAlone) {
+                    next.add(first);
+                    continue;
+                }
+                Instant from = first.from();
+                Instant to = part.getLast().to();
+                String text = ask.ask(prompt.render(config.text().stretch(from, to), config.text().list(part))).text();
+                next.add(new SummaryText.Entry(first.type(), first.partial(), from, to, text, true));
+            }
+            return rollUp(next, label, budget, prompt, ask, depth + 1);
         }
 
         private Summary keep(Summary summary, ModelRound.Result result, Full full) throws Exception {
@@ -969,14 +1053,31 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     private record Full(String text, String model) {
     }
 
+    /** What a model can read of a conversation or of summaries at once, in tokens: half of its context, the rest is the prompt and the answer. */
+    private static int budget(AI ai) {
+        return ai != null && ai.getMaxContext() != null && ai.getMaxContext() > 0 ? ai.getMaxContext() / 2 : DEFAULT_CHUNK_TOKENS;
+    }
+
+    /** The prompt of a roll-up: the time in words and the summaries in it. */
+    @FunctionalInterface
+    private interface RollPrompt {
+        String render(String when, String summaries) throws Exception;
+    }
+
+    /** One of the models, asked. */
+    @FunctionalInterface
+    private interface Ask {
+        ModelRound.Result ask(String prompt) throws Exception;
+    }
+
     /** The summaries a longer one is made of, as the prompt reads them. */
     private record PeriodData(List<Summary> summaries, Span period) {
 
-        /** The texts, the full ones (for a private model) or the public ones. */
-        String text(Config config, boolean full) {
-            return config.text().list(summaries.stream().sorted(java.util.Comparator.comparing(Summary::getCoverFrom))
+        /** The texts, oldest first: the full ones (for a private model) or the public ones. */
+        List<SummaryText.Entry> entries(boolean full) {
+            return summaries.stream().sorted(java.util.Comparator.comparing(Summary::getCoverFrom))
                     .map(s -> new SummaryText.Entry(s.getSummaryType(), s.isPartial(), s.getCoverFrom().toInstant(), s.getCoverTo().toInstant(), s.text(full)))
-                    .toList());
+                    .toList();
         }
 
         /** Whether any of them has a full text: the longer one is written twice, its full text by a private model. */

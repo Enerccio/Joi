@@ -33,10 +33,16 @@ The user side is in [Summaries](../user/jois/summaries.md). This page is how it 
 
 A summary made from messages (after a pause, when the conversation grew, by hand) is a **part of a day**: `partial`, covering from its first
 message to its last (+1 ms), never across the day boundary (the messages are split by day, and by what the model can read at once: half of its
-context). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
+context, `budget(ai)`; with private messages in the day, the smaller of the summary model's and the private model's, `Work.parts`). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
 
 - one part only: it takes the whole day for its time, no model is asked;
 - several: the day summary prompt (`DAY_SUMMARY_PROMPT`) writes one summary of the whole day, and the parts are soft-deleted.
+
+A roll-up (a day of parts, a week, a month, a year) goes through `Work.rollUp`: one prompt when it fits half the context of the model that
+reads it; else the summaries (oldest first) are grouped so that each group fits, each group of two or more is summarized with the same
+prompt for its own stretch of time (`SummaryText.stretch`), and the results go on as entries labelled "Part of the time"
+(`SummaryText.Entry.group`) until one prompt holds them. When no two fit together, each is shortened alone. After `MAX_ROLL_DEPTH` (4) rounds
+the prompt is sent as it is. The full texts and the public texts are rolled up apart, each for its own model.
 
 "Covered up to" is the largest `coverTo` of the summaries that are not `ROLLING` (`SummaryPlan.coveredUpTo`). The prompt's history starts there.
 
@@ -45,7 +51,8 @@ context). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
 - `QUIET`: no message for the pause time, the unsummarized messages hold something other than the answers to summaries
   (`node.summary_created`), and no task of hers is `QUEUED`, `RUNNING` or `WAITING`.
 - `AUTO`: on, and the tokens of the unsummarized messages pass the limit; the oldest are summarized until about half of the limit is left,
-  never the newest message. The limit is `autoSummaryPercent` of her chat model's context (`JoiDefaults.AUTO_SUMMARY_PERCENT`, 25), at most
+  never the newest message. The limit is `autoSummaryPercent` of the context of the model her turns run on (`PrivacyService.turnModel`:
+  in privacy mode her private chat model, else her chat model) (`JoiDefaults.AUTO_SUMMARY_PERCENT`, 25), at most
   `historyContext` (`historySummaryPercent` of it, `SummarizerServiceImpl.historyPercent`: the chain, 60 by default, held between 1 and
   `HISTORY_SUMMARY_MAX_PERCENT`, 75), and `AUTO` is on at that limit even when the user did not turn it on: the history has no count
   of messages, so the context bounds it (`SummarizerServiceImpl.config`). A model that does not say how long its context is gets
