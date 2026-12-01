@@ -17,6 +17,8 @@
                 <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleDE" />
                 <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleKO" />
                 <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleIT" />
+                <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleCZ" />
+                <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleSK" />
             </list>
         </property>
         <property name="texts">

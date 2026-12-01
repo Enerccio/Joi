@@ -37,8 +37,17 @@ call a server by HTTP; headers are stored encrypted, and a step can name `{{mode
 choose a lock, and every request waits for its turn. The tab shows each GPU, its locks and the jobs running and waiting. The
 jobs of one lock run side by side: a lock whose start-up loads the conversation model and the speech model keeps both loaded.
 
-**The GPU is used outside**: tick it when other programs use the GPU too: the acquire steps then run before every job, and must make
-room by themselves.
+**Sharing the GPU with other programs** (Marginalia on the same card, say) works best through a **card arbiter**: gpu-control's
+`/gpu/lease` (see Marginalia's `tools/gpu-control/README.md`). Set **Card arbiter (gpu-control)** and **Token of the card arbiter** in the GPU's dialog, and in each lock what the
+card must hold for it: **Models on the card** (the models of the llama-server router, such as her chat model) and **Containers on the
+card** (`chatterbox`, a ComfyUI). The programs then take turns: gpu-control switches the card for the one whose turn it is, Joi keeps
+it between her replies, and lets it go when another program asks, after what is running ends. Nothing is unloaded in the middle of a
+reply, and a program that crashes frees the card. Her reply waits while the other program finishes its job and the card is switched.
+With an arbiter, leave out steps that unload models or stop containers: gpu-control does that.
+
+**The GPU is used outside** (without an arbiter): tick it when other programs use the GPU too: the acquire steps then run before every
+job, and must make room by themselves. They only look at the card when a job starts, so another program can still unload her model in
+the middle of a reply.
 
 ## Backups
 

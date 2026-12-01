@@ -2310,15 +2310,22 @@ When a model with vision is available, the node can give Joi images of what you 
   limit, so the LLM streams while TTS renders the sentence before). A local heavy model is a second lock: a delegated
   task releases the voice lock, and the voice comes back with the next reply. A model that never unloads goes into
   every lock's start-up (load when missing) and no release, so the locks still know what the GPU holds.
-- **Joi and Marginalia on one GPU:** each keeps its locks in its own database, so neither knows what the other left
-  loaded. A lock's **steps before every job** check it each time, without marking the whole GPU as used outside:
-  on a shared `llama-server` router, the voice lock runs `tools/gpu-control`'s `POST /llama/unload` with
-  `{"keep": ["{{last_text_model | strip:openai/}}"]}` before every job. It unloads the other program's big model and does
-  nothing when only Joi's model is loaded, so a model in use is never unloaded for nothing. `{{model}}` would not do: for
-  a speech job it is the TTS model, which no router model matches, so the language model was unloaded after every reply.
-  `{{last_text_model}}` is the platform's: the model of the lock's last text generation, set when a text job is taken (empty
-  before the first one, so a speech job that runs first unloads every other model), the same for jobs of both kinds. For
-  ComfyUI, `POST /comfy/ensure` as a step before every job starts or restarts it when it does not answer.
+- **Joi and Marginalia on one GPU: the card arbiter** (the platform's, llm-vaadin-commons 1.1.0; migration V4). Each program keeps
+  its locks in its own database, so neither knows what the other left loaded. A GPU with an **arbiter** (`Gpu.arbiterUrl` and
+  its token: `tools/gpu-control`'s WebSocket `/gpu/lease`, see Marginalia's `tools/gpu-control/README.md`) takes turns with the other
+  programs through it: the open connection is the lease, one holder at a time, in the order they asked. On a switch the platform's
+  `GpuArbiter` asks for the card with what the lock needs on it (`GpuLock.cardModels`: models of the `llama-server` routers,
+  `cardContainers`: Chatterbox, ComfyUI; variables allowed), and **gpu-control does the switch itself**: it unloads the other models,
+  stops the other containers, ensures these. Joi keeps the lease between its jobs (her model stays warm) and lets go when another
+  program asks (`release_requested`: the running jobs finish, no new one starts) or its connection closes (a crash frees the card).
+  So nothing is unloaded under a running generation, and neither program guesses what the card holds. For Joi's voice lock the
+  needs are her chat model and `chatterbox`; its old steps before every job (`/llama/unload` with `keep`, `/chatterbox/ensure`) go,
+  since gpu-control alone changes the card while leases are used. The cost: her reply waits for the other program's running job and
+  the switch (about 20 s to reload a 12B). Not there yet: a priority of the voice over a batch, a short grace before letting go.
+- **Without an arbiter** (the earlier way, still possible): a lock's **steps before every job** check the card each time,
+  without marking the whole GPU as used outside: on a shared `llama-server` router, the voice lock runs `POST /llama/unload` with
+  `{"keep": ["{{last_text_model | strip:openai/}}"]}` before every job, and `POST /comfy/ensure` or `/chatterbox/ensure` for a
+  container. It only looks at the card when a job starts, so the other program's unload can still hit a running generation.
 - **Measured (2026-11-19, AMD R9700, ROCm 7.2, Gemma 4 12B without thinking for the text):** 15 streamed chats per
   setup through the API, medians, times from sending the message.
 

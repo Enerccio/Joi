@@ -12,7 +12,7 @@ extension point, not a reason to put Joi code there.
 ## How Joi consumes it
 
 - Since 2026-11-29 the platform is its own library, **llm-vaadin-commons** (`../llm-vaadin-commons`, artifact
-  `io.github.enerccio:llm-vaadin-commons` 1.0.0, no parent POM, packages `com.github.enerccio.llm.commons`), split out of
+  `io.github.enerccio:llm-vaadin-commons` 1.1.0, no parent POM, packages `com.github.enerccio.llm.commons`), split out of
   Marginalia. It is a **git submodule of the Joi repository** (`llm-vaadin-commons/`, URL `../llm-vaadin-commons`), at a
   pinned commit, built from source in Joi's reactor. Marginalia is no longer a submodule; `../marginalia` stays the template
   for style and structure.
