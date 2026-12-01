@@ -23,7 +23,7 @@ covers:
   - tools/sign_firefox_extension.sh
   - joi-browser/package.json
   - .github/dependabot.yml
-verified: 2ca87df
+verified: 846cf64
 ---
 
 # Building

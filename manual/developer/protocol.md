@@ -10,7 +10,7 @@ covers:
   - joi-android/protocol
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
-verified: 2ba5abf
+verified: 846cf64
 ---
 
 # The protocol

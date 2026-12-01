@@ -20,7 +20,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ToolPermissionServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/ToolMetadata.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/tools/ToolPermissionsPanel.java
-verified: 75c78fa
+verified: 846cf64
 ---
 
 # Server tools
