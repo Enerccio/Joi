@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -64,7 +65,10 @@ public class AnimationTools implements InitializingBean, DisposableBean {
             try {
                 Joi joi = event.getJoi();
                 Body body = bodyService.active(joi, event.getInput() == null ? null : event.getInput().profile());
-                List<AnimationPack> animations = body == null ? List.of() : bodyService.animations(body);
+                // a private animation only in a private turn: outside one she does not know it
+                boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+                List<AnimationPack> animations = body == null ? List.of()
+                        : bodyService.animations(body).stream().filter(pack -> pack.offered(secret)).toList();
                 // always offered, even with no animation: the model renders the tools before the history, so a list that comes and goes
                 // makes the server's cache of the prompt start over (the function says so when she has none)
                 event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(playAnimation(joi, animations),

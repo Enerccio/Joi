@@ -91,6 +91,13 @@ runs in the background, one at a time, goes to the user's deep reasoning model w
 Images larger than 1568 px are scaled down. Its prompts are templates: the appearance prompt (`SelfImageTemplateData`), the part prompt
 (`PartImageTemplateData`) and the outfit prompt (`OutfitImageTemplateData`).
 
+The model's description, the sentences of the parts and the body's description have private versions (`Model.privateAppearance`,
+`privatePartShown`, `privatePartHidden`, `privateGroupSentences`, `Body.privateDescription`), read only by a private turn and falling back
+to the public text when blank: `Model.appearance(secret)`, `DescribedPart.sentence(model, state, secret)` / `privateSentence` /
+`setPrivateSentence`, `Appearance.of(model, state, secret)`. `AppearancePanel` shows them under its **Private versions** checkbox (marked by
+the `private-version` class), `BodyDialog` and `OutfitDialog` have the private descriptions (`Outfit.privateDescription`, `describedPrivately`, `description(secret)`).
+An animation can be private (`AnimationPack.privateOnly`): offered to her only in a private turn. See [Privacy mode](privacy.md#a-turn).
+
 ## The containers
 
 A processed model is exported as a `.joim`, written on the dialog's Exit when it changed (`JoimService`; the changed check is a fingerprint,

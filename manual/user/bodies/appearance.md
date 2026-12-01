@@ -66,3 +66,16 @@ Her look is the description plus the sentence of every part off its default. It 
 body, and in what the switch of a part answers. The parts she can switch are listed in her prompt under the names you gave.
 
 ![The look as applied to a body](../../images/appearance-applied.png)
+
+## Private versions
+
+Each text can have a private version that she reads instead in [privacy mode](../privacy.md#privacy-mode), and only there: only a
+private model ever sees it. Switch on **Private versions** above the description: a field *How she looks in privacy mode* comes under
+the description, and a field marked *privacy mode* under the sentence of each state of each part. The switch is on by itself when the
+model has a private version.
+
+A blank private version is no private version: she reads the public text, in privacy mode too. So write only what should differ. Her
+look in privacy mode is put together as always, each piece from its private version when it has one.
+
+Outside privacy mode, in the events she is told and in what a node shows, she always reads the public texts. The body's own description
+has its private version in the body's dialog (see [Bodies](bodies.md)), and each outfit in the outfit dialog (see [Outfits](outfits.md)).

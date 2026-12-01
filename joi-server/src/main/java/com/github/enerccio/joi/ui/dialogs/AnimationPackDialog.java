@@ -81,6 +81,7 @@ public class AnimationPackDialog extends Dialog {
     private TextField nameField;
     private TextArea descriptionField;
     private Checkbox loopField;
+    private Checkbox privateField;
     private Select<String> eyesField;
     private Select<String> expressionField;
     private MultiSelectComboBox<Animation> choice;
@@ -143,6 +144,15 @@ public class AnimationPackDialog extends Dialog {
             playAll();
         });
 
+        privateField = new Checkbox(loc.getValue(J_L.LABEL_PRIVATE_ANIMATION));
+        privateField.setTooltipText(loc.getValue(J_L.MSG_PRIVATE_ANIMATION_HINT));
+        privateField.setValue(pack.isPrivate());
+        privateField.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                storePack(false);
+            }
+        });
+
         eyesField = faceSelect(J_L.LABEL_FACE_EYES, AnimationFace.EYES, pack.getEyes(), value -> switch (value) {
             case "closed" -> J_L.FACE_EYES_CLOSED;
             case "half" -> J_L.FACE_EYES_HALF;
@@ -198,7 +208,7 @@ public class AnimationPackDialog extends Dialog {
         createRotationPanel();
         steps.addItemDoubleClickListener(e -> openClip(e.getItem().clip()));
 
-        VerticalLayout sidebar = new VerticalLayout(nameField, descriptionField, loopField, face, faceHint, stepsTitle, hint, adding, emptyLibrary, steps,
+        VerticalLayout sidebar = new VerticalLayout(nameField, descriptionField, loopField, privateField, face, faceHint, stepsTitle, hint, adding, emptyLibrary, steps,
                 rotationPanel);
         sidebar.setPadding(false);
         sidebar.addClassName(JoiCssStyles.MODEL_SIDEBAR);
@@ -577,6 +587,7 @@ public class AnimationPackDialog extends Dialog {
             stored.setName(name);
             stored.setDescription(StringUtils.defaultIfBlank(descriptionField.getValue(), null));
             stored.setLoop(Boolean.TRUE.equals(loopField.getValue()) ? true : null);
+            stored.setPrivateOnly(Boolean.TRUE.equals(privateField.getValue()) ? true : null);
             stored.setEyes(eyesField.getValue());
             stored.setExpression(expressionField.getValue());
             stored.setPreviewBodyId(preview == null ? null : preview.getBodySelect().getValue());
@@ -661,6 +672,11 @@ public class AnimationPackDialog extends Dialog {
     /** The expression field, for tests. */
     public Select<String> getExpressionField() {
         return expressionField;
+    }
+
+    /** The private box, for tests. */
+    public Checkbox getPrivateField() {
+        return privateField;
     }
 
     /** Whether the animation starts again after its last step, for tests. */

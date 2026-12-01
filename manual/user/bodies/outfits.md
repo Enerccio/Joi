@@ -22,6 +22,8 @@ In the body dialog, under **Outfits**, press **Add outfit**. The outfit dialog h
 
 - the **name** (an outfit needs one);
 - **How she looks in it**: the description she reads. Write it, or have a photoshoot made;
+- **Description in privacy mode**: what she reads instead in [privacy mode](../privacy.md#privacy-mode), only on a private model; blank
+  uses the description above;
 - **What is shown in it**: a box per toggle of the model; uncheck a part to hide it in this outfit. The preview shows it;
 - **Take what the body shows now**: starts from the current state;
 - the 3D preview.

@@ -1323,6 +1323,20 @@ her function.
   marked (`Access.PRIVATE_TURN`). The marks follow the files (the platform's `VirtualFileSystem.Listener`): a move takes them along, a
   copy of something private is private, a delete drops them. The user switches the mark with the lock of a row in the Files tab. Her
   tasks see them only on a private model in privacy mode.
+- **Her body's descriptions** have private versions: the model's description (`Model.privateAppearance`), each sentence of a part's
+  state (`privatePartShown`, `privatePartHidden`, `privateGroupSentences`, same keys as the public ones) and the body's description
+  (`Body.privateDescription`), all extended attributes, and each outfit (`Outfit.privateDescription`, in the body's JSON of outfits). A private turn reads the private version of each text that has one and the
+  public one of the others (`Model.appearance(secret)`, `DescribedPart.sentence(model, state, secret)`, `Appearance.of(model, state,
+  secret)`; `BodyService.prompt`, `appearance`, `description`, `bodyInfos`, `changePart`, `wearOutfit` and `switchBody` with `secret`,
+  from `PrepareStep` and `BodyTools`). Every other turn, the API and the events read the public ones: an event is queued before anyone
+  knows which turn takes it. The model dialog shows them under **Private versions** (on when there are some), the body dialog has
+  **Description in privacy mode**, and so has the outfit dialog; the `.joim` carries them only when there are some.
+- **Private animations** are a filter, not a text: an animation marked private (`AnimationPack.privateOnly`, the animation dialog's
+  **Private** box, a lock in the Animations tab) is hers only in a private turn: `AnimationTools` leaves it out of `play_animation`
+  and `set_stance` otherwise, and her body section neither names it as her stance nor in the ledger (`BodyService.prompt` with
+  `secret`). Turning privacy mode off ends a private stance (`PrivacyServiceImpl.set`, "privacy mode was turned off" in the ledger),
+  since she would hold what she does not know. The user's roles (idle, talking, asleep...) play it whatever the mode, and a node
+  plays it as any other. The `.joia` carries the mark (`privateOnly`).
 - **The web UI.** The Chats tab has the switch (`Privacy mode`) and a lock on private messages; the Summaries tab shows the
   full text under the public one, with a lock, and edits both (`SummaryService.edit`: a blank full text, or the same as the
   public one, is none); the Models tab's text model dialog has the mark.
@@ -1787,7 +1801,8 @@ UI — nothing is deleted):
     message is not sure it ended. Below it, a **ledger of her recent stances** (`StanceLog`, `Joi.stanceLog`, the last
     five, the last first): each with when it began and ended and why, `"Dance" (Saturday 11:58 AM to 12:05 PM; taken
     because: ...; ended because: ...)`. Both functions take a `reason` (required, in a few words), kept in the ledger;
-    the user's end says "the user ended it in your dialog". The times are fixed moments, not "10 minutes ago", so the
+    the user's end says "the user ended it in your dialog". A private animation is in neither outside privacy mode (see Privacy
+    mode → Private animations). The times are fixed moments, not "10 minutes ago", so the
     section stays the same from turn to turn (the prompt is rendered once per turn, before the history, and a section
     that changes restarts the model's cache). Her gestures are not in it for the same reason: they change every reply,
     and her calls are in the history.

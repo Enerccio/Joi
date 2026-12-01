@@ -267,6 +267,57 @@ class ModelAppearanceTest extends PlatformTestBase {
     }
 
     @Test
+    void aPrivateTurnReadsThePrivateVersionsAndEverythingElseThePublicOnes() throws Exception {
+        Model stored = modelService.find(model.getId());
+        stored.setAppearance("You have long silver hair.");
+        stored.setPrivateAppearance("You have long silver hair and a tattoo on your hip.");
+        stored.setPartShown(new LinkedHashMap<>(Map.of(HALO, "A golden halo floats above your head.")));
+        stored.setPartHidden(new LinkedHashMap<>(Map.of(HALO, "Nothing floats above your head.")));
+        stored.setPrivatePartHidden(new LinkedHashMap<>(Map.of(HALO, "Your bare head shows the scar under your hair.")));
+        model = modelService.save(stored);
+        Body street = bodyService.create(joi, "Street");
+        street.setModel(model);
+        street.setActive(true);
+        street.setDescription("Her street look.");
+        street.setPrivateDescription("Her street look, scar and all.");
+        street = bodyService.save(street);
+
+        // a blank private version: the public text
+        assertThat(Appearance.of(model, Map.of(), true)).isEqualTo("You have long silver hair and a tattoo on your hip.");
+        assertThat(Appearance.of(model, Map.of(HALO, false), true))
+                .isEqualTo("You have long silver hair and a tattoo on your hip. Your bare head shows the scar under your hair.");
+        assertThat(Appearance.of(model, Map.of(HALO, false))).isEqualTo("You have long silver hair. Nothing floats above your head.");
+        assertThat(bodyService.description(street, true)).isEqualTo("Her street look, scar and all.");
+        assertThat(bodyService.description(street)).isEqualTo("Her street look.");
+        assertThat(bodyService.bodyInfos(joi, null, true).getFirst().description()).isEqualTo("Her street look, scar and all.");
+        assertThat(bodyService.bodyInfos(joi, null).getFirst().description()).isEqualTo("Her street look.");
+        assertThat(bodyService.prompt(joi, null, null, true)).contains("tattoo");
+        assertThat(bodyService.prompt(joi)).contains("You have long silver hair.").doesNotContain("tattoo");
+
+        // her own switch in a private turn is told privately; the user's switch is an event, never private
+        ChatMessage message = new ChatMessage();
+        message.setJoi(joi);
+        message.setType(ChatMessageType.USER);
+        message.setSentAt(new Date());
+        message.setInput("hi");
+        chatMessageService.save(message);
+        assertThat(bodyService.changePart(street, null, bodyService.partOptions(street).getFirst().part(), "hidden", true))
+                .contains("scar");
+        bodyService.switchPart(street, HALO, DescribedPart.SHOWN);
+        List<QueuedEvent> events = bodyService.switchPart(street, HALO, DescribedPart.HIDDEN);
+        assertThat(events).isNotEmpty();
+        assertThat(events.getLast().getText()).contains("Nothing floats above your head.").doesNotContain("scar");
+
+        // the panel shows the private versions when there are some, and stores what the user writes
+        AppearancePanel panel = panel();
+        assertThat(panel.getPrivateVersions().getValue()).isTrue();
+        assertThat(panel.getPrivateAppearance().getValue()).isEqualTo("You have long silver hair and a tattoo on your hip.");
+        panel.getPrivateAppearance().setValue(" ");
+        assertThat(modelService.find(model.getId()).getPrivateAppearance()).isNull();
+        assertThat(modelService.find(model.getId()).appearance(true)).isEqualTo("You have long silver hair.");
+    }
+
+    @Test
     void aToggleTakenByOneGroupIsNoLongerOfferedToTheOthers() throws Exception {
         ModelDialog dialog = new ModelDialog(modelService.find(model.getId()));
         dialog.create();

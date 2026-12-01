@@ -68,7 +68,8 @@ public class PrepareStep extends TurnStepBase {
             // she is in the profile of the node that talks to her; when it is another one than her last turn was in, she is told
             String profile = controller.getInput().profile();
             String last = profileService.last(joi);
-            data.setBody(bodyService.prompt(joi, profile, last));
+            // a private turn reads the private descriptions of her body where the user wrote them
+            data.setBody(bodyService.prompt(joi, profile, last, local));
             if (!com.github.enerccio.joi.domain.bodies.Profiles.idOf(profile).equals(last)) {
                 profileService.used(joi, profile);
             }

@@ -12,6 +12,7 @@ import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.PrivacyService;
+import com.github.enerccio.joi.domain.service.StanceService;
 import com.github.enerccio.joi.domain.templates.PrivacyTemplateData;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.llm.commons.domain.service.AIService;
@@ -50,6 +51,8 @@ public class PrivacyServiceImpl implements PrivacyService {
     private PersonaService personaService;
     @Autowired
     private AIService aiService;
+    @Autowired
+    private StanceService stanceService;
 
     private final Map<Long, List<Consumer<Boolean>>> watchers = new ConcurrentHashMap<>();
 
@@ -79,6 +82,13 @@ public class PrivacyServiceImpl implements PrivacyService {
         chatService.log(stored, on ? ENTERED : LEFT, on
                 ? "Privacy mode is on (turned on by " + who + "): what is said now is private, her turns run on a private model."
                 : "Privacy mode is off (turned off by " + who + ").");
+        if (!on) {
+            // a private stance is not hers outside privacy mode: she would hold what she does not know
+            var stance = stanceService.current(stored);
+            if (stance != null && stance.isPrivate()) {
+                stanceService.end(stored, false, "privacy mode was turned off");
+            }
+        }
         nodeService.privacy(stored);
         for (Consumer<Boolean> watcher : watchers.getOrDefault(stored.getId(), List.of())) {
             try {

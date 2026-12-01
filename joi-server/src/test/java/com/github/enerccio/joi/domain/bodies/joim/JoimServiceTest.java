@@ -83,6 +83,9 @@ class JoimServiceTest extends PlatformTestBase {
         });
         assertThat(contents.meta().getAsJsonObject("model").get("appearance").getAsString()).isEqualTo("You are a dragon girl.");
         assertThat(contents.meta().getAsJsonObject("conversion").get("maxTextureSize").getAsInt()).isEqualTo(4096);
+        // no private versions: no keys for them, the metadata stays as it was
+        assertThat(contents.meta().getAsJsonObject("model").has("privateAppearance")).isFalse();
+        assertThat(contents.meta().getAsJsonObject("model").has("privatePartShown")).isFalse();
         assertThat(contents.meta().has("exportedAt")).isTrue();
 
         // a change: written again, in place of the first one
@@ -102,6 +105,10 @@ class JoimServiceTest extends PlatformTestBase {
 
     @Test
     void anImportedJoimIsAReadyModel() throws Exception {
+        Model stored = modelService.find(model.getId());
+        stored.setPrivateAppearance("You are a dragon girl with a tattoo.");
+        stored.setPrivatePartShown(new java.util.LinkedHashMap<>(Map.of("mesh:Scarf", "A red scarf, loosely tied.")));
+        model = modelService.save(stored);
         model = joimService.export(model, b -> {
         });
         File upload = ModelFiles.uploadFile(modelService.uploadFolder(), "Ryuu.joim");
@@ -119,6 +126,9 @@ class JoimServiceTest extends PlatformTestBase {
         assertThat(imported.getAppearance()).isEqualTo("You are a dragon girl.");
         assertThat(imported.getCapabilityNames()).containsEntry("mesh:Scarf", "scarf");
         assertThat(imported.getPartShown()).containsEntry("mesh:Scarf", "A red scarf.");
+        assertThat(imported.getPrivateAppearance()).isEqualTo("You are a dragon girl with a tattoo.");
+        assertThat(imported.getPrivatePartShown()).containsEntry("mesh:Scarf", "A red scarf, loosely tied.");
+        assertThat(imported.getPrivatePartHidden()).isEmpty();
         assertThat(imported.getShownWords()).containsEntry("mesh:Scarf", "worn");
         assertThat(imported.getHiddenWords()).containsEntry("mesh:Scarf", "taken off");
         assertThat(SpringChain.listFromJson(imported.getSpringChains())).isEqualTo(SpringChain.listFromJson(model.getSpringChains()));

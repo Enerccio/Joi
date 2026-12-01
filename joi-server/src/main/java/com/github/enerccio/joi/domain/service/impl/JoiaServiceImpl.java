@@ -91,7 +91,7 @@ public class JoiaServiceImpl implements JoiaService {
                         s.rotation(), s.translation(), s.blend()));
             }
             exported.add(new JoiaMetadata.Animation(stored.getUuid(), stored.getName(), stored.getDescription(), stored.getLoop(), steps,
-                    stored.getEyes(), stored.getExpression()));
+                    stored.getEyes(), stored.getExpression(), stored.getPrivateOnly()));
         }
         JoiaMetadata meta = new JoiaMetadata(exported, new ArrayList<>(clips.values()), null);
         List<File> clipFiles = new ArrayList<>();
@@ -238,6 +238,7 @@ public class JoiaServiceImpl implements JoiaService {
                 pack.setLoop(animation.loop());
                 pack.setEyes(animation.eyes());
                 pack.setExpression(animation.expression());
+                pack.setPrivateOnly(animation.privateOnly());
                 pack.setStepList(steps);
                 animations.add(packService.save(pack));
             }

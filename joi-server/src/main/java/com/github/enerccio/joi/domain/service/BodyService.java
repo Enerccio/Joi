@@ -79,6 +79,12 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
     String appearance(Body body, String profile) throws Exception;
 
     /**
+     * As above for a turn: a private one ({@code secret}: privacy mode, a private model) reads the private versions of the
+     * descriptions where the user wrote them, the public ones elsewhere; any other caller gets the public ones.
+     */
+    String appearance(Body body, String profile, boolean secret) throws Exception;
+
+    /**
      * Whether each toggle of the body's model is shown in the state the body is in ({@code BodyState}); empty when it
      * has no model or the model has no capabilities.
      */
@@ -112,6 +118,9 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
 
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
     String changePart(Body body, String profile, String partName, String stateName) throws Exception;
+
+    /** As above for a turn, private or not (see {@link #appearance(Body, String, boolean)}). */
+    String changePart(Body body, String profile, String partName, String stateName, boolean secret) throws Exception;
 
     /** The parts she can switch in the body, each with the names of its states; empty for none. */
     List<PartOption> partOptions(Body body) throws Exception;
@@ -166,6 +175,9 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      * @param from the profile she was in until this turn, null when it is the same one: she is told that she moved
      */
     String prompt(Joi joi, String profile, String from) throws Exception;
+
+    /** As above for a turn, private or not (see {@link #appearance(Body, String, boolean)}). */
+    String prompt(Joi joi, String profile, String from, boolean secret) throws Exception;
 
     /**
      * The animations the body plays, by name: all of the user's when none were chosen ({@code BodyAnimations}), else
@@ -251,10 +263,19 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
     String wearOutfit(Body body, String profile, String outfitName) throws Exception;
 
+    /** As above for a turn, private or not (see {@link #appearance(Body, String, boolean)}). */
+    String wearOutfit(Body body, String profile, String outfitName, boolean secret) throws Exception;
+
     /**
      * What this body is, in the words of her list: the user's description, else the model's (null when neither).
      */
     String description(Body body) throws Exception;
+
+    /**
+     * As above for a turn, private or not: a private one reads the body's private description, else its description, else
+     * the model's description for a private turn ({@code Model.appearance(boolean)}).
+     */
+    String description(Body body, boolean secret) throws Exception;
 
     /**
      * She is told what became hers since the user last edited: a new body (not the one she is in), and new outfits.
@@ -283,6 +304,9 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
     List<BodyInfo> bodyInfos(Joi joi, String profile) throws Exception;
 
+    /** As above for a turn, private or not (see {@link #description(Body, boolean)}). */
+    List<BodyInfo> bodyInfos(Joi joi, String profile, boolean secret) throws Exception;
+
     /**
      * She moves into another of her bodies (the function she is offered), by its name (case aside). It is kept like the
      * user's switch, but she is not told of it as an event: what is returned is what she is told in the answer.
@@ -293,6 +317,9 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
 
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
     String switchBody(Joi joi, String profile, String bodyName) throws Exception;
+
+    /** As above for a turn, private or not (see {@link #appearance(Body, String, boolean)}). */
+    String switchBody(Joi joi, String profile, String bodyName, boolean secret) throws Exception;
 
     /** The state of the body's parts in the profile (null for the default one): the part's id → the state's id. */
     java.util.Map<String, String> partStates(Body body, String profile) throws Exception;

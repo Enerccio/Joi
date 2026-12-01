@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -57,17 +58,19 @@ public class BodyTools implements InitializingBean, DisposableBean {
             try {
                 Joi joi = event.getJoi();
                 String profile = event.getInput() == null ? null : event.getInput().profile();
+                // a private turn is told the private descriptions of her body; its answers stay in private messages
+                boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
                 Body body = bodyService.active(joi, profile);
                 List<BodyService.PartOption> options = body == null ? List.of() : bodyService.partOptions(body);
                 // always offered, with or without parts, outfits or a second body: the model renders the tools before the history, so a
                 // list that comes and goes makes the server's cache of the prompt start over (the functions say so when there is nothing)
                 List<Body> bodies = bodyService.findForJoi(joi);
                 List<FunctionDefinition> functions = new ArrayList<>();
-                functions.add(changeBodyPart(joi, profile, options));
-                functions.add(listOutfits(joi, profile));
-                functions.add(setOutfit(joi, profile));
-                functions.add(listBodies(joi, profile));
-                functions.add(switchBody(joi, profile, bodies));
+                functions.add(changeBodyPart(joi, profile, options, secret));
+                functions.add(listOutfits(joi, profile, secret));
+                functions.add(setOutfit(joi, profile, secret));
+                functions.add(listBodies(joi, profile, secret));
+                functions.add(switchBody(joi, profile, bodies, secret));
                 event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
             } catch (Exception e) {
                 // no function this turn: she can still talk
@@ -84,7 +87,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
         }
     }
 
-    private FunctionDefinition changeBodyPart(Joi joi, String profile, List<BodyService.PartOption> options) {
+    private FunctionDefinition changeBodyPart(Joi joi, String profile, List<BodyService.PartOption> options, boolean secret) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -118,7 +121,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
                     continuation.fail("You are in no body");
                     return;
                 }
-                String answer = bodyService.changePart(body, profile, part, state);
+                String answer = bodyService.changePart(body, profile, part, state, secret);
                 continuation.complete(answer);
             } catch (IllegalArgumentException e) {
                 continuation.fail(e.getMessage());
@@ -129,7 +132,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
         });
     }
 
-    private FunctionDefinition listOutfits(Joi joi, String profile) {
+    private FunctionDefinition listOutfits(Joi joi, String profile, boolean secret) {
         return FunctionDefinition.dynamic(LIST_OUTFITS, "Lists the outfits of your body, each with what you look like in it, "
                 + "and the one you wear now. Use it when you want to choose what to wear, or when you are asked what you have.",
                 emptySchema(), (continuation, arguments) -> {
@@ -149,7 +152,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
                 StringBuilder text = new StringBuilder("Your outfits:");
                 for (Outfit outfit : outfits) {
                     text.append("\n- ").append(outfit.name()).append(wearing != null && wearing.id().equals(outfit.id()) ? " (you wear it now)" : "")
-                            .append(StringUtils.isBlank(outfit.description()) ? "" : ": " + outfit.description().strip());
+                            .append(outfit.description(secret) == null ? "" : ": " + outfit.description(secret));
                 }
                 if (wearing == null) {
                     text.append("\nYou wear none of them now.");
@@ -161,7 +164,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
         });
     }
 
-    private FunctionDefinition setOutfit(Joi joi, String profile) {
+    private FunctionDefinition setOutfit(Joi joi, String profile, boolean secret) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -183,7 +186,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
                     continuation.fail("You are in no body");
                     return;
                 }
-                String answer = bodyService.wearOutfit(body, profile, outfit);
+                String answer = bodyService.wearOutfit(body, profile, outfit, secret);
                 continuation.complete(answer);
             } catch (IllegalArgumentException e) {
                 continuation.fail(e.getMessage());
@@ -193,12 +196,12 @@ public class BodyTools implements InitializingBean, DisposableBean {
         });
     }
 
-    private FunctionDefinition listBodies(Joi joi, String profile) {
+    private FunctionDefinition listBodies(Joi joi, String profile, boolean secret) {
         return FunctionDefinition.dynamic(LIST_BODIES, "Lists your bodies, each with what it looks like and its outfits, and the one "
                 + "you are in. Use it when you want to choose a body, or when you are asked what you have.", emptySchema(), (continuation, arguments) -> {
             try {
                 StringBuilder text = new StringBuilder("Your bodies:");
-                for (BodyService.BodyInfo info : bodyService.bodyInfos(joi, profile)) {
+                for (BodyService.BodyInfo info : bodyService.bodyInfos(joi, profile, secret)) {
                     text.append("\n- ").append(info.name()).append(info.active() ? " (you are in it now)" : "")
                             .append(StringUtils.isBlank(info.description()) ? "" : ": " + info.description().strip());
                     if (!info.outfits().isEmpty()) {
@@ -213,7 +216,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
         });
     }
 
-    private FunctionDefinition switchBody(Joi joi, String profile, List<Body> bodies) {
+    private FunctionDefinition switchBody(Joi joi, String profile, List<Body> bodies, boolean secret) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -233,7 +236,7 @@ public class BodyTools implements InitializingBean, DisposableBean {
                 return;
             }
             try {
-                String answer = bodyService.switchBody(joi, profile, target);
+                String answer = bodyService.switchBody(joi, profile, target, secret);
                 continuation.complete(answer);
             } catch (IllegalArgumentException e) {
                 continuation.fail(e.getMessage());

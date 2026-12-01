@@ -37,12 +37,18 @@ public record JoiaMetadata(List<Animation> animations, List<Clip> clips, String 
      *                    blinking, or what her state or mood says)
      * @param expression  the face it shows: {@code happy}, {@code sad}, {@code angry}, {@code relaxed} or {@code surprised}; null
      *                    for her mood's
+     * @param privateOnly true when it is private (she gets it only in privacy mode); null for no
      */
     public record Animation(String uuid, String name, String description, Boolean loop, List<Step> steps, String eyes,
-                            String expression) {
+                            String expression, Boolean privateOnly) {
 
         public Animation {
             steps = steps == null ? List.of() : List.copyOf(steps.stream().filter(s -> s != null && s.clip() != null).toList());
+            privateOnly = Boolean.TRUE.equals(privateOnly) ? true : null;
+        }
+
+        public Animation(String uuid, String name, String description, Boolean loop, List<Step> steps, String eyes, String expression) {
+            this(uuid, name, description, loop, steps, eyes, expression, null);
         }
     }
 

@@ -165,26 +165,51 @@ public record DescribedPart(String id, String name, String source, List<ModelCap
 
     /** The sentence of a state, null for none. */
     public String sentence(Model model, String stateId) {
-        String sentence;
-        if (group()) {
-            sentence = model.getGroupSentences().get(groupId + ":" + stateId);
-        } else {
-            sentence = (SHOWN.equals(stateId) ? model.getPartShown() : model.getPartHidden()).get(id);
-        }
-        return StringUtils.defaultIfBlank(StringUtils.strip(sentence), null);
+        return sentence(model, stateId, false);
+    }
+
+    /**
+     * The sentence of a state for a turn: in a private one ({@code secret}) its private version when there is one, else
+     * the public one; null for none.
+     */
+    public String sentence(Model model, String stateId, boolean secret) {
+        String sentence = secret ? StringUtils.defaultIfBlank(StringUtils.strip(sentences(model, stateId, true).get(key(stateId))), null) : null;
+        return sentence != null ? sentence : StringUtils.defaultIfBlank(StringUtils.strip(sentences(model, stateId, false).get(key(stateId))), null);
+    }
+
+    /** The private version of the sentence of a state alone, null for none (the public one is used then). */
+    public String privateSentence(Model model, String stateId) {
+        return StringUtils.defaultIfBlank(StringUtils.strip(sentences(model, stateId, true).get(key(stateId))), null);
     }
 
     /** Stores (or, when blank, removes) the sentence of a state on the model. */
     public void setSentence(Model model, String stateId, String sentence) {
-        Map<String, String> sentences;
-        String key;
+        put(sentences(model, stateId, false), key(stateId), sentence);
+    }
+
+    /** Stores (or, when blank, removes) the private version of the sentence of a state on the model. */
+    public void setPrivateSentence(Model model, String stateId, String sentence) {
+        put(sentences(model, stateId, true), key(stateId), sentence);
+    }
+
+    /** The key of a state's sentence in the model's map: {@code <group id>:<state id>} for a group, the toggle's id for a toggle. */
+    private String key(String stateId) {
+        return group() ? groupId + ":" + stateId : id;
+    }
+
+    /** The model's map that holds the sentence of a state, public or private. */
+    private Map<String, String> sentences(Model model, String stateId, boolean secret) {
         if (group()) {
-            sentences = model.getGroupSentences();
-            key = groupId + ":" + stateId;
-        } else {
-            sentences = SHOWN.equals(stateId) ? model.getPartShown() : model.getPartHidden();
-            key = id;
+            return secret ? model.getPrivateGroupSentences() : model.getGroupSentences();
         }
+        boolean shown = SHOWN.equals(stateId);
+        if (secret) {
+            return shown ? model.getPrivatePartShown() : model.getPrivatePartHidden();
+        }
+        return shown ? model.getPartShown() : model.getPartHidden();
+    }
+
+    private static void put(Map<String, String> sentences, String key, String sentence) {
         if (StringUtils.isBlank(sentence)) {
             sentences.remove(key);
         } else {

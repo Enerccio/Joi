@@ -70,6 +70,7 @@ class JoiaTest extends PlatformTestBase {
         jacks.setLoop(true);
         jacks.setEyes("closed");
         jacks.setExpression("happy");
+        jacks.setPrivateOnly(true);
         jacks.setStepList(List.of(new AnimationStep(wave.getUuid(), false, 1, true, false),
                 new AnimationStep(bow.getUuid(), true, 1.5, false, true, StepRotation.fromDegrees(0, 90, 0),
                         StepTranslation.of(0.25, 0, -0.5), 0.5),
@@ -128,6 +129,8 @@ class JoiaTest extends PlatformTestBase {
         assertThat(greeting.eyes()).isEqualTo("closed");
         assertThat(greeting.expression()).isEqualTo("happy");
         assertThat(meta.animations().get(1).eyes()).isNull();
+        assertThat(greeting.privateOnly()).isTrue();
+        assertThat(meta.animations().get(1).privateOnly()).isNull();
         assertThat(greeting.steps()).extracting(JoiaMetadata.Step::clip).containsExactly(wave.getUuid(), bow.getUuid(), wave.getUuid());
         assertThat(greeting.steps().get(1).speed()).isEqualTo(1.5);
         assertThat(greeting.steps()).extracting(JoiaMetadata.Step::reverse).containsExactly(false, true, false);
@@ -149,6 +152,8 @@ class JoiaTest extends PlatformTestBase {
         assertThat(greeting.loops()).isTrue();
         assertThat(greeting.getEyes()).isEqualTo("closed");
         assertThat(greeting.getExpression()).isEqualTo("happy");
+        assertThat(greeting.isPrivate()).isTrue();
+        assertThat(imported(again, "Bowing").isPrivate()).isFalse();
         assertThat(greeting.steps().get(1).speed()).isEqualTo(1.5);
         assertThat(greeting.steps()).extracting(AnimationStep::reverse).containsExactly(false, true, false);
         assertThat(greeting.steps().get(1).rotation()).isEqualTo(StepRotation.fromDegrees(0, 90, 0));

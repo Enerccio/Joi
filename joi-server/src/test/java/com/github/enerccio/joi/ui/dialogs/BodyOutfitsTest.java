@@ -161,6 +161,42 @@ class BodyOutfitsTest extends PlatformTestBase {
     }
 
     @Test
+    void anOutfitsPrivateDescriptionIsReadOnlyByAPrivateTurn() throws Exception {
+        Model model = wardrobe();
+        model.setPrivateAppearance("Pink hair, green eyes, a heart tattoo.");
+        model = modelService.save(model);
+        Body body = bodyOf(model, "Cherie");
+        Outfit casual = bodyService.addOutfit(body, "Casual", "A pink hoodie.", null);
+        Outfit night = bodyService.addOutfit(body, "Night", "A long shirt.", shown(false, false, false));
+        bodyService.saveOutfit(body, night.describedPrivately(" Only a long shirt, nothing under it. "));
+        assertThat(bodyService.outfits(body).get(1).privateDescription()).isEqualTo("Only a long shirt, nothing under it.");
+        // the name and the description change, the private one stays
+        bodyService.saveOutfit(body, bodyService.outfits(body).get(1).named("Night shirt").described("A long shirt."));
+        assertThat(bodyService.outfits(body).get(1).privateDescription()).isEqualTo("Only a long shirt, nothing under it.");
+
+        assertThat(bodyService.appearance(body, null, true)).isEqualTo("Pink hair, green eyes, a heart tattoo. A pink hoodie.");
+        bodyService.wear(body, night.id());
+        body = bodyService.find(body.getId());
+        assertThat(bodyService.appearance(body)).isEqualTo("Pink hair, green eyes. A long shirt.");
+        assertThat(bodyService.appearance(body, null, true)).isEqualTo("Pink hair, green eyes, a heart tattoo. Only a long shirt, nothing under it.");
+        assertThat(bodyService.bodyInfos(joi, null, true).getFirst().outfits()).extracting(BodyService.OutfitInfo::description)
+                .containsExactly("A pink hoodie.", "Only a long shirt, nothing under it.");
+        assertThat(bodyService.bodyInfos(joi, null).getFirst().outfits()).extracting(BodyService.OutfitInfo::description)
+                .containsExactly("A pink hoodie.", "A long shirt.");
+        assertThat(casual.privateDescription()).isNull();
+
+        // the dialog edits it; blank is none
+        OutfitDialog edit = new OutfitDialog(body, model, bodyService.outfits(body).get(1), () -> {
+        });
+        edit.create();
+        assertThat(edit.getPrivateDescription().getValue()).isEqualTo("Only a long shirt, nothing under it.");
+        edit.getPrivateDescription().setValue("  ");
+        edit.saveForTest();
+        assertThat(bodyService.outfits(body).get(1).privateDescription()).isNull();
+        assertThat(bodyService.appearance(bodyService.find(body.getId()), null, true)).endsWith("A long shirt.");
+    }
+
+    @Test
     void anOutfitWithoutADescriptionLeavesHerLookToTheModelAndTheParts() throws Exception {
         Model model = wardrobe();
         model.setDescribeToggles(List.of("mesh:Hat"));

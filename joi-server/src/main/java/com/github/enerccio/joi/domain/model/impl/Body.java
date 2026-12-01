@@ -69,6 +69,11 @@ public class Body extends ExtendableEntity {
     @Transient
     private String description;
 
+    /** The private version of {@link #description}: what a private turn (privacy mode) reads instead; blank for the public one. */
+    @ExtendedAttribute
+    @Transient
+    private String privateDescription;
+
     /** Its outfits, JSON ({@code Outfit}); null for none. */
     @ExtendedAttribute
     @Transient
@@ -165,6 +170,14 @@ public class Body extends ExtendableEntity {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getPrivateDescription() {
+        return privateDescription;
+    }
+
+    public void setPrivateDescription(String privateDescription) {
+        this.privateDescription = privateDescription;
     }
 
     public String getOutfits() {

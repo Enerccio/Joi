@@ -105,6 +105,8 @@ public final class JoiCssStyles {
     public static final String MODEL_VIEWER = "model-viewer";
     /** The thumbnails of a body's snapshots and images. */
     public static final String BODY_THUMBNAILS = "body-thumbnails";
+    /** A text area of a private version (read in privacy mode instead of the public text): marked at its side. */
+    public static final String PRIVATE_VERSION = "private-version";
     /** A row of the toggles in the model dialog: the box, the name, Describe, and, on a line of its own, what it is part of. */
     public static final String TOGGLE_ROW = "toggle-row";
     /** A toggle row under others in the tree of toggles, followed by how many (1 to 3). */

@@ -1,7 +1,6 @@
 package com.github.enerccio.joi.domain.bodies;
 
 import com.github.enerccio.joi.domain.model.impl.Model;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,10 +23,20 @@ public final class Appearance {
      * @return the description, null when the model has none
      */
     public static String of(Model model, Map<String, Boolean> state) {
+        return of(model, state, false);
+    }
+
+    /**
+     * As above for a turn: a private one ({@code secret}, privacy mode) reads the private version of each text that has
+     * one ({@link Model#appearance(boolean)}, {@link DescribedPart#sentence(Model, String, boolean)}), the public one of
+     * the others.
+     */
+    public static String of(Model model, Map<String, Boolean> state, boolean secret) {
         ModelCapabilities capabilities = ModelCapabilities.fromJson(model.getCapabilities());
         List<String> sentences = new ArrayList<>();
-        if (StringUtils.isNotBlank(model.getAppearance())) {
-            sentences.add(model.getAppearance().strip());
+        String core = model.appearance(secret);
+        if (core != null) {
+            sentences.add(core);
         }
         Map<String, Boolean> bare = model.bareShown(capabilities);
         Map<String, Boolean> full = model.defaultShown(capabilities);
@@ -39,7 +48,7 @@ public final class Appearance {
             boolean covered = part.toggles().stream().allMatch(toggle -> tree.ancestors(toggle.id()).stream()
                     .anyMatch(above -> !full.getOrDefault(above, true)));
             DescribedPart.State base = part.stateIn(bare);
-            String sentence = in == null || covered || base != null && base.id().equals(in.id()) ? null : part.sentence(model, in.id());
+            String sentence = in == null || covered || base != null && base.id().equals(in.id()) ? null : part.sentence(model, in.id(), secret);
             if (sentence != null) {
                 sentences.add(sentence);
             }

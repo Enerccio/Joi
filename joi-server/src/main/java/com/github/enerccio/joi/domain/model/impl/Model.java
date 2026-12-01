@@ -19,6 +19,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -184,6 +185,27 @@ public class Model extends ExtendableEntity {
     @ExtendedAttribute
     @Transient
     private String appearance;
+
+    /**
+     * The private version of {@link #appearance}: what a private turn (privacy mode) reads instead; blank for the public one.
+     * Never given to a model outside privacy mode.
+     */
+    @ExtendedAttribute
+    @Transient
+    private String privateAppearance;
+
+    /** The private versions of the sentences of the parts ({@code partShown}, {@code partHidden}, {@code groupSentences}), same keys. */
+    @ExtendedAttribute(inject = true, injectPrefix = "privatePartShown")
+    @Transient
+    private Map<String, String> privatePartShown = new LinkedHashMap<>();
+
+    @ExtendedAttribute(inject = true, injectPrefix = "privatePartHidden")
+    @Transient
+    private Map<String, String> privatePartHidden = new LinkedHashMap<>();
+
+    @ExtendedAttribute(inject = true, injectPrefix = "privateGroupSentences")
+    @Transient
+    private Map<String, String> privateGroupSentences = new LinkedHashMap<>();
 
     /** How a described toggle looks shown: the toggle's id → a sentence. */
     @ExtendedAttribute(inject = true, injectPrefix = "partShown")
@@ -554,6 +576,47 @@ public class Model extends ExtendableEntity {
 
     public void setAppearance(String appearance) {
         this.appearance = appearance;
+    }
+
+    public String getPrivateAppearance() {
+        return privateAppearance;
+    }
+
+    public void setPrivateAppearance(String privateAppearance) {
+        this.privateAppearance = privateAppearance;
+    }
+
+    /**
+     * How she looks in it, what never changes: in a private turn ({@code secret}) the private version when there is one,
+     * else the public one; null when blank.
+     */
+    public String appearance(boolean secret) {
+        String text = secret && StringUtils.isNotBlank(privateAppearance) ? privateAppearance : appearance;
+        return StringUtils.isBlank(text) ? null : text.strip();
+    }
+
+    public Map<String, String> getPrivatePartShown() {
+        return privatePartShown;
+    }
+
+    public void setPrivatePartShown(Map<String, String> privatePartShown) {
+        this.privatePartShown = privatePartShown;
+    }
+
+    public Map<String, String> getPrivatePartHidden() {
+        return privatePartHidden;
+    }
+
+    public void setPrivatePartHidden(Map<String, String> privatePartHidden) {
+        this.privatePartHidden = privatePartHidden;
+    }
+
+    public Map<String, String> getPrivateGroupSentences() {
+        return privateGroupSentences;
+    }
+
+    public void setPrivateGroupSentences(Map<String, String> privateGroupSentences) {
+        this.privateGroupSentences = privateGroupSentences;
     }
 
     public Map<String, String> getPartShown() {

@@ -59,6 +59,14 @@ public class AnimationPack extends ExtendableEntity {
     @Transient
     private String expression;
 
+    /**
+     * Whether it is private: she gets it (to play, to hold as a stance, named in her prompt) only in a private turn
+     * (privacy mode, on a private model); null for no. The user's roles (idle, talking...) play it whatever the mode.
+     */
+    @ExtendedAttribute
+    @Transient
+    private Boolean privateOnly;
+
     /** The body the clips are previewed on, null for none chosen yet. */
     @ExtendedAttribute
     @Transient
@@ -125,6 +133,24 @@ public class AnimationPack extends ExtendableEntity {
     }
 
     /** Whether it starts again after its last step. */
+    public Boolean getPrivateOnly() {
+        return privateOnly;
+    }
+
+    public void setPrivateOnly(Boolean privateOnly) {
+        this.privateOnly = privateOnly;
+    }
+
+    /** Whether it is offered to her only in a private turn. */
+    public boolean isPrivate() {
+        return Boolean.TRUE.equals(privateOnly);
+    }
+
+    /** Whether a turn gets it: any turn when it is public, only a private one ({@code secret}) when it is private. */
+    public boolean offered(boolean secret) {
+        return secret || !isPrivate();
+    }
+
     public boolean loops() {
         return Boolean.TRUE.equals(loop);
     }

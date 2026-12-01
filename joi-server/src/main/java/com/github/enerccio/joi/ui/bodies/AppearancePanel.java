@@ -97,6 +97,10 @@ public class AppearancePanel {
     private VerticalLayout layout;
     private Span describedInfo;
     private TextArea appearance;
+    private Checkbox privateVersions;
+    private TextArea privateAppearance;
+    /** The private versions of the sentences of the parts, shown with {@link #privateVersions}. */
+    private final List<TextArea> privateAreas = new ArrayList<>();
     private VerticalLayout partRows;
     private Button snapshotButton;
     private Span snapshotInfo;
@@ -151,6 +155,19 @@ public class AppearancePanel {
         appearance.addValueChangeListener(e -> {
             if (!loading) {
                 edit(stored -> stored.setAppearance(StringUtils.defaultIfBlank(StringUtils.strip(e.getValue()), null)));
+            }
+        });
+        privateVersions = new Checkbox(loc.getValue(J_L.LABEL_SHOW_PRIVATE_VERSIONS));
+        privateVersions.setTooltipText(loc.getValue(J_L.MSG_PRIVATE_VERSIONS_HINT));
+        privateVersions.addValueChangeListener(e -> showPrivate());
+        privateAppearance = new TextArea(loc.getValue(J_L.LABEL_PRIVATE_APPEARANCE_CORE));
+        privateAppearance.setWidthFull();
+        ResizableTextArea.install(loc, privateAppearance, PromptAreas.TEMPLATE_HEIGHT);
+        privateAppearance.setHelperText(loc.getValue(J_L.MSG_PRIVATE_VERSION_HINT));
+        privateAppearance.addClassName(JoiCssStyles.PRIVATE_VERSION);
+        privateAppearance.addValueChangeListener(e -> {
+            if (!loading) {
+                edit(stored -> stored.setPrivateAppearance(StringUtils.defaultIfBlank(StringUtils.strip(e.getValue()), null)));
             }
         });
         Span partsTitle = new Span(loc.getValue(J_L.LABEL_DESCRIBED_PARTS));
@@ -214,7 +231,7 @@ public class AppearancePanel {
                 new HorizontalLayout(useButton, discardButton));
         proposalPanel.setPadding(false);
 
-        layout = new VerticalLayout(title, hint, describedInfo, appearance, partsTitle, partRows, snapshotButton, snapshotInfo,
+        layout = new VerticalLayout(title, hint, describedInfo, privateVersions, appearance, privateAppearance, partsTitle, partRows, snapshotButton, snapshotInfo,
                 snapshotThumbnails, referencesTitle, referenceUpload, referenceThumbnails, notes, proposeButton, proposalStatus,
                 proposalPanel);
         layout.setPadding(false);
@@ -247,6 +264,7 @@ public class AppearancePanel {
             loading = true;
             try {
                 appearance.setValue(StringUtils.defaultString(model.getAppearance()));
+                privateAppearance.setValue(StringUtils.defaultString(model.getPrivateAppearance()));
                 notes.setValue(StringUtils.defaultString(model.getNotes()));
             } finally {
                 loading = false;
@@ -254,6 +272,11 @@ public class AppearancePanel {
             describedInfo.setVisible(model.getDescribedHash() != null);
             describedInfo.setText(loc.getValue(Objects.equals(hash, model.getDescribedHash()) ? J_L.MSG_DESCRIBED_CURRENT : J_L.MSG_DESCRIBED_OUTDATED));
             showParts(capabilities);
+            // the private versions are shown when there are some; the user shows them to write the first
+            if (hasPrivate(model)) {
+                privateVersions.setValue(true);
+            }
+            showPrivate();
 
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
             long closeUps = model.getSnapshots().keySet().stream().filter(shot -> shot.startsWith(DescribedPart.SHOT)).count();
@@ -288,6 +311,7 @@ public class AppearancePanel {
     /** The sentences of the parts described apart, a text area per state, editable. */
     private void showParts(ModelCapabilities capabilities) {
         partRows.removeAll();
+        privateAreas.clear();
         for (DescribedPart part : DescribedPart.of(model, capabilities)) {
             if (!part.group()) {
                 partRows.add(wordsRow(part));
@@ -298,9 +322,28 @@ public class AppearancePanel {
                 area.setValue(StringUtils.defaultString(part.sentence(model, state.id())));
                 area.addValueChangeListener(e -> edit(stored -> part.setSentence(stored, state.id(), e.getValue())));
                 partRows.add(area);
+                TextArea secret = partArea(part.name() + " · " + stateName(part, state) + " · " + loc.getValue(J_L.LABEL_PRIVATE_VERSION));
+                secret.addClassName(JoiCssStyles.PRIVATE_VERSION);
+                secret.setValue(StringUtils.defaultString(part.privateSentence(model, state.id())));
+                secret.addValueChangeListener(e -> edit(stored -> part.setPrivateSentence(stored, state.id(), e.getValue())));
+                privateAreas.add(secret);
+                partRows.add(secret);
             }
         }
         partRows.setVisible(partRows.getComponentCount() > 0);
+    }
+
+    /** Shows or hides the private versions of the texts, as the switch says. */
+    private void showPrivate() {
+        boolean shown = privateVersions.getValue();
+        privateAppearance.setVisible(shown);
+        privateAreas.forEach(area -> area.setVisible(shown));
+    }
+
+    /** Whether the model has a private version of any of its texts. */
+    private static boolean hasPrivate(Model model) {
+        return StringUtils.isNotBlank(model.getPrivateAppearance()) || !model.getPrivatePartShown().isEmpty()
+                || !model.getPrivatePartHidden().isEmpty() || !model.getPrivateGroupSentences().isEmpty();
     }
 
     /** The words she is told for the shown and the hidden state of a toggle ("worn", "taken off"), two small fields. */
@@ -641,6 +684,16 @@ public class AppearancePanel {
     /** The description of what never changes, for tests. */
     public TextArea getAppearance() {
         return appearance;
+    }
+
+    /** The private version of what never changes, for tests. */
+    public TextArea getPrivateAppearance() {
+        return privateAppearance;
+    }
+
+    /** The switch that shows the private versions, for tests. */
+    public Checkbox getPrivateVersions() {
+        return privateVersions;
     }
 
     /** The notes, for tests. */

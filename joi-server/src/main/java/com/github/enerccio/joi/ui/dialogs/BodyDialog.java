@@ -103,6 +103,7 @@ public class BodyDialog extends Dialog {
     private Select<Long> lookingGlassSelect;
     private TextArea description;
     private TextArea bodyDescription;
+    private TextArea privateDescription;
     private Div outfitsBox;
     private Button addOutfitButton;
     private Span outfitsHint;
@@ -205,6 +206,18 @@ public class BodyDialog extends Dialog {
             }
         });
 
+        privateDescription = new TextArea(loc.getValue(J_L.LABEL_BODY_PRIVATE_DESCRIPTION));
+        privateDescription.setWidthFull();
+        privateDescription.setValue(body == null ? "" : StringUtils.defaultString(body.getPrivateDescription()));
+        ResizableTextArea.install(loc, privateDescription, PromptAreas.TEMPLATE_HEIGHT);
+        privateDescription.setHelperText(loc.getValue(J_L.MSG_BODY_PRIVATE_DESCRIPTION_HINT));
+        privateDescription.addClassName(JoiCssStyles.PRIVATE_VERSION);
+        privateDescription.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                store();
+            }
+        });
+
         H4 outfitsTitle = new H4(loc.getValue(J_L.LABEL_BODY_OUTFITS));
         outfitsHint = new Span(loc.getValue(J_L.MSG_BODY_OUTFITS_HINT));
         outfitsHint.addClassName(CssStyles.HINT_TEXT);
@@ -252,7 +265,7 @@ public class BodyDialog extends Dialog {
         joiaInfo = new Div();
         joiaInfo.addClassName(CssStyles.HINT_TEXT);
 
-        VerticalLayout sidebar = new VerticalLayout(nameField, modelSelect, lookingGlassSelect, modelHint, capabilitiesInfo, bodyDescription, description,
+        VerticalLayout sidebar = new VerticalLayout(nameField, modelSelect, lookingGlassSelect, modelHint, capabilitiesInfo, bodyDescription, privateDescription, description,
                 outfitsTitle, outfitsHint, outfitsBox, addOutfitButton, partsTitle, partsHint, parts, animationsTitle, animationsHint, allAnimations, animationSelect, joiaInfo);
         sidebar.setPadding(false);
         sidebar.addClassName(JoiCssStyles.MODEL_SIDEBAR);
@@ -408,6 +421,7 @@ public class BodyDialog extends Dialog {
                 body.setName(StringUtils.defaultIfBlank(name, null));
             }
             body.setDescription(StringUtils.defaultIfBlank(StringUtils.strip(bodyDescription.getValue()), null));
+            body.setPrivateDescription(StringUtils.defaultIfBlank(StringUtils.strip(privateDescription.getValue()), null));
             Long before = body.getModel() == null ? null : body.getModel().getId();
             if (!java.util.Objects.equals(before, modelId)) {
                 // the parts are the model's: another model starts as it comes

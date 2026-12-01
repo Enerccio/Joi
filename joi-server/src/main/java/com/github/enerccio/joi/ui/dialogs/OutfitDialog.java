@@ -71,6 +71,7 @@ public class OutfitDialog extends Dialog {
     private final Runnable onSaved;
     private TextField nameField;
     private TextArea description;
+    private TextArea privateDescription;
     private Button photoshootButton;
     private Span photoshootStatus;
     private ModelViewer viewer;
@@ -123,6 +124,13 @@ public class OutfitDialog extends Dialog {
         ResizableTextArea.install(loc, description, PromptAreas.TEMPLATE_HEIGHT);
         description.setHelperText(loc.getValue(J_L.MSG_OUTFIT_DESCRIPTION_HINT));
 
+        privateDescription = new TextArea(loc.getValue(J_L.LABEL_OUTFIT_PRIVATE_DESCRIPTION));
+        privateDescription.setWidthFull();
+        privateDescription.setValue(outfit == null ? "" : StringUtils.defaultString(outfit.privateDescription()));
+        ResizableTextArea.install(loc, privateDescription, PromptAreas.TEMPLATE_HEIGHT);
+        privateDescription.setHelperText(loc.getValue(J_L.MSG_PRIVATE_VERSION_HINT));
+        privateDescription.addClassName(JoiCssStyles.PRIVATE_VERSION);
+
         photoshootButton = new Button(loc.getValue(J_L.LABEL_OUTFIT_PHOTOSHOOT), Solid.CAMERA.create(), e -> photoshoot());
         photoshootStatus = new Span();
         photoshootStatus.addClassName(CssStyles.HINT_TEXT);
@@ -149,7 +157,7 @@ public class OutfitDialog extends Dialog {
             }
         }
 
-        VerticalLayout sidebar = new VerticalLayout(nameField, description, photoshootButton, photoshootStatus, togglesTitle, togglesHint,
+        VerticalLayout sidebar = new VerticalLayout(nameField, description, privateDescription, photoshootButton, photoshootStatus, togglesTitle, togglesHint,
                 fromBody, boxes);
         sidebar.setPadding(false);
         sidebar.addClassName(JoiCssStyles.MODEL_SIDEBAR);
@@ -268,9 +276,13 @@ public class OutfitDialog extends Dialog {
         }
         try {
             if (outfit == null) {
-                bodyService.addOutfit(body, name, description.getValue(), state());
+                Outfit added = bodyService.addOutfit(body, name, description.getValue(), state());
+                if (StringUtils.isNotBlank(privateDescription.getValue())) {
+                    bodyService.saveOutfit(body, added.describedPrivately(privateDescription.getValue()));
+                }
             } else {
-                bodyService.saveOutfit(body, outfit.named(name).described(description.getValue()).with(state()));
+                bodyService.saveOutfit(body, outfit.named(name).described(description.getValue())
+                        .describedPrivately(privateDescription.getValue()).with(state()));
             }
             close();
             onSaved.run();
@@ -289,6 +301,11 @@ public class OutfitDialog extends Dialog {
     /** The description field, for tests. */
     public TextArea getDescription() {
         return description;
+    }
+
+    /** The private description field, for tests. */
+    public TextArea getPrivateDescription() {
+        return privateDescription;
     }
 
     /** The box of a toggle, by its id, for tests. */

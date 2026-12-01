@@ -10,6 +10,7 @@ import com.github.enerccio.joi.domain.service.JoiaService;
 import com.github.enerccio.joi.domain.service.ModelService;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
 import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.joi.ui.animations.FolderRow;
 import com.github.enerccio.joi.ui.animations.LibraryFolders;
 import com.github.enerccio.joi.ui.dialogs.AnimationPackDialog;
@@ -173,6 +174,13 @@ public class AnimationPacksPart implements WorkspacePart {
         }
         HorizontalLayout name = new HorizontalLayout(VaadinIcon.FILM.create(),
                 new Span(StringUtils.defaultIfBlank(row.item().getName(), loc.getValue(J_L.LABEL_NEW_ANIMATION_PACK))));
+        if (row.item().isPrivate()) {
+            // she gets it only in privacy mode
+            var lock = Solid.LOCK.create();
+            lock.addClassName(JoiCssStyles.PRIVATE_LOCK);
+            lock.setTooltipText(loc.getValue(J_L.MSG_PRIVATE_ANIMATION_HINT));
+            name.add(lock);
+        }
         name.setSpacing(true);
         name.setPadding(false);
         name.setAlignItems(FlexComponent.Alignment.CENTER);

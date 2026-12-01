@@ -10,6 +10,7 @@ import com.github.enerccio.joi.domain.collections.SummaryType;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.joi.domain.components.TextModelTypes;
+import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Memory;
@@ -71,6 +72,12 @@ class PrivacyTest extends PlatformTestBase {
     private ChatImageService chatImages;
     @Autowired
     private JoiWorkspaceService workspace;
+    @Autowired
+    private BodyService bodies;
+    @Autowired
+    private AnimationPackService packs;
+    @Autowired
+    private StanceService stances;
 
     private final SummaryDays days = new SummaryDays(LocalTime.parse(JoiDefaults.DAY_BOUNDARY), AppClock.INSTANCE.getZone());
     private Joi joi;
@@ -188,6 +195,48 @@ class PrivacyTest extends PlatformTestBase {
         assertThat(prompt).doesNotContain("diagnosis").doesNotContain("I'll keep it.")
                 .contains("privacy mode was turned on").contains("privacy mode was turned off")
                 .contains("The weather?").contains("Likes sunny weather.");
+    }
+
+    @Test
+    void aPrivateAnimationIsHersOnlyInPrivacyModeAndItsStanceEndsWithIt() throws Exception {
+        bodies.create(joi, "Street");
+        AnimationPack wave = new AnimationPack();
+        wave.setName("Wave");
+        wave.setDescription("You wave hello.");
+        packs.save(wave);
+        AnimationPack kiss = new AnimationPack();
+        kiss.setName("Kiss");
+        kiss.setDescription("You blow a kiss.");
+        kiss.setPrivateOnly(true);
+        kiss = packs.save(kiss);
+
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        chat("Hello");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("You wave hello.").doesNotContain("Kiss");
+
+        privateModel();
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        llm.enqueue(MockLLMResponse.toolCall("set_stance", "{\"animation\":\"Kiss\",\"reason\":\"asked to\"}"), MockLLMResponse.text("Mwah."));
+        chat("Kiss me");
+        var requests = llm.getCompletionRequests();
+        assertThat(requests.get(requests.size() - 2).getRawBody()).contains("You blow a kiss.");
+        assertThat(stances.current(joi).getUuid()).isEqualTo(kiss.getUuid());
+        assertThat(bodies.prompt(joiService.find(joi.getId()), null, null, true)).contains("You hold the stance \"Kiss\" now");
+        assertThat(bodies.prompt(joiService.find(joi.getId()))).doesNotContain("Kiss");
+
+        // privacy mode off: the private stance ends, and outside privacy mode the ledger does not name it
+        privacy.set(joi, false, PrivacyService.By.USER, null);
+        assertThat(stances.current(joi)).isNull();
+        assertThat(joiService.find(joi.getId()).stanceLedger().entries()).first()
+                .satisfies(entry -> assertThat(entry.endedWhy()).isEqualTo("privacy mode was turned off"));
+        assertThat(bodies.prompt(joiService.find(joi.getId()))).doesNotContain("Kiss");
+        assertThat(bodies.prompt(joiService.find(joi.getId()), null, null, true)).contains("\"Kiss\" (");
+
+        // a public stance stays when the mode goes off
+        stances.take(joi, wave, null);
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        privacy.set(joi, false, PrivacyService.By.USER, null);
+        assertThat(stances.current(joi).getUuid()).isEqualTo(wave.getUuid());
     }
 
     @Test

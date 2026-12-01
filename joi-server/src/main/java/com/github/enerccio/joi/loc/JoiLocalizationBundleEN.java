@@ -278,6 +278,17 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_3D_MODELS, "Models");
         setValue(J_L.LABEL_SELF_IMAGE, "How she looks in it");
         setValue(J_L.LABEL_APPEARANCE_CORE, "How she looks (what never changes)");
+        setValue(J_L.LABEL_PRIVATE_APPEARANCE_CORE, "How she looks in privacy mode (what never changes)");
+        setValue(J_L.LABEL_SHOW_PRIVATE_VERSIONS, "Private versions");
+        setValue(J_L.LABEL_PRIVATE_VERSION, "privacy mode");
+        setValue(J_L.MSG_PRIVATE_VERSION_HINT, "What she reads instead in privacy mode, only on a private model. Blank: the text above.");
+        setValue(J_L.MSG_PRIVATE_VERSIONS_HINT, "Each text can have a private version that she reads instead in privacy mode, only on a private model. A blank one: the public text.");
+        setValue(J_L.LABEL_BODY_PRIVATE_DESCRIPTION, "Description in privacy mode");
+        setValue(J_L.MSG_BODY_PRIVATE_DESCRIPTION_HINT, "What she reads of this body in privacy mode, only on a private model. Blank: the description above.");
+        setValue(J_L.LABEL_OUTFIT_PRIVATE_DESCRIPTION, "Description in privacy mode");
+        setValue(J_L.LABEL_PRIVATE_ANIMATION, "Private (only in privacy mode)");
+        setValue(J_L.MSG_PRIVATE_ANIMATION_HINT, "She can play or hold it only in privacy mode, on a private model; outside it she does not know it. A stance of it ends when privacy mode is turned off.");
+        setValue(J_L.LABEL_PRIVATE_ANIMATION_SHORT, "Private");
         setValue(J_L.LABEL_DESCRIBED_PARTS, "Parts described apart");
         setValue(J_L.LABEL_PART_SHOWN, "shown");
         setValue(J_L.LABEL_PART_HIDDEN, "hidden");

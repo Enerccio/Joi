@@ -377,6 +377,12 @@
     gap: var(--lumo-space-xs);
 }
 
+/* the private version of a description, read in privacy mode instead of the public one */
+.private-version {
+    border-left: 3px solid var(--lumo-contrast-30pct);
+    padding-left: var(--lumo-space-s);
+}
+
 .body-thumbnails > div {
     position: relative;
 }

@@ -433,6 +433,12 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTxReadOnly
     public String appearance(Body body, String profile) throws Exception {
+        return appearance(body, profile, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String appearance(Body body, String profile, boolean secret) throws Exception {
         // the outfits and the state are the stored ones, whatever the caller holds
         Body stored = body.getId() == null ? body : find(body.getId());
         Model model = stored.getModel() == null ? null : modelService.find(stored.getModel().getId());
@@ -440,12 +446,13 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             return null;
         }
         Outfit outfit = currentOutfit(stored, model, profile);
-        if (outfit != null && StringUtils.isNotBlank(outfit.description())) {
+        String worn = outfit == null ? null : outfit.description(secret);
+        if (worn != null) {
             // an outfit is described as a whole: the model's description, what never changes, and what she wears
-            return StringUtils.isBlank(model.getAppearance()) ? outfit.description().strip()
-                    : model.getAppearance().strip() + " " + outfit.description().strip();
+            String core = model.appearance(secret);
+            return core == null ? worn : core + " " + worn;
         }
-        return Appearance.of(model, BodyState.toggles(model, states(stored, profile)));
+        return Appearance.of(model, BodyState.toggles(model, states(stored, profile)), secret);
     }
 
     /** The body's full model, null for none or a deleted one. */
@@ -464,7 +471,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTx
     public List<QueuedEvent> switchPart(Body body, String profile, String partId, String stateId) throws Exception {
-        Switched switched = doSwitch(body, profile, partId, stateId);
+        Switched switched = doSwitch(body, profile, partId, stateId, false);
         List<QueuedEvent> events = new ArrayList<>();
         if (isActive(switched.stored(), profile) && isCurrent(switched.stored().getJoi(), profile) && switched.changed()
                 && chatMessageService.hasAny(switched.stored().getJoi())) {
@@ -477,6 +484,12 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTx
     public String changePart(Body body, String profile, String partName, String stateName) throws Exception {
+        return changePart(body, profile, partName, stateName, false);
+    }
+
+    @Override
+    @CommonTx
+    public String changePart(Body body, String profile, String partName, String stateName, boolean secret) throws Exception {
         Body stored = find(body.getId());
         Model model = model(stored);
         ModelCapabilities capabilities = model == null ? null : ModelCapabilities.fromJson(model.getCapabilities());
@@ -499,7 +512,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             return part.name() + " is already " + stateName(part, state) + ".";
         }
         // she did it herself: she is told what it looks like and what went with it, not again as an event
-        return doSwitch(stored, profile, part.id(), state.id()).text();
+        return doSwitch(stored, profile, part.id(), state.id(), secret).text();
     }
 
     @Override
@@ -534,7 +547,8 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     private record Switched(Body stored, boolean changed, String text, JsonObject payload) {
     }
 
-    private Switched doSwitch(Body body, String profile, String partId, String stateId) throws Exception {
+    /** @param secret the text is for a private turn (her own switch in privacy mode); an event is never private */
+    private Switched doSwitch(Body body, String profile, String partId, String stateId, boolean secret) throws Exception {
         Body stored = find(body.getId());
         Model model = model(stored);
         ModelCapabilities capabilities = model == null ? null : ModelCapabilities.fromJson(model.getCapabilities());
@@ -595,7 +609,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         payload.add("gone", names(gone));
         payload.add("back", names(back));
-        String text = personaService.defaults().eventPartSwitched(part.name(), stateName, part.group(), part.sentence(model, state.id()),
+        String text = personaService.defaults().eventPartSwitched(part.name(), stateName, part.group(), part.sentence(model, state.id(), secret),
                 gone, back, hiddenBy);
         return new Switched(stored, before == null || !before.id().equals(state.id()), text, payload);
     }
@@ -639,6 +653,12 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTxReadOnly
     public String prompt(Joi joi, String profile, String from) throws Exception {
+        return prompt(joi, profile, from, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String prompt(Joi joi, String profile, String from, boolean secret) throws Exception {
         List<Body> bodies = getRepository().findByJoi(joi);
         Body active = active(joi, profile);
         if (active == null) {
@@ -679,14 +699,15 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             data.setProfileFrom(from == null || Profiles.idOf(from).equals(Profiles.idOf(profile)) ? null : set.nameOf(from));
         }
         data.setBodyName(name(active));
-        data.setAppearance(StringUtils.defaultIfBlank(StringUtils.strip(appearance(active, profile)), null));
+        data.setAppearance(StringUtils.defaultIfBlank(StringUtils.strip(appearance(active, profile, secret)), null));
         data.setExpressions(expressions.isEmpty() ? null : String.join(", ", expressions));
         data.setParts(parts.isEmpty() ? null : String.join(", ", parts));
         data.setOtherBodies(others.isEmpty() ? null : String.join(", ", others));
         Joi stored = joiService.find(joi.getId());
         // her stance, when this body plays it (a node shows another body's animation as no stance)
         String stance = stored.getStance();
-        List<AnimationPack> plays = animations(active);
+        // a private animation only in a private turn: not named, not held, not in the ledger outside one
+        List<AnimationPack> plays = animations(active).stream().filter(pack -> pack.offered(secret)).toList();
         data.setAnimated(!plays.isEmpty());
         if (stance != null) {
             plays.stream().filter(pack -> stance.equals(pack.getUuid())).findFirst()
@@ -699,7 +720,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             data.setStanceReason(stored.getStanceReason());
         }
         Map<String, String> stanceNames = new java.util.HashMap<>();
-        data.setRecentStances(stored.stanceLedger().describe(uuid -> stanceNames.computeIfAbsent(uuid, this::packName), zone));
+        data.setRecentStances(stored.stanceLedger().describe(uuid -> stanceNames.computeIfAbsent(uuid, id -> packName(id, secret)), zone));
         return personaService.render(stored, JoiPromptField.BODY_PROMPT, data).strip();
     }
 
@@ -713,11 +734,11 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         return StringUtils.defaultIfBlank(body.getName(), "unnamed");
     }
 
-    /** The name of an animation of the user, null when it is gone. */
-    private String packName(String uuid) {
+    /** The name of an animation of the user, null when it is gone or private outside a private turn ({@code secret}). */
+    private String packName(String uuid, boolean secret) {
         try {
             AnimationPack pack = packService.findForUser(uuid);
-            return pack == null ? null : name(pack);
+            return pack == null || !pack.offered(secret) ? null : name(pack);
         } catch (Exception e) {
             return null;
         }
@@ -844,6 +865,12 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTx
     public String wearOutfit(Body body, String profile, String outfitName) throws Exception {
+        return wearOutfit(body, profile, outfitName, false);
+    }
+
+    @Override
+    @CommonTx
+    public String wearOutfit(Body body, String profile, String outfitName, boolean secret) throws Exception {
         Body stored = find(body.getId());
         List<Outfit> outfits = stored.outfitList();
         Outfit outfit = outfitByName(outfits, outfitName);
@@ -860,19 +887,28 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             bodyChanged(stored.getJoi(), profile);
         }
         // she did it herself: she is told how she looks, not again as an event
-        String look = appearance(stored, profile);
+        String look = appearance(stored, profile, secret);
         return "You put on " + outfit.name() + "." + (StringUtils.isBlank(look) ? "" : " How you look now: " + look.strip());
     }
 
     @Override
     @CommonTxReadOnly
     public String description(Body body) throws Exception {
+        return description(body, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String description(Body body, boolean secret) throws Exception {
         Body stored = find(body.getId());
+        if (secret && StringUtils.isNotBlank(stored.getPrivateDescription())) {
+            return stored.getPrivateDescription().strip();
+        }
         if (StringUtils.isNotBlank(stored.getDescription())) {
             return stored.getDescription().strip();
         }
         Model model = model(stored);
-        return model == null || StringUtils.isBlank(model.getAppearance()) ? null : model.getAppearance().strip();
+        return model == null ? null : model.appearance(secret);
     }
 
     @Override
@@ -944,14 +980,20 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTxReadOnly
     public List<BodyInfo> bodyInfos(Joi joi, String profile) throws Exception {
+        return bodyInfos(joi, profile, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public List<BodyInfo> bodyInfos(Joi joi, String profile, boolean secret) throws Exception {
         List<BodyInfo> infos = new ArrayList<>();
         Body active = active(joi, profile);
         for (Body body : findForJoi(joi)) {
             boolean in = active != null && active.getId().equals(body.getId());
             Outfit wearing = in ? currentOutfit(body, profile) : null;
             List<OutfitInfo> outfits = body.outfitList().stream()
-                    .map(outfit -> new OutfitInfo(outfit.name(), outfit.description(), wearing != null && wearing.id().equals(outfit.id()))).toList();
-            infos.add(new BodyInfo(name(body), description(body), in, outfits));
+                    .map(outfit -> new OutfitInfo(outfit.name(), outfit.description(secret), wearing != null && wearing.id().equals(outfit.id()))).toList();
+            infos.add(new BodyInfo(name(body), description(body, secret), in, outfits));
         }
         return infos;
     }
@@ -959,6 +1001,12 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTx
     public String switchBody(Joi joi, String profile, String bodyName) throws Exception {
+        return switchBody(joi, profile, bodyName, false);
+    }
+
+    @Override
+    @CommonTx
+    public String switchBody(Joi joi, String profile, String bodyName, boolean secret) throws Exception {
         List<Body> bodies = findForJoi(joi);
         Body target = bodies.stream().filter(body -> name(body).equalsIgnoreCase(StringUtils.strip(bodyName))).findFirst().orElse(null);
         if (target == null) {
@@ -988,7 +1036,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         Body now = find(target.getId());
         bodyChanged(joi, profile, Profiles.isDefault(profile));
-        String look = appearance(now, profile);
+        String look = appearance(now, profile, secret);
         Outfit wearing = currentOutfit(now, profile);
         List<Outfit> outfits = now.outfitList();
         return "You moved into " + name(now) + "." + (StringUtils.isBlank(look) ? "" : " How you look now: " + look.strip())

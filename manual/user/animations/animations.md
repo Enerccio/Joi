@@ -46,6 +46,16 @@ jumps looping, a stop once. A clip added to an animation appends its description
 
 Deleting an animation keeps its clips.
 
+## Private animations
+
+**Private (only in privacy mode)** marks an animation as private. She can then play it or hold it as a stance only in
+[privacy mode](../privacy.md#privacy-mode), on a private model. Outside privacy mode she does not know it: it is not in her list of
+animations, and her prompt names neither a stance of it nor its place in her recent stances. When privacy mode is turned off while she holds
+it as a stance, the stance ends. A lock marks it in the Animations tab.
+
+The mark only filters what she may choose. The roles you give her (idle, talking, asleep...) play it whatever the mode, and an exported
+`.joia` keeps the mark.
+
 ## Roles in her dialog
 
 ![Her Animations tab](../../images/joi-animations-roles.png)

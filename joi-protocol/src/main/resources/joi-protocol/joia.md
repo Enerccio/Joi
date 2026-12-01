@@ -45,6 +45,7 @@ A reader streams the sections, checks each hash, and skips a kind it doesn't kno
       "loop": false,
       "eyes": "closed",
       "expression": "sad",
+      "privateOnly": true,
       "steps": [
         {"clip": "<clip uuid>", "loop": false, "speed": 1, "inPlace": true, "reverse": false},
         {"clip": "<clip uuid>", "loop": true, "speed": 1.2, "inPlace": true, "reverse": true,
@@ -82,7 +83,9 @@ the whole clip by that offset, added to her hips at every key after the rotation
 Y up, Z to her front; a clip that does not move her hips is held at her hips' rest place moved so); `blend` is the seconds of crossfade from the step before
 (missing or 0: a cut). These belong to the step, not the clip. An animation may also say how her face is while it plays: `eyes` (`closed`, `half` or `wide`) and
 `expression` (`happy`, `sad`, `angry`, `relaxed` or `surprised`); missing for her own (her eyes follow what she does and her mood shows as a soft
-expression). A value a reader does not know is ignored. These belong to the whole animation (older files have none). A clip's `loop`, `inPlace` and `speed` are only what a new step
+expression). A value a reader does not know is ignored. These belong to the whole animation (older files have none). `privateOnly`
+(`true`, missing for no) marks an animation the user made private: the assistant gets it only in privacy mode; a renderer
+plays it as any other. A clip's `loop`, `inPlace` and `speed` are only what a new step
 of it starts from.
 
 ## Import

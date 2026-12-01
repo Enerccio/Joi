@@ -61,6 +61,11 @@ public final class JoimMetadata {
         json(data, "toggleGroups", model.getToggleGroups());
         json(data, "toggleParents", model.getToggleParents());
         data.add("groupSentences", map(model.getGroupSentences()));
+        // the private versions only when the user wrote some: the metadata of a model without them stays as it was
+        put(data, "privateAppearance", model.getPrivateAppearance());
+        nonEmpty(data, "privatePartShown", model.getPrivatePartShown());
+        nonEmpty(data, "privatePartHidden", model.getPrivatePartHidden());
+        nonEmpty(data, "privateGroupSentences", model.getPrivateGroupSentences());
         json(data, "springChains", model.getSpringChains());
         json(data, "appliedSpringChains", model.getAppliedSpringChains());
         json(data, "capabilities", model.getCapabilities());
@@ -115,6 +120,10 @@ public final class JoimMetadata {
         model.setToggleGroups(json(data, "toggleGroups"));
         model.setToggleParents(json(data, "toggleParents"));
         model.setGroupSentences(map(data, "groupSentences"));
+        model.setPrivateAppearance(text(data, "privateAppearance"));
+        model.setPrivatePartShown(map(data, "privatePartShown"));
+        model.setPrivatePartHidden(map(data, "privatePartHidden"));
+        model.setPrivateGroupSentences(map(data, "privateGroupSentences"));
         model.setSpringChains(json(data, "springChains"));
         model.setAppliedSpringChains(json(data, "appliedSpringChains"));
         String proposal = json(data, "proposal");
@@ -173,6 +182,12 @@ public final class JoimMetadata {
             });
         }
         return object;
+    }
+
+    private static void nonEmpty(JsonObject object, String key, Map<String, String> map) {
+        if (map != null && !map.isEmpty()) {
+            object.add(key, map(map));
+        }
     }
 
     private static JsonArray list(Collection<String> values) {

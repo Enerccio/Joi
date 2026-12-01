@@ -64,6 +64,17 @@ call `describe(..., privately = true)`, which uses only the private describer an
 Her workspace: `WorkspaceTools` and `CallToolsStep` open it with `JoiWorkspaceService.Access.of(turn model, PRIVATE)`, so only a
 private turn sees the private files and what she writes in it is marked (see [Server tools](tools.md#private-files)).
 
+Her body: `PrepareStep` passes the same flag to `BodyService.prompt(joi, profile, from, secret)`, and `BodyTools` reads
+`TurnProperties.privateTurn` in `COLLECT_TOOLS` and passes it to `changePart`, `wearOutfit`, `switchBody` and `bodyInfos`. With it, the
+private versions of the descriptions are read where the user wrote them (`Model.appearance(secret)`, `DescribedPart.sentence(model,
+state, secret)`, `Appearance.of(model, state, secret)`, `Body.privateDescription`); a blank one falls back to the public text. The
+overloads without the flag, the API and every queued event (`doSwitch` with `false` for the user's switch) read the public texts. Outfits
+the same: `Outfit.description(secret)` in `appearance`, `bodyInfos` and `list_outfits`.
+
+A private animation (`AnimationPack.privateOnly`, `offered(secret)`) is a filter: `AnimationTools` drops it from `play_animation` and
+`set_stance` outside a private turn, and `BodyService.prompt` from the stance and the ledger (`packName(uuid, secret)`). `PrivacyServiceImpl.set`
+ends a private stance when the mode goes off.
+
 Not checked in a private turn: the deep reasoning role, her tasks, the web tools and speech run where they always do (see
 `DESIGN.md` → Privacy mode, Not built yet).
 
@@ -94,5 +105,8 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
 described only by a private model), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
 mode on, and a private model with it off), and the notes give the time of the switch, not of the turn.
+`ModelAppearanceTest.aPrivateTurnReadsThePrivateVersionsAndEverythingElseThePublicOnes` checks the private versions of her body's descriptions
+(the fallback, her prompt, her functions, the events, the panel) and `JoimServiceTest` that the `.joim` carries them; `BodyOutfitsTest.anOutfitsPrivateDescriptionIsReadOnlyByAPrivateTurn` the outfits;
+`PrivacyTest.aPrivateAnimationIsHersOnlyInPrivacyModeAndItsStanceEndsWithIt` the animations, and `JoiaTest` the mark in the `.joia`.
 `NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
 and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

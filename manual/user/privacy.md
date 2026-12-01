@@ -56,6 +56,11 @@ or off, and by whom.
 - What she writes down is a private memory. So is a memory you add in the Memories tab.
 - A file she writes, makes, copies or moves in [her workspace](tools/workspace.md#private-files) is private.
 - Her system prompt says that privacy mode is on.
+- She reads the **private versions** of her body's descriptions where you wrote them (see [Appearance](bodies/appearance.md#private-versions)):
+  how she looks, the sentences of her parts, the descriptions of her bodies and of her outfits. Where a private version is blank, the public
+  text is used.
+- She can play and hold her **private animations** (see [Animations](animations/animations.md#private-animations)). Outside privacy mode she
+  does not know them, and a stance of one ends when privacy mode is turned off.
 - An image you send is seen only by a private model: the private model of the turn when it takes images, else a private model that
   takes images describes it. Without one she can't take images in privacy mode (the attach button is off), so an image never goes out.
 

@@ -54,6 +54,10 @@ caches by, so a new description doesn't send the VRM again.
     "toggleGroups": [],
     "toggleParents": {"key:Bodysuit/Hide Panties": "mesh:Bodysuit"},
     "groupSentences": {"<group id>:<state id>": "…"},
+    "privateAppearance": "You are …",
+    "privatePartShown": {"key:Headgear/Hide Halo": "…"},
+    "privatePartHidden": {},
+    "privateGroupSentences": {},
     "springChains": [{"root": "Hair Root", "preset": "HAIR", "enabled": true}],
     "appliedSpringChains": [],
     "capabilities": {"vrm": "1.0", "expressions": [], "toggles": [], "bones": []},
@@ -78,6 +82,10 @@ model with them off, and each one on adds its sentence.
 
 `toggleParents` is what the user changed in the tree of toggles (a toggle's id → the id of the toggle it is part of,
 `""` for none); a toggle not in it is part of the toggle of its mesh, if it is a shape key.
+
+`privateAppearance`, `privatePartShown`, `privatePartHidden` and `privateGroupSentences` are the private versions of
+`appearance` and the sentences, same keys: what she reads in privacy mode instead (a missing or blank one: the public
+text). They are written only when the user wrote some.
 
 Every key may be missing; a reader keeps what it has for a missing one. The toggle ids (`mesh:<mesh>`,
 `key:<mesh>/<shape key>`) and the bone names are the VRM's. There are no images: the snapshots and the user's reference
