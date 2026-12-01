@@ -178,7 +178,8 @@ checks its checksum in every existing database. A schema change is a new migrati
 so that it runs on a database that already holds data (a default for a new `NOT NULL` column, a backfill; SQLite rebuilds a table to
 drop or retype a column). `tools/upgrade_dev_db.py` belongs to the time before the freeze and is no longer used. A platform entity change
 comes with Marginalia's own migration, and Joi adds the same columns in its own (`V2__resource_extended.sql` follows Marginalia's
-`V33__resource_extended.sql`, when `Resource` became an `ExtendableEntity`).
+`V33__resource_extended.sql`, when `Resource` became an `ExtendableEntity`; `V4__gpu_card_arbiter.sql` adds the columns of the platform's
+card arbiter in 1.1.0, as Marginalia's `V34`). The platform's CHANGELOG says when an application needs such a migration.
 
 A column that refers to another entity (an owner such as `joi_id`, too) stays nullable in SQL, even when the entity says
 `nullable = false`: the administrator's cleanup sets the references of the purged rows to null before it removes them, and a `NOT NULL`

@@ -255,3 +255,4 @@ that is). Older rows name the commit itself.
 | | `6739869` | `claude-opus-5-5` |
 | | `25000a2` | `claude-opus-5-5` |
 | | `30eb23c` | `claude-opus-5-5` |
+| | `53d7fe4` | `claude-opus-5-5` |

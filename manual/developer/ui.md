@@ -39,7 +39,8 @@ Panels: `ui/bodies` (`AppearancePanel`, `SpringBonesPanel`, `ToggleGroupsPanel`,
 - Texts are in the localization enum `loc/J_L` with `JoiLocalizationBundleEN`: every key has an English text. Never put a user-visible
   string in a class. The platform's own texts (`L`) name no application ("this application", "the application"); `loc/JoiLocalizationOverride`, a
   `LocalizationOverride` bean of the platform, puts Joi there in English and gives a few texts Joi's own wording; a text of the platform changes there,
-  not in a subclass of its bundles.
+  not in a subclass of its bundles. The platform's texts come in the languages of its bundles, each registered in `container-config.xml`
+  (Czech and Slovak since llm-vaadin-commons 1.1.0); Joi's own texts are English only, so a page in another language mixes the two.
 - The login: the dialog's footer and the version Joi shows are `BuildInfo` of Joi (`JoiApplicationInitializer` installs it; the name `Joi`,
   the id `joi` and the version are in `META-INF/build-info/build-info.properties`). Each login route (`Main`, `JoiJobsView`) gives the line
   under the form, `getAppAdditionalInformation()`, its name and version; the saved-login cookies start with `joi` (`joi.cookie-namespace`) and the session cookie is
