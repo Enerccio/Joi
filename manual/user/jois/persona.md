@@ -16,6 +16,7 @@ The **About** tab of her dialog sets who she is:
 | **Your name** | what she calls you; empty is the name of your account. Used as `{{user}}` |
 | **Personality** | who she is, see below |
 | **Chat model**, **Deep reasoning model**, **Auxiliary model** | the [model roles](../models/index.md) |
+| **... in privacy mode** | beside each role, the model it uses while [privacy mode](../privacy.md#privacy-mode) is on: only models marked Private and for the role are listed; empty takes your choice, then the role's model when it is private, then the first private model for the role |
 | **TTS model**, **Voice actor** | her [voice](../models/speech.md) |
 
 Empty fields use your [User Settings](../settings.md), shown greyed out. After you have talked, a change of her name, your name

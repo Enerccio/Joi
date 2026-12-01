@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
 import com.github.enerccio.joi.defaults.JoiDefaults;
+import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.*;
 import com.github.enerccio.joi.domain.service.PersonaService;
@@ -231,6 +232,27 @@ class PersonaAndSettingsTest extends PlatformTestBase {
         part.getPromptArea(JoiPromptField.MASTER_TEMPLATE).setValue("{{#memories}} never closed");
         part.clickSave();
         assertThat(setting().getMasterTemplate()).isNull();
+    }
+
+    @Test
+    void eachRoleHasItsModelInPrivacyModeListingOnlyPrivateModels() throws Exception {
+        com.github.enerccio.llm.commons.domain.model.impl.AI external = createAI();
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(external, java.util.Set.of(TextLLMType.CHAT));
+        external = aiService.save(external);
+        com.github.enerccio.llm.commons.domain.model.impl.AI local = createAI();
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(local, java.util.Set.of(TextLLMType.CHAT));
+        com.github.enerccio.joi.domain.components.PrivateModel.set(local, true);
+        local = aiService.save(local);
+
+        UserSettingsPart part = new UserSettingsPart();
+        part.create();
+        part.refresh();
+        var box = part.getPrivateBox(TextLLMType.CHAT);
+        assertThat(box.getDataProvider().fetch(new Query<>()).toList()).containsExactly(local);
+        assertThat(part.getModelBox(TextLLMType.CHAT).getDataProvider().fetch(new Query<>()).toList()).contains(external, local);
+        box.setValue(local);
+        part.clickSave();
+        assertThat(setting().getPrivateChatModel()).isEqualTo(local.getId());
     }
 
     @Test

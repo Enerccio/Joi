@@ -45,9 +45,11 @@ context). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
 - `QUIET`: no message for the pause time, the unsummarized messages hold something other than the answers to summaries
   (`node.summary_created`), and no task of hers is `QUEUED`, `RUNNING` or `WAITING`.
 - `AUTO`: on, and the tokens of the unsummarized messages pass the limit; the oldest are summarized until about half of the limit is left,
-  never the newest message. When her chat model says how long its context is, the limit is at most `historyContext` (60 % of it,
-  `JoiDefaults.HISTORY_SUMMARY_PERCENT`), and `AUTO` is on at that limit even when the user did not turn it on: the history has no count
-  of messages, so the context bounds it (`SummarizerServiceImpl.config`).
+  never the newest message. The limit is `autoSummaryPercent` of her chat model's context (`JoiDefaults.AUTO_SUMMARY_PERCENT`, 25), at most
+  `historyContext` (`historySummaryPercent` of it, `SummarizerServiceImpl.historyPercent`: the chain, 60 by default, held between 1 and
+  `HISTORY_SUMMARY_MAX_PERCENT`, 75), and `AUTO` is on at that limit even when the user did not turn it on: the history has no count
+  of messages, so the context bounds it (`SummarizerServiceImpl.config`). A model that does not say how long its context is gets
+  `AUTO_SUMMARY_TOKENS` (16 000) when the user turned it on. `SummaryFields` shows both shares in tokens for the chat model that applies.
 - `CONTEXT`: never planned. A turn that would overfill the context asks for it (`SummarizerService.makeRoom`, see Chat turn). It is not put in
   the queue, because the queue's jobs first wait for her turn to end (`awaitIdle`) and that would never happen. It runs on the summarizer's
   executor as an administrator's job, under the lock per assistant that the queue's jobs take after their wait (`SummarizerServiceImpl.lock`),
@@ -84,7 +86,7 @@ context). When a day ends, `DAY_ROLL` summarizes what is left of it and then:
 (`AFTER_CLEANUP`, for the growing conversation). It runs each job in the request scope of the assistant's owner, as a job of the administrator's log (kind `summary`, named after the assistant and the
 kind: `JoiJobs`, see [Jobs](jobs.md)).
 
-The settings are a chain (the assistant, the user setting, the default): `pauseMinutes` (the pause), `autoSummary`, `autoSummaryTokens`,
+The settings are a chain (the assistant, the user setting, the default): `pauseMinutes` (the pause), `autoSummary`, `autoSummaryPercent`, `historySummaryPercent`,
 `weeklySummaryTime`, `monthlySummaryTime`, `yearlySummaryTime`, `summaryModel` (else the auxiliary, the deep reasoning, the chat model). The prompts:
 `SUMMARY_PROMPT` (messages), `DAY_SUMMARY_PROMPT`, `WEEK_SUMMARY_PROMPT`, `MONTH_SUMMARY_PROMPT`, `YEAR_SUMMARY_PROMPT`, `SUMMARY_EVENT`.
 

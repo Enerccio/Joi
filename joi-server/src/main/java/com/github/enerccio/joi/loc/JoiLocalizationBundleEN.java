@@ -28,6 +28,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_CLONE_MODEL, "Clone model");
         setValue(J_L.LABEL_TEXT_MODELS, "Text Models");
         setValue(J_L.LABEL_USED_FOR, "Used for");
+        setValue(J_L.LABEL_JOI_MODEL_SETTINGS, "Joi");
         setValue(J_L.LABEL_GUARD_CALL_TEXT, "Ask again when a reply opens with a call written as text");
         setValue(J_L.LABEL_ADMIN, "Administration");
         setValue(J_L.LABEL_DATABASE_BACKUPS, "Database Backups");
@@ -73,6 +74,11 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PERSONALITY, "Personality");
         setValue(J_L.LABEL_MOOD, "Mood");
         setValue(J_L.LABEL_CHAT_MODEL, "Chat model");
+        setValue(J_L.LABEL_PRIVATE_CHAT_MODEL, "Chat model in privacy mode");
+        setValue(J_L.LABEL_PRIVATE_REASONING_MODEL, "Deep reasoning model in privacy mode");
+        setValue(J_L.LABEL_PRIVATE_AUXILIARY_MODEL, "Auxiliary model in privacy mode");
+        setValue(J_L.LABEL_PRIVATE_SUMMARY_MODEL, "Summary model in privacy mode");
+        setValue(J_L.HELP_PRIVATE_ROLE_MODEL, "Used instead while privacy mode is on. Only models marked Private and for this use are listed. Empty: the model beside it when it is private, else the first private model for this use.");
         setValue(J_L.LABEL_REASONING_MODEL, "Deep reasoning model");
         setValue(J_L.LABEL_AUXILIARY_MODEL, "Auxiliary model");
         setValue(J_L.LABEL_VOICE_ACTOR, "Voice actor");
@@ -81,7 +87,8 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PAUSE_MINUTES, "Summarize after a pause (minutes)");
         setValue(J_L.LABEL_SUMMARY_MODEL, "Summary model");
         setValue(J_L.LABEL_AUTO_SUMMARY, "Summarize on her own when the conversation grows");
-        setValue(J_L.LABEL_AUTO_SUMMARY_TOKENS, "Summarize after (tokens)");
+        setValue(J_L.LABEL_AUTO_SUMMARY_PERCENT, "Summarize after (share of the context)");
+        setValue(J_L.LABEL_HISTORY_SUMMARY_PERCENT, "Always summarize after (share of the context)");
         setValue(J_L.LABEL_WEEKLY_SUMMARY_TIME, "Week summary at");
         setValue(J_L.LABEL_MONTHLY_SUMMARY_TIME, "Month summary at");
         setValue(J_L.LABEL_YEARLY_SUMMARY_TIME, "Year summary at");
@@ -560,8 +567,10 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
                 + " and says how (\"If the user begs, consider allowing it.\"). It is about her parts only, nothing else she does.");
         setValue(J_L.HELP_PHONE_RETURN_MINUTES, "The phone app is closed by the phone when it sits idle and connects again when opened. Back within these minutes, she does not greet you for it. 0 turns it off.");
         setValue(J_L.HELP_PAUSE_MINUTES, "Minutes without talking after which the conversation so far is summarized, and she is told about it. 0 turns it off.");
-        setValue(J_L.HELP_AUTO_SUMMARY, "When the messages that no summary covers pass the tokens below, she summarizes the oldest of them herself and is told about it.");
-        setValue(J_L.HELP_AUTO_SUMMARY_TOKENS, "At most the context of her chat model. Empty: the default.");
+        setValue(J_L.HELP_AUTO_SUMMARY, "When the messages that no summary covers pass the share of the context below, she summarizes the oldest of them herself and is told about it.");
+        setValue(J_L.HELP_AUTO_SUMMARY_PERCENT, "Percent of her chat model's context, at most the share below (where it is summarized anyway). Empty: the default.");
+        setValue(J_L.HELP_HISTORY_SUMMARY_PERCENT, "Past this share of her chat model's context the oldest messages are summarized, whether she summarizes on her own or not. Lower it for a model with a huge context: a long history is slow and costly. At most 75. Empty: the default.");
+        setValue(J_L.MSG_AUTO_SUMMARY_PERCENT_OF, "With %s (%,d tokens): about %,d tokens.");
         setValue(J_L.HELP_SUMMARY_TIME, "The earliest time of the day the summary of the week, month or year that ended may be made. A summary is only made when a day summary of the time after it exists, so one day summary is always left.");
         setValue(J_L.HELP_SUMMARY_MODEL, "Writes all the summaries: the day, the week, the month and the year. Empty: the auxiliary model, else the deep reasoning one, else the chat model.");
         setValue(J_L.HELP_KEY, "A short id of letters, digits and dashes; it can't be changed later.");

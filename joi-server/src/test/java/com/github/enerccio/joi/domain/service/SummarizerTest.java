@@ -307,8 +307,11 @@ class SummarizerTest extends PlatformTestBase {
 
     @Test
     void whenTheConversationGrowsTheOldestMessagesAreSummarized() throws Exception {
+        // a share of her chat model's context: 25 % of 4000 is 1000 tokens
+        model.setMaxContext(4000);
+        model = aiService.save(model);
         joi.setAutoSummary(true);
-        joi.setAutoSummaryTokens(1000);
+        joi.setAutoSummaryPercent(25);
         joi = joiService.save(joi);
         String text = "x".repeat(2400);
         // 600 tokens each: three are 1800, over the 1000 she may keep; the last one stays and so does about half of the limit
@@ -327,6 +330,30 @@ class SummarizerTest extends PlatformTestBase {
         assertThat(told()).isNotEmpty();
         // what is left is below the limit
         assertThat(summarizer.coveredUpTo(joi)).isAfter(Date.from(ago(Duration.ofMinutes(29)).minusSeconds(1)));
+    }
+
+    @Test
+    void theForcedShareIsASettingSoAHugeContextIsNotFilled() throws Exception {
+        // she does not summarize on her own; the history is summarized past 25 % of 4000 tokens anyway, not 60 %
+        model.setMaxContext(4000);
+        model = aiService.save(model);
+        joi.setHistorySummaryPercent(25);
+        joi = joiService.save(joi);
+        String text = "x".repeat(2400);
+        message(ago(Duration.ofMinutes(30)), text, "ok");
+        message(ago(Duration.ofMinutes(29)), text, "ok");
+        message(ago(Duration.ofMinutes(28)), text, "ok");
+        answers("Long talk, summarized.");
+
+        summarizer.check(joi);
+        await(() -> all().isEmpty() ? null : Boolean.TRUE, "the summary");
+        awaitNoJobs();
+
+        assertThat(all().stream().mapToInt(Summary::getMessageCount).sum()).isEqualTo(2);
+        // a share past the most is held there
+        joi.setHistorySummaryPercent(99);
+        assertThat(com.github.enerccio.joi.domain.service.impl.SummarizerServiceImpl.historyPercent(joi, new com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting()))
+                .isEqualTo(com.github.enerccio.joi.defaults.JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
     }
 
     /** Her chat model reads 4000 tokens; the summaries have a model of their own (32000), so a summary is one request. */

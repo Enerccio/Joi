@@ -37,9 +37,17 @@ public class SummaryFields {
     private Localization loc;
 
     private ComboBox<AI> summaryModel;
+    private ComboBox<AI> privateSummaryModel;
     private IntegerField pause;
     private Select<Boolean> autoSummary;
-    private IntegerField autoTokens;
+    private IntegerField autoPercent;
+    private IntegerField forcedPercent;
+    /** The forced share the next link of the chain gives. */
+    private int inheritedForced = JoiDefaults.HISTORY_SUMMARY_PERCENT;
+    /** The share the next link of the chain gives, shown when this one has none. */
+    private int inheritedPercent = JoiDefaults.AUTO_SUMMARY_PERCENT;
+    /** The chat model that applies, null when not known. */
+    private AI chatModel;
     private TimePicker weekly;
     private TimePicker monthly;
     private TimePicker yearly;
@@ -50,6 +58,12 @@ public class SummaryFields {
         summaryModel.setItemLabelGenerator(AI::getName);
         summaryModel.setClearButtonVisible(true);
         summaryModel.setHelperText(loc.getValue(J_L.HELP_SUMMARY_MODEL));
+
+        privateSummaryModel = new ComboBox<>(loc.getValue(J_L.LABEL_PRIVATE_SUMMARY_MODEL));
+        privateSummaryModel.setItemLabelGenerator(AI::getName);
+        privateSummaryModel.setClearButtonVisible(true);
+        privateSummaryModel.setHelperText(loc.getValue(J_L.HELP_PRIVATE_ROLE_MODEL));
+        privateSummaryModel.addClassName(com.github.enerccio.joi.ui.JoiCssStyles.PRIVATE_VERSION);
 
         pause = new IntegerField(loc.getValue(J_L.LABEL_PAUSE_MINUTES));
         pause.setMin(0);
@@ -64,12 +78,25 @@ public class SummaryFields {
         autoSummary.setEmptySelectionAllowed(true);
         autoSummary.setHelperText(loc.getValue(J_L.HELP_AUTO_SUMMARY));
 
-        autoTokens = new IntegerField(loc.getValue(J_L.LABEL_AUTO_SUMMARY_TOKENS));
-        autoTokens.setMin(1000);
-        autoTokens.setStep(1000);
-        autoTokens.setStepButtonsVisible(true);
-        autoTokens.setPlaceholder(String.valueOf(JoiDefaults.AUTO_SUMMARY_TOKENS));
-        autoTokens.setHelperText(loc.getValue(J_L.HELP_AUTO_SUMMARY_TOKENS));
+        autoPercent = new IntegerField(loc.getValue(J_L.LABEL_AUTO_SUMMARY_PERCENT));
+        autoPercent.setMin(1);
+        autoPercent.setMax(JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
+        autoPercent.setStep(5);
+        autoPercent.setStepButtonsVisible(true);
+        autoPercent.setSuffixComponent(new com.vaadin.flow.component.html.Span("%"));
+        autoPercent.setPlaceholder(String.valueOf(JoiDefaults.AUTO_SUMMARY_PERCENT));
+        autoPercent.setHelperText(loc.getValue(J_L.HELP_AUTO_SUMMARY_PERCENT));
+        autoPercent.addValueChangeListener(e -> showTokens());
+
+        forcedPercent = new IntegerField(loc.getValue(J_L.LABEL_HISTORY_SUMMARY_PERCENT));
+        forcedPercent.setMin(1);
+        forcedPercent.setMax(JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
+        forcedPercent.setStep(5);
+        forcedPercent.setStepButtonsVisible(true);
+        forcedPercent.setSuffixComponent(new com.vaadin.flow.component.html.Span("%"));
+        forcedPercent.setPlaceholder(String.valueOf(JoiDefaults.HISTORY_SUMMARY_PERCENT));
+        forcedPercent.setHelperText(loc.getValue(J_L.HELP_HISTORY_SUMMARY_PERCENT));
+        forcedPercent.addValueChangeListener(e -> showTokens());
 
         weekly = timePicker(J_L.LABEL_WEEKLY_SUMMARY_TIME);
         monthly = timePicker(J_L.LABEL_MONTHLY_SUMMARY_TIME);
@@ -86,14 +113,14 @@ public class SummaryFields {
         return picker;
     }
 
-    /** Adds the fields to the form, the model and the pause first, then the rest. */
+    /** Adds the fields to the form, the summary model and its model in privacy mode first, then the rest. */
     public void addTo(FormLayout form) {
-        form.add(summaryModel, pause, autoSummary, autoTokens, weekly, monthly, yearly);
+        form.add(summaryModel, privateSummaryModel, pause, autoSummary, autoPercent, forcedPercent, weekly, monthly, yearly);
     }
 
     /** Every field, for the form to watch their changes. */
     public List<HasValue<?, ?>> fields() {
-        return new ArrayList<>(List.of(summaryModel, pause, autoSummary, autoTokens, weekly, monthly, yearly));
+        return new ArrayList<>(List.of(summaryModel, privateSummaryModel, pause, autoSummary, autoPercent, forcedPercent, weekly, monthly, yearly));
     }
 
     /**
@@ -108,6 +135,9 @@ public class SummaryFields {
         RoleModels.fill(summaryModel, ais, TextLLMType.SUMMARY, own.getSummaryModel());
         AI next = inherited == null ? null : RoleModels.find(ais, inherited.getSummaryModel());
         summaryModel.setPlaceholder(next == null ? "" : next.getName());
+        RoleModels.fillPrivate(privateSummaryModel, ais, TextLLMType.SUMMARY, own.getPrivateSummaryModel());
+        AI nextPrivate = inherited == null ? null : RoleModels.find(ais, inherited.getPrivateSummaryModel());
+        privateSummaryModel.setPlaceholder(nextPrivate == null ? "" : nextPrivate.getName());
 
         pause.setValue(own.getPauseMinutes());
         pause.setPlaceholder(String.valueOf(inherited != null && inherited.getPauseMinutes() != null ? inherited.getPauseMinutes() : JoiDefaults.PAUSE_MINUTES));
@@ -117,10 +147,15 @@ public class SummaryFields {
         autoSummary.setPlaceholder(loc.getValue(Boolean.TRUE.equals(inheritedAuto) ? L.LABEL_YES : L.LABEL_NO));
         autoSummary.setEmptySelectionCaption(loc.getValue(Boolean.TRUE.equals(inheritedAuto) ? L.LABEL_YES : L.LABEL_NO));
 
-        Integer context = chatModel == null || chatModel.getMaxContext() == null || chatModel.getMaxContext() < 1 ? null : chatModel.getMaxContext();
-        autoTokens.setMax(context == null ? Integer.MAX_VALUE : context);
-        autoTokens.setValue(own.getAutoSummaryTokens());
-        autoTokens.setPlaceholder(String.valueOf(inherited != null && inherited.getAutoSummaryTokens() != null ? inherited.getAutoSummaryTokens() : JoiDefaults.AUTO_SUMMARY_TOKENS));
+        autoPercent.setValue(own.getAutoSummaryPercent());
+        inheritedPercent = inherited != null && inherited.getAutoSummaryPercent() != null ? inherited.getAutoSummaryPercent() : JoiDefaults.AUTO_SUMMARY_PERCENT;
+        autoPercent.setPlaceholder(String.valueOf(inheritedPercent));
+        forcedPercent.setValue(own.getHistorySummaryPercent());
+        inheritedForced = inherited != null && inherited.getHistorySummaryPercent() != null ? inherited.getHistorySummaryPercent()
+                : JoiDefaults.HISTORY_SUMMARY_PERCENT;
+        forcedPercent.setPlaceholder(String.valueOf(inheritedForced));
+        this.chatModel = chatModel;
+        showTokens();
 
         load(weekly, own.getWeeklySummaryTime(), inherited == null ? null : inherited.getWeeklySummaryTime());
         load(monthly, own.getMonthlySummaryTime(), inherited == null ? null : inherited.getMonthlySummaryTime());
@@ -132,12 +167,28 @@ public class SummaryFields {
         picker.setPlaceholder(StringUtils.defaultIfBlank(inherited, JoiDefaults.SUMMARY_TIME));
     }
 
+    /** The hints under the shares: what they are in tokens for the chat model that applies, so a share is not a guess. */
+    private void showTokens() {
+        Integer context = chatModel == null || chatModel.getMaxContext() == null || chatModel.getMaxContext() < 1 ? null : chatModel.getMaxContext();
+        int forced = Math.clamp(forcedPercent.getValue() != null ? forcedPercent.getValue() : inheritedForced, 1, JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
+        int own = Math.min(autoPercent.getValue() != null ? autoPercent.getValue() : inheritedPercent, forced);
+        autoPercent.setHelperText(hint(J_L.HELP_AUTO_SUMMARY_PERCENT, context, own));
+        forcedPercent.setHelperText(hint(J_L.HELP_HISTORY_SUMMARY_PERCENT, context, forced));
+    }
+
+    private String hint(J_L help, Integer context, int percent) {
+        return context == null ? loc.getValue(help) : loc.getValue(help) + " " + String.format(loc.getValue(J_L.MSG_AUTO_SUMMARY_PERCENT_OF),
+                chatModel.getName(), context, (long) context * percent / 100);
+    }
+
     /** Writes the fields into the link of the chain. */
     public void save(PersonaAttributes own) {
         own.setSummaryModel(summaryModel.getValue() == null ? null : summaryModel.getValue().getId());
+        own.setPrivateSummaryModel(privateSummaryModel.getValue() == null ? null : privateSummaryModel.getValue().getId());
         own.setPauseMinutes(pause.getValue());
         own.setAutoSummary(autoSummary.getValue());
-        own.setAutoSummaryTokens(autoTokens.getValue());
+        own.setAutoSummaryPercent(autoPercent.getValue());
+        own.setHistorySummaryPercent(forcedPercent.getValue());
         own.setWeeklySummaryTime(weekly.getValue() == null ? null : weekly.getValue().toString());
         own.setMonthlySummaryTime(monthly.getValue() == null ? null : monthly.getValue().toString());
         own.setYearlySummaryTime(yearly.getValue() == null ? null : yearly.getValue().toString());
@@ -153,6 +204,10 @@ public class SummaryFields {
 
     // for tests
 
+    public ComboBox<AI> getPrivateSummaryModel() {
+        return privateSummaryModel;
+    }
+
     public ComboBox<AI> getSummaryModel() {
         return summaryModel;
     }
@@ -165,8 +220,12 @@ public class SummaryFields {
         return autoSummary;
     }
 
-    public IntegerField getAutoTokens() {
-        return autoTokens;
+    public IntegerField getForcedPercent() {
+        return forcedPercent;
+    }
+
+    public IntegerField getAutoPercent() {
+        return autoPercent;
     }
 
     public TimePicker getWeekly() {

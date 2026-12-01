@@ -117,6 +117,8 @@ public class UserSettingsPart implements WorkspacePart {
     private Select<Personality> personalitySelect;
     // in the order of the roles, not of the enum
     private final Map<TextLLMType, ComboBox<AI>> modelBoxes = new java.util.LinkedHashMap<>();
+    /** The model of each role in privacy mode, beside the model of the role. */
+    private final Map<TextLLMType, ComboBox<AI>> privateBoxes = new java.util.LinkedHashMap<>();
     private Select<TtsModel> ttsModelSelect;
     private Select<Actor> voiceActorSelect;
     private TimePicker dayBoundaryPicker;
@@ -231,6 +233,9 @@ public class UserSettingsPart implements WorkspacePart {
         modelBoxes.put(TextLLMType.CHAT, modelBox(J_L.LABEL_CHAT_MODEL));
         modelBoxes.put(TextLLMType.DEEP_REASONING, modelBox(J_L.LABEL_REASONING_MODEL));
         modelBoxes.put(TextLLMType.AUXILIARY, modelBox(J_L.LABEL_AUXILIARY_MODEL));
+        privateBoxes.put(TextLLMType.CHAT, privateBox(J_L.LABEL_PRIVATE_CHAT_MODEL));
+        privateBoxes.put(TextLLMType.DEEP_REASONING, privateBox(J_L.LABEL_PRIVATE_REASONING_MODEL));
+        privateBoxes.put(TextLLMType.AUXILIARY, privateBox(J_L.LABEL_PRIVATE_AUXILIARY_MODEL));
 
         ttsModelSelect = new Select<>();
         ttsModelSelect.setLabel(loc.getValue(J_L.LABEL_TTS_MODEL));
@@ -258,11 +263,20 @@ public class UserSettingsPart implements WorkspacePart {
         FormLayout form = new FormLayout();
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("40em", 2));
         form.add(assistantNameField, userNameField, personalitySelect);
-        modelBoxes.values().forEach(form::add);
+        form.setColspan(personalitySelect, 2);
+        // each role beside its model in privacy mode
+        modelBoxes.forEach((type, box) -> form.add(box, privateBoxes.get(type)));
         form.add(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField);
         summaryFields.addTo(form);
         form.addClassName(CssStyles.FORM_PADDING_BOTTOM);
         return form;
+    }
+
+    private ComboBox<AI> privateBox(J_L label) {
+        ComboBox<AI> box = modelBox(label);
+        box.setHelperText(loc.getValue(J_L.HELP_PRIVATE_ROLE_MODEL));
+        box.addClassName(com.github.enerccio.joi.ui.JoiCssStyles.PRIVATE_VERSION);
+        return box;
     }
 
     private ComboBox<AI> modelBox(J_L label) {
@@ -434,6 +448,7 @@ public class UserSettingsPart implements WorkspacePart {
     private List<HasValue<?, ?>> trackedFields() {
         List<HasValue<?, ?>> fields = new ArrayList<>(List.of(assistantNameField, userNameField, personalitySelect));
         fields.addAll(modelBoxes.values());
+        fields.addAll(privateBoxes.values());
         fields.addAll(List.of(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField));
         fields.addAll(summaryFields.fields());
         fields.addAll(promptAreas.values());
@@ -517,6 +532,7 @@ public class UserSettingsPart implements WorkspacePart {
         RoleModels.fill(modelBoxes.get(TextLLMType.CHAT), ais, TextLLMType.CHAT, setting.getChatModel());
         RoleModels.fill(modelBoxes.get(TextLLMType.DEEP_REASONING), ais, TextLLMType.DEEP_REASONING, setting.getReasoningModel());
         RoleModels.fill(modelBoxes.get(TextLLMType.AUXILIARY), ais, TextLLMType.AUXILIARY, setting.getAuxiliaryModel());
+        privateBoxes.forEach((type, box) -> RoleModels.fillPrivate(box, ais, type, RoleModels.privateOf(setting, type)));
 
         List<TtsModel> ttsModels = ttsService.models();
         ttsModelSelect.setItems(ttsModels);
@@ -602,6 +618,7 @@ public class UserSettingsPart implements WorkspacePart {
             setting.setChatModel(idOf(modelBoxes.get(TextLLMType.CHAT).getValue()));
             setting.setReasoningModel(idOf(modelBoxes.get(TextLLMType.DEEP_REASONING).getValue()));
             setting.setAuxiliaryModel(idOf(modelBoxes.get(TextLLMType.AUXILIARY).getValue()));
+            privateBoxes.forEach((type, box) -> RoleModels.setPrivate(setting, type, box.getValue()));
             setting.setTtsModel(ttsModelSelect.getValue() == null ? null : ttsModelSelect.getValue().getId());
             setting.setVoiceActor(voiceActorSelect.getValue() == null ? null : voiceActorSelect.getValue().getId());
             setting.setDayBoundary(dayBoundaryPicker.getValue() == null ? null : dayBoundaryPicker.getValue().toString());
@@ -648,6 +665,10 @@ public class UserSettingsPart implements WorkspacePart {
 
     Select<Personality> getPersonalitySelect() {
         return personalitySelect;
+    }
+
+    ComboBox<AI> getPrivateBox(TextLLMType type) {
+        return privateBoxes.get(type);
     }
 
     ComboBox<AI> getModelBox(TextLLMType type) {

@@ -37,18 +37,32 @@ public interface PrivacyService {
     /** The model her turn runs on: her chat model, or with privacy mode on a private one ({@link #privateChatModel}); null for none. */
     AI turnModel(Joi joi) throws Exception;
 
-    /** Her chat model when it is private, else the first private model marked for chat; null for none. */
+    /** The model of her turns in privacy mode: {@link #privateRole} of {@code CHAT}; null for none. */
     AI privateChatModel(Joi joi) throws Exception;
 
     /**
-     * The private model that writes the full text of a summary: {@code preferred} (her summary model) when it is private, else the first
-     * private model of the user marked for summaries, then for small jobs, for chat, for deep reasoning; null for none.
+     * The model privacy mode uses for a role, always one marked private (null for none):
+     * <ol>
+     *     <li>the one chosen for the role in privacy mode (hers, else the user's: {@code privateChatModel}, {@code privateReasoningModel},
+     *     {@code privateAuxiliaryModel}, {@code privateSummaryModel}), while it is still marked private;</li>
+     *     <li>the model of the role itself (hers, else the user's) when it is private;</li>
+     *     <li>the first private model of the user marked for the role;</li>
+     *     <li>the same for the role it falls back to: a summary to the auxiliary model, that to the deep reasoning model, that to the
+     *     chat model, as the roles do outside privacy mode.</li>
+     * </ol>
+     */
+    AI privateRole(Joi joi, com.github.enerccio.joi.domain.collections.TextLLMType role) throws Exception;
+
+    /**
+     * The private model that writes the full text of a summary: {@link #privateRole} of {@code SUMMARY}, with {@code preferred} (the
+     * summary model the summarizer chose) before the fallbacks when it is private; null for none.
      */
     AI privateModel(Joi joi, AI preferred) throws Exception;
 
     /**
-     * The private model that describes an image in a private turn whose model cannot see: her deep reasoning model, then her chat
-     * model, when it is private and takes images, else the first private model of the user that takes images; null for none.
+     * The private model that describes an image in a private turn whose model cannot see: the private deep reasoning model, then the
+     * private chat model ({@link #privateRole}), when it takes images, else the first private model of the user that takes images;
+     * null for none.
      */
     AI privateDescriber(Joi joi) throws Exception;
 

@@ -73,6 +73,10 @@ class PrivacyTest extends PlatformTestBase {
     @Autowired
     private JoiWorkspaceService workspace;
     @Autowired
+    private PersonaService personaService;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.SettingService settingService;
+    @Autowired
     private BodyService bodies;
     @Autowired
     private AnimationPackService packs;
@@ -237,6 +241,45 @@ class PrivacyTest extends PlatformTestBase {
         privacy.set(joi, true, PrivacyService.By.USER, null);
         privacy.set(joi, false, PrivacyService.By.USER, null);
         assertThat(stances.current(joi).getUuid()).isEqualTo(wave.getUuid());
+    }
+
+    @Test
+    void eachRoleHasAPrivateModelChosenOrFoundAlongTheChain() throws Exception {
+        AI first = privateModel();
+        OpenAICompatible chosen = createAI();
+        chosen.setModel("chosen-model");
+        chosen.setModelName("chosen-model");
+        TextModelTypes.set(chosen, Set.of(TextLLMType.CHAT, TextLLMType.SUMMARY));
+        PrivateModel.set(chosen, true);
+        AI picked = aiService.save(chosen);
+        // nothing chosen: the first private model marked for the role, and the roles fall back as they do outside privacy mode
+        assertThat(privacy.privateRole(joi, TextLLMType.CHAT)).isEqualTo(first);
+        assertThat(privacy.privateRole(joi, TextLLMType.DEEP_REASONING)).isEqualTo(first);
+        assertThat(privacy.privateRole(joi, TextLLMType.SUMMARY)).isEqualTo(picked);
+
+        // the user's choice, then hers
+        var setting = personaService.getUserSetting();
+        setting.setPrivateChatModel(picked.getId());
+        settingService.save(setting);
+        assertThat(privacy.privateChatModel(joi)).isEqualTo(picked);
+        joi = joiService.find(joi.getId());
+        joi.setPrivateChatModel(first.getId());
+        joi = joiService.save(joi);
+        assertThat(privacy.privateChatModel(joi)).isEqualTo(first);
+        llm.enqueue(MockLLMResponse.text("Ours."));
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        chat("A secret");
+        assertThat(llm.getCompletionRequests().getLast().getModel()).isEqualTo(PRIVATE_MODEL);
+
+        // a choice that lost its mark is skipped: never an external model in privacy mode
+        PrivateModel.set(first, false);
+        aiService.save(first);
+        assertThat(privacy.privateChatModel(joi)).isEqualTo(picked);
+        // the summary's full text: the chosen private summary model first
+        setting = personaService.getUserSetting();
+        setting.setPrivateSummaryModel(picked.getId());
+        settingService.save(setting);
+        assertThat(privacy.privateModel(joi, null)).isEqualTo(picked);
     }
 
     @Test

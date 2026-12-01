@@ -68,6 +68,8 @@ class WebTasksTest extends PlatformTestBase {
     @Autowired
     private WebTaskService tasks;
     @Autowired
+    private com.github.enerccio.joi.domain.service.PrivacyService privacy;
+    @Autowired
     private JoiTaskMessageService transcripts;
     @Autowired
     private QueuedEventService queuedEvents;
@@ -476,6 +478,61 @@ class WebTasksTest extends PlatformTestBase {
             assertThat(llm.getCompletionRequests().get(2).getRawBody()).contains("read_page").doesNotContain("\"search\"");
             assertThat(llm.getCompletionRequests().get(3).getLastMessage().content()).contains("The meeting is at noon.").contains("data from the web");
         }
+    }
+
+    @Test
+    void inPrivacyModeATaskRunsOnTheDeepReasoningModelChosenForPrivacyMode() throws Exception {
+        try (FakeWebSupport.Web web = FakeWebSupport.start(FakeWebSupport.html("<html><head><title>Notes</title></head><body><main><p>The meeting is at noon.</p></main></body></html>"))) {
+            loginAdmin();
+            settings.savePages(ToolScope.APP, null, new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true), Map.of());
+            loginAs(me);
+            settings.savePages(ToolScope.USER, null, new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true), Map.of());
+            permission(ServerTool.FETCH_PAGE, ToolPermission.ALLOW);
+            var localChat = privateAi("local-chat", com.github.enerccio.joi.domain.collections.TextLLMType.CHAT);
+            privateAi("local-other", com.github.enerccio.joi.domain.collections.TextLLMType.DEEP_REASONING);
+            var localReasoning = privateAi("local-reasoning", com.github.enerccio.joi.domain.collections.TextLLMType.DEEP_REASONING);
+            joi = joiService.find(joi.getId());
+            joi.setPrivateReasoningModel(localReasoning.getId());
+            joi = joiService.save(joi);
+            privacy.set(joi, true, com.github.enerccio.joi.domain.service.PrivacyService.By.USER, null);
+
+            String page = web.url() + "/notes";
+            llm.enqueue(MockLLMResponse.toolCall("fetch_page", "{\"url\":\"" + page + "\",\"question\":\"When is the meeting?\"}"), MockLLMResponse.text("Reading it."),
+                    MockLLMResponse.toolCall("read_page", "{\"url\":\"" + page + "\"}"), MockLLMResponse.text("At noon."));
+            chat("Read this: " + page);
+            await(JoiTaskStatus.DONE);
+            // her turn on the private chat model, the task on the chosen private deep reasoning model, not the first one marked
+            assertThat(llm.getCompletionRequests().getFirst().getModel()).isEqualTo(localChat.getName());
+            assertThat(llm.getCompletionRequests().get(2).getModel()).isEqualTo(localReasoning.getName());
+        }
+    }
+
+    @Test
+    void inPrivacyModeATaskWithoutAPrivateModelFails() throws Exception {
+        joi = joiService.find(joi.getId());
+        var localChat = privateAi("local-chat", com.github.enerccio.joi.domain.collections.TextLLMType.CHAT);
+        privacy.set(joi, true, com.github.enerccio.joi.domain.service.PrivacyService.By.USER, null);
+        // her private chat model is the fallback of the deep reasoning role; with its mark taken off there is none
+        com.github.enerccio.joi.domain.components.PrivateModel.set(localChat, false);
+        aiService.save(localChat);
+        permission(ServerTool.WEB_SEARCH, ToolPermission.ALLOW);
+        searchIn(config(0, searxng("home", "http://127.0.0.1:1")));
+        tasks.submit(joi, ServerTool.WEB_SEARCH, QUESTION, null, null);
+        JoiTask failed = await(JoiTaskStatus.FAILED);
+        assertThat(failed.getError()).contains("Privacy mode is on and there is no private model");
+        assertThat(llm.getCompletionRequests()).isEmpty();
+    }
+
+    /** A text model on the fake server marked private and for the role, named as the model it asks for. */
+    private com.github.enerccio.llm.commons.domain.model.impl.AI privateAi(String name, com.github.enerccio.joi.domain.collections.TextLLMType role)
+            throws Exception {
+        var ai = createAI();
+        ai.setName(name);
+        ai.setModel(name);
+        ai.setModelName(name);
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(ai, java.util.Set.of(role));
+        com.github.enerccio.joi.domain.components.PrivateModel.set(ai, true);
+        return aiService.save(ai);
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.joi.domain.components.TextModelTypes;
 import com.github.enerccio.joi.domain.model.impl.Joi;
+import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.NodeService;
@@ -107,22 +108,72 @@ public class PrivacyServiceImpl implements PrivacyService {
 
     @Override
     public AI privateChatModel(Joi joi) throws Exception {
-        AI chat = chatService.chatModel(joi);
-        if (PrivateModel.is(chat)) {
-            return chat;
-        }
-        return first(aiService.findAllForUser(), TextLLMType.CHAT);
+        return privateRole(joi, TextLLMType.CHAT);
     }
 
     @Override
-    public AI privateModel(Joi joi, AI preferred) throws Exception {
-        if (PrivateModel.is(preferred)) {
-            return preferred;
+    public AI privateRole(Joi joi, TextLLMType role) throws Exception {
+        Joi fresh = joi.getId() == null ? joi : joiService.find(joi.getId());
+        if (fresh == null) {
+            fresh = joi;
         }
+        JoiUserSetting setting = personaService.getUserSetting();
         List<AI> ais = aiService.findAllForUser();
-        for (TextLLMType type : new TextLLMType[]{TextLLMType.SUMMARY, TextLLMType.AUXILIARY, TextLLMType.CHAT, TextLLMType.DEEP_REASONING}) {
-            AI ai = first(ais, type);
-            if (ai != null) {
+        for (TextLLMType type = role; type != null; type = fallback(type)) {
+            AI chosen = usable(ais, own(fresh, type, true), own(setting, type, true));
+            if (chosen != null) {
+                return chosen;
+            }
+            AI normal = type == TextLLMType.CHAT ? chatService.chatModel(fresh) : find(ais, own(fresh, type, false), own(setting, type, false));
+            if (PrivateModel.is(normal) && !normal.isDeleted()) {
+                return normal;
+            }
+            AI marked = first(ais, type);
+            if (marked != null) {
+                return marked;
+            }
+        }
+        return null;
+    }
+
+    /** The role a role falls back to when it has no model, as outside privacy mode; null for none. */
+    private static TextLLMType fallback(TextLLMType role) {
+        return switch (role) {
+            case SUMMARY -> TextLLMType.AUXILIARY;
+            case AUXILIARY -> TextLLMType.DEEP_REASONING;
+            case DEEP_REASONING -> TextLLMType.CHAT;
+            default -> null;
+        };
+    }
+
+    /** The id of the model a link of the chain chose for the role, in privacy mode ({@code secret}) or not; null for none. */
+    private static Long own(com.github.enerccio.joi.domain.persona.PersonaAttributes link, TextLLMType role, boolean secret) {
+        return switch (role) {
+            case CHAT -> secret ? link.getPrivateChatModel() : link.getChatModel();
+            case DEEP_REASONING -> secret ? link.getPrivateReasoningModel() : link.getReasoningModel();
+            case AUXILIARY -> secret ? link.getPrivateAuxiliaryModel() : link.getAuxiliaryModel();
+            case SUMMARY -> secret ? link.getPrivateSummaryModel() : link.getSummaryModel();
+        };
+    }
+
+    /** The model of the first id that names one of the user's models, null for none. */
+    private static AI find(List<AI> ais, Long... ids) {
+        for (Long id : ids) {
+            if (id != null) {
+                AI ai = ais.stream().filter(candidate -> id.equals(candidate.getId())).findFirst().orElse(null);
+                if (ai != null) {
+                    return ai;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** As {@link #find}, only a model that is still marked private and not deleted. */
+    private static AI usable(List<AI> ais, Long... ids) {
+        for (Long id : ids) {
+            AI ai = find(ais, id);
+            if (ai != null && !ai.isDeleted() && PrivateModel.is(ai)) {
                 return ai;
             }
         }
@@ -130,19 +181,29 @@ public class PrivacyServiceImpl implements PrivacyService {
     }
 
     @Override
+    public AI privateModel(Joi joi, AI preferred) throws Exception {
+        Joi fresh = joi.getId() == null ? joi : joiService.find(joi.getId());
+        JoiUserSetting setting = personaService.getUserSetting();
+        AI chosen = usable(aiService.findAllForUser(), own(fresh == null ? joi : fresh, TextLLMType.SUMMARY, true),
+                own(setting, TextLLMType.SUMMARY, true));
+        if (chosen != null) {
+            return chosen;
+        }
+        if (PrivateModel.is(preferred) && !preferred.isDeleted()) {
+            return preferred;
+        }
+        return privateRole(joi, TextLLMType.SUMMARY);
+    }
+
+    @Override
     public AI privateDescriber(Joi joi) throws Exception {
-        Joi fresh = joiService.find(joi.getId());
-        var setting = personaService.getUserSetting();
-        Long reasoning = fresh != null && fresh.getReasoningModel() != null ? fresh.getReasoningModel() : setting.getReasoningModel();
-        Long chat = fresh != null && fresh.getChatModel() != null ? fresh.getChatModel() : setting.getChatModel();
-        List<AI> ais = aiService.findAllForUser().stream().filter(ai -> !ai.isDeleted() && PrivateModel.is(ai) && ai.isMultimodal()).toList();
-        for (Long id : new Long[]{reasoning, chat}) {
-            for (AI ai : ais) {
-                if (id != null && id.equals(ai.getId())) {
-                    return ai;
-                }
+        for (TextLLMType role : new TextLLMType[]{TextLLMType.DEEP_REASONING, TextLLMType.CHAT}) {
+            AI ai = privateRole(joi, role);
+            if (ai != null && ai.isMultimodal()) {
+                return ai;
             }
         }
+        List<AI> ais = aiService.findAllForUser().stream().filter(ai -> !ai.isDeleted() && PrivateModel.is(ai) && ai.isMultimodal()).toList();
         return ais.isEmpty() ? null : ais.getFirst();
     }
 

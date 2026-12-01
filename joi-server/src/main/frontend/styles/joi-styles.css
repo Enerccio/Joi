@@ -381,6 +381,7 @@
 .private-version {
     border-left: 3px solid var(--lumo-contrast-30pct);
     padding-left: var(--lumo-space-s);
+    box-sizing: border-box;
 }
 
 .body-thumbnails > div {

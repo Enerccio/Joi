@@ -8,6 +8,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyNotes.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/widgets/RoleModels.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
 verified: 2ac34be
@@ -24,7 +25,8 @@ Privacy mode keeps a talk in the house while she otherwise uses an external mode
 |---|---|
 | `Joi.privacySince` | the switch: when it was turned on, null while off (an extended attribute; `isPrivacyMode()`) |
 | `PrivateModel` | the mark of a text model on the user's own network, in the AI's `joi` attributes (`{"joi": {"private": true}}`), set in `JoiAIDialog` |
-| `PrivacyService` | `set` (the switch, its note and the nodes), `turnModel` / `privateChatModel` (the model of a private turn), `privateModel` (the model of a full text), `prompt` (her system prompt's section), `watch` |
+| `PrivacyService` | `set` (the switch, its note and the nodes), `privateRole` (the private model of a role), `turnModel` / `privateChatModel` (the model of a private turn), `privateModel` (the model of a full text), `privateDescriber` (the private model that describes an image), `prompt` (her system prompt's section), `watch` |
+| `privateChatModel`, `privateReasoningModel`, `privateAuxiliaryModel`, `privateSummaryModel` | the model of each role in privacy mode, extended attributes of `Joi` and `JoiUserSetting` (`PersonaAttributes`), edited with `RoleModels.fillPrivate` / `setPrivate` in `UserSettingsPart`, `JoiAboutPart` and `SummaryFields` |
 | `PrivacyNotes` | the public view of a list of messages: each run of private ones becomes a `Hidden` piece, rendered as the notes `PRIVACY_ENTERED` and `PRIVACY_LEFT` |
 | `PrivacyTemplateData` | `{{at}}`, when the mode was turned on or off, for `PRIVACY_PROMPT` and the notes; not `{{time}}`, the platform's macro of the current time, which would change the prompt every turn |
 | `PrivacyTools` | her function `set_privacy_mode(on)`, offered in every turn |
@@ -39,6 +41,19 @@ writes a note (`ChatService.log`, kinds `privacy.entered` and `privacy.left`), s
 (`NodeService.privacy`) and calls the watchers. The callers are the Chats tab's switch (`JoiChatsPart`, `By.USER`), a node's `privacy`
 frame (`NodeServiceImpl.privacySwitch`, `By.NODE`; a refusal is `error` `conflict` with the frame's id, then the mode as it is) and her
 function (`By.HER`). The Chats tab follows a switch made elsewhere through the note of the `logged` feed.
+
+## The model of a role
+
+`PrivacyService.privateRole(joi, role)` reads her again (the caller's copy may be old) and walks the role and the roles it falls back to
+(summary → auxiliary → deep reasoning → chat, as outside privacy mode). For each: the model chosen for privacy mode (hers, then the user's)
+when it is still marked private and not deleted (`usable`); else the role's own model when it is private (Chat: `ChatService.chatModel`);
+else the first private model marked for the role. Null for none: the caller refuses the work. `privateChatModel` is the Chat role (no
+fallback, Chat is the last). `privateModel(joi, preferred)` takes the summary model chosen for privacy mode first, then `preferred` when
+private, then `privateRole` of Summary. `privateDescriber` takes the private deep reasoning, then chat model when multimodal, else the
+first private multimodal model.
+
+Her tasks: `WebTaskServiceImpl.execute` runs a task on `privateRole` of deep reasoning when privacy mode is on or the message that started
+it was private (`privateOrigin`, read by id: `JoiTask.originMessage` is lazy), and fails it with "no private model" when there is none.
 
 ## A turn
 
@@ -75,15 +90,15 @@ A private animation (`AnimationPack.privateOnly`, `offered(secret)`) is a filter
 `set_stance` outside a private turn, and `BodyService.prompt` from the stance and the ledger (`packName(uuid, secret)`). `PrivacyServiceImpl.set`
 ends a private stance when the mode goes off.
 
-Not checked in a private turn: the deep reasoning role, her tasks, the web tools and speech run where they always do (see
+Not checked in a private turn: the search sources and page readers of the web tools, and speech, run where they always do (see
 `DESIGN.md` → Privacy mode, Not built yet).
 
 ## Summaries
 
 `SummarizerServiceImpl.Work` writes the two texts (see [Summaries](summaries.md#two-texts)):
 
-- `summarizeMessages`: with a private message among them, `completePrivate` asks `PrivacyService.privateModel` (her summary model when it is
-  private, else a private model by role) for the full text from the whole transcript, in its own `InferenceSession`; the summary model gets
+- `summarizeMessages`: with a private message among them, `completePrivate` asks `PrivacyService.privateModel` (the summary model chosen for
+  privacy mode, else her summary model when private, else `privateRole` of Summary) for the full text from the whole transcript, in its own `InferenceSession`; the summary model gets
   the transcript of `PrivacyNotes.publicView`. With nothing public left, the notes are the public text and no model is asked.
 - `rollDay` and `rollPeriod`: when a source has a full text (`PeriodData.secret`), the private model reads `PeriodData.text(config, true)`
   and the summary model `text(config, false)`. One source alone passes both texts on.
@@ -103,10 +118,12 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
 external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, the edit, and an image in privacy mode (seen or
-described only by a private model), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
+described only by a private model), the private model of each role along the chain (`eachRoleHasAPrivateModelChosenOrFoundAlongTheChain`), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
 mode on, and a private model with it off), and the notes give the time of the switch, not of the turn.
 `ModelAppearanceTest.aPrivateTurnReadsThePrivateVersionsAndEverythingElseThePublicOnes` checks the private versions of her body's descriptions
 (the fallback, her prompt, her functions, the events, the panel) and `JoimServiceTest` that the `.joim` carries them; `BodyOutfitsTest.anOutfitsPrivateDescriptionIsReadOnlyByAPrivateTurn` the outfits;
 `PrivacyTest.aPrivateAnimationIsHersOnlyInPrivacyModeAndItsStanceEndsWithIt` the animations, and `JoiaTest` the mark in the `.joia`.
+`WebTasksTest` runs a task in privacy mode on the private deep reasoning model and fails one without a private model;
+`PersonaAndSettingsTest.eachRoleHasItsModelInPrivacyModeListingOnlyPrivateModels` the boxes.
 `NodeServiceTest.aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold` checks the frame, `JoiSummariesTest` and `JoiMemoriesPartTest` the tabs,
 and the apps' `ChatModelTests` / `ChatModelTest` the switch on the phone.

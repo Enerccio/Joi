@@ -93,6 +93,9 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
     private static final Logger log = LoggerFactory.getLogger(WebTaskServiceImpl.class);
 
     @Autowired
+    private com.github.enerccio.joi.domain.service.PrivacyService privacyService;
+
+    @Autowired
     private JoiTaskService taskService;
     @Autowired
     private JoiTaskMessageService messageService;
@@ -503,9 +506,13 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 // her own search or page, approved: done as she asked, with no model, and what it gave is what she is told
                 result = direct(joi, task);
             } else {
-                AI ai = model(joi);
+                // a task of a private talk (privacy mode on, or started from a private message) reads private words: a private model
+                boolean privately = joiService.find(joi.getId()).isPrivacyMode() || privateOrigin(task);
+                AI ai = privately ? privacyService.privateRole(joi, TextLLMType.DEEP_REASONING) : model(joi);
                 if (ai == null) {
-                    throw new IllegalStateException("There is no model to do it: choose a deep reasoning or chat model");
+                    throw new IllegalStateException(privately
+                            ? "Privacy mode is on and there is no private model to do it: choose a deep reasoning model in privacy mode, or mark one Private"
+                            : "There is no model to do it: choose a deep reasoning or chat model");
                 }
                 if (secret && !PrivateModel.is(ai)) {
                     throw new IllegalStateException("The tool " + task.getTool() + " is private and the model of the task (" + ai.getName()
@@ -723,6 +730,15 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         PrivacyOff(String message) {
             super(message);
         }
+    }
+
+    /** Whether the task was started from a private message (its id is read without loading the lazy message). */
+    private boolean privateOrigin(JoiTask task) throws Exception {
+        if (task.getOriginMessage() == null) {
+            return false;
+        }
+        var origin = chatMessageService.find(task.getOriginMessage().getId());
+        return origin != null && origin.isPrivateMode();
     }
 
     /** The stronger model of the assistant: hers, else the user's, else the chat model. */

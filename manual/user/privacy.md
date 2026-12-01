@@ -36,6 +36,13 @@ assistant.
 (Models tab) and used for **Chat**. Without one, privacy mode can't be turned on. A model without the mark is *external*: it only
 ever gets what is public.
 
+**Which model does what.** Each role has a second box beside it, its model **in privacy mode**: **Chat**, **Deep reasoning** and
+**Auxiliary** in [User Settings](settings.md) (General) and her [About](jois/persona.md#about) tab, **Summary** with the summary settings.
+Each lists only the models marked Private and used for that role. Her choice wins over yours; empty takes, in order, the role's
+normal model when it is private, the first private model used for the role, and then the role the work falls back to (summary →
+auxiliary → deep reasoning → chat). A role with no private model at all does not run in privacy mode: its work is refused, never sent
+out.
+
 **How to switch it.**
 
 - In the web UI: **Privacy mode** at the top of her [Chats](jois/chats.md) tab.
@@ -51,7 +58,10 @@ or off, and by whom.
 
 **While it is on:**
 
-- Her turns run on a private model: her chat model when it is marked private, else the first private model used for Chat.
+- Every role runs on its model in privacy mode (see above): her turns on the chat one, her tasks on the deep reasoning one, the full
+  texts of summaries on the summary one.
+- A task (a web search, reading a page) that a private message started runs on a private model even when privacy mode is off by the
+  time it runs. Without a private deep reasoning model (or one it falls back to) it fails and says so.
 - What is said is private. Each message shows a lock in the Chats tab.
 - What she writes down is a private memory. So is a memory you add in the Memories tab.
 - A file she writes, makes, copies or moves in [her workspace](tools/workspace.md#private-files) is private.
@@ -95,9 +105,8 @@ does: her reply is private, and an external model later sees only that privacy m
 
 To use a private tool, turn privacy mode on first, then ask her.
 
-**Not covered yet:** in privacy mode, the deep reasoning role (and her tasks on it), her web tools and speech are not kept local by
-it. Use local ones, or switch the web tools off, if that
-matters.
+**Not covered yet:** in privacy mode, the search sources and page readers of her web tools and speech are not kept local by it. Use
+local ones (**Only sources and readers on my own network**), or switch the web tools off, if that matters.
 
 ## What she may do
 

@@ -196,14 +196,16 @@ class JoiSummariesTest extends PlatformTestBase {
 
         fields.getPause().setValue(90);
         fields.getAutoSummary().setValue(Boolean.TRUE);
-        fields.getAutoTokens().setValue(8000);
+        fields.getAutoPercent().setValue(30);
+        fields.getForcedPercent().setValue(20);
         fields.getWeekly().setValue(LocalTime.of(6, 30));
         fields.getSummaryModel().setValue(model);
 
         Joi stored = joiService.find(joi.getId());
         assertThat(stored.getPauseMinutes()).isEqualTo(90);
         assertThat(stored.getAutoSummary()).isTrue();
-        assertThat(stored.getAutoSummaryTokens()).isEqualTo(8000);
+        assertThat(stored.getAutoSummaryPercent()).isEqualTo(30);
+        assertThat(stored.getHistorySummaryPercent()).isEqualTo(20);
         assertThat(stored.getWeeklySummaryTime()).isEqualTo("06:30");
         assertThat(stored.getMonthlySummaryTime()).isNull();
         assertThat(stored.getSummaryModel()).isEqualTo(model.getId());

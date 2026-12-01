@@ -597,8 +597,9 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
     A summary comes in steps: after a pause, or when the unsummarized messages pass the limit and then only the oldest half of
     them, never one a turn, so the prefix the cache keeps moves rarely.
   - **The context bounds the history (built).** When her chat model says how long its context is, the oldest messages are
-    summarized once the history passes 60 % of it (`HISTORY_SUMMARY_PERCENT`), even when she does not summarize on her own when
-    the conversation grows (the user's limit is used when it is lower). The summaries are made between turns. **A turn that would
+    summarized once the history passes a share of it (`historySummaryPercent`, the chain assistant → user → 60 %,
+    `HISTORY_SUMMARY_PERCENT`, at most 75 %: lower it for a model with a huge context, where 60 % is slow and costly), even when she does
+    not summarize on her own when the conversation grows (her own share is used when it is lower). The summaries are made between turns. **A turn that would
     overfill the context** (the prompt past 80 %, `HISTORY_PROMPT_PERCENT`; the rest is the functions and her reply) has the oldest
     summarized first, from inside the turn (`SummarizerService.makeRoom`, the job `CONTEXT`: not through the queue, whose jobs wait
     for her turn to end, but under the same lock per assistant), waits for it and makes the prompt again; she is told of the
@@ -898,6 +899,9 @@ At least two text models, each configured in the UI (any provider):
 The conversation model hands work to the heavy one through a tool (`delegate` with the task and context). The task runs
 in the background: Joi says she is on it, keeps talking, and reports back (in her own voice, through the conversation
 model) when it finishes or needs an approval.
+
+Each role (Chat, Deep reasoning, Auxiliary, Summary) has a model, and a second one for privacy mode, limited to models marked
+Private: in privacy mode every role runs on its private model, and a role without one refuses (see Privacy mode).
 
 **Tasks after the reply (built: `JoiTask`, `JoiTaskMessage`, `WebTaskService`; the first tasks are `web_search` and `fetch_page`, see Web search and reading pages).** A tool call of Joi can start
 a task, a call to inference of its own (`delegate` to the heavy model, research, a summary). The task does not start
@@ -1284,9 +1288,17 @@ her function.
   on needs a **private chat model**; without one it is refused and stays off.
 - **Private models.** A text model is **Private (runs on my own network)** by a mark in its dialog (`PrivateModel`, in the
   AI's `joi` attributes like the call-text guard): nothing sent to it leaves the house. A model without the mark is external.
+- **A private model per role.** Each role has a second choice, its model **in privacy mode** (`privateChatModel`,
+  `privateReasoningModel`, `privateAuxiliaryModel`, `privateSummaryModel`: extended attributes of `Joi` and `JoiUserSetting`, the
+  chain assistant → user, shown beside each role's model in User Settings and her About tab, and in `SummaryFields`). Its list holds
+  only the models marked Private and for that role (`RoleModels.fillPrivate`). Privacy mode switches every role, not only the chat:
+  `PrivacyService.privateRole(joi, role)` takes the role's model in privacy mode when it is still private, else the role's own model
+  when it is private, else the first private model marked for the role, and then does the same for the role it falls back to
+  (summary → auxiliary → deep reasoning → chat), as outside privacy mode. With none, the work of that role is refused: it never goes
+  to an external model.
 - **Her turns.** The mode is read when a turn begins (`PrepareStep`), not when it was asked for: a turn before it in line may
-  have switched it. A turn in privacy mode runs on her chat model when it is private, else on the first private model marked
-  Chat (`PrivacyService.privateChatModel`); with none the turn fails. Its message is private (`ChatMessage.privateMode`, a
+  have switched it. A turn in privacy mode runs on the private model of the Chat role (`PrivacyService.privateChatModel`, that is
+  `privateRole` of Chat with no fallback); with none the turn fails. Its message is private (`ChatMessage.privateMode`, a
   column from V1), and every message records whether an external model answered it (`externalModel`). Her system prompt has a
   section while the mode is on (`PRIVACY_PROMPT`, `{{#privacy}}`).
 - **Only a private turn gets what is private.** A turn outside privacy mode gets no private message, on an external model and
@@ -1297,8 +1309,8 @@ her function.
   time, so the model server's cache of the prompt holds.
 - **Summaries: two texts, two passes.** A summary has a **public text** (`summary`) and a **full text** (`fullSummary`, with
   the model that wrote it). A summary of messages with private ones in them is written twice: a private model reads all the
-  messages and writes the full text (`PrivacyService.privateModel`: her summary model when it is private, else the first
-  private model marked Summary, small jobs, Chat, deep reasoning); then her summary model reads them with each run of private
+  messages and writes the full text (`PrivacyService.privateModel`: the summary model chosen for privacy mode, else her summary
+  model when it is private, else `privateRole` of Summary); then her summary model reads them with each run of private
   messages replaced by the two notes and writes the public text. When nothing public is left, the notes are the public text and
   the summary model is not asked. Every roll-up (the day of its parts, a week, a month, a year) does the same: when any of its
   sources has a full text, a private model gets the full texts and the summary model the public ones. One source alone gives
@@ -1309,7 +1321,7 @@ her function.
   summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
   something private happened then, not what.
 - **Images.** In privacy mode only private models see an image: the turn's private model when it takes images, else
-  `PrivacyService.privateDescriber` (her deep reasoning, then chat model, when private and multimodal, else the first private
+  `PrivacyService.privateDescriber` (the private model of deep reasoning, then of chat, when multimodal, else the first private
   multimodal model) describes it. `ChatImageService.canSee` counts only those in the mode, so without one an image is refused
   (`no_vision`) before anything is stored; a picture a tool brings in a private turn is described the same way, or not at all.
 - **Memories** have a private switch (`Memory.privateMode`, a column from V1), on for what she writes down in privacy mode
@@ -1343,14 +1355,17 @@ her function.
 - **The clients.** Every node shows the mode and switches it with the `privacy` frame: the JavaFX node a **Private** toggle under
   the chat, the terminal node `/private on|off`, the iOS and Android apps a lock over her body and **Privacy mode** in the menu.
   What a node shows is the server's word, not the click: the server answers every node.
+- **Her tasks.** A task (a web search, reading a page, an extension's task) that runs while privacy mode is on, or that a private
+  message started (`WebTaskServiceImpl.privateOrigin`: privacy mode may be off by the time it runs), runs on the private model of
+  deep reasoning (`privateRole`); with none it fails with a message that says so.
 - **Her function** `set_privacy_mode(on)` (`PrivacyTools`) switches it when the user asks. It is offered in every turn, so her
   list of functions stays the same; it applies from her next turn.
 
 **Private tools** (built) are the other way round: a tool marked private is offered only in privacy mode (see Server tools and
 their permissions → Private tools).
 
-**Not built yet:** speech, web search and the other roles staying local in privacy mode (the deep reasoning role, delegated
-tasks, the web tools are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
+**Not built yet:** speech and the web sources staying local in privacy mode (a task runs on a private model, but the search
+source and the page reader it uses are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
 on the clients).
 
 ### Memory
@@ -1419,8 +1434,9 @@ UI — nothing is deleted):
   grew, or by hand. When a day ends its parts become **one** day summary through the day prompt (one part alone only takes the whole day, no
   model is asked) and the parts are soft-deleted.
 - **When (`SummaryPlan`, pure).** After a pause (`pauseMinutes`, the chain assistant → user → 45; 0 is off) when no task of hers is open;
-  when the unsummarized messages pass `autoSummaryTokens` (the setting `autoSummary`, at most 60 % of the context of the chat model, and
-  at that 60 % when the setting is off; tokens are characters / 4, and the user's images by their pixels): the oldest are summarized until
+  when the unsummarized messages pass `autoSummaryPercent` of the context of the chat model (the setting `autoSummary`; 25 % by
+  default, at most the forced share `historySummaryPercent`, 60 % by default; at the forced share when the setting is off; 16 000 tokens
+  when the model does not say how long its context is; tokens are characters / 4, and the user's images by their pixels): the oldest are summarized until
   about half is left; a turn that would overfill the context (`CONTEXT`, from inside the turn, see A chat turn); a day that ended; a week, a month and a year that ended, at the time
   of day the user set for each (`weeklySummaryTime`, `monthlySummaryTime`, `yearlySummaryTime`, 05:00 by default), **never the one that is going on, and only
   when a day summary of the time after it exists**: at any time there is at least one day summary. A month waits for its weeks, a year for its months.

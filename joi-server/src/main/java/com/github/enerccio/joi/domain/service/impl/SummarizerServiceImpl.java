@@ -433,12 +433,17 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         JoiUserSetting setting = personaService.getUserSetting();
         int quiet = first(joi.getPauseMinutes(), setting.getPauseMinutes(), JoiDefaults.PAUSE_MINUTES);
         boolean auto = first(joi.getAutoSummary(), setting.getAutoSummary(), false);
-        int tokens = first(joi.getAutoSummaryTokens(), setting.getAutoSummaryTokens(), JoiDefaults.AUTO_SUMMARY_TOKENS);
+        int percent = first(joi.getAutoSummaryPercent(), setting.getAutoSummaryPercent(), JoiDefaults.AUTO_SUMMARY_PERCENT);
+        int forced = historyPercent(joi, setting);
         // her history is every message no summary covers, with no count: when it would run out of her chat model's context, the
         // oldest are summarized, whether she summarizes on her own when it grows or not (then only at the context)
-        int context = historyContext(chatService.chatModel(joi));
+        AI chat = chatService.chatModel(joi);
+        int context = historyContext(chat, forced);
+        int tokens = JoiDefaults.AUTO_SUMMARY_TOKENS;
         if (context > 0) {
-            tokens = auto ? Math.min(tokens, context) : context;
+            // her own share of the context, never past the share where the history is summarized anyway
+            int own = (int) ((long) chat.getMaxContext() * Math.max(1, percent) / 100);
+            tokens = auto ? Math.min(own, context) : context;
             auto = true;
         }
         Settings settings = new Settings(quiet, auto, tokens,
@@ -450,14 +455,23 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     }
 
     /**
-     * The tokens of the context of her chat model her history may take before its oldest messages are summarized (the rest is her
-     * system prompt and her reply), 0 when the model does not say how long its context is.
+     * The tokens of the context of her chat model her history may take before its oldest messages are summarized ({@code percent} of
+     * it; the rest is her system prompt and her reply), 0 when the model does not say how long its context is.
      */
-    public static int historyContext(AI chat) {
+    public static int historyContext(AI chat, int percent) {
         if (chat == null || chat.getMaxContext() == null || chat.getMaxContext() <= 0) {
             return 0;
         }
-        return (int) ((long) chat.getMaxContext() * JoiDefaults.HISTORY_SUMMARY_PERCENT / 100);
+        return (int) ((long) chat.getMaxContext() * percent / 100);
+    }
+
+    /**
+     * The share of her chat model's context (percent) past which her history is always summarized: hers, the user's, the default
+     * ({@link JoiDefaults#HISTORY_SUMMARY_PERCENT}), held between 1 and {@link JoiDefaults#HISTORY_SUMMARY_MAX_PERCENT}.
+     */
+    public static int historyPercent(Joi joi, JoiUserSetting setting) {
+        int percent = first(joi.getHistorySummaryPercent(), setting.getHistorySummaryPercent(), JoiDefaults.HISTORY_SUMMARY_PERCENT);
+        return Math.clamp(percent, 1, JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
     }
 
     /** Her day: it begins at her day boundary (hers, the user's, the default) in the server's zone. */

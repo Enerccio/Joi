@@ -21,8 +21,8 @@ summary covers the shorter ones inside it, so a week shows as one week, not as s
 | When | What is summarized |
 |---|---|
 | **After a pause**: nobody wrote for the *Summarize after a pause* time (45 minutes by default) and no task of hers is open | the conversation since the last summary. A day can have several of these, the parts of the day. |
-| **When the conversation grows**, if you turn on *Summarize on her own when the conversation grows* | when the messages no summary covers pass the tokens you set, the oldest of them are summarized, so about half of the limit is left. The limit is at most 60 % of the context of her chat model. Your pictures count too, by their size: a full-size picture is about 2,500 to 3,300 tokens. |
-| **Before her context fills up**, always, when her chat model's settings say how long its context is | the same, at 60 % of the context, even with the setting above off. If a message would make her prompt pass 80 % of it, her answer waits: the oldest messages are summarized first, and she is told about the summary together with your message. |
+| **When the conversation grows**, if you turn on *Summarize on her own when the conversation grows* | when the messages no summary covers pass the share of her chat model's context you set (25 % by default), the oldest of them are summarized, so about half of the limit is left. The share is at most the one below. When her chat model does not say how long its context is, the limit is 16,000 tokens. Your pictures count too, by their size: a full-size picture is about 2,500 to 3,300 tokens. |
+| **Before her context fills up**, always, when her chat model's settings say how long its context is | the same, at *Always summarize after* (60 % of the context by default, at most 75 %), even with the setting above off. Lower it for a model with a huge context: a history of 600,000 tokens is slow and costly on every turn. If a message would make her prompt pass 80 % of it, her answer waits: the oldest messages are summarized first, and she is told about the summary together with your message. |
 | **A day ends** (at the time the day changes, 04:00 by default) | what is left of the day is summarized, and all the parts of the day become **one** day summary. A day with one part only takes that part for the whole day. |
 | **A week, a month or a year ends** | the summaries of its time become one, at the time of day you set (*Week summary at*, *Month summary at*, *Year summary at*; 05:00 by default). |
 | **You ask for it** | the messages you checked, see below. |
@@ -71,8 +71,14 @@ before it is queued. Cancel and your selection is as it was. She is told about i
 In [User Settings](../settings.md) and in her About tab (hers comes first):
 
 - **Summary model**: which model writes all the summaries. Marked *Summary* in the model's dialog. Empty: the auxiliary model, else the deep reasoning one, else the chat model.
+- **Summary model in privacy mode**: the private model that writes the full texts (see Privacy below). Only models marked Private and
+  *Summary* are listed. Empty: the summary model when it is private, else the first private *Summary* model, else the private model of
+  the auxiliary, deep reasoning or chat role.
 - **Summarize after a pause (minutes)**: 0 turns the pause summary off.
-- **Summarize on her own when the conversation grows** and **Summarize after (tokens)**.
+- **Summarize on her own when the conversation grows** and **Summarize after (share of the context)**.
+- **Always summarize after (share of the context)**: past this share the oldest messages are summarized whatever the setting above says.
+
+Under each share the dialog says what it is in tokens for the chat model that applies.
 - **Week summary at**, **Month summary at**, **Year summary at**.
 
 Every prompt of the summaries is a template you can change, in User Settings and in her Templates tab: the conversation summary, the

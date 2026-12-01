@@ -208,15 +208,50 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @CleanupReference(value = Policy.WEAK, target = AI.class)
     private Long summaryModel;
 
-    /** Whether she summarizes the oldest messages on her own when the unsummarized ones pass {@link #autoSummaryTokens}; null for the next link. */
+    /** What privacy mode uses in place of the chat model: a model marked private, null for the next link (see {@code PrivacyService.privateRole}). */
+    @ExtendedAttribute
+    @Transient
+    @CleanupReference(value = Policy.WEAK, target = AI.class)
+    private Long privateChatModel;
+
+    /** What privacy mode uses in place of the deep reasoning model: a model marked private, null for the next link (see {@code PrivacyService.privateRole}). */
+    @ExtendedAttribute
+    @Transient
+    @CleanupReference(value = Policy.WEAK, target = AI.class)
+    private Long privateReasoningModel;
+
+    /** What privacy mode uses in place of the auxiliary model: a model marked private, null for the next link (see {@code PrivacyService.privateRole}). */
+    @ExtendedAttribute
+    @Transient
+    @CleanupReference(value = Policy.WEAK, target = AI.class)
+    private Long privateAuxiliaryModel;
+
+    /** What privacy mode uses in place of the summary model: a model marked private, null for the next link (see {@code PrivacyService.privateRole}). */
+    @ExtendedAttribute
+    @Transient
+    @CleanupReference(value = Policy.WEAK, target = AI.class)
+    private Long privateSummaryModel;
+
+    /** Whether she summarizes the oldest messages on her own when the unsummarized ones pass {@link #autoSummaryPercent}; null for the next link. */
     @ExtendedAttribute
     @Transient
     private Boolean autoSummary;
 
-    /** The tokens of unsummarized messages after which she summarizes the oldest of them (at most the context of her chat model); null for the next link. */
+    /**
+     * The share of her chat model's context (percent) the unsummarized messages may take before she summarizes the oldest of
+     * them (at most {@link #historySummaryPercent}); null for the next link.
+     */
     @ExtendedAttribute
     @Transient
-    private Integer autoSummaryTokens;
+    private Integer autoSummaryPercent;
+
+    /**
+     * The share of her chat model's context (percent) past which the oldest unsummarized messages are always summarized, whether she
+     * summarizes on her own or not (at most {@code JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT}); null for the next link.
+     */
+    @ExtendedAttribute
+    @Transient
+    private Integer historySummaryPercent;
 
     /** When the summary of the past week may be made on the first day of the next one ({@code HH:mm}), blank for the next link. */
     @ExtendedAttribute
@@ -529,6 +564,46 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     }
 
     @Override
+    public Long getPrivateChatModel() {
+        return privateChatModel;
+    }
+
+    @Override
+    public void setPrivateChatModel(Long privateChatModel) {
+        this.privateChatModel = privateChatModel;
+    }
+
+    @Override
+    public Long getPrivateReasoningModel() {
+        return privateReasoningModel;
+    }
+
+    @Override
+    public void setPrivateReasoningModel(Long privateReasoningModel) {
+        this.privateReasoningModel = privateReasoningModel;
+    }
+
+    @Override
+    public Long getPrivateAuxiliaryModel() {
+        return privateAuxiliaryModel;
+    }
+
+    @Override
+    public void setPrivateAuxiliaryModel(Long privateAuxiliaryModel) {
+        this.privateAuxiliaryModel = privateAuxiliaryModel;
+    }
+
+    @Override
+    public Long getPrivateSummaryModel() {
+        return privateSummaryModel;
+    }
+
+    @Override
+    public void setPrivateSummaryModel(Long privateSummaryModel) {
+        this.privateSummaryModel = privateSummaryModel;
+    }
+
+    @Override
     public Long getSummaryModel() {
         return summaryModel;
     }
@@ -549,13 +624,23 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     }
 
     @Override
-    public Integer getAutoSummaryTokens() {
-        return autoSummaryTokens;
+    public Integer getHistorySummaryPercent() {
+        return historySummaryPercent;
     }
 
     @Override
-    public void setAutoSummaryTokens(Integer autoSummaryTokens) {
-        this.autoSummaryTokens = autoSummaryTokens;
+    public void setHistorySummaryPercent(Integer historySummaryPercent) {
+        this.historySummaryPercent = historySummaryPercent;
+    }
+
+    @Override
+    public Integer getAutoSummaryPercent() {
+        return autoSummaryPercent;
+    }
+
+    @Override
+    public void setAutoSummaryPercent(Integer autoSummaryPercent) {
+        this.autoSummaryPercent = autoSummaryPercent;
     }
 
     @Override

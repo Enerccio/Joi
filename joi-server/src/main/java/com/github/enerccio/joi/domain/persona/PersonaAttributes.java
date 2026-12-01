@@ -167,15 +167,40 @@ public interface PersonaAttributes {
 
     void setSummaryModel(Long summaryModel);
 
+    /** What privacy mode uses in place of the chat model, null when not set. */
+    Long getPrivateChatModel();
+
+    void setPrivateChatModel(Long privateChatModel);
+
+    /** What privacy mode uses in place of the deep reasoning model, null when not set. */
+    Long getPrivateReasoningModel();
+
+    void setPrivateReasoningModel(Long privateReasoningModel);
+
+    /** What privacy mode uses in place of the auxiliary model, null when not set. */
+    Long getPrivateAuxiliaryModel();
+
+    void setPrivateAuxiliaryModel(Long privateAuxiliaryModel);
+
+    /** What privacy mode uses in place of the summary model, null when not set. */
+    Long getPrivateSummaryModel();
+
+    void setPrivateSummaryModel(Long privateSummaryModel);
+
     /** Whether she summarizes the oldest messages on her own when too many are unsummarized, null when not set. */
     Boolean getAutoSummary();
 
     void setAutoSummary(Boolean autoSummary);
 
-    /** The tokens of unsummarized messages after which she does, null when not set. */
-    Integer getAutoSummaryTokens();
+    /** The share of her chat model's context (percent) the unsummarized messages may take before she does, null when not set. */
+    Integer getAutoSummaryPercent();
 
-    void setAutoSummaryTokens(Integer autoSummaryTokens);
+    void setAutoSummaryPercent(Integer autoSummaryPercent);
+
+    /** The share of her chat model's context (percent) past which the oldest messages are always summarized, null when not set. */
+    Integer getHistorySummaryPercent();
+
+    void setHistorySummaryPercent(Integer historySummaryPercent);
 
     /** The time ({@code HH:mm}) the summary of the past week is made, blank when not set. */
     String getWeeklySummaryTime();

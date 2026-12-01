@@ -14,11 +14,12 @@ are unsaved the other parts of the page wait.
 ## General
 
 The same fields as an assistant's About tab: **Assistant name**, **Your name**, **Personality**, **Chat model**, **Deep reasoning
-model**, **Auxiliary model**, **Summary model**, **TTS model**, **Voice actor**, plus:
+model**, **Auxiliary model**, **Summary model**, each with its model **in privacy mode** beside it (see [Privacy](privacy.md#privacy-mode)), **TTS model**, **Voice actor**, plus:
 
 - **New day starts at**: when the day changes for her (04:00 by default). The daily mood is rolled at the first chat after it,
   so a late night still counts as the same day.
-- **Summary model**, **Summarize after a pause (minutes)**, **Summarize on her own when the conversation grows**, **Summarize after (tokens)** and
+- **Summary model**, **Summarize after a pause (minutes)**, **Summarize on her own when the conversation grows**, **Summarize after (share of the context)**,
+  **Always summarize after (share of the context)** and
   **Week / Month / Year summary at**: how and when the conversation is written down as summaries. See [Summaries](jois/summaries.md).
 - **A phone may be away unnoticed (minutes)**: the phone closes the Joi app when it sits idle, and the app connects again when you
   open it. Back within these minutes (10 by default), she does not greet you for it, as if it never left. Meanwhile she keeps

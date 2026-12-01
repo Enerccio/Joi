@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.ui.widgets;
 
 import com.github.enerccio.joi.domain.collections.TextLLMType;
+import com.github.enerccio.joi.domain.components.PrivateModel;
 import com.github.enerccio.joi.domain.components.TextModelTypes;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -30,6 +31,41 @@ public final class RoleModels {
         }
         box.setItems(items);
         box.setValue(chosen);
+    }
+
+    /**
+     * Fills the box of the model of a role in privacy mode: the models marked for the role and marked private
+     * ({@link PrivateModel}); a model chosen before it lost a mark stays listed.
+     */
+    public static void fillPrivate(ComboBox<AI> box, List<AI> ais, TextLLMType type, Long chosenId) {
+        List<AI> items = new ArrayList<>(ais.stream().filter(ai -> TextModelTypes.get(ai).contains(type) && PrivateModel.is(ai)).toList());
+        AI chosen = find(ais, chosenId);
+        if (chosen != null && !items.contains(chosen)) {
+            items.add(chosen);
+        }
+        box.setItems(items);
+        box.setValue(chosen);
+    }
+
+    /** The id of the model of the role in privacy mode a link of the chain chose, null for none. */
+    public static Long privateOf(com.github.enerccio.joi.domain.persona.PersonaAttributes link, TextLLMType type) {
+        return switch (type) {
+            case CHAT -> link.getPrivateChatModel();
+            case DEEP_REASONING -> link.getPrivateReasoningModel();
+            case AUXILIARY -> link.getPrivateAuxiliaryModel();
+            case SUMMARY -> link.getPrivateSummaryModel();
+        };
+    }
+
+    /** Stores the model of the role in privacy mode in a link of the chain (null for none). */
+    public static void setPrivate(com.github.enerccio.joi.domain.persona.PersonaAttributes link, TextLLMType type, AI model) {
+        Long id = model == null ? null : model.getId();
+        switch (type) {
+            case CHAT -> link.setPrivateChatModel(id);
+            case DEEP_REASONING -> link.setPrivateReasoningModel(id);
+            case AUXILIARY -> link.setPrivateAuxiliaryModel(id);
+            case SUMMARY -> link.setPrivateSummaryModel(id);
+        }
     }
 
     /** The model with the id, null when there is none (or the id is null). */

@@ -102,6 +102,10 @@ class JoiWorkspaceTest extends PlatformTestBase {
             }
         });
         dialog.create();
+        // Joi's settings are a tab of their own, the first one and shown first, not above the platform's tabs
+        assertThat(dialog.getTabSheet().getSelectedIndex()).isZero();
+        assertThat(dialog.getTabSheet().getComponent(dialog.getTabSheet().getTabAt(0)).getChildren().toList())
+                .contains(dialog.getTypesBox(), dialog.getPrivateBox());
         ((TextField) field(dialog, "nameField")).setValue(name);
         ((IntegerField) field(dialog, "maxContextField")).setValue(4096);
         ((IntegerField) field(dialog, "maxResponseField")).setValue(256);
@@ -148,7 +152,8 @@ class JoiWorkspaceTest extends PlatformTestBase {
         JoiAIDialog dialog = new JoiAIDialog();
         dialog.create();
 
-        assertThat(ComponentTree.all(dialog)).contains(dialog.getTypesBox());
+        // in Joi's own tab (a tab's content is not among the dialog's children until it is shown)
+        assertThat(dialog.getTabSheet().getComponent(dialog.getTabSheet().getTabAt(0)).getChildren().toList()).contains(dialog.getTypesBox());
         assertThat(dialog.getTypesBox().getValue()).isEmpty();
     }
 

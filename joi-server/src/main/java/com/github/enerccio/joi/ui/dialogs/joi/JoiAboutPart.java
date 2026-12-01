@@ -74,6 +74,8 @@ public class JoiAboutPart implements JoiDialogPart {
     private Select<Personality> personalitySelect;
     private Select<Mood> moodSelect;
     private final Map<TextLLMType, ComboBox<AI>> modelBoxes = new LinkedHashMap<>();
+    /** The model of each role in privacy mode, beside the model of the role. */
+    private final Map<TextLLMType, ComboBox<AI>> privateBoxes = new LinkedHashMap<>();
     private Select<TtsModel> ttsModelSelect;
     private Select<Actor> voiceActorSelect;
     private SummaryFields summaryFields;
@@ -121,6 +123,9 @@ public class JoiAboutPart implements JoiDialogPart {
         modelBoxes.put(TextLLMType.CHAT, modelBox(J_L.LABEL_CHAT_MODEL));
         modelBoxes.put(TextLLMType.DEEP_REASONING, modelBox(J_L.LABEL_REASONING_MODEL));
         modelBoxes.put(TextLLMType.AUXILIARY, modelBox(J_L.LABEL_AUXILIARY_MODEL));
+        privateBoxes.put(TextLLMType.CHAT, privateBox(J_L.LABEL_PRIVATE_CHAT_MODEL));
+        privateBoxes.put(TextLLMType.DEEP_REASONING, privateBox(J_L.LABEL_PRIVATE_REASONING_MODEL));
+        privateBoxes.put(TextLLMType.AUXILIARY, privateBox(J_L.LABEL_PRIVATE_AUXILIARY_MODEL));
 
         ttsModelSelect = new Select<>();
         ttsModelSelect.setLabel(loc.getValue(J_L.LABEL_TTS_MODEL));
@@ -144,9 +149,8 @@ public class JoiAboutPart implements JoiDialogPart {
         form.add(nameField, userNameField, personalitySelect, moodSelect);
         form.setColspan(personalitySelect, 2);
         form.setColspan(moodSelect, 2);
-        modelBoxes.values().forEach(form::add);
-        // the voice on a row of its own
-        form.setColspan(modelBoxes.get(TextLLMType.AUXILIARY), 2);
+        // each role beside its model in privacy mode
+        modelBoxes.forEach((type, box) -> form.add(box, privateBoxes.get(type)));
         form.add(ttsModelSelect, voiceActorSelect);
         summaryFields.addTo(form);
         form.addClassName(CssStyles.FORM_PADDING_BOTTOM);
@@ -164,6 +168,13 @@ public class JoiAboutPart implements JoiDialogPart {
         return layout;
     }
 
+    private ComboBox<AI> privateBox(J_L label) {
+        ComboBox<AI> box = modelBox(label);
+        box.setHelperText(loc.getValue(J_L.HELP_PRIVATE_ROLE_MODEL));
+        box.addClassName(com.github.enerccio.joi.ui.JoiCssStyles.PRIVATE_VERSION);
+        return box;
+    }
+
     private ComboBox<AI> modelBox(J_L label) {
         ComboBox<AI> box = new ComboBox<>(loc.getValue(label));
         box.setItemLabelGenerator(AI::getName);
@@ -175,6 +186,7 @@ public class JoiAboutPart implements JoiDialogPart {
     private List<HasValue<?, ?>> fields() {
         List<HasValue<?, ?>> fields = new ArrayList<>(List.of(nameField, userNameField, personalitySelect));
         fields.addAll(modelBoxes.values());
+        fields.addAll(privateBoxes.values());
         fields.addAll(List.of(ttsModelSelect, voiceActorSelect));
         fields.addAll(summaryFields.fields());
         return fields;
@@ -209,6 +221,12 @@ public class JoiAboutPart implements JoiDialogPart {
             fillModel(TextLLMType.CHAT, ais, joi.getChatModel(), setting.getChatModel());
             fillModel(TextLLMType.DEEP_REASONING, ais, joi.getReasoningModel(), setting.getReasoningModel());
             fillModel(TextLLMType.AUXILIARY, ais, joi.getAuxiliaryModel(), setting.getAuxiliaryModel());
+            for (TextLLMType type : privateBoxes.keySet()) {
+                ComboBox<AI> box = privateBoxes.get(type);
+                RoleModels.fillPrivate(box, ais, type, RoleModels.privateOf(joi, type));
+                AI ofUser = RoleModels.find(ais, RoleModels.privateOf(setting, type));
+                box.setPlaceholder(ofUser == null ? "" : ofUser.getName());
+            }
 
             List<TtsModel> ttsModels = ttsService.models();
             ttsModelSelect.setItems(ttsModels);
@@ -255,6 +273,7 @@ public class JoiAboutPart implements JoiDialogPart {
             joi.setChatModel(idOf(modelBoxes.get(TextLLMType.CHAT).getValue()));
             joi.setReasoningModel(idOf(modelBoxes.get(TextLLMType.DEEP_REASONING).getValue()));
             joi.setAuxiliaryModel(idOf(modelBoxes.get(TextLLMType.AUXILIARY).getValue()));
+            privateBoxes.forEach((type, box) -> RoleModels.setPrivate(joi, type, box.getValue()));
             joi.setTtsModel(ttsModelSelect.getValue() == null ? null : ttsModelSelect.getValue().getId());
             joi.setVoiceActor(voiceActorSelect.getValue() == null ? null : voiceActorSelect.getValue().getId());
             summaryFields.save(joi);
@@ -290,6 +309,10 @@ public class JoiAboutPart implements JoiDialogPart {
 
     public SummaryFields getSummaryFields() {
         return summaryFields;
+    }
+
+    public ComboBox<AI> getPrivateBox(TextLLMType type) {
+        return privateBoxes.get(type);
     }
 
     public ComboBox<AI> getModelBox(TextLLMType type) {

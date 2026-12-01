@@ -12,6 +12,10 @@ Open **Models → Text Models** and press **Add model** (the pencil edits, the c
 
 ![The dialog of a text model](../../images/text-model-dialog.png)
 
+At the top are the name, the type and the sharing. Under them are three tabs: **Joi** (shown first: what Joi uses the model for,
+the private mark and the guard of calls written as text), **General Settings** (the limits, reasoning, images, functions) and
+**Per Type Settings** (the server, the key, the model).
+
 | Field | Meaning |
 |---|---|
 | **Type** | *OpenAI Compatible*: any server that speaks the OpenAI chat protocol. *Extension*: a provider an [extension](../extensions/index.md) brings (Anthropic Claude, Google Gemini, xAI Grok), offered once it is loaded |

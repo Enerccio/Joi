@@ -42,13 +42,21 @@ public class JoiDefaults {
     /** When the summary of the past week, month or year may be made on the first day of the next one. */
     public static final String SUMMARY_TIME = "05:00";
 
-    /** The tokens of unsummarized messages after which she summarizes the oldest of them, when she does so on her own. */
+    /**
+     * The share of her chat model's context (percent) the unsummarized messages may take before she summarizes the oldest of them,
+     * when she does so on her own.
+     */
+    public static final int AUTO_SUMMARY_PERCENT = 25;
+    /** The tokens of unsummarized messages after which she summarizes on her own when her chat model does not say how long its context is. */
     public static final int AUTO_SUMMARY_TOKENS = 16000;
     /**
      * The share of her chat model's context (percent) her history may take before its oldest messages are summarized, whether she
-     * summarizes on her own when the conversation grows or not; the rest is her system prompt and her reply.
+     * summarizes on her own when the conversation grows or not; the rest is her system prompt and her reply. A setting along the chain
+     * ({@code historySummaryPercent}); this is the default.
      */
     public static final int HISTORY_SUMMARY_PERCENT = 60;
+    /** The most that share may be set to: below {@link #HISTORY_PROMPT_PERCENT}, so the summary is written before the prompt trims. */
+    public static final int HISTORY_SUMMARY_MAX_PERCENT = 75;
     /**
      * The share of her chat model's context (percent) past which a prompt leaves out the oldest messages of her history: only until
      * the summary of them is written (it starts at {@link #HISTORY_SUMMARY_PERCENT}).
