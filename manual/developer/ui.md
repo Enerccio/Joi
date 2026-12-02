@@ -5,7 +5,7 @@ order: 700
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui
   - joi-server/src/main/java/com/github/enerccio/joi/loc
-verified: 93ecb9f
+verified: 2eecf8c
 ---
 
 # The UI
@@ -23,7 +23,7 @@ the first `FolderRow`s, New folder, rename, move, delete with the choice of the 
 [Extensions](extensions.md)). `/jobs` is `ui/main/JoiJobsView` with `ui/jobs/AssistantsRunsGrid` (see [Jobs](jobs.md)).
 
 The assistant's dialog is `ui/dialogs/JoiDialog`, with a `JoiDialogPart` for each tab: `JoiAboutPart`, `JoiBodiesPart`,
-`JoiAnimationsPart`, `JoiProfilesPart` (her profiles and the nodes assigned to them, see *Profiles* in [Bodies and models](bodies.md)), `JoiTemplatesPart`, `JoiMemoriesPart` (a Private switch per memory, a lock on a private one), `JoiChatsPart` (with the Summarize button and the privacy mode switch, `PrivacyService.set`; a lock on a private message), `JoiSummariesPart` (the public text with the full one under it, both edited with the pen, `SummaryService.edit`), `JoiTasksPart`, `JoiEventsPart` (her upcoming events, the waiting `QueuedEvent`s, each deleted by its button: see [Events](events.md)) and `JoiFilesPart` (her workspace in the platform's `WorkspaceBrowser`, a lock per row that marks a file or folder private). The private
+`JoiAnimationsPart`, `JoiProfilesPart` (her profiles and the nodes assigned to them, see *Profiles* in [Bodies and models](bodies.md)), `JoiTemplatesPart`, `JoiMemoriesPart` (a Private switch per memory, a lock on a private one), `JoiChatsPart` (with the Summarize button and the privacy mode switch, `PrivacyService.set`; a lock on a private message), `JoiSummariesPart` (the public text with the full one under it, both edited with the pen, `SummaryService.edit`), `JoiTasksPart`, `JoiEventsPart` (her alerts, then her upcoming events, the waiting `QueuedEvent`s, each deleted by its button: see [Alerts](alerts.md) and [Events](events.md)) and `JoiFilesPart` (her workspace in the platform's `WorkspaceBrowser`, a lock per row that marks a file or folder private). The private
 versions of descriptions (`AppearancePanel`'s Private versions, `BodyDialog`, `OutfitDialog`) and the boxes of each role's model in privacy mode carry the `private-version` class (`border-box`, so a box fits its column of a `FormLayout`); the role boxes, filled by `ui/widgets/RoleModels` (`fill`, `fillPrivate`), stand in pairs in `JoiAboutPart` and `UserSettingsPart`, the role's model beside its model in privacy mode; a private
 animation has a lock in `AnimationPacksPart` and its box in `AnimationPackDialog`. `JoiBodiesPart` shows a Profile choice when she has more than the default profile: the body made active and the
 `BodyDialog` it opens (with the profile) change that profile; `profilesChanged()` follows the Profiles tab. A part stores

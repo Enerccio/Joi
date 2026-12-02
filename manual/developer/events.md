@@ -7,13 +7,13 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiEventsPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/QueuedEventService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/QueuedEventServiceImpl.java
-verified: 93ecb9f
+verified: 2eecf8c
 ---
 
 # Events
 
 Everything that changes around her reaches her as an event. An edit made in the UI is stored as a `QueuedEvent` (kind, time, text, data) and waits;
-`JoiEvents` is where events are made.
+`JoiEvents` is where events are made. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
 
 ## Queued events
 

@@ -5,7 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
-verified: 2ac34be
+verified: 2eecf8c
 ---
 
 # A chat turn
@@ -70,8 +70,9 @@ conversation: the web chat and the nodes (as a `log` frame) show it and the mode
 the job and the outcome are `FAILED`. `ChatTurnTest` has the case (the second round uses its budget after a call).
 
 Who hooks in: her memories in the prompt, her section about the web (`WebTools` at `AFTER_TEMPLATE_DATA`, only when she can search), the server tools (`remember`, `recall`, `play_animation`, `set_stance`, `end_stance`, `set_expression`, `set_mood`, `change_body_part`, `list_outfits`,
-`set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`) and the nodes' tools and approvals (`NodeService` registers a
-`COLLECT_TOOLS` listener).
+`set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`, `set_alert`, `list_alerts`, `remove_alert`) and the nodes' tools and approvals (`NodeService` registers a
+`COLLECT_TOOLS` listener). `ChatService.alertFunctions(joi)` asks the same listeners outside a turn, for an alert of hers (a `Collector` in
+place of the turn, `TurnProperties.ALERT` set: the nodes' tools and the alert functions stay out; see [Alerts](alerts.md)).
 
 **The tools are the same every turn.** The model renders the functions into the prompt before the history, so a function that comes and goes makes the server's cache of the prompt start over (a part
 request that opens, a body with no outfit, a file in the workspace, a node that connects). Joi's own functions (`decide_part_change`, `change_body_part`, `play_animation`, `set_mood`, the outfit and

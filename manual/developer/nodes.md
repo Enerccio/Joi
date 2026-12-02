@@ -10,7 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/NodeService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/NodeServiceImpl.java
   - joi-server/src/main/frontend/joi-lipsync.js
-verified: 93ecb9f
+verified: 2eecf8c
 ---
 
 # Writing a node
@@ -154,7 +154,7 @@ looks at the same lock (`NodeInstance.running` is the model of the check it make
 
 The user can mark any tool of the node **private** (`NodeTools.setPrivate`, kept in `node.json` as `privateTools`, read with
 `NodeTools.privacyFrom(settings)`): its definition goes into the manifest with `privateOnly` (1.20, `ToolDefinition.withPrivateOnly`), and a
-change sends the manifest again. The server (`NodeServiceImpl`, at `COLLECT_TOOLS`) leaves such a tool out of every turn that is not private
+change sends the manifest again. The server (`NodeServiceImpl`, at `COLLECT_TOOLS`; it offers no node tool at all when her functions are collected for an alert, `TurnProperties.ALERT`) leaves such a tool out of every turn that is not private
 (privacy mode off), so she does not know it there. The JavaFX node has **Joi → Private tools** (a check per tool, `NodeTools.names()`), the terminal node
 `/tools`, `/tools private <tool>` and `/tools public <tool>`.
 

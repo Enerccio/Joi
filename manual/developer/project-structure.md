@@ -5,7 +5,7 @@ order: 770
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain
   - joi-server/src/main/resources/META-INF/spring
-verified: 9301117
+verified: 2eecf8c
 ---
 
 # Project structure
@@ -23,13 +23,14 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.model.impl` | the entities (below) |
 | `domain.repository`, `.impl` | repository interfaces and their `Jpa*Repository` classes |
 | `domain.service`, `.impl` | service interfaces and `*ServiceImpl` (`PrivacyService`: privacy mode, see [Privacy mode](privacy.md); `JoiWorkspaceService` and `PrivateFiles`: her workspace and its private marks, see [Server tools](tools.md#private-files)) |
-| `domain.chat`, `.turn` | the chat service, `ChatImages` (an image of the user made ready; `ChatImageService` keeps them), the steps and events of a turn, her functions (`MemoryTools`, `BodyTools`, `AnimationTools`, `ExpressionTools`, `MoodTools`, `WebTools`, `DirectWebTools` (her own search and pages in her turn), `WebResultTools` (`recall_web_result`; `WebResults` writes the blocks and their notes, `WebResult` keeps them), `WorkspaceTools`, `PrivacyTools` (`set_privacy_mode`)), `PrivacyNotes` (what an external model sees of private messages), the loop of a task of the stronger model (`TaskLoop`, `WebResearch`), one search or page (`WebLookup`), `JoiInference` (the cache key `X-Session-ID` of a model call: user, model, assistant, action) |
+| `domain.chat`, `.turn` | the chat service, `ChatImages` (an image of the user made ready; `ChatImageService` keeps them), the steps and events of a turn, her functions (`MemoryTools`, `BodyTools`, `AnimationTools`, `ExpressionTools`, `MoodTools`, `WebTools`, `DirectWebTools` (her own search and pages in her turn), `WebResultTools` (`recall_web_result`; `WebResults` writes the blocks and their notes, `WebResult` keeps them), `WorkspaceTools`, `PrivacyTools` (`set_privacy_mode`), `AlertTools` (`set_alert`, `list_alerts`, `remove_alert`)), `PrivacyNotes` (what an external model sees of private messages), the loop of a task of the stronger model (`TaskLoop`, `WebResearch`), one search or page (`WebLookup`), `JoiInference` (the cache key `X-Session-ID` of a model call: user, model, assistant, action) |
 | `domain.persona` | `JoiPromptField` (and `TemplateOverride`: a template against its parent in the chain), personalities, moods (`Mood` with its `MoodFace`, the user's `MoodSetting`) and the attributes of an assistant |
 | `domain.templates` | the data of every prompt template (`*TemplateData`) |
 | `domain.components` | small helpers kept on platform entities, e.g. `TextModelTypes` and `PrivateModel` (the Private mark of a text model) in the AI's attributes |
 | `domain.bodies`, `.animations` | models, capabilities, appearance, outfits, profiles (`Profiles`, kept by `ProfileService`), spring bones, animation steps (`StepRotation`, `StepTranslation`), the folders of the library (`AnimationFolder`, `AnimationFolders`), the ledger of her recent stances (`StanceLog`) |
 | `domain.tools`, `domain.web` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading |
 | `domain.events`, `domain.node` | queued events and their merge; a node's session |
+| `domain.alerts` | her alerts: `Alert`, `Alerts` (the JSON on her), `AlertTime` (when); timed by `AlertServiceImpl` (see [Alerts](alerts.md)) |
 | `extensions`, `domain.extensions` | the API of Joi's extensions, what they registered, their settings and their tasks (see [Extensions](extensions.md)) |
 | `domain.workspace` | tests only for now; the assistant's workspace is `JoiWorkspaceService` in `domain.service` (see [Server tools](tools.md)) |
 | `domain.jobs` | the names of the work logged as jobs (see [Jobs](jobs.md)) |
