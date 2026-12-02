@@ -10,7 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/NodeService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/NodeServiceImpl.java
   - joi-server/src/main/frontend/joi-lipsync.js
-verified: 2eecf8c
+verified: e25481b
 ---
 
 # Writing a node

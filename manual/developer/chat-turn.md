@@ -5,7 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
-verified: 2eecf8c
+verified: e25481b
 ---
 
 # A chat turn
@@ -54,6 +54,10 @@ cancelled with the turn. `ChatService.running()` lists the turns that wait or ru
   listener may answer instead: a refusal, the user's answer), its result, the reply before it is stored, the text she speaks. They can stop the
   turn through its cancellation token.
 - **Observers** (`addEventObserver`) only watch, synchronously. The pieces of the reply are for observers only.
+
+The watchers of her conversation (`ChatService.watch`, a `Feed`: the Chats tab) are told when a turn is asked for (`queued`), when it
+leaves the line (`started`), each piece of reasoning and reply (`reasoning`, `text`), each function about to run (`tool`) and its end
+(`finished`). The engine wraps the caller's listener (`TurnEngine.Watched`) to tell them the pieces.
 
 The caller's listener (`onReply`, `onAudio`) may fail, for example a stream whose client left. Its error is logged and the turn goes on: her
 speech and the steps after the store still run.
