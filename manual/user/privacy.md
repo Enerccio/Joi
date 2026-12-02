@@ -91,7 +91,9 @@ model only the public text is written, and what was private is in no summary.
 
 A private model on your own computer often reads much less at once than an external one. Joi sizes the work for the model that does it:
 the private model gets the conversation in smaller parts, a long week or month is summarized in pieces first, and in privacy mode the
-conversation is summarized early enough for your private chat model's context.
+conversation is summarized early enough for your private chat model's context. This is checked the moment you turn privacy mode on or
+off: if the conversation is too long for the model she now answers on, its oldest part is summarized right away, so her first reply does
+not wait for it. A conversation that fits is left as it is.
 
 ## Private tools
 

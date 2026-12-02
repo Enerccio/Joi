@@ -1340,6 +1340,9 @@ her function.
   is put together in parts that each fit, every part summarized with the same prompt for its own stretch of time ("Part of the time"),
   then the parts, up to four times (`rollUp`), each model on its own texts; and in privacy mode the history is summarized at the
   share of the context of her **private chat model** (`PrivacyService.turnModel`), so the turn's `makeRoom` makes room enough for it.
+  The switch itself looks at once (`SummarizerService.check` from `PrivacyService.set`, both ways): when her history no longer fits the
+  model she now answers on, it is summarized right away, while the user is still typing, not in the first private turn. What was said
+  before the switch is public, so her summary model writes it. A history that fits is not touched: a summary is for good.
 - **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
   summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
   something private happened then, not what.

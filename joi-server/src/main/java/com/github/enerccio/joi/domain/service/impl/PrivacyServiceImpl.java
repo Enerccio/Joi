@@ -14,6 +14,7 @@ import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.joi.domain.service.StanceService;
+import com.github.enerccio.joi.domain.service.SummarizerService;
 import com.github.enerccio.joi.domain.templates.PrivacyTemplateData;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.llm.commons.domain.service.AIService;
@@ -22,6 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 
 import java.util.Date;
 import java.util.List;
@@ -54,6 +56,10 @@ public class PrivacyServiceImpl implements PrivacyService {
     private AIService aiService;
     @Autowired
     private StanceService stanceService;
+    // the summarizer uses this one
+    @Autowired
+    @Lazy
+    private SummarizerService summarizerService;
 
     private final Map<Long, List<Consumer<Boolean>>> watchers = new ConcurrentHashMap<>();
 
@@ -91,6 +97,9 @@ public class PrivacyServiceImpl implements PrivacyService {
             }
         }
         nodeService.privacy(stored);
+        // her turns now run on another chat model (the private one, whose context is often much shorter, or back): when her history
+        // would not fit it, it is summarized now, not in the user's next turn (the minute's look would only come later)
+        summarizerService.check(stored);
         for (Consumer<Boolean> watcher : watchers.getOrDefault(stored.getId(), List.of())) {
             try {
                 watcher.accept(on);

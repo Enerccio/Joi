@@ -38,7 +38,9 @@ Privacy mode keeps a talk in the house while she otherwise uses an external mode
 `PrivacyService.set(joi, on, by, node)` reads her again, does nothing when the mode is already so, refuses to turn it on without a private
 chat model (`IllegalStateException`), writes `privacySince` through `JoiService.update` (so a change of anything else meanwhile is kept),
 writes a note (`ChatService.log`, kinds `privacy.entered` and `privacy.left`), sends the `privacy` frame to her nodes
-(`NodeService.privacy`) and calls the watchers. The callers are the Chats tab's switch (`JoiChatsPart`, `By.USER`), a node's `privacy`
+(`NodeService.privacy`), asks the summarizer to look at her now (`SummarizerService.check`: her turns run on another chat model from now
+on, and when her history no longer fits it, an `AUTO` job is queued at once instead of at the minute's look or in the user's next turn) and
+calls the watchers. The callers are the Chats tab's switch (`JoiChatsPart`, `By.USER`), a node's `privacy`
 frame (`NodeServiceImpl.privacySwitch`, `By.NODE`; a refusal is `error` `conflict` with the frame's id, then the mode as it is) and her
 function (`By.HER`). The Chats tab follows a switch made elsewhere through the note of the `logged` feed.
 
@@ -122,7 +124,7 @@ with `setPrivacy` (an error with the frame's id is shown in the chat).
 
 `PrivacyTest` runs it with the fake model: the switch without and with a private model, a private turn on the private model, what an
 external model, a private one with the mode off and a private turn read, her function and private memories, the two passes of a summary and of a roll-up, a private model with a shorter context (the day's parts, a roll-up in parts, the history
-summarized for the private chat model in privacy mode), the edit, and an image in privacy mode (seen or
+summarized for the private chat model in privacy mode, and at once when the mode is turned on), the edit, and an image in privacy mode (seen or
 described only by a private model), the private model of each role along the chain (`eachRoleHasAPrivateModelChosenOrFoundAlongTheChain`), and her private files (hidden outside a private turn, also from her private chat model with the mode off; marked when written in privacy mode). Two tests keep the model server's cache: the next turn's prompt starts as the last one's did (privacy
 mode on, and a private model with it off), and the notes give the time of the switch, not of the turn.
 `ModelAppearanceTest.aPrivateTurnReadsThePrivateVersionsAndEverythingElseThePublicOnes` checks the private versions of her body's descriptions

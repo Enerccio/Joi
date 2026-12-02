@@ -640,6 +640,33 @@ class PrivacyTest extends PlatformTestBase {
     }
 
     @Test
+    void turningPrivacyModeOnSummarizesAtOnceWhatTheHistoryHasTooMuchOfForThePrivateChatModel() throws Exception {
+        // her chat model reads a million tokens, her private one 4000: 60 % of it is 2400 tokens of history
+        external.setMaxContext(1_000_000);
+        external = aiService.save(external);
+        AI local = privateModel();
+        local.setMaxContext(4000);
+        aiService.save(local);
+        String words = "x".repeat(2400);
+        // 3000 tokens said before privacy mode: they fit her chat model, so nothing is due
+        for (int i = 0; i < 5; i++) {
+            message(ago(Duration.ofMinutes(30 - i)), words, "ok", false);
+        }
+        summarizer.check(joi);
+        assertThat(summarizer.jobs(joi)).isEmpty();
+        llm.enqueue(MockLLMResponse.text("A long talk."));
+
+        // the switch looks at them (the minute's look is off in the tests): they no longer fit her private chat model
+        privacy.set(joi, true, PrivacyService.By.USER, null);
+        List<Summary> made = await(() -> summaries.findAllOf(joi).isEmpty() ? null : summaries.findAllOf(joi), "the summary of the switch");
+        // the oldest, never the newest
+        assertThat(made.stream().mapToInt(Summary::getMessageCount).sum()).isBetween(3, 4);
+        // what was said before privacy mode is public: her summary model writes it, no full text
+        assertThat(made.getFirst().getSummary()).isEqualTo("A long talk.");
+        assertThat(made.getFirst().getFullSummary()).isNull();
+    }
+
+    @Test
     void theUserEditsBothTextsOfASummary() throws Exception {
         Summary summary = new Summary();
         summary.setJoi(joi);
