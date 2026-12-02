@@ -15,6 +15,7 @@ import com.github.enerccio.joi.protocol.node.Hello;
 import com.github.enerccio.joi.protocol.node.Manifest;
 import com.github.enerccio.joi.protocol.node.NodePart;
 import com.github.enerccio.joi.protocol.node.Welcome;
+import com.github.enerccio.llm.commons.protocol.auth.AuthMethod;
 import com.github.enerccio.llm.commons.protocol.auth.DeviceAuthorization;
 import javafx.application.Application;
 import javafx.application.Platform;
