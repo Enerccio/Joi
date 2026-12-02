@@ -78,6 +78,10 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
     @Autowired
     private TtsService ttsService;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.github.enerccio.joi.domain.service.PrivacyService privacyService;
+
     private List<TurnStep> installedSteps = List.of();
     private final Map<TurnStepType, TurnStep> steps = new EnumMap<>(TurnStepType.class);
     private final Map<TurnEvents, List<TurnEvent>> listeners = new ConcurrentHashMap<>();
@@ -274,6 +278,146 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         }
         // a turn asked for meanwhile is waited for too
         last.whenCompleteAsync((_, _) -> whenIdle(joi, action), executor);
+    }
+
+    @Override
+    public FunctionSet alertFunctions(Joi joi) throws Exception {
+        Joi fresh = joiService.find(joi.getId());
+        if (fresh == null || fresh.isDeleted()) {
+            throw new IllegalStateException("The assistant is gone");
+        }
+        boolean secret = fresh.isPrivacyMode();
+        AI ai = secret ? privacyService.privateChatModel(fresh) : chatModel(fresh);
+        Map<String, Object> properties = new ConcurrentHashMap<>();
+        properties.put(TurnProperties.PRIVATE, secret);
+        properties.put(TurnProperties.ALERT, true);
+        Collector collector = new Collector(fresh, ai, new TurnInput("", null, false, false, JoiEvents.ALERT_WENT_OFF, List.of(),
+                profileService.last(fresh)), properties);
+        List<TurnEvent> eventListeners = listeners.getOrDefault(TurnEvents.COLLECT_TOOLS, List.of());
+        for (TurnEvent listener : eventListeners) {
+            if (collector.terminated) {
+                break;
+            }
+            CompletableFuture<Void> step = new CompletableFuture<>();
+            try {
+                listener.onEvent(collector, new TurnControllerEvent.EventChain() {
+                    @Override
+                    public void next() {
+                        step.complete(null);
+                    }
+
+                    @Override
+                    public void terminate() {
+                        collector.terminated = true;
+                        step.complete(null);
+                    }
+                });
+                step.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException e) {
+                log.warn("A listener of {} did not go on within 30 s while her functions were collected for an alert", TurnEvents.COLLECT_TOOLS);
+            } catch (Throwable e) {
+                log.error("A listener of {} failed while her functions were collected for an alert: {}", TurnEvents.COLLECT_TOOLS,
+                        e.getMessage(), e);
+            }
+        }
+        return collector.functions;
+    }
+
+    /** What a listener of {@code COLLECT_TOOLS} sees when her functions are collected for an alert: no turn, no payload, no reply. */
+    private static final class Collector implements TurnControllerEvent {
+
+        private final Joi joi;
+        private final AI ai;
+        private final TurnInput input;
+        private final Map<String, Object> properties;
+        private final CancellationToken token = new CancellationToken();
+        private volatile FunctionSet functions = FunctionSet.empty();
+        private volatile boolean terminated;
+
+        Collector(Joi joi, AI ai, TurnInput input, Map<String, Object> properties) {
+            this.joi = joi;
+            this.ai = ai;
+            this.input = input;
+            this.properties = properties;
+        }
+
+        @Override
+        public TurnEvents getEvent() {
+            return TurnEvents.COLLECT_TOOLS;
+        }
+
+        @Override
+        public Joi getJoi() {
+            return joi;
+        }
+
+        @Override
+        public AI getAi() {
+            return ai;
+        }
+
+        @Override
+        public TurnInput getInput() {
+            return input;
+        }
+
+        @Override
+        public Mood getMood() {
+            return null;
+        }
+
+        @Override
+        public ChatTemplateData getTemplateData() {
+            return null;
+        }
+
+        @Override
+        public List<LLMChatMessage> getPayload() {
+            return null;
+        }
+
+        @Override
+        public void setPayload(List<LLMChatMessage> payload) {
+        }
+
+        @Override
+        public FunctionSet getFunctions() {
+            return functions;
+        }
+
+        @Override
+        public void setFunctions(FunctionSet functions) {
+            this.functions = functions == null ? FunctionSet.empty() : functions;
+        }
+
+        @Override
+        public String getReply() {
+            return null;
+        }
+
+        @Override
+        public void setReply(String reply) {
+        }
+
+        @Override
+        public ChatMessage getMessage() {
+            return null;
+        }
+
+        @Override
+        public Map<String, Object> getProperties() {
+            return properties;
+        }
+
+        @Override
+        public CancellationToken getCancellationToken() {
+            return token;
+        }
+
+        @Override
+        public void terminateEvents() {
+            terminated = true;
+        }
     }
 
     @Override

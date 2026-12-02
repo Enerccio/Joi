@@ -802,16 +802,13 @@ address and the key in User Settings → Tools, as for Marginalia). Functions of
   - **`lingollm_profiles`**: the language profiles, their language, level and note.
   - **`lingollm_usage(days?, profile?)`**: what was done, all profiles or one, 1 to 366 days (7 by default): logins, lessons, graded answers,
     items learned, SRS levels, tests, stories, chat messages, the login streak.
-  - **`lingollm_alerts(action, cron?, note?, id?)`**: her alerts. At the times of a cron expression (the server's clock, at most once an hour, ten
-    at most), the extension reads what the user did that day and tells her in an event with her note, so she praises or nudges. They are kept on
-    her (the extension's data), timed by a thread of the extension, timed again when it is loaded; a time missed while the server was down is
-    not made up for.
+  - **Alerts** are hers, not the plugin's (see Her alerts): `set_alert("0 21 * * *", "nag about Japanese", "lingollm_usage", {"days": 1})`.
+    The plugin's own `lingollm_alerts` and its timer are gone; alerts it stored on her are moved to hers when it loads.
   - **`lingollm_notes(action, profile, category?, id?)`**: the notes of a language profile (LingoLLM's Notes tab: grammar, words, other;
     Markdown), listed (newest change first, the start of each text) or one read whole.
   - **`lingollm_write_note(action, profile, id?, title?, category?, text?, forLessonPlanner?)`**: writes a note, changes the fields she gives
     (the text replaced whole), or deletes one into LingoLLM's trash. The only function that writes into LingoLLM; a key without `WRITE` gets a
     403 she is told plainly, and the user may Deny the tool alone.
-  - **Not built:** a per-assistant time zone (the server's is used), and an alert only when nothing was done (she decides from the report).
 
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
   - functions offered to her turns (`ToolProvider`), tabs of the workspace (`ExtensionPart`), listeners of the turn events;
@@ -822,10 +819,11 @@ address and the key in User Settings → Tools, as for Marginalia). Functions of
     the chain as a web task, run after her reply by the stronger model with the functions the extension gives it (`ExtensionTask.prepare`) and the
     template `EXTENSION_TASK_PROMPT`; she is told once, as for `fetch_page` (`WebTaskService`, `ExtensionTasks`, `ExtensionTaskRunner`, the
     loop `TaskLoop` shared with the web tasks). A queued task whose extension is gone fails with that reason;
-  - **acting by itself** (built for LingoLLM's alerts): `asUserOf(joi, work)` runs work in the scope of her user; `data(joi)` / `saveData` keep
+  - **acting by itself** (built): `asUserOf(joi, work)` runs work in the scope of her user; `data(joi)` / `saveData` keep
     the extension's own JSON on her (`Joi.attributes` under its name: no table); `assistantsWithData()` finds them all when it is loaded;
     `tell(joi, kind, text, payload)` tells her an event (`extension.<name>.<kind>`, the template `EXTENSION_EVENT`, which marks the report as
-    data): through a connected node, else queued like the server's own;
+    data): through a connected node, else queued like the server's own; `setAlert(joi, when, note, function, arguments)` sets one of her
+    alerts (see Her alerts): an extension times nothing itself;
   - **settings** (`declareSettings(ExtensionSettings)`, read with `settings(joi)`): texts and secrets, kept as a `ToolMetadata` under the key
     `ext:<symbolic name>` (no table of their own; secrets protected as a server tool's), each field from the first place that sets it: the
     assistant's (no page yet), the user's, the administrator's. They stay when the extension is unloaded. Shown on both Tools pages
@@ -1980,7 +1978,8 @@ summary. Kinds:
 - **Tasks:** `task.finished`, `task.failed`, `task.denied` (a task of hers ended; see Web search and reading pages), the
   result told in her voice.
 - **External** (see Proactive events): mail, calendar, webhooks — the same pipeline, but marked untrusted.
-- **Extensions** (built: `JoiExtensionContext.tell`): what an extension saw or was asked to watch for (LingoLLM's alerts), the
+- **Her alerts** (built, see Her alerts): `alert.went_off`, her note and what the function she chose answered.
+- **Extensions** (built: `JoiExtensionContext.tell`): what an extension saw or was asked to watch for, the
   kind `extension.<name>.<kind>`, its report marked as data by the template `EXTENSION_EVENT`.
 
 Each event carries a time, a source and a **retention grade**:
@@ -2019,6 +2018,37 @@ upcoming events (the waiting ones, oldest first, the order she is told them) and
 (`JoiEventsPart`, `QueuedEventService.findUpcoming` / `deleteUpcoming`). **Not built:** telling her while a node *is*
 connected (the events the UI queues then wait for the next connection; today only the node's own part switches and the
 tasks are told at once); whether to tell her at the next `say` instead is open.
+
+### Her alerts (built)
+
+She can set herself **alerts**: at a time, or at the times of a cron expression, the server calls one of her functions with the
+arguments she gave and tells her the note she wrote and what the function answered, as an event. Without a function an alert is a
+reminder: she is told only her note. One mechanism for all of it: a reminder ("tell me at six to call mom"), a daily check of LingoLLM
+(`lingollm_usage` with `{"days": 1}` at 21:00), a page or a search every morning. Extensions do not time anything themselves.
+
+- **Her functions** (always offered, not under the chain of permissions): `set_alert(when, note, function?, arguments?)`,
+  `list_alerts`, `remove_alert(id)`. `when` is a cron expression of five fields (the server's clock and zone, told in the
+  description) or one time: ISO (`2026-12-03T18:00`, the server's zone when no offset) or in a while (`20m`, `2h`, `1d`). A
+  repeating alert goes off at most every 15 minutes; at most 20 alerts; a note up to 300 characters.
+- **What may be called:** the functions her turn would be offered at that moment: the server's and the extensions' (the chain of
+  permissions applies as in a turn: a tool denied, or Ask, is not there), her memory, workspace, web tasks. Not the tools of
+  her nodes (a node may not be connected) and not the alert functions themselves. When she sets the alert, the function must
+  be offered now and the arguments are checked against its schema (required fields, types); when it goes off, it is looked
+  up again, so a tool denied meanwhile fails the alert with the reason, which she is told.
+- **How it runs:** `ChatService.alertFunctions(joi)` asks the listeners of `COLLECT_TOOLS` for her functions outside a turn
+  (the property `TurnProperties.ALERT`; her chat model, the private one in privacy mode, as a turn would have; the profile she
+  was in last). The node's listener and the alert tools stay out of such a collection. The call runs in the request scope of
+  her user with a limit of two minutes. A task function (`web_search`, an extension's task) starts its task as in a turn:
+  her event says it started, and the task's end is an event of its own.
+- **What she is told:** the template `ALERT_EVENT` (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due`),
+  the result marked as data. A node of hers connected: a turn at once (cause `events_waited`); else a `QueuedEvent` of the
+  kind `alert.went_off` that waits in her Events tab.
+- **Kept** on her (`Joi.alerts`, an extended attribute: JSON), timed by one thread of the server (`AlertServiceImpl`), timed
+  again at start. A one-time alert is removed once it went off; one whose time passed while the server was down goes off at the
+  start (late, `due` says when it was due). A repeating one does not make up for times missed.
+- **The UI:** her dialog's Events tab lists her alerts above the waiting events: when, the next time, the note, the function and
+  its arguments; the user deletes one there.
+- **Not built:** a time zone per assistant, alerts that only speak up on a condition (she decides from the result), node tools.
 
 ### Proactive events
 

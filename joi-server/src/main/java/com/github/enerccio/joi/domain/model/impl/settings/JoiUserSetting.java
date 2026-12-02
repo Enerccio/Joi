@@ -153,6 +153,11 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Transient
     private String taskEvent;
 
+    /** What she is told when an alert of hers goes off ({@code AlertEventTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String alertEvent;
+
     /** What she is told when an extension reports something ({@code ExtensionEventTemplateData}). */
     @ExtendedAttribute
     @Transient
@@ -798,6 +803,16 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Override
     public void setTaskEvent(String taskEvent) {
         this.taskEvent = taskEvent;
+    }
+
+    @Override
+    public String getAlertEvent() {
+        return alertEvent;
+    }
+
+    @Override
+    public void setAlertEvent(String alertEvent) {
+        this.alertEvent = alertEvent;
     }
 
     @Override

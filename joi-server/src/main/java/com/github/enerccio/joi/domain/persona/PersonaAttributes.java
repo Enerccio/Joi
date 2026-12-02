@@ -112,6 +112,10 @@ public interface PersonaAttributes {
 
     void setTaskEvent(String taskEvent);
 
+    String getAlertEvent();
+
+    void setAlertEvent(String alertEvent);
+
     String getExtensionEvent();
 
     void setExtensionEvent(String extensionEvent);

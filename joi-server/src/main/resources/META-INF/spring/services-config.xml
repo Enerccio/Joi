@@ -268,6 +268,8 @@
     <bean class="com.github.enerccio.joi.domain.service.impl.WebTaskServiceImpl" />
     <!-- writes the summaries of the conversation: after a pause, when it grows, a day, a week, a month, a year -->
     <bean class="com.github.enerccio.joi.domain.service.impl.SummarizerServiceImpl" />
+    <!-- her alerts: at a time she set, one of her functions is called and she is told what it answered -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.AlertServiceImpl" />
 
     <!-- the 3D models of the user, what bodies are made of; their files are resources -->
     <bean id="modelRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaModelRepository">
@@ -363,6 +365,8 @@
     <bean class="com.github.enerccio.joi.domain.chat.ExpressionTools" />
     <!-- she writes down and looks up what she remembers -->
     <bean class="com.github.enerccio.joi.domain.chat.MemoryTools" />
+    <!-- she sets, lists and removes her alerts -->
+    <bean class="com.github.enerccio.joi.domain.chat.AlertTools" />
     <bean class="com.github.enerccio.joi.domain.chat.PrivacyTools" />
     <!-- she searches the web and reads pages through tasks of the stronger model -->
     <bean class="com.github.enerccio.joi.domain.chat.WebTools" />

@@ -36,7 +36,7 @@ Tabs on the left; every change is stored at once; **Exit** closes the dialog.
 | **Summaries** | what she remembers of the past, newest first. See [Summaries](summaries.md) |
 | **Chats** | her conversation as a transcript. See [Chats](chats.md) |
 | **Tasks** | what she started with her tools and what waits for your answer. See [Tasks and approvals](tasks.md) |
-| **Events** | what happened while no node was connected and waits to be told to her; delete one and she never hears it. See [Events](events.md) |
+| **Events** | her [alerts](alerts.md), and what happened while no node was connected and waits to be told to her; delete one and it never goes off, or she never hears it. See [Events](events.md) |
 | **Files** | her [workspace](../tools/workspace.md): the files she keeps and her tasks write; you can browse, read, upload, download and delete |
 
 ## What is shared and what is hers

@@ -26,7 +26,8 @@ its kind. She reads it as something that happened, and may answer in her own wor
 | `node.server_restarted` | a node connected again after the server was down |
 | `mood.changed` | you chose her mood in the Joi dialog (her own `set_mood` is not told to her) |
 | `node.part_switched` | you changed a part of her on a node |
-| `extension.<extension>.<kind>` | an [extension](../extensions/index.md) told her something, for example an alert of [LingoLLM](../extensions/lingollm-usage.md) went off (`extension.lingollm-usage.usage_alert`) |
+| `alert.went_off` | an [alert](alerts.md) she set went off: her note and what her function answered |
+| `extension.<extension>.<kind>` | an [extension](../extensions/index.md) told her something |
 
 Changes in her setup are staged: you save, and she gets one event of what changed, not one per field.
 

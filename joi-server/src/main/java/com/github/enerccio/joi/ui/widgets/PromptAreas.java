@@ -82,6 +82,7 @@ public final class PromptAreas {
             case EXTENSION_TASK_PROMPT -> J_L.LABEL_EXTENSION_TASK_PROMPT;
             case TASK_EVENT -> J_L.LABEL_TASK_EVENT;
             case EXTENSION_EVENT -> J_L.LABEL_EXTENSION_EVENT;
+            case ALERT_EVENT -> J_L.LABEL_ALERT_EVENT;
         };
     }
 

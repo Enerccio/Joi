@@ -3,6 +3,8 @@ package com.github.enerccio.joi.ui.dialogs.joi;
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.alerts.Alert;
+import com.github.enerccio.joi.domain.service.AlertService;
 import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.JoiCssStyles;
@@ -14,6 +16,7 @@ import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.markdown.Markdown;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -22,13 +25,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
 import java.text.DateFormat;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Events tab: her upcoming events, the {@link QueuedEvent}s that wait to be told to her at the next connection of a
+ * The Events tab: her alerts ({@link AlertService}: when, the next time, her note, the function; a card's delete button removes one), then
+ * her upcoming events, the {@link QueuedEvent}s that wait to be told to her at the next connection of a
  * node, in the order she is told them (the oldest first). Each card is one event: its kind, its text and when it
- * happened. A card's delete button deletes the event, so she is never told it. The list is read again when the tab is
+ * happened. A card's delete button deletes the event, so she is never told it. The lists are read again when the tab is
  * shown.
  */
 @Configurable
@@ -40,11 +47,18 @@ public class JoiEventsPart implements JoiDialogPart {
     @Autowired
     private QueuedEventService queuedEventService;
 
+    @Autowired
+    private AlertService alertService;
+
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private Div list;
     private Span empty;
     private Joi joi;
     private final List<QueuedEvent> shown = new ArrayList<>();
+    private final List<Alert> alertsShown = new ArrayList<>();
+    private Div alerts;
+    private Span noAlerts;
+    private static final DateTimeFormatter NEXT = DateTimeFormatter.ofPattern("EEE yyyy-MM-dd HH:mm", Locale.ENGLISH);
 
     @Override
     public J_L caption() {
@@ -53,6 +67,15 @@ public class JoiEventsPart implements JoiDialogPart {
 
     @Override
     public Component create() {
+        H4 alertsTitle = new H4(loc.getValue(J_L.LABEL_HER_ALERTS));
+        Span alertsHint = new Span(loc.getValue(J_L.HELP_ALERTS));
+        alertsHint.addClassName(CssStyles.HINT_TEXT);
+        noAlerts = new Span(loc.getValue(J_L.MSG_NO_ALERTS));
+        noAlerts.addClassName(CssStyles.HINT_TEXT);
+        alerts = new Div();
+        alerts.addClassNames(JoiCssStyles.CHAT_TRANSCRIPT_CONTENT);
+        alerts.setWidthFull();
+        H4 eventsTitle = new H4(loc.getValue(J_L.LABEL_WAITING_EVENTS));
         Span hint = new Span(loc.getValue(J_L.HELP_EVENTS_TAB));
         hint.addClassName(CssStyles.HINT_TEXT);
         empty = new Span(loc.getValue(J_L.MSG_NO_UPCOMING_EVENTS));
@@ -60,7 +83,7 @@ public class JoiEventsPart implements JoiDialogPart {
         list = new Div();
         list.addClassNames(JoiCssStyles.CHAT_TRANSCRIPT_CONTENT);
         list.setWidthFull();
-        VerticalLayout layout = new VerticalLayout(hint, empty, list);
+        VerticalLayout layout = new VerticalLayout(alertsTitle, alertsHint, noAlerts, alerts, eventsTitle, hint, empty, list);
         layout.setSizeFull();
         layout.setPadding(false);
         layout.addClassName(JoiCssStyles.EVENTS_PANEL);
@@ -82,6 +105,13 @@ public class JoiEventsPart implements JoiDialogPart {
         if (joi == null || joi.getId() == null) {
             return;
         }
+        alertsShown.clear();
+        alertsShown.addAll(alertService.alerts(joi));
+        alerts.removeAll();
+        for (Alert alert : alertsShown) {
+            alerts.add(alertCard(alert));
+        }
+        noAlerts.setVisible(alertsShown.isEmpty());
         shown.clear();
         shown.addAll(queuedEventService.findUpcoming(joi));
         list.removeAll();
@@ -110,6 +140,35 @@ public class JoiEventsPart implements JoiDialogPart {
         return card;
     }
 
+    private Component alertCard(Alert alert) {
+        Div card = new Div();
+        card.addClassName(JoiCssStyles.CHAT_MESSAGE);
+        ZonedDateTime next = alertService.next(alert);
+        Span when = new Span((alert.once() ? loc.getValue(J_L.LABEL_ALERT_ONCE) : alert.shortCron()) + " · " + loc.getValue(J_L.LABEL_ALERT_NEXT)
+                + " " + (next == null ? "—" : NEXT.format(next)));
+        when.addClassName(JoiCssStyles.CHAT_EVENT_KIND);
+        Span note = new Span(StringUtils.defaultString(alert.note()));
+        Span call = new Span(StringUtils.defaultIfBlank(alert.call(), loc.getValue(J_L.LABEL_ALERT_REMINDER)));
+        call.addClassName(JoiCssStyles.CHAT_META);
+        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_ALERT), () -> deleteAlert(alert)));
+        delete.setThemeName("error tertiary small");
+        delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
+        delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
+        Div footer = new Div(call, delete);
+        footer.addClassName(JoiCssStyles.CHAT_FOOTER);
+        card.add(when, new Div(note), footer);
+        return card;
+    }
+
+    private void deleteAlert(Alert alert) {
+        try {
+            alertService.remove(joi, alert.id());
+            reload();
+        } catch (Exception e) {
+            UIUtils.internalServerError(loc, e);
+        }
+    }
+
     private void delete(QueuedEvent event) {
         try {
             queuedEventService.deleteUpcoming(joi, event.getUuid());
@@ -124,6 +183,16 @@ public class JoiEventsPart implements JoiDialogPart {
     /** The events shown, in the order she is told them. */
     public List<QueuedEvent> getShown() {
         return List.copyOf(shown);
+    }
+
+    /** Her alerts as shown. */
+    public List<Alert> getAlertsShown() {
+        return List.copyOf(alertsShown);
+    }
+
+    /** Deletes the alert as its card's button does once confirmed. */
+    void deleteAlertForTest(Alert alert) {
+        deleteAlert(alert);
     }
 
     /** The cards of the events. */

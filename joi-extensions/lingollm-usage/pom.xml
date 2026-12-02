@@ -4,10 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- LingoLLM's usage: an extension of Joi (a JoiExtension) that lets her see what the user learns in LingoLLM through its HTTP API,
-         and tells her what the user did on a day at the times she set (alerts). Built against the server's classes (the -classes JAR of
-         joi-server) and the platform; it embeds nothing: the HTTP client is the JDK's, JSON is the server's Gson and Jackson, the cron
-         expressions are the server's Spring. -->
+    <!-- LingoLLM's usage: an extension of Joi (a JoiExtension) that lets her see what the user learns in LingoLLM through its HTTP API
+         and reads and writes the user's notes there. Built against the server's classes (the -classes JAR of
+         joi-server) and the platform; it embeds nothing: the HTTP client is the JDK's, JSON is the server's Gson and Jackson. -->
     <parent>
         <groupId>io.github.enerccio</groupId>
         <artifactId>joi-parent</artifactId>
@@ -39,12 +38,6 @@
             <groupId>io.github.enerccio</groupId>
             <artifactId>llm-vaadin-commons</artifactId>
             <version>${llm-vaadin-commons.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-context</artifactId>
-            <version>${spring.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

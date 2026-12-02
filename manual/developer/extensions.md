@@ -80,7 +80,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 | Type | What it is |
 |---|---|
 | `JoiExtension` | extends `ApplicationExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
-| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)` |
+| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)`, `setAlert(Joi, when, note, function, arguments)` |
 | `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn |
 | `ExtensionPart` | a tab of the workspace: `key`, `caption`, `create`, `shown` |
 | `ExtensionTool` | a tool under the chain of permissions: `function` (`[a-z][a-z0-9_]*`, the key of its settings), `label`, `description`, `fallback` (its built-in default). An `ApprovableTool`, as `ServerTool` is |
@@ -151,6 +151,9 @@ with the cause `events_waited` (with a null cause the gathered turn would be `pa
 `JoiEvents.extension(owner, kind)`, `extension.<symbolic name>.<kind>` (the kind `[a-z0-9_]{1,40}`), with the payload. `QueuedEventPlan` tells
 such events as they came (dropped after a week, as any). Call it in her user's scope: rendering reads the user's settings.
 
+`setAlert(joi, when, note, function, arguments)` sets one of her [alerts](alerts.md) (`AlertService.add` without the check that the function
+is offered now): an extension times nothing itself. In her user's scope.
+
 An extension that needs more (tabs of the assistant's dialog, prompt sections) is not served yet: those extension points are added when
 one is needed, and are additions to the context.
 
@@ -184,29 +187,20 @@ Writing (`WRITE`) is not built: the plugin never runs a command that is not `rea
 [LingoLLM](../user/extensions/lingollm-usage.md)). It reads LingoLLM's HTTP API (its manual → HTTP API: `GET languages`, `GET usage?days=`,
 `GET languages/<uuid>/usage?days=`, the notes under `languages/<uuid>/notes`) with a key of scope `READ`, and `WRITE` for writing notes;
 it embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson, the
-server's Spring for the cron expressions (`spring-context`, provided).
+nothing of Spring.
 
 - `LingoUsageExtension.onJoiLoad`: the settings (`url`, the secret `apiKey`, caption *LingoLLM*), the tools `lingollm_profiles`,
-  `lingollm_usage`, `lingollm_alerts`, `lingollm_notes` and `lingollm_write_note` (all Allow) with a `ToolProvider` that offers them only when both settings are set, then `Alerts.start`.
-  `onJoiUnload` stops the timer.
+  `lingollm_usage`, `lingollm_notes` and `lingollm_write_note` (all Allow) with a `ToolProvider` that offers them only when both settings are set,
+  then `moveAlerts`: the alerts an older version kept itself in its data on her (`{"alerts": [{"id", "cron", "note"}]}`) become hers
+  (`context.setAlert(joi, cron, note, "lingollm_usage", {"days": 1})`, see [Alerts](alerts.md)) and the key is dropped from its data.
 - `lingollm_usage(days?, profile?)`: `days` 1 to 366, 7 by default; a profile is found by uuid, name or language (`LingoClient.profile`, as
   Marginalia's books are). `UsageText` writes the JSON as short lines: the counts that are not zero, the login streak, for more than a day the
   days that had anything.
-- `lingollm_alerts(action, cron?, note?, id?)`: `list`, `add`, `remove`. An alert (`Alerts.Alert`: id, cron, note, created) is kept in the
-  extension's data on her (`{"alerts": [...]}`, `saveData`). A cron of five fields gets `0` seconds before it (Spring's `CronExpression` has six);
-  `Alerts.check` refuses one that never goes off or goes off more often than once an hour; at most ten. The description gives her the server's
-  zone and time (`AppClock`).
 - `lingollm_notes(action, profile, category?, id?)`: `list` (`GET notes`, `?category=`; title, category, id, changed, the first 200 characters
   of the text) and `read` (`GET notes/<id>`, the text whole). `lingollm_write_note(action, profile, id?, title?, category?, text?,
   forLessonPlanner?)`: `write` (`POST`, a title required), `change` (`PATCH` of the fields given; an empty text is sent as `null`, which clears
   it) and `delete` (`DELETE`, LingoLLM's trash; the note is read first for its title). The category is checked against `GRAMMAR`, `WORDS`,
   `OTHER` before LingoLLM is called. `LingoClient.send` makes every call; a 403 of a write says the key needs `WRITE`.
-- `Alerts`: one daemon thread (`lingollm-alerts`) times the next time of each alert, by `<joi id>:<alert id>`; when it goes off, the next one after
-  it is timed (only while that future is still the alert's: a change meanwhile timed it anew). `save` times her alerts anew; `start` (on load)
-  times the alerts of `assistantsWithData()`, each read in her user's scope. Times missed while the server was down are not made up for.
-- `LingoUsageExtension.alertWentOff` (on the timer's thread, in `asUserOf`): skips an alert that is gone, reads `GET usage?days=1` and `tell`s her
-  the kind `usage_alert` (`extension.lingollm-usage.usage_alert`, payload `alert`, `cron`): her alert, her note and the day; when LingoLLM cannot
-  be read, the reason instead.
 
 ## Tests
 
@@ -218,8 +212,7 @@ denied, its extension gone). `marginalia-books` has its own tests against `FakeM
 `MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring. `ExtensionPointsTest` also checks the
 data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected. `lingollm-usage` has
 `LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the notes (write, list by category, read, change and clear the text, delete, a missing title, a wrong category, an
-unknown note; a key of `READ` only reads them and is refused a write), the alerts (add, refuse, list, remove), what an
-alert tells her (a busy day, an idle one, LingoLLM down, an alert removed meanwhile) and one timed alert going off on a clock a second before it.
+unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once.
 
 `JoiExtensionsTest` runs an extension (a proxy of `JoiExtension` with a proxy bundle) through the loader: a function she calls, a tab, a turn
 listener, removal on unregister, an extension that fails to load, one that breaks another's functions. The framework itself is not started in the

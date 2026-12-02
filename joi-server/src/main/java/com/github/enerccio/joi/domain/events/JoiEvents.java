@@ -67,6 +67,9 @@ public final class JoiEvents {
      * What an extension told her ({@code JoiExtensionContext.tell}): {@code extension.<symbolic name>.<kind>}, the kind the
      * extension's own (payload: the extension's).
      */
+    /** An alert she set went off ({@code AlertService}); payload: {@code alert}, {@code function}. */
+    public static final String ALERT_WENT_OFF = "alert.went_off";
+
     public static String extension(String owner, String kind) {
         return "extension." + owner + "." + kind;
     }

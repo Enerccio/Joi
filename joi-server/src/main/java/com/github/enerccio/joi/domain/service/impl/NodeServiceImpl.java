@@ -201,6 +201,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         logs = chatService.watchLogs(this::sendLog);
         moods = chatService.watchMoods(this::mood);
         tools = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
+            // an alert runs when no node may be connected: the tools of her nodes are not for it
+            if (TurnProperties.alert(event.getProperties())) {
+                chain.next();
+                return;
+            }
             List<FunctionDefinition> functions = new ArrayList<>();
             // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
             Set<String> names = new HashSet<>();

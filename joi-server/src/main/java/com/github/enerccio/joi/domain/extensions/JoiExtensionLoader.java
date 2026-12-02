@@ -76,6 +76,10 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
     @Autowired
     private PersonaService personaService;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.github.enerccio.joi.domain.service.AlertService alertService;
+
     private ApplicationContext applicationContext;
 
     /** The kind of an extension's event, after {@code extension.<name>.}. */
@@ -267,6 +271,11 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
             event.setPayload(payload == null ? null : payload.toString());
             queuedEventService.save(event);
             return false;
+        }
+
+        @Override
+        public String setAlert(Joi joi, String when, String note, String function, JsonObject arguments) throws Exception {
+            return alertService.add(joi, when, note, function, arguments, false).id();
         }
     }
 }

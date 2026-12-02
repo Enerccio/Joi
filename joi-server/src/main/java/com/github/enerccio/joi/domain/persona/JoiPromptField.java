@@ -17,6 +17,7 @@ import com.github.enerccio.joi.domain.templates.OutfitImageTemplateData;
 import com.github.enerccio.joi.domain.templates.PartImageTemplateData;
 import com.github.enerccio.joi.domain.templates.PartRequestTemplateData;
 import com.github.enerccio.joi.domain.templates.TaskEventTemplateData;
+import com.github.enerccio.joi.domain.templates.AlertEventTemplateData;
 import com.github.enerccio.joi.domain.templates.ExtensionEventTemplateData;
 import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.templates.WebTaskTemplateData;
@@ -98,7 +99,9 @@ public enum JoiPromptField {
     TASK_EVENT("taskEvent", TaskEventTemplateData.class, PersonaAttributes::getTaskEvent,
             PersonaAttributes::setTaskEvent, JoiDefaults::taskEvent),
     EXTENSION_EVENT("extensionEvent", ExtensionEventTemplateData.class, PersonaAttributes::getExtensionEvent,
-            PersonaAttributes::setExtensionEvent, JoiDefaults::extensionEvent);
+            PersonaAttributes::setExtensionEvent, JoiDefaults::extensionEvent),
+    ALERT_EVENT("alertEvent", AlertEventTemplateData.class, PersonaAttributes::getAlertEvent,
+            PersonaAttributes::setAlertEvent, JoiDefaults::alertEvent);
 
     private final String templateName;
     private final Class<? extends TemplateData> dataClass;

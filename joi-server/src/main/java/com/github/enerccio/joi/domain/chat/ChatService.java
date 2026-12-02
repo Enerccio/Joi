@@ -174,6 +174,13 @@ public interface ChatService {
      */
     void whenIdle(Joi joi, Runnable action);
 
+    /**
+     * Her functions outside a turn, for an alert of hers ({@code AlertService}): the listeners of {@code COLLECT_TOOLS} asked as a turn
+     * would ask them now (her chat model, the private one in privacy mode; the profile she was in last), with
+     * {@code TurnProperties.ALERT} set, so the tools of her nodes and the alert functions stay out. In the request scope of her user.
+     */
+    com.github.enerccio.llm.commons.domain.service.function.FunctionSet alertFunctions(Joi joi) throws Exception;
+
     /** Her chat model: hers, else the user's; null when none is set up (or it is gone). */
     AI chatModel(Joi joi) throws Exception;
 

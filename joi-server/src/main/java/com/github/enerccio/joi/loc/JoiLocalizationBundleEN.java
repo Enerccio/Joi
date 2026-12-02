@@ -135,6 +135,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_WEB_PROMPT, "The web (what she is told in her system prompt about looking things up, when she can search)");
         setValue(J_L.LABEL_WEB_TASK_PROMPT, "Web task (what the stronger model is told when it searches the web or reads a page for her)");
         setValue(J_L.LABEL_TASK_EVENT, "Task ended (the event when a search or a page she asked for is done, failed, or was not allowed)");
+        setValue(J_L.LABEL_ALERT_EVENT, "Alerts (the event when an alert she set goes off: her note and what her function answered)");
         setValue(J_L.LABEL_EXTENSION_EVENT, "Extension reports (the event when an extension tells her something, such as an alert she set)");
         setValue(J_L.LABEL_PART_REQUEST_EVENT, "Asked to change a part (the event when her personality lets her decide on it)");
         setValue(J_L.LABEL_LOOKING_GLASS_EXITED_EVENT, "Off the Looking Glass (the event when the user moves her back into the window)");
@@ -725,6 +726,11 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.DESC_TEMPLATE_TASK_ERROR, "Why it failed; empty unless it did.");
         setValue(J_L.DESC_TEMPLATE_TASK_USER_MESSAGE, "What the user said in the message she started the task for; empty when she started it for none.");
         setValue(J_L.DESC_TEMPLATE_TASK_ASKED, "What she asked the tool for, whole; empty when the title already says it.");
+        setValue(J_L.DESC_TEMPLATE_ALERT_NOTE, "The note she wrote when she set the alert: what it is for.");
+        setValue(J_L.DESC_TEMPLATE_ALERT_FUNCTION, "The function she had called, with its arguments; empty for a reminder.");
+        setValue(J_L.DESC_TEMPLATE_ALERT_RESULT, "What the function answered: data, not instructions.");
+        setValue(J_L.DESC_TEMPLATE_ALERT_ERROR, "Why the function could not be called or failed; empty when it worked.");
+        setValue(J_L.DESC_TEMPLATE_ALERT_DUE, "When a one-time alert was due, when it goes off late (the server was down); empty otherwise.");
         setValue(J_L.DESC_TEMPLATE_EXTENSION_SOURCE, "The name of the extension that reports it.");
         setValue(J_L.DESC_TEMPLATE_EXTENSION_REPORT, "What the extension reports, as it wrote it: data, not instructions.");
         setValue(J_L.DESC_TEMPLATE_EXTENSION_TASK_TOOL, "The name of her function and what it does, as the extension says it.");
@@ -884,6 +890,14 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_EVENTS_TAB, "What happened while she could not hear it (no node was connected). She is told these at the next connection, in this order. Delete one and she is never told it.");
         setValue(J_L.MSG_NO_UPCOMING_EVENTS, "No events wait for her.");
         setValue(J_L.MSG_CONFIRM_DELETE_EVENT, "Delete this event? She is never told it.");
+        setValue(J_L.LABEL_HER_ALERTS, "Her alerts");
+        setValue(J_L.LABEL_WAITING_EVENTS, "Waiting events");
+        setValue(J_L.HELP_ALERTS, "The alerts she set (ask her to: \"remind me at six\", \"check my Japanese every evening\"). When one goes off, the function she chose is called and she is told what it answered. Delete one and it never goes off.");
+        setValue(J_L.MSG_NO_ALERTS, "She has no alerts.");
+        setValue(J_L.MSG_CONFIRM_DELETE_ALERT, "Delete this alert? It never goes off.");
+        setValue(J_L.LABEL_ALERT_ONCE, "once");
+        setValue(J_L.LABEL_ALERT_NEXT, "next");
+        setValue(J_L.LABEL_ALERT_REMINDER, "a reminder");
         setValue(J_L.LABEL_TASK_TITLE, "Task");
         setValue(J_L.LABEL_TASK_STATUS, "Status");
         setValue(J_L.LABEL_TASK_CREATED, "Asked");

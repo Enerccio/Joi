@@ -50,6 +50,16 @@ public final class TurnProperties {
     public static final String ROOM_ASKED = "joi.roomAsked";
     /** How the turn went ({@link TurnOutcome}), at {@link TurnEvents#AFTER_CLEANUP}. */
     public static final String OUTCOME = "joi.outcome";
+    /**
+     * Set when her functions are collected for an alert, outside a turn ({@code ChatService.alertFunctions}): the listeners that
+     * offer what makes no sense then (the tools of her nodes, the alert functions) leave theirs out.
+     */
+    public static final String ALERT = "joi.alert";
+
+    /** Whether the functions are collected for an alert. */
+    public static boolean alert(java.util.Map<String, Object> properties) {
+        return properties != null && Boolean.TRUE.equals(properties.get(ALERT));
+    }
 
     /**
      * Whether the turn is private: privacy mode was on when it began, and so it runs on a model marked private. Only such a turn gets what

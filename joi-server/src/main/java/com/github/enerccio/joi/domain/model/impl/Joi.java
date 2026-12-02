@@ -308,6 +308,16 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String privacyLeft;
 
+    /** Her alerts, JSON ({@code domain/alerts/Alerts}: a list of {@code Alert}); null for none. */
+    @ExtendedAttribute
+    @Transient
+    private String alerts;
+
+    /** What she is told when an alert of hers goes off ({@code AlertEventTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String alertEvent;
+
     /** The animations she plays in her states, JSON ({@code AnimationRoles}); null for none chosen. */
     @ExtendedAttribute
     @Transient
@@ -984,6 +994,24 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Override
     public void setTaskEvent(String taskEvent) {
         this.taskEvent = taskEvent;
+    }
+
+    public String getAlerts() {
+        return alerts;
+    }
+
+    public void setAlerts(String alerts) {
+        this.alerts = alerts;
+    }
+
+    @Override
+    public String getAlertEvent() {
+        return alertEvent;
+    }
+
+    @Override
+    public void setAlertEvent(String alertEvent) {
+        this.alertEvent = alertEvent;
     }
 
     @Override

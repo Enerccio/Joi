@@ -106,4 +106,17 @@ public interface JoiExtensionContext {
      * @return true when a node took it now, false when it waits
      */
     boolean tell(Joi joi, String kind, String text, com.google.gson.JsonObject payload) throws Exception;
+
+    /**
+     * Sets an alert of hers, as her {@code set_alert} does (see {@code DESIGN.md} → Her alerts): at {@code when} the server calls her
+     * function with the arguments and tells her the note and what it answered. For an extension that moves alerts it kept itself over
+     * to hers: the function need not be offered now. Call it in the request scope of her user.
+     *
+     * @param when      a cron expression of five fields, or a time ({@code 18:30}, {@code 2026-12-03T18:00}, {@code 20m})
+     * @param function  one of her functions, null for a reminder
+     * @param arguments its arguments, null for none
+     * @return the id of the alert
+     * @throws IllegalArgumentException when the time cannot be read, or she has as many alerts as she may
+     */
+    String setAlert(Joi joi, String when, String note, String function, com.google.gson.JsonObject arguments) throws Exception;
 }
