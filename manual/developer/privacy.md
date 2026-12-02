@@ -11,7 +11,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/widgets/RoleModels.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
-verified: eb359ec
+verified: 9301117
 ---
 
 # Privacy mode
