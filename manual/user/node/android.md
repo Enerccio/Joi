@@ -15,7 +15,7 @@ The first screen asks for your server's address (`joi.example.com` means `https:
 
 - If the server needs a sign-in, the app shows a code like `WDJB-MJHT`, a QR code and **Or open the link**. On the server, open
   **User Settings → Access → Connect a device**, type the code and press **Approve**. The app goes on by itself.
-- Quicker: on the server press **Pair a phone**, and in the app press **Scan the server's code** and point the phone at its QR code. The
+- Quicker: on the server press **Pair a device**, and in the app press **Scan the server's code** and point the phone at its QR code. The
   app connects, and the server approves it with no address and no code to type (see [Access](../access.md#pairing-a-phone-with-its-camera)).
   The phone's own camera app may work too, but some (realme's) skip the code: it is a `joi://` link, not a web page.
 

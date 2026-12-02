@@ -4,7 +4,7 @@ import com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits;
 
 /**
  * What the administrator decides for the whole installation (Administration → App settings). Kept in the application's
- * settings ({@code AppSettings}, attributes {@value #KEY}), next to {@code ApiAccess}.
+ * settings ({@code AppSettings}, attributes {@value #KEY}), next to the platform's {@code ApiAccess}.
  *
  * @param usersMayUseLocalServers whether users who are not administrators may mark a server of theirs (a TTS model) as
  *                                being on this machine or the local network, so the server calls localhost and private

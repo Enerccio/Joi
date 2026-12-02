@@ -7,10 +7,11 @@ FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /build
 
 # Cache dependencies. The POMs of the reactor come first (the root POM lists joi-sherpa and joi-node, so their POMs must be there too,
-# their sources are not: neither is built here). The root POM is installed (the platform has no parent POM), then the platform's
-# dependencies are fetched; what only the server needs (the build plugins, Vaadin's) is downloaded by the build below
+# their sources are not: neither is built here). The root POM is installed (the platform has no parent POM), the platform's protocol
+# (the login of clients, small, a dependency of the platform) whole, then the platform's dependencies are fetched; what only the server needs (the build plugins, Vaadin's) is downloaded by the build below
 COPY pom.xml ./pom.xml
 COPY llm-vaadin-commons/pom.xml ./llm-vaadin-commons/pom.xml
+COPY llm-vaadin-commons/protocol ./llm-vaadin-commons/protocol
 COPY joi-protocol/pom.xml ./joi-protocol/pom.xml
 COPY joi-sherpa/pom.xml ./joi-sherpa/pom.xml
 COPY joi-server/pom.xml ./joi-server/pom.xml
@@ -23,6 +24,7 @@ COPY llm-vaadin-commons-extensions/grok/pom.xml ./llm-vaadin-commons-extensions/
 COPY llm-vaadin-commons-extensions/prompt-history/pom.xml ./llm-vaadin-commons-extensions/prompt-history/pom.xml
 COPY joi-extensions/marginalia-books/pom.xml ./joi-extensions/marginalia-books/pom.xml
 RUN mvn install -N -B -f pom.xml \
+    && mvn install -B -DskipTests -f llm-vaadin-commons/protocol/pom.xml \
     && mvn dependency:go-offline -B -f llm-vaadin-commons/pom.xml
 
 # The sources, then the WAR (the platform and the protocol are built first, -am). Tests are skipped; run them outside.

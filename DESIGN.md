@@ -111,12 +111,13 @@ one; the server treats every node the same.
     (`joir_...`, 90 days; each refresh gives a new pair). **No auth** is not the administrator's but the configuration's
     (`joi.api.no-auth`, on in `mvn jetty:run`): a call without credentials acts as `joi.api.no-auth-user`, else the
     first administrator; a credential that is sent must still be valid. Turning a way off stops its credentials at
-    once. Credentials are `AccessToken` rows (prefix + SHA-256, like Marginalia's API keys), listed and revoked under
-    Access.
+    once. Since 1.21 all of it is the platform's (llm-vaadin-commons), shared with Marginalia and the other applications:
+    the credentials are its `ApiKey` rows (prefix + SHA-256), listed and revoked under Access, its wire format the module
+    `llm-vaadin-commons-protocol`; a key has scopes, `READ` (the `GET` calls) and `WRITE` (the rest and the node socket).
   - **Administration (1.13, built).** Marginalia's administration calls, in Joi's API: `/api/v1/admin/update` (the status, ask
     for an update, its log) and `/api/v1/admin/extensions` (list, install or replace with the JAR as the body, remove, stop, start,
-    the log). A token needs the scope (`update`, `extensions`), which only an administrator gives it (User Settings → Access →
-    *Create token*, *Access*) and which works only while its owner is one; an OAuth device, the local node and no auth never have
+    the log). A key needs the scope (`UPDATE`, `EXTENSIONS`), which only an administrator gives it (User Settings → Access →
+    *New API key*, *Access*) and which works only while its owner is one; an OAuth device, the local node and no auth never have
     them. `GET /api/v1/me` lists them. The JAR is streamed to a temporary file (256 MB at most); one that does not fit this
     version is `422 extension_rejected` with the report. So a script or a CI job can put a new build of an extension on a server.
   - **Images in a message (1.11, built).** `POST /api/v1/jois/{id}/images` takes the image as the raw body (streamed to a file, never held
@@ -141,7 +142,7 @@ one; the server treats every node the same.
     for none) is sent after the manifest and on every change (`NodeService.stance`: her `set_stance` and `end_stance`, the user ending it
     in the Joi dialog). The node loops it in place of idle and talking until it changes; one whose body lacks the animation plays as with
     none. See Bodies → Stances.
-  - **Pairing a phone by its camera (1.9, built).** User Settings → Access has *Pair a phone*: a dialog with a QR code of
+  - **Pairing a phone by its camera (1.9, built).** User Settings → Access has *Pair a device* (the platform's `PairDeviceDialog`): a dialog with a QR code of
     `joi://pair?server=<address>&offer=<secret>` (the address is editable: a phone cannot reach `localhost`). The phone's camera opens
     it in the app, which asks `POST /oauth/device_authorization` with the extra field `pairing_offer`. The offer
     (`DeviceAuthorizationService.createOffer`, in memory, one at a time, ten minutes, forgotten when the dialog closes) ties the waiting

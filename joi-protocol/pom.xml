@@ -18,6 +18,12 @@
 
   <dependencies>
     <!-- @SerializedName for the OAuth fields (snake_case, as RFC 6749 / 8628 name them) -->
+    <!-- the login of clients (OAuth device login, local token, pairing link): the platform's wire format -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>llm-vaadin-commons-protocol</artifactId>
+      <version>${llm-vaadin-commons.version}</version>
+    </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId>
       <artifactId>gson</artifactId>

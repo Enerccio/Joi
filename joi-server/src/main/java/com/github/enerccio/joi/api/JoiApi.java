@@ -17,16 +17,10 @@ import com.github.enerccio.joi.domain.model.impl.*;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.web.TaskInfos;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.protocol.http.*;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
 import com.github.enerccio.joi.protocol.joim.JoimFile;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.joi.protocol.oauth.LocalToken;
-import com.github.enerccio.joi.protocol.oauth.OAuthError;
-import com.github.enerccio.joi.protocol.oauth.OAuthMetadata;
-import com.github.enerccio.joi.protocol.oauth.TokenResponse;
 import com.github.enerccio.joi.tts.audio.AudioKind;
 import com.github.enerccio.joi.tts.model.Actor;
 import com.github.enerccio.joi.tts.model.TtsModel;
@@ -34,7 +28,14 @@ import com.github.enerccio.llm.commons.bound.ApiRequestAttributes;
 import com.github.enerccio.llm.commons.bound.SessionPoint;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.llm.commons.domain.model.impl.Resource;
+import com.github.enerccio.llm.commons.api.OAuthEndpoint;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScopes;
 import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.security.service.ApiAccessService;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
+import com.github.enerccio.llm.commons.domain.security.service.DeviceAuthorizationService;
 import com.github.enerccio.llm.commons.domain.security.service.UserService;
 import com.github.enerccio.llm.commons.domain.service.ResourceService;
 import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
@@ -58,8 +59,9 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /**
- * Joi's API ({@value JoiProtocol#API}, {@value JoiProtocol#OAUTH}, see {@code joi-protocol}): authenticates the call
- * (a token, an OAuth access token, or nobody when the configuration allows it), makes the request context of its user
+ * Joi's API ({@value JoiProtocol#API}, see {@code joi-protocol}): authenticates the call with the platform's credentials
+ * ({@link ApiKeyService#authenticateHeader}: a token, an OAuth access token, or nobody when the configuration allows it; the
+ * OAuth endpoints are the platform's {@code OAuthServlet}), makes the request context of its user
  * ({@link ApiRequestAttributes}, no session of the container) and answers. The assistants, one of them, chat with
  * her, whole or streamed as server-sent events, and the body she is in with its files ({@code .joim}, {@code .joia}),
  * streamed from the disk. The administration ({@code /api/v1/admin}) is {@link JoiAdminApi}.
@@ -78,19 +80,13 @@ public class JoiApi implements DisposableBean {
     private com.github.enerccio.joi.domain.service.SummarizerService summarizerService;
 
     @Autowired
-    private ApiConfiguration configuration;
-
-    @Autowired
     private ApiAccessService apiAccessService;
 
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
 
     @Autowired
     private DeviceAuthorizationService deviceAuthorizationService;
-
-    @Autowired
-    private UserService userService;
 
     @Autowired
     private JoiService joiService;
@@ -165,13 +161,7 @@ public class JoiApi implements DisposableBean {
         try (ApiRequestAttributes anonymous = new ApiRequestAttributes(new User(), new SessionPoint());
              InRequestScope _ = new InRequestScope(anonymous)) {
             String path = StringUtils.removeEnd(call.path(), "/");
-            if (path.equals(JoiProtocol.OAUTH_METADATA)) {
-                metadata(call, sink);
-            } else if (path.equals(JoiProtocol.LOCAL)) {
-                local(call, sink);
-            } else if (path.startsWith(JoiProtocol.OAUTH + "/")) {
-                oauth(call, path, sink);
-            } else if (path.equals(JoiProtocol.API)) {
+            if (path.equals(JoiProtocol.API)) {
                 if (!"GET".equalsIgnoreCase(call.method())) {
                     error(sink, 405, "bad_request", "Use GET");
                 } else {
@@ -228,10 +218,17 @@ public class JoiApi implements DisposableBean {
     private void route(ApiCall call, List<String> path, Principal principal, ApiSink sink) throws Exception {
         boolean get = "GET".equalsIgnoreCase(call.method());
         boolean post = "POST".equalsIgnoreCase(call.method());
+        // the administration has scopes of its own; any other call reads (GET, needs READ) or changes something (needs WRITE)
+        if (!path.getFirst().equals("admin") && !path.equals(List.of("me"))) {
+            ApiScope needed = get ? ApiScope.READ : ApiScope.WRITE;
+            if (!principal.has(needed)) {
+                throw new ApiException(403, "forbidden", "The token does not have the scope " + needed.name());
+            }
+        }
         if (get && path.equals(List.of("me"))) {
             User user = principal.user();
             json(sink, 200, new Me(user.getLogin(), StringUtils.defaultIfBlank(user.getFullName(), user.getLogin()), principal.method(),
-                    principal.scopes().stream().sorted().toList()));
+                    ApiScopes.sorted(principal.scopes()).stream().map(ApiScope::name).toList()));
         } else if (path.getFirst().equals("admin")) {
             adminApi.handle(call, path, principal, sink);
         } else if (get && path.equals(List.of("jois"))) {
@@ -720,138 +717,12 @@ public class JoiApi implements DisposableBean {
      * node WebSocket uses it too); null when the credentials are missing or not valid.
      */
     public Principal authenticate(String authorization) throws Exception {
-        if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            // a credential that is sent must be valid, also when no auth is on
-            return accessTokenService.authenticate(authorization.substring(7).strip());
-        }
-        if (authorization != null || !configuration.isNoAuth()) {
-            return null;
-        }
-        User user = noAuthUser();
-        return user == null ? null : new Principal(user, null, AuthMethod.NONE);
-    }
-
-    private User noAuthUser() throws Exception {
-        if (configuration.getNoAuthUser() != null) {
-            User user = userService.findByName(configuration.getNoAuthUser());
-            if (user == null || user.isDeleted()) {
-                log.warn("API: the user of no auth ({}) does not exist", configuration.getNoAuthUser());
-                return null;
-            }
-            return user;
-        }
-        return userService.findAll().stream().filter(u -> u.isAdmin() && !u.isDeleted()).min(Comparator.comparing(User::getId)).orElse(null);
+        return apiKeyService.authenticateHeader(authorization);
     }
 
     private ServerInfo serverInfo(ApiCall call) throws Exception {
-        List<AuthMethod> methods = apiAccessService.methods();
-        String base = baseUrl(call);
-        OAuthEndpoints oauth = methods.contains(AuthMethod.OAUTH)
-                ? new OAuthEndpoints(base + JoiProtocol.DEVICE_AUTHORIZATION, base + JoiProtocol.TOKEN, base + "/?device")
-                : null;
-        return new ServerInfo(JoiProtocol.VERSION, "joi-server", version(), new AuthInfo(methods, oauth));
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // OAuth
-    // ----------------------------------------------------------------------------------------------------------------
-
-    private void metadata(ApiCall call, ApiSink sink) throws Exception {
-        if (!apiAccessService.get().oauth()) {
-            error(sink, 404, "not_found", "OAuth is not offered");
-            return;
-        }
-        String base = baseUrl(call);
-        json(sink, 200, new OAuthMetadata(base, base + JoiProtocol.DEVICE_AUTHORIZATION, base + JoiProtocol.TOKEN,
-                List.of(JoiProtocol.DEVICE_CODE_GRANT, "refresh_token"), List.of("none")));
-    }
-
-    /**
-     * {@code POST /oauth/local}: the token of a node on the server's own machine. Only a call that arrived on the local socket is
-     * answered; for any other it is a path that does not exist.
-     */
-    private void local(ApiCall call, ApiSink sink) throws Exception {
-        if (!call.local()) {
-            oauthError(sink, 404, "invalid_request", "Not found: " + JoiProtocol.LOCAL);
-            return;
-        }
-        if (!"POST".equalsIgnoreCase(call.method())) {
-            oauthError(sink, 405, "invalid_request", "Use POST");
-            return;
-        }
-        User user = noAuthUser();
-        if (user == null) {
-            oauthError(sink, 409, "no_user", "Nobody has an account yet: open Joi in the browser and make the first one");
-            return;
-        }
-        Map<String, String> form = call.form();
-        String clientId = StringUtils.defaultIfBlank(form.get("client_id"), "joi-node");
-        try (ApiRequestAttributes attributes = new ApiRequestAttributes(user, new SessionPoint());
-             InRequestScope _ = new InRequestScope(attributes)) {
-            AccessTokenService.Issued issued = accessTokenService.issueLocal(StringUtils.defaultIfBlank(form.get("client_name"), clientId), clientId);
-            json(sink, 200, new LocalToken(issued.accessToken(), "Bearer", issued.expiresInSeconds()));
-        } catch (IllegalArgumentException e) {
-            oauthError(sink, 400, "invalid_request", e.getMessage());
-        }
-    }
-
-    private void oauth(ApiCall call, String path, ApiSink sink) throws Exception {
-        if (!"POST".equalsIgnoreCase(call.method())) {
-            oauthError(sink, 405, "invalid_request", "Use POST");
-            return;
-        }
-        if (!apiAccessService.get().oauth()) {
-            oauthError(sink, 503, "unavailable", "OAuth is turned off on this server");
-            return;
-        }
-        Map<String, String> form = call.form();
-        if (path.equals(JoiProtocol.DEVICE_AUTHORIZATION)) {
-            if (StringUtils.isBlank(form.get("client_id"))) {
-                oauthError(sink, 400, "invalid_request", "client_id is missing");
-                return;
-            }
-            DeviceAuthorization codes;
-            try {
-                codes = deviceAuthorizationService.start(form.get("client_id"), form.get("client_name"), baseUrl(call), form.get("pairing_offer"));
-            } catch (IllegalArgumentException e) {
-                oauthError(sink, 400, "invalid_request", e.getMessage());
-                return;
-            }
-            json(sink, 200, codes);
-        } else if (path.equals(JoiProtocol.TOKEN)) {
-            token(form, sink);
-        } else {
-            oauthError(sink, 404, "invalid_request", "Not found: " + path);
-        }
-    }
-
-    private void token(Map<String, String> form, ApiSink sink) throws Exception {
-        String grant = StringUtils.defaultString(form.get("grant_type"));
-        if (grant.equals(JoiProtocol.DEVICE_CODE_GRANT)) {
-            DeviceAuthorizationService.Poll poll = deviceAuthorizationService.poll(form.get("device_code"));
-            if (poll.issued() == null) {
-                oauthError(sink, 400, poll.error(), null);
-                return;
-            }
-            json(sink, 200, tokens(poll.issued()));
-        } else if (grant.equals("refresh_token")) {
-            AccessTokenService.Issued issued = accessTokenService.refresh(form.get("refresh_token"));
-            if (issued == null) {
-                oauthError(sink, 400, "invalid_grant", "The refresh token is not valid: approve the device again");
-                return;
-            }
-            json(sink, 200, tokens(issued));
-        } else {
-            oauthError(sink, 400, "unsupported_grant_type", "Supported: " + JoiProtocol.DEVICE_CODE_GRANT + ", refresh_token");
-        }
-    }
-
-    private static TokenResponse tokens(AccessTokenService.Issued issued) {
-        return new TokenResponse(issued.accessToken(), "Bearer", issued.expiresInSeconds(), issued.refreshToken());
-    }
-
-    private void oauthError(ApiSink sink, int status, String error, String description) throws IOException {
-        sink.respond(status, JSON, body(new OAuthError(error, description)), Map.of());
+        return new ServerInfo(JoiProtocol.VERSION, "joi-server", version(),
+                new OAuthEndpoint(apiKeyService, apiAccessService, deviceAuthorizationService).authInfo(call.baseUrl()));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -859,7 +730,7 @@ public class JoiApi implements DisposableBean {
     // ----------------------------------------------------------------------------------------------------------------
 
     private String baseUrl(ApiCall call) {
-        return configuration.getPublicUrl() != null ? configuration.getPublicUrl() : call.baseUrl();
+        return apiAccessService.configuration().baseUrl(call.baseUrl());
     }
 
     private void send(ApiSink.EventStream events, StreamEvent event, Record data) throws IOException {

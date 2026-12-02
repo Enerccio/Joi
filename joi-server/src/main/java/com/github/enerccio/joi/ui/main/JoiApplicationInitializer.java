@@ -3,7 +3,7 @@ package com.github.enerccio.joi.ui.main;
 import com.github.enerccio.joi.api.JoiApiServlet;
 import com.github.enerccio.joi.api.NodeEndpoint;
 import com.github.enerccio.joi.domain.service.NodeService;
-import com.github.enerccio.joi.protocol.JoiProtocol;
+import com.github.enerccio.llm.commons.ui.main.OAuthServlet;
 import com.github.enerccio.llm.commons.bound.SessionCookie;
 import com.github.enerccio.llm.commons.bound.SessionTrackingListener;
 import com.github.enerccio.llm.commons.ui.main.HealthServlet;
@@ -55,8 +55,9 @@ public class JoiApplicationInitializer implements WebApplicationInitializer {
         servletContext.addListener(new SessionTrackingListener(rootContext));
         servletContext.addServlet("HealthServlet", new HealthServlet()).addMapping(HealthServlet.PATH);
         // the API of joi-protocol; prefix mappings win over the /* of the Vaadin servlet
-        servletContext.addServlet("JoiApiServlet", new JoiApiServlet())
-                .addMapping("/api/*", "/oauth/*", JoiProtocol.OAUTH_METADATA);
+        servletContext.addServlet("JoiApiServlet", new JoiApiServlet()).addMapping("/api/*");
+        // the login of clients (the platform's): OAuth device login, refresh, the token of the local socket
+        servletContext.addServlet("OAuthServlet", new OAuthServlet()).addMapping(OAuthServlet.PATHS);
         // the node WebSocket, once the Spring context above is up (listeners start in the order they were added)
         servletContext.addListener(new ServletContextListener() {
             @Override

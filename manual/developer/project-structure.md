@@ -18,7 +18,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 
 | Package | What is in it |
 |---|---|
-| `api` | `JoiApiServlet` and `JoiApi` (the HTTP API), `JoiAdminApi` (its administration calls), `NodeEndpoint` (the node WebSocket), `ApiConfiguration`, `ApiAccess` |
+| `api` | `JoiApiServlet` and `JoiApi` (the HTTP API), `JoiAdminApi` (its administration calls), `NodeEndpoint` (the node WebSocket); the credentials, `ApiConfiguration` and `ApiAccess` are the platform's |
 | `defaults` | built-in texts and values: `JoiDefaults` (every prompt), `PersonalityDefault`, `MoodDefault` |
 | `domain.model.impl` | the entities (below) |
 | `domain.repository`, `.impl` | repository interfaces and their `Jpa*Repository` classes |
@@ -54,7 +54,6 @@ All are owned by the user, and each belongs to an assistant where it makes sense
 | `QueuedEvent` | an event that waits for a connected node |
 | `Model`, `Body` | a 3D model and a body made of models |
 | `Animation`, `AnimationPack` | a clip and an animation (steps of clips) |
-| `AccessToken` | a token or a device of the API (kind `TOKEN`, `OAUTH`, or `LOCAL`: the node of the desktop app on the server's socket) |
 | `ToolMetadata` | the settings of one tool in one place of the chain |
 
 ## Wiring

@@ -3,6 +3,7 @@ package com.github.enerccio.joi.protocol.swift;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import com.github.enerccio.joi.protocol.JoiProtocol;
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
 import com.github.enerccio.joi.protocol.ProtocolSamples;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -17,7 +18,10 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.URISyntaxException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -50,6 +54,12 @@ public final class SwiftGenerator {
     static final String TESTS = "Tests/JoiProtocolTests/Generated/";
 
     private static final String BASE = "/joi-protocol/";
+
+    /** The platform's schemas (the login of clients) on the class path. */
+    private static final String PLATFORM_SCHEMAS = "/llm-commons-protocol/schemas";
+
+    /** The {@code $id} base of the platform's schemas, which Joi's schemas name in their {@code $ref}s. */
+    public static final String PLATFORM_BASE = "https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/";
     private static final Pattern PLAIN_NAME = Pattern.compile("[a-z][A-Za-z0-9]*");
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
@@ -125,6 +135,7 @@ public final class SwiftGenerator {
         }
         files.put(SOURCES + "Frames.swift", framesSource());
         files.put(SOURCES + "JoiProtocolInfo.swift", infoSource());
+        files.put(SOURCES + "AuthProtocolInfo.swift", authInfoSource());
         files.put(TESTS + "FixtureTests.swift", fixturesSource());
         return files;
     }
@@ -292,8 +303,11 @@ public final class SwiftGenerator {
         return schemaName(schemas, where, ref);
     }
 
-    /** The name of the schema a {@code $ref} of the schemas folder names. */
+    /** The name of the schema a {@code $ref} of the schemas folder (or an absolute one of the platform's) names. */
     public static String schemaName(Map<String, JsonObject> schemas, String where, String ref) {
+        if (ref.startsWith(PLATFORM_BASE)) {
+            ref = ref.substring(PLATFORM_BASE.length());
+        }
         String suffix = ".schema.json";
         if (!ref.endsWith(suffix) || ref.contains("/")) {
             throw new IllegalStateException(where + ": " + ref + " is not a schema of this folder");
@@ -388,10 +402,18 @@ public final class SwiftGenerator {
     // ---------------------------------------------------------------- constants and tests
 
     private String infoSource() {
+        return infoSource(JoiProtocol.class, "JoiProtocolInfo", "The version and the paths of Joi's API.");
+    }
+
+    private String authInfoSource() {
+        return infoSource(AuthProtocol.class, "AuthProtocolInfo", "The version and the paths of the login of clients (the platform's).");
+    }
+
+    private String infoSource(Class<?> type, String name, String doc) {
         StringBuilder out = new StringBuilder(HEADER_LINE);
-        out.append("// The version and the paths of the API (JoiProtocol.java).\n\n");
-        out.append("/// The version and the paths of Joi's API.\npublic enum JoiProtocolInfo {\n");
-        Field[] fields = JoiProtocol.class.getFields();
+        out.append("// The constants of ").append(type.getSimpleName()).append(".java.\n\n");
+        out.append("/// ").append(doc).append("\npublic enum ").append(name).append(" {\n");
+        Field[] fields = type.getFields();
         for (Field field : fields) {
             if (Modifier.isStatic(field.getModifiers()) && field.getType() == String.class) {
                 try {
@@ -494,21 +516,37 @@ public final class SwiftGenerator {
         return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
-    /** The schemas of the protocol by name (the file name without {@code .schema.json}). */
+    /**
+     * The schemas of the protocol by name (the file name without {@code .schema.json}): Joi's and the platform's (the login of
+     * clients, {@code llm-commons-protocol/schemas}, which Joi's refer to; in a JAR when the platform's protocol is not built
+     * with Joi).
+     */
     public static Map<String, JsonObject> readSchemas() throws IOException {
-        Path folder;
-        try {
-            folder = Path.of(SwiftGenerator.class.getResource(BASE + "schemas").toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
         Map<String, JsonObject> schemas = new TreeMap<>();
-        try (Stream<Path> list = Files.list(folder)) {
+        readSchemas(BASE + "schemas", schemas);
+        readSchemas(PLATFORM_SCHEMAS, schemas);
+        return schemas;
+    }
+
+    private static void readSchemas(String resource, Map<String, JsonObject> schemas) throws IOException {
+        URI uri;
+        try {
+            uri = SwiftGenerator.class.getResource(resource).toURI();
+        } catch (URISyntaxException | NullPointerException e) {
+            throw new IllegalStateException("No schemas at " + resource, e);
+        }
+        FileSystem jar = "jar".equals(uri.getScheme()) ? FileSystems.newFileSystem(uri, Map.of()) : null;
+        try (Stream<Path> list = Files.list(Path.of(uri))) {
             for (Path file : list.filter(f -> f.getFileName().toString().endsWith(".schema.json")).toList()) {
                 String name = file.getFileName().toString().replace(".schema.json", "");
-                schemas.put(name, JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject());
+                if (schemas.put(name, JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject()) != null) {
+                    throw new IllegalStateException("Two schemas named " + name);
+                }
+            }
+        } finally {
+            if (jar != null) {
+                jar.close();
             }
         }
-        return schemas;
     }
 }

@@ -8,7 +8,7 @@ import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.protocol.http.ApiError;
 import com.github.enerccio.joi.protocol.http.AutoApproval;
 import com.github.enerccio.joi.protocol.http.AutoApprovalList;
-import com.github.enerccio.joi.protocol.http.AuthMethod;
+import com.github.enerccio.llm.commons.protocol.auth.AuthMethod;
 import com.github.enerccio.joi.protocol.http.BodyAnimation;
 import com.github.enerccio.joi.protocol.http.BodyInfo;
 import com.github.enerccio.joi.protocol.http.ChatReply;
@@ -22,7 +22,7 @@ import com.github.enerccio.joi.protocol.node.Hello;
 import com.github.enerccio.joi.protocol.node.Manifest;
 import com.github.enerccio.joi.protocol.node.NodePart;
 import com.github.enerccio.joi.protocol.node.ToolUse;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
+import com.github.enerccio.llm.commons.protocol.auth.DeviceAuthorization;
 
 import java.io.BufferedReader;
 import java.io.IOException;

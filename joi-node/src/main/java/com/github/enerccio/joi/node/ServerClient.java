@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.node;
 
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.protocol.http.ApiError;
 import com.github.enerccio.joi.protocol.http.AutoApprovalList;
@@ -16,10 +17,10 @@ import com.github.enerccio.joi.protocol.http.TaskDenial;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
 import com.github.enerccio.joi.protocol.http.TaskList;
 import com.github.enerccio.joi.node.local.UnixHttp;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.joi.protocol.oauth.LocalToken;
-import com.github.enerccio.joi.protocol.oauth.OAuthError;
-import com.github.enerccio.joi.protocol.oauth.TokenResponse;
+import com.github.enerccio.llm.commons.protocol.auth.DeviceAuthorization;
+import com.github.enerccio.llm.commons.protocol.auth.LocalToken;
+import com.github.enerccio.llm.commons.protocol.auth.OAuthError;
+import com.github.enerccio.llm.commons.protocol.auth.TokenResponse;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 
@@ -470,7 +471,7 @@ public class ServerClient {
 
     /** Asks for a code the user approves in the server's UI. */
     public DeviceAuthorization startDeviceGrant(String nodeName) throws IOException, InterruptedException {
-        Answer response = post(JoiProtocol.DEVICE_AUTHORIZATION,
+        Answer response = post(AuthProtocol.DEVICE_AUTHORIZATION,
                 Map.of("client_id", CLIENT_ID, "client_name", "Joi node " + nodeName));
         if (response.status() != 200) {
             throw oauthError(response);
@@ -483,7 +484,7 @@ public class ServerClient {
      * ({@code authorization_pending}, {@code slow_down}); a refused or expired code throws.
      */
     public boolean pollDeviceGrant(String deviceCode) throws IOException, InterruptedException {
-        Answer response = post(JoiProtocol.TOKEN, Map.of("grant_type", JoiProtocol.DEVICE_CODE_GRANT,
+        Answer response = post(AuthProtocol.TOKEN, Map.of("grant_type", AuthProtocol.DEVICE_CODE_GRANT,
                 "device_code", deviceCode, "client_id", CLIENT_ID));
         if (response.status() == 200) {
             store(GSON.fromJson(response.body(), TokenResponse.class));
@@ -515,7 +516,7 @@ public class ServerClient {
         // with the refreshes: a new local token replaces the one another call is using
         synchronized (REFRESHING) {
             NodeSettings.Node node = settings.node();
-            Answer response = post(JoiProtocol.LOCAL, Map.of("client_id", CLIENT_ID + "-" + node.nodeId, "client_name", "Joi node " + node.name));
+            Answer response = post(AuthProtocol.LOCAL, Map.of("client_id", CLIENT_ID + "-" + node.nodeId, "client_name", "Joi node " + node.name));
             if (response.status() != 200) {
                 throw oauthError(response);
             }
@@ -535,7 +536,7 @@ public class ServerClient {
             return;
         }
         NodeSettings.Credentials credentials = settings.credentials();
-        Answer response = post(JoiProtocol.TOKEN, Map.of("grant_type", "refresh_token",
+        Answer response = post(AuthProtocol.TOKEN, Map.of("grant_type", AuthProtocol.REFRESH_TOKEN_GRANT,
                 "refresh_token", credentials.refreshToken, "client_id", CLIENT_ID));
         if (response.status() != 200) {
             // the pair is no longer good: the user pairs the node again

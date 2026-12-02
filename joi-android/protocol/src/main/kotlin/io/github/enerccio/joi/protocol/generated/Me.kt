@@ -9,12 +9,12 @@ import kotlinx.serialization.Serializable
 /**
  * GET /api/v1/me: whom the call acts for.
  * @property name The full name, else the login.
- * @property scopes The parts of the administration the token may use, now (since 1.13): empty for a token without them, an OAuth device, the local node and no auth; null from a server before.
+ * @property scopes The scopes the call may use now (since 1.21 the names of the server's scopes: READ, WRITE, UPDATE, EXTENSIONS...): those of a token, the device scopes of an OAuth device, the local node and no auth; null from a server before 1.13.
  */
 @Serializable
 public data class Me(
     val login: String,
     val name: String,
     val method: AuthMethod,
-    val scopes: List<AdminScope>? = null,
+    val scopes: List<String>? = null,
 )

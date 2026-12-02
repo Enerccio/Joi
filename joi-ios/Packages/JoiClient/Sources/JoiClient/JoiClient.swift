@@ -201,7 +201,7 @@ public actor JoiClient {
     public func startDeviceGrant(offer: String? = nil) async throws -> DeviceAuthorization {
         var form = ["client_id": clientID, "client_name": clientName]
         if let offer { form["pairing_offer"] = offer }
-        let (data, response) = try await post(JoiProtocolInfo.deviceAuthorization, form)
+        let (data, response) = try await post(AuthProtocolInfo.deviceAuthorization, form)
         guard response.statusCode == 200 else { throw oauthError(data, response) }
         return try decoder.decode(DeviceAuthorization.self, from: data)
     }
@@ -209,8 +209,8 @@ public actor JoiClient {
     /// Asks once whether the user approved the code: true when the tokens are kept, false while it waits (`authorization_pending`,
     /// `slow_down`); a refused or expired code throws.
     public func pollDeviceGrant(_ deviceCode: String) async throws -> Bool {
-        let (data, response) = try await post(JoiProtocolInfo.token, [
-            "grant_type": JoiProtocolInfo.deviceCodeGrant, "device_code": deviceCode, "client_id": clientID,
+        let (data, response) = try await post(AuthProtocolInfo.token, [
+            "grant_type": AuthProtocolInfo.deviceCodeGrant, "device_code": deviceCode, "client_id": clientID,
         ])
         if response.statusCode == 200 {
             try keep(try decoder.decode(TokenResponse.self, from: data))
@@ -321,8 +321,8 @@ public actor JoiClient {
     private func refreshNow() async throws {
         var credentials = store.load()
         guard let refreshToken = credentials.refreshToken else { return }
-        let (data, response) = try await post(JoiProtocolInfo.token, [
-            "grant_type": "refresh_token", "refresh_token": refreshToken, "client_id": clientID,
+        let (data, response) = try await post(AuthProtocolInfo.token, [
+            "grant_type": AuthProtocolInfo.refreshTokenGrant, "refresh_token": refreshToken, "client_id": clientID,
         ])
         guard response.statusCode == 200 else {
             // the pair is no longer good: the user pairs the app again

@@ -12,7 +12,12 @@ import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.tts.model.Actor;
 import com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible;
+import com.github.enerccio.llm.commons.api.ApiConfiguration;
+import com.github.enerccio.llm.commons.domain.security.model.ApiAccess;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
 import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.security.service.ApiAccessService;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
 import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
@@ -37,12 +42,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Joi's API without HTTP: the auth (tokens, OAuth devices, no auth), the assistants, and chat on the fake model, whole
+ * Joi's API without HTTP: the auth (the platform's keys and no auth, its scopes; the OAuth endpoints are the platform's and tested
+ * there), the assistants, and chat on the fake model, whole
  * and streamed. Every answer is checked against the schemas of joi-protocol.
  */
 class JoiApiTest extends PlatformTestBase {
 
     static final String BASE = "https://github.com/Enerccio/joi/protocol/v1/";
+    /** The base of the platform's schemas (the login of clients), which Joi's refer to. */
+    static final String PLATFORM_BASE = "https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/";
+    /** Joi's API access as its Spring configuration sets the defaults: keys, the device login, everyone. */
+    static final ApiAccess JOI_ACCESS = new ApiAccess(true, true, true, 60, 90);
 
     @Autowired
     private com.github.enerccio.llm.commons.domain.service.InferenceServices inferenceServices;
@@ -57,9 +67,7 @@ class JoiApiTest extends PlatformTestBase {
     @Autowired
     private ApiAccessService apiAccessService;
     @Autowired
-    private AccessTokenService accessTokenService;
-    @Autowired
-    private DeviceAuthorizationService deviceAuthorizationService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private JoiService joiService;
     @Autowired
@@ -76,7 +84,8 @@ class JoiApiTest extends PlatformTestBase {
     private com.github.enerccio.joi.domain.chat.ChatService chatService;
 
     private final SchemaRegistry schemas = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
-            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
+            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")
+                    .mapPrefix(PLATFORM_BASE, "classpath:llm-commons-protocol/schemas/")));
 
     private User user;
     private Joi joi;
@@ -86,7 +95,7 @@ class JoiApiTest extends PlatformTestBase {
     void setUp() throws Exception {
         user = login();
         joi = joiService.create("Kairo");
-        token = accessTokenService.create("test", null).text();
+        token = apiKeyService.create("test", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
     }
 
     @AfterEach
@@ -95,7 +104,7 @@ class JoiApiTest extends PlatformTestBase {
         configuration.setNoAuthUser(null);
         configuration.setLocalSocket(null);
         loginAdmin();
-        apiAccessService.save(ApiAccess.DEFAULT);
+        apiAccessService.save(JOI_ACCESS);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -205,7 +214,7 @@ class JoiApiTest extends PlatformTestBase {
 
         configuration.setNoAuth(true);
         loginAdmin();
-        apiAccessService.save(new ApiAccess(true, false, 60, 90));
+        apiAccessService.save(new ApiAccess(true, false, true, 60, 90));
         Answer later = call("GET", "/api/v1/", null, null);
         valid("ServerInfo", later.body);
         assertThat(later.json().getAsJsonObject("auth").getAsJsonArray("methods").asList().stream().map(JsonElement::getAsString))
@@ -235,23 +244,23 @@ class JoiApiTest extends PlatformTestBase {
         assertThat(me.json().get("method").getAsString()).isEqualTo("token");
 
         loginAdmin();
-        apiAccessService.save(new ApiAccess(false, true, 60, 90));
+        apiAccessService.save(new ApiAccess(false, true, true, 60, 90));
         assertThat(get("/api/v1/me").status).isEqualTo(401);
-        apiAccessService.save(ApiAccess.DEFAULT);
+        apiAccessService.save(JOI_ACCESS);
         assertThat(get("/api/v1/me").status).isEqualTo(200);
 
         loginAs(user);
-        String uuid = accessTokenService.findAllForUser().getFirst().getUuid();
-        assertThat(accessTokenService.revoke(uuid)).isTrue();
+        String uuid = apiKeyService.findAllForUser().getFirst().getUuid();
+        assertThat(apiKeyService.revoke(uuid)).isTrue();
         assertThat(get("/api/v1/me").status).isEqualTo(401);
     }
 
     @Test
     void noTokensWhenTheAdministratorTurnedThemOff() throws Exception {
         loginAdmin();
-        apiAccessService.save(new ApiAccess(false, true, 60, 90));
+        apiAccessService.save(new ApiAccess(false, true, true, 60, 90));
         loginAs(user);
-        assertThatThrownBy(() -> accessTokenService.create("again", null)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> apiKeyService.create("again", Set.of(ApiScope.READ), null)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -433,179 +442,16 @@ class JoiApiTest extends PlatformTestBase {
         assertThat(chatMessageService.hasAny(joi)).isFalse();
     }
 
-    // ----------------------------------------------------------------------------------------------------------------
-    // OAuth
-    // ----------------------------------------------------------------------------------------------------------------
-
-    private Answer form(String path, String body) throws IOException {
-        return call("POST", path, null, body, "Content-Type", "application/x-www-form-urlencoded");
-    }
-
     @Test
-    void aDeviceGetsItsTokensOnceTheUserApproves() throws Exception {
-        Answer metadata = call("GET", JoiProtocol.OAUTH_METADATA, null, null);
-        valid("OAuthMetadata", metadata.body);
-
-        Answer codes = form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=kitchen-pi&client_name=Kitchen%20Pi");
-        assertThat(codes.status).isEqualTo(200);
-        valid("DeviceAuthorization", codes.body);
-        String deviceCode = codes.json().get("device_code").getAsString();
-        String userCode = codes.json().get("user_code").getAsString();
-        assertThat(userCode).matches("[A-Z]{4}-[A-Z]{4}");
-        assertThat(codes.json().get("verification_uri_complete").getAsString()).isEqualTo("http://joi.test:8080/?device=" + userCode);
-
-        Answer pending = form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code=" + deviceCode);
-        assertThat(pending.status).isEqualTo(400);
-        valid("OAuthError", pending.body);
-        assertThat(pending.json().get("error").getAsString()).isEqualTo("authorization_pending");
-        Answer tooFast = form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code=" + deviceCode);
-        assertThat(tooFast.json().get("error").getAsString()).isEqualTo("slow_down");
-
-        // the user types the code in any case, without the dash
-        assertThat(deviceAuthorizationService.find(userCode.replace("-", "").toLowerCase(Locale.ROOT)).clientName()).isEqualTo("Kitchen Pi");
-        deviceAuthorizationService.approve(userCode);
-
-        Answer tokens = form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code=" + deviceCode);
-        assertThat(tokens.status).isEqualTo(200);
-        valid("TokenResponse", tokens.body);
-        String access = tokens.json().get("access_token").getAsString();
-        String refresh = tokens.json().get("refresh_token").getAsString();
-        assertThat(access).startsWith(AccessTokenService.ACCESS_START);
-        assertThat(refresh).startsWith(AccessTokenService.REFRESH_START);
-        // given once
-        assertThat(form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code=" + deviceCode)
-                .json().get("error").getAsString()).isEqualTo("invalid_grant");
-
-        Answer me = call("GET", "/api/v1/me", "Bearer " + access, null);
-        assertThat(me.json().get("login").getAsString()).isEqualTo(user.getLogin());
-        assertThat(me.json().get("method").getAsString()).isEqualTo("oauth");
-        assertThat(accessTokenService.findAllForUser()).extracting(t -> t.getName()).contains("Kitchen Pi");
-
-        Answer renewed = form(JoiProtocol.TOKEN, "grant_type=refresh_token&refresh_token=" + refresh);
-        assertThat(renewed.status).isEqualTo(200);
-        String newAccess = renewed.json().get("access_token").getAsString();
-        assertThat(call("GET", "/api/v1/me", "Bearer " + newAccess, null).status).isEqualTo(200);
-        assertThat(call("GET", "/api/v1/me", "Bearer " + access, null).status).isEqualTo(401);
-        assertThat(form(JoiProtocol.TOKEN, "grant_type=refresh_token&refresh_token=" + refresh).json().get("error").getAsString())
-                .isEqualTo("invalid_grant");
-    }
-
-    /** A call that arrived on the server's local socket. */
-    private Answer local(String method, String path, String authorization, String body) throws IOException {
-        Map<String, String> map = new HashMap<>();
-        if (authorization != null) {
-            map.put("authorization", authorization);
-        }
-        map.put("content-type", "application/x-www-form-urlencoded");
-        Answer answer = new Answer();
-        api.handle(new ApiCall(method, path, Map.of(), map, body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8),
-                "http://localhost", true), answer);
-        return answer;
-    }
-
-    @Test
-    void aNodeOnTheSameMachineGetsATokenOverTheLocalSocketOnly() throws Exception {
-        configuration.setNoAuthUser(user.getLogin());
-        // not on the socket (TCP, a proxy): the path does not exist
-        Answer remote = form(JoiProtocol.LOCAL, "client_id=desk");
-        assertThat(remote.status).isEqualTo(404);
-        assertThat(remote.json().get("error").getAsString()).isEqualTo("invalid_request");
-        assertThat(local("GET", JoiProtocol.LOCAL, null, null).status).isEqualTo(405);
-
-        Answer issued = local("POST", JoiProtocol.LOCAL, null, "client_id=desk&client_name=Desk");
-        assertThat(issued.status).isEqualTo(200);
-        valid("LocalToken", issued.body);
-        assertThat(issued.json().has("refresh_token")).isFalse();
-        String first = issued.json().get("access_token").getAsString();
-        assertThat(first).startsWith("joil_");
-        Answer me = call("GET", "/api/v1/me", "Bearer " + first, null);
-        assertThat(me.status).isEqualTo(200);
-        assertThat(me.json().get("login").getAsString()).isEqualTo(user.getLogin());
-
-        // the same client gets a new token in place of the old one: one entry in the user's list
-        int before = accessTokenService.findAllForUser().size();
-        String second = local("POST", JoiProtocol.LOCAL, null, "client_id=desk").json().get("access_token").getAsString();
-        assertThat(second).isNotEqualTo(first);
-        assertThat(accessTokenService.findAllForUser()).hasSize(before);
-        assertThat(call("GET", "/api/v1/me", "Bearer " + first, null).status).isEqualTo(401);
-        assertThat(call("GET", "/api/v1/me", "Bearer " + second, null).status).isEqualTo(200);
-
-        // a local token is the machine's own: what the administrator offers to other clients does not turn it off
-        loginAdmin();
-        apiAccessService.save(new ApiAccess(false, false, 60, 90));
-        loginAs(user);
-        assertThat(call("GET", "/api/v1/me", "Bearer " + second, null).status).isEqualTo(200);
-        assertThat(local("POST", JoiProtocol.LOCAL, null, "client_id=other").status).isEqualTo(200);
-    }
-
-    @Test
-    void theLocalSocketIsRecognisedByItsAddressAndItsMissingPort() {
-        configuration.setLocalSocket(null);
-        assertThat(configuration.isLocalSocket("/tmp/joi.sock", -1)).isFalse();
-        try {
-            configuration.setLocalSocket("/tmp/joi/api.sock");
-            assertThat(configuration.isLocalSocket("/tmp/joi/api.sock", -1)).isTrue();
-            assertThat(configuration.isLocalSocket("/tmp/joi/../joi/api.sock", -1)).isTrue();
-            assertThat(configuration.isLocalSocket("/tmp/joi/other.sock", -1)).isFalse();
-            // a TCP call always has a local port, whatever it says its address is
-            assertThat(configuration.isLocalSocket("/tmp/joi/api.sock", 8080)).isFalse();
-            assertThat(configuration.isLocalSocket("127.0.0.1", -1)).isFalse();
-            assertThat(configuration.isLocalSocket("", -1)).isFalse();
-            assertThat(configuration.isLocalSocket(null, -1)).isFalse();
-        } finally {
-            configuration.setLocalSocket(null);
-        }
-    }
-
-    @Test
-    void aDeniedDeviceIsTold() throws Exception {
-        Answer codes = form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=car");
-        deviceAuthorizationService.deny(codes.json().get("user_code").getAsString());
-        Answer denied = form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code="
-                + codes.json().get("device_code").getAsString());
-        assertThat(denied.json().get("error").getAsString()).isEqualTo("access_denied");
-        assertThat(form(JoiProtocol.DEVICE_AUTHORIZATION, "client_name=nameless").json().get("error").getAsString())
-                .isEqualTo("invalid_request");
-        assertThat(form(JoiProtocol.TOKEN, "grant_type=password").json().get("error").getAsString()).isEqualTo("unsupported_grant_type");
-    }
-
-    @Test
-    void aDeviceThatScannedAPairingOfferIsFoundByTheScreenThatShowedIt() throws Exception {
-        String offer = deviceAuthorizationService.createOffer();
-        assertThat(deviceAuthorizationService.waitingForOffer(offer)).isNull();
-        Answer codes = form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=phone&client_name=Joi%20on%20a%20phone&pairing_offer=" + offer);
-        assertThat(codes.status).isEqualTo(200);
-        DeviceAuthorizationService.Request waiting = deviceAuthorizationService.waitingForOffer(offer);
-        assertThat(waiting.clientName()).isEqualTo("Joi on a phone");
-        assertThat(waiting.userCode()).isEqualTo(codes.json().get("user_code").getAsString());
-        // the screen approves it as the user, and the phone's next poll gets its tokens
-        deviceAuthorizationService.approve(waiting.userCode());
-        assertThat(deviceAuthorizationService.waitingForOffer(offer)).isNull();
-        Answer tokens = form(JoiProtocol.TOKEN, "grant_type=" + JoiProtocol.DEVICE_CODE_GRANT + "&device_code="
-                + codes.json().get("device_code").getAsString());
-        assertThat(tokens.status).isEqualTo(200);
-    }
-
-    @Test
-    void anOfferThatIsNotValidIsRefusedAndAClosedScreenForgetsIt() throws Exception {
-        Answer unknown = form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=phone&pairing_offer=nope");
-        assertThat(unknown.status).isEqualTo(400);
-        assertThat(unknown.json().get("error").getAsString()).isEqualTo("invalid_request");
-        String offer = deviceAuthorizationService.createOffer();
-        deviceAuthorizationService.forgetOffer(offer);
-        assertThat(form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=phone&pairing_offer=" + offer).status).isEqualTo(400);
-        // a code typed as before does not need an offer
-        assertThat(form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=phone").status).isEqualTo(200);
-    }
-
-    @Test
-    void oauthTurnedOffIsUnavailable() throws Exception {
-        loginAdmin();
-        apiAccessService.save(new ApiAccess(true, false, 60, 90));
-        Answer answer = form(JoiProtocol.DEVICE_AUTHORIZATION, "client_id=car");
-        assertThat(answer.status).isEqualTo(503);
-        assertThat(answer.json().get("error").getAsString()).isEqualTo("unavailable");
-        assertThat(call("GET", JoiProtocol.OAUTH_METADATA, null, null).status).isEqualTo(404);
+    void aReadOnlyKeyReadsButChangesNothing() throws Exception {
+        String reader = apiKeyService.create("reader", Set.of(ApiScope.READ), null).token();
+        assertThat(call("GET", "/api/v1/jois", "Bearer " + reader, null).status).isEqualTo(200);
+        Answer denied = call("POST", "/api/v1/jois/" + joi.getUuid() + "/chat", "Bearer " + reader, "{\"text\": \"Hi\"}");
+        assertThat(denied.status).isEqualTo(403);
+        valid("ApiError", denied.body);
+        assertThat(denied.json().get("code").getAsString()).isEqualTo("forbidden");
+        Answer me = call("GET", "/api/v1/me", "Bearer " + reader, null);
+        assertThat(me.json().getAsJsonArray("scopes").asList().stream().map(JsonElement::getAsString)).containsExactly("READ");
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -795,7 +641,7 @@ class JoiApiTest extends PlatformTestBase {
 
         User other = createUser();
         loginAs(other);
-        String otherToken = accessTokenService.create("other", null).text();
+        String otherToken = apiKeyService.create("other", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
         for (String path : List.of(tasks(joi) + "/" + task.getUuid(), tasks(joi))) {
             assertThat(call("GET", path, "Bearer " + otherToken, null).status).isEqualTo(404);
         }

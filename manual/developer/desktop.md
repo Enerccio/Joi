@@ -10,10 +10,8 @@ covers:
   - joi-server/src/main/webapp/icons/joi.svg
   - pom.xml
   - .github/workflows/desktop.yml
-  - joi-server/src/main/java/com/github/enerccio/joi/api/ApiConfiguration.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
+  - joi-server/src/main/resources/META-INF/spring/container-config.xml
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiServlet.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/AccessTokenServiceImpl.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/local
   - joi-node/src/main/java/com/github/enerccio/joi/node/LocalMode.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/NodeInstance.java
@@ -85,13 +83,14 @@ the output goes to `desktop/logs/node.log`. Quit destroys the node it started.
 
 ## The server side
 
-- `ApiConfiguration.localSocket` (`joi.api.local-socket`) and `isLocalSocket(localAddress, localPort)`: a request on a Unix socket has the socket path as its local address
+- The login of clients is the platform's (see [The protocol](protocol.md#authentication)). Its `ApiConfiguration.localSocket` (`joi.api.local-socket`, the bean
+  `apiConfiguration` in `container-config.xml`) and `isLocalSocket(localAddress, localPort)`: a request on a Unix socket has the socket path as its local address
   and port -1 (checked against a real Jetty `UnixDomainServerConnector`); the path must equal the configured one.
 - The node streams an image to the server over the socket the same way: `UnixHttp.sendFile` writes the headers and the file with its Content-Length (no body in memory); `JoiApiServlet` passes the stream of the image upload on.
-- `ApiCall.local` is set by `JoiApiServlet` from that, nothing the caller sends counts. `JoiApi.local` answers `POST /oauth/local` for a local call only (404 otherwise, 405 for
-  another method, 409 `no_user`) with a `LocalToken`.
-- `AccessTokenServiceImpl.issueLocal(name, clientId)` makes or renews the user's `LOCAL` token of that `clientId` (`joil_` prefix, SHA-256 of the secret, an hour, no refresh
-  token; `clientId` is an extended attribute, so no schema change), and `authenticate` accepts `joil_` tokens regardless of the administrator's switches for tokens and OAuth
+- The platform's `OAuthServlet` decides from that whether a call is local, nothing the caller sends counts, and its `OAuthEndpoint` answers `POST /oauth/local` for a
+  local call only (404 otherwise, 405 for another method, 409 `no_user`) with a `LocalToken`.
+- `ApiKeyService.issueLocal(name, clientId)` makes or renews the user's `LOCAL` key of that `clientId` (`joil_` prefix, SHA-256 of the secret, an hour, no refresh
+  token; `clientId` is an extended attribute), and `authenticate` accepts `joil_` tokens regardless of the administrator's switches for keys and OAuth
   (they are of the computer's socket, not of the network). Access shows them as *This computer*.
 - The data folder is the trust boundary: the socket sits in a `0700` folder, and whoever can open it can read the database anyway.
 

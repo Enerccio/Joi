@@ -1,8 +1,9 @@
 package com.github.enerccio.joi.api;
 
-import com.github.enerccio.joi.domain.service.AccessTokenService;
-import com.github.enerccio.joi.domain.service.ApiAccessService;
-import com.github.enerccio.joi.protocol.http.AdminScope;
+import com.github.enerccio.llm.commons.domain.security.model.ApiAccess;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiAccessService;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
 import com.github.enerccio.llm.commons.domain.security.model.User;
 import com.github.enerccio.llm.commons.domain.security.service.UserService;
 import com.github.enerccio.llm.commons.domain.service.ExtensionVerificationException;
@@ -48,12 +49,13 @@ class JoiAdminApiTest extends PlatformTestBase {
     @Autowired
     private ApiAccessService apiAccessService;
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private UserService userService;
 
     private final SchemaRegistry schemas = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
-            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
+            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")
+                    .mapPrefix(JoiApiTest.PLATFORM_BASE, "classpath:llm-commons-protocol/schemas/")));
 
     private Object realOsgi;
 
@@ -66,7 +68,7 @@ class JoiAdminApiTest extends PlatformTestBase {
     void tearDown() throws Exception {
         ReflectionTestUtils.setField(adminApi, "osgiService", realOsgi);
         loginAdmin();
-        apiAccessService.save(ApiAccess.DEFAULT);
+        apiAccessService.save(JoiApiTest.JOI_ACCESS);
     }
 
     private JoiApiTest.Answer call(String method, String path, String token, byte[] body) throws Exception {
@@ -76,7 +78,7 @@ class JoiAdminApiTest extends PlatformTestBase {
         byte[] bytes = body == null ? new byte[0] : body;
         // an install streams its body, as the servlet hands it over
         api.handle(new ApiCall(method, query < 0 ? path : path.substring(0, query), query < 0 ? Map.of() : ApiCall.parse(path.substring(query + 1)),
-                headers, JoiAdminApi.isExtensionUpload(method, path) ? new byte[0] : bytes, "http://joi.test:8080", false,
+                headers, JoiAdminApi.isExtensionUpload(method, path) ? new byte[0] : bytes, "http://joi.test:8080",
                 JoiAdminApi.isExtensionUpload(method, path) ? new ByteArrayInputStream(bytes) : null), answer);
         return answer;
     }
@@ -86,9 +88,9 @@ class JoiAdminApiTest extends PlatformTestBase {
                 .as(schema + ": " + json).isEmpty();
     }
 
-    private String adminToken(AdminScope... scopes) throws Exception {
+    private String adminToken(ApiScope... scopes) throws Exception {
         loginAdmin();
-        return accessTokenService.create("admin", null, List.of(scopes)).text();
+        return apiKeyService.create("admin", List.of(scopes), null).token();
     }
 
     private static List<String> scopes(JoiApiTest.Answer me) {
@@ -102,23 +104,23 @@ class JoiAdminApiTest extends PlatformTestBase {
     @Test
     void onlyAnAdministratorGivesScopesAndMeListsThem() throws Exception {
         login();
-        assertThatThrownBy(() -> accessTokenService.create("mine", null, List.of(AdminScope.EXTENSIONS))).isInstanceOf(SecurityException.class);
-        String plain = accessTokenService.create("mine", null).text();
+        assertThatThrownBy(() -> apiKeyService.create("mine", List.of(ApiScope.EXTENSIONS), null)).isInstanceOf(SecurityException.class);
+        String plain = apiKeyService.create("mine", List.of(ApiScope.READ, ApiScope.WRITE), null).token();
         JoiApiTest.Answer me = call("GET", "/api/v1/me", plain, null);
         valid("Me", me.body);
-        assertThat(scopes(me)).isEmpty();
+        assertThat(scopes(me)).containsExactly("READ", "WRITE");
         assertThat(call("GET", "/api/v1/admin/extensions", plain, null).status).isEqualTo(403);
         assertThat(call("GET", "/api/v1/admin/update", plain, null).status).isEqualTo(403);
 
-        String admin = adminToken(AdminScope.UPDATE, AdminScope.EXTENSIONS);
+        String admin = adminToken(ApiScope.UPDATE, ApiScope.EXTENSIONS);
         JoiApiTest.Answer adminMe = call("GET", "/api/v1/me", admin, null);
         valid("Me", adminMe.body);
-        assertThat(scopes(adminMe)).containsExactly("update", "extensions");
+        assertThat(scopes(adminMe)).containsExactly("UPDATE", "EXTENSIONS");
     }
 
     @Test
     void aScopeOpensOnlyItsPart() throws Exception {
-        String update = adminToken(AdminScope.UPDATE);
+        String update = adminToken(ApiScope.UPDATE);
         assertThat(call("GET", "/api/v1/admin/update", update, null).status).isEqualTo(200);
         JoiApiTest.Answer denied = call("GET", "/api/v1/admin/extensions", update, null);
         assertThat(denied.status).isEqualTo(403);
@@ -131,7 +133,7 @@ class JoiAdminApiTest extends PlatformTestBase {
     void theScopesWorkOnlyWhileTheOwnerIsAnAdministrator() throws Exception {
         User other = createUser("chief", "pw", true);
         loginAs(other);
-        String token = accessTokenService.create("chief", null, List.of(AdminScope.UPDATE)).text();
+        String token = apiKeyService.create("chief", List.of(ApiScope.UPDATE), null).token();
         assertThat(call("GET", "/api/v1/admin/update", token, null).status).isEqualTo(200);
 
         loginAdmin();
@@ -148,7 +150,7 @@ class JoiAdminApiTest extends PlatformTestBase {
 
     @Test
     void theUpdateAnswersItsStatusAndLogAndRefusesWithoutAWatcher() throws Exception {
-        String token = adminToken(AdminScope.UPDATE);
+        String token = adminToken(ApiScope.UPDATE);
         JoiApiTest.Answer status = call("GET", "/api/v1/admin/update", token, null);
         assertThat(status.status).isEqualTo(200);
         valid("UpdateStatus", status.body);
@@ -171,7 +173,7 @@ class JoiAdminApiTest extends PlatformTestBase {
 
     @Test
     void withoutOsgiTheExtensionsAreUnavailable() throws Exception {
-        JoiApiTest.Answer answer = call("GET", "/api/v1/admin/extensions", adminToken(AdminScope.EXTENSIONS), null);
+        JoiApiTest.Answer answer = call("GET", "/api/v1/admin/extensions", adminToken(ApiScope.EXTENSIONS), null);
         assertThat(answer.status).isEqualTo(503);
         valid("ApiError", answer.body);
         assertThat(answer.json().get("code").getAsString()).isEqualTo("unavailable");
@@ -182,7 +184,7 @@ class JoiAdminApiTest extends PlatformTestBase {
         FakeOsgi osgi = new FakeOsgi();
         osgi.add("joi-grok.jar", "com.github.enerccio.joi.grok");
         use(osgi);
-        String token = adminToken(AdminScope.EXTENSIONS);
+        String token = adminToken(ApiScope.EXTENSIONS);
 
         JoiApiTest.Answer list = call("GET", "/api/v1/admin/extensions", token, null);
         assertThat(list.status).isEqualTo(200);
@@ -211,7 +213,7 @@ class JoiAdminApiTest extends PlatformTestBase {
     void aBadInstallIsRefused() throws Exception {
         FakeOsgi osgi = new FakeOsgi();
         use(osgi);
-        String token = adminToken(AdminScope.EXTENSIONS);
+        String token = adminToken(ApiScope.EXTENSIONS);
         assertThat(call("PUT", "/api/v1/admin/extensions/notes.txt", token, new byte[]{1}).status).isEqualTo(400);
         assertThat(call("PUT", "/api/v1/admin/extensions/empty.jar", token, new byte[0]).status).isEqualTo(400);
 

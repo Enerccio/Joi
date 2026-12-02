@@ -10,10 +10,10 @@ public struct Me: Codable, Hashable, Sendable {
     /// The full name, else the login.
     public var name: String
     public var method: AuthMethod
-    /// The parts of the administration the token may use, now (since 1.13): empty for a token without them, an OAuth device, the local node and no auth; null from a server before.
-    public var scopes: [AdminScope]?
+    /// The scopes the call may use now (since 1.21 the names of the server's scopes: READ, WRITE, UPDATE, EXTENSIONS...): those of a token, the device scopes of an OAuth device, the local node and no auth; null from a server before 1.13.
+    public var scopes: [String]?
 
-    public init(login: String, name: String, method: AuthMethod, scopes: [AdminScope]? = nil) {
+    public init(login: String, name: String, method: AuthMethod, scopes: [String]? = nil) {
         self.login = login
         self.name = name
         self.method = method

@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * The HTTP side of Joi's API: reads the call into an {@link ApiCall} and hands it to {@link JoiApi}. Mapped to
- * {@code /api/*}, {@code /oauth/*} and the OAuth metadata in {@code JoiApplicationInitializer}, before the {@code /*} of
+ * {@code /api/*} in {@code JoiApplicationInitializer} (the OAuth endpoints are the platform's {@code OAuthServlet}), before the {@code /*} of
  * the Vaadin servlet. It never makes a session of the container. A chat blocks the thread of the call while she
  * answers.
  */
@@ -64,8 +64,7 @@ public class JoiApiServlet extends HttpServlet {
         for (String name : Collections.list(request.getHeaderNames())) {
             headers.put(name.toLowerCase(Locale.ROOT), request.getHeader(name));
         }
-        boolean local = context.getBean(ApiConfiguration.class).isLocalSocket(request.getLocalAddr(), request.getLocalPort());
-        ApiCall call = new ApiCall(request.getMethod(), path, ApiCall.parse(request.getQueryString()), headers, body, baseUrl(request), local,
+        ApiCall call = new ApiCall(request.getMethod(), path, ApiCall.parse(request.getQueryString()), headers, body, baseUrl(request),
                 upload ? request.getInputStream() : null);
         context.getBean(JoiApi.class).handle(call, sink);
     }

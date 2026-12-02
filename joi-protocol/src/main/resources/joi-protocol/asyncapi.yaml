@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Joi node WebSocket
-  version: "1.20"
+  version: "1.21"
   description: |
     The live connection between a node and a Joi server: who the node is, the tools it offers and their calls, the
     user talking to her through it and her answer in text and speech, approvals, and what changes on the server. The
@@ -131,7 +131,7 @@ info:
     **Errors.** A frame that cannot be taken is answered by `error` (`ApiError`) with its `ref`; the connection stays
     open. Codes: `bad_message` (not a frame, or data not valid by its schema), `not_found` (an unknown turn or call),
     `no_model`, `no_vision`, `bad_image`, `model_failed`, `stopped`, `internal`. Close codes:
-    - `4001` unauthorized: no or bad credentials.
+    - `4001` unauthorized: no or bad credentials, or a token without the scope WRITE.
     - `4002` unsupported version: the major version of `hello.protocol` is not served (the reason names the ones that
       are).
     - `4003` replaced: the same node connected again for the same assistant.

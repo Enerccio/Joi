@@ -1,8 +1,8 @@
 package com.github.enerccio.joi.api;
 
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.api.JoiApi.ApiException;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
-import com.github.enerccio.joi.protocol.http.AdminScope;
 import com.github.enerccio.joi.protocol.http.ExtensionInfo;
 import com.github.enerccio.joi.protocol.http.ExtensionList;
 import com.github.enerccio.joi.protocol.http.UpdateStatus;
@@ -33,7 +33,7 @@ import java.util.Map;
 
 /**
  * The administration calls of Joi's API ({@code /api/v1/admin}, since protocol 1.13), as Marginalia's {@code ApiDispatcher} has
- * them: the update of the installation ({@link AdminScope#UPDATE}) and the extensions ({@link AdminScope#EXTENSIONS}). The call's
+ * them: the update of the installation ({@link ApiScope#UPDATE}) and the extensions ({@link ApiScope#EXTENSIONS}). The call's
  * token must have the scope, and its owner must be an administrator ({@link Principal#scopes()} is empty otherwise). The JAR of
  * an install is streamed to a temporary file first. Without OSGi (the tests) the extension calls answer 503.
  */
@@ -71,10 +71,10 @@ public class JoiAdminApi {
     void handle(ApiCall call, List<String> path, Principal principal, ApiSink sink) throws Exception {
         String part = path.size() > 1 ? path.get(1) : null;
         if ("update".equals(part)) {
-            require(principal, AdminScope.UPDATE);
+            require(principal, ApiScope.UPDATE);
             update(call, path, principal, sink);
         } else if ("extensions".equals(part)) {
-            require(principal, AdminScope.EXTENSIONS);
+            require(principal, ApiScope.EXTENSIONS);
             extensions(call, path, principal, sink);
         } else {
             throw notFound(call);
@@ -247,9 +247,9 @@ public class JoiAdminApi {
     // helpers
     // ----------------------------------------------------------------------------------------------------------------
 
-    private static void require(Principal principal, AdminScope scope) throws ApiException {
+    private static void require(Principal principal, ApiScope scope) throws ApiException {
         if (!principal.has(scope)) {
-            throw new ApiException(403, "forbidden", "The token does not have the scope " + scope.name().toLowerCase()
+            throw new ApiException(403, "forbidden", "The token does not have the scope " + scope.name()
                     + ", or its owner is not an administrator");
         }
     }

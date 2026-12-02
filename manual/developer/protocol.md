@@ -10,6 +10,7 @@ covers:
   - joi-android/protocol
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
+  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
 verified: 2ac34be
 ---
 
@@ -56,11 +57,22 @@ dialog). A task or file of another user is 404; a call that does not fit the sta
 
 ### Authentication
 
-The administrator chooses (Administration → API access) whether tokens and OAuth are offered. A **token** (`joi_...`) is made in User Settings → Access, shown once. **OAuth**
+The login of clients is the platform's (llm-vaadin-commons, since protocol 1.21): its keys, the OAuth device login, the local socket, and its
+wire format, the module `llm-vaadin-commons-protocol` (records and schemas in `com.github.enerccio.llm.commons.protocol.auth`, schemas at
+`llm-commons-protocol/schemas/` with the `$id` base `https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/`, paths and grants in
+`AuthProtocol`, the QR link in `PairingLink`). Joi's schemas refer to them by that absolute `$id` (`ServerInfo.auth`, `Me.method`), and the
+generators read both folders (`AuthProtocolInfo` is the Kotlin and Swift form of `AuthProtocol`). The platform's `OAuthServlet` serves
+`/oauth/*` and the metadata (mapped by `JoiApplicationInitializer`); `JoiApi` authenticates with `ApiKeyService.authenticateHeader` and
+builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. See the platform's manual, *The HTTP API*.
+
+The administrator chooses (Administration → API access, the platform's `ApiAccessView`) whether keys and the device login are offered and
+whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `services-config.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**
 is the device grant (RFC 8628): the device asks `/oauth/device_authorization` for a code like `WDJB-MJHT`, the user approves it in the UI, the device polls
 `/oauth/token` and gets an access token (`joia_...`, an hour by default) and a refresh token (`joir_...`, 90 days; each refresh gives a new pair). **No auth** is the
 configuration's (`joi.api.no-auth`): a call without credentials acts as `joi.api.no-auth-user`, else the first administrator; a credential that is sent must
-still be valid. Credentials are `AccessToken` rows (prefix and SHA-256).
+still be valid. Credentials are the platform's `ApiKey` rows (prefix and SHA-256; the kind, client and partner are extended attributes).
+A key has scopes: `READ` for the `GET` calls, `WRITE` for the others and the node WebSocket (`JoiApi.route` answers 403 `forbidden`, the
+socket closes with 4001); devices, the local node and no auth have `READ` and `WRITE` (`ApiScopes.deviceScopes`).
 
 **Privacy mode (1.19).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server, ISO 8601) goes both ways
 (`Direction.BOTH`). The server sends it after the manifest (`NodeServiceImpl.sendPrivacy`) and when the mode changes (`NodeService.privacy`,
@@ -104,10 +116,10 @@ pictures with `ServerClient.image` (cached in `<home>/cache/images`), "Show earl
 line; the app (`ChatModel.messages(of:)`) adds a `.summaryBreak` row and counts the pictures.
 
 **Administration (1.13).** Marginalia's `/admin` calls of its `ApiDispatcher`, in Joi's API: `JoiAdminApi`, called by `JoiApi.route` for a path that
-starts with `admin`. A token has administration scopes (`AdminScope`: `update`, `extensions`; `AccessToken.scopes`, an extended attribute, names
-comma separated as Marginalia's `ApiKey`). Only an administrator gives them (`AccessTokenService.create(name, expires, scopes)`, `AdminGuard`), and
-`authenticate` puts them in the `Principal` only for a `TOKEN` whose owner is an administrator now: an OAuth device, the local node and no auth have none.
-A call without its scope is 403 `forbidden`; `GET /api/v1/me` lists the scopes (`Me.scopes`). The update calls are the platform's `UpdateService`
+starts with `admin`. A key has the platform's administration scopes (`ApiScope.UPDATE`, `ApiScope.EXTENSIONS`). Only an administrator gives
+them (`ApiKeyService.create(name, scopes, expires)`), and `authenticate` keeps them in the `Principal` only while the key's owner is an
+administrator: an OAuth device, the local node and no auth have none. A call without its scope is 403 `forbidden`; `GET /api/v1/me` lists the
+scopes by name (`Me.scopes`, since 1.21 `READ`, `WRITE`, `UPDATE`, `EXTENSIONS`; before, only `update` and `extensions`). The update calls are the platform's `UpdateService`
 (409 `conflict` when `canRequest` is false); the extension calls are `OsgiService` (503 `unavailable` without it, as in the tests). `PUT .../{jar}` is
 streamed like an image: `JoiAdminApi.isExtensionUpload` tells `JoiApiServlet` to pass the stream on (256 MB, by `Content-Length` and again while it
 copies), the call checks the credentials, copies the body to a temporary file and hands its bytes to `OsgiService.installPackage` (the platform takes
@@ -130,15 +142,16 @@ after its manifest (`NodeServiceImpl.sendMood`) and again each time her mood cha
 node shows it on her face; the schema is `MoodState.schema.json`, the Swift type is generated.
 
 **Pairing offers (1.9).** `POST /oauth/device_authorization` takes the optional form field `pairing_offer`: the secret of the QR code the server's *Pair a phone* dialog shows
-(`joi://pair?server=...&offer=...`, built by `PairPhoneDialog`). `DeviceAuthorizationService.createOffer` makes it (in memory, ten minutes), the device gives it with its request for
+(`joi://pair?server=...&offer=...`, the platform's `PairingLink` built by `PairDeviceDialog`, *Pair a device*; the scheme is the application id).
+The platform's `DeviceAuthorizationService.createOffer` makes it (in memory, ten minutes), the device gives it with its request for
 codes, and the dialog, polling `waitingForOffer`, approves that device as the user of the screen (the approval needs the user's session). An unknown, expired or closed offer is a
 400 `invalid_request`. The app's side is `JoiClient.startDeviceGrant(offer:)` and `AppModel.open(_:)`.
 
 **The local door (1.8).** `POST /oauth/local` (`{client_id, client_name}`, answer `LocalToken`: `access_token` `joil_...`, `token_type`, `expires_in`; one token per
 `client_id` is reused, kind `LOCAL`) gives a token with no credentials, but only on the server's **Unix domain socket** (`joi.api.local-socket`, a path):
-`JoiApiServlet` asks `ApiConfiguration.isLocalSocket(request.getLocalAddr(), request.getLocalPort())` (on a socket the local address is the path and the port -1; the
-remote address is empty) and puts the answer into `ApiCall.local`, so what a caller sends cannot change it. On TCP the call is 404 `invalid_request`; before the first account
-409 `no_user`. The token acts as the user `joi.api.no-auth-user`, else the first administrator, and is not subject to the switches of tokens and OAuth in Administration.
+the platform's `OAuthServlet` asks `ApiConfiguration.isLocalSocket(request.getLocalAddr(), request.getLocalPort())` (on a socket the local address is the path and the port -1; the
+remote address is empty), so what a caller sends cannot change it. On TCP the call is 404 `invalid_request`; before the first account
+409 `no_user`. The token acts as the user `joi.api.no-auth-user`, else the first administrator (`ApiAccessService.localUser`), and is not subject to the switches of keys and OAuth in Administration.
 A client that wants to use the socket needs HTTP/1.1 and WebSocket over it: see [Writing a node](nodes.md) and [The desktop app](desktop.md).
 
 ## The Swift package

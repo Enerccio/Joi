@@ -1,5 +1,7 @@
 package com.github.enerccio.joi.protocol.http;
 
+import com.github.enerccio.llm.commons.protocol.auth.AuthInfo;
+
 /**
  * {@code GET /api/v1}: what the server is and how to call it. Needs no auth.
  *

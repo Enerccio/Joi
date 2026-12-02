@@ -14,6 +14,7 @@
   <name>joi-parent</name>
 
   <modules>
+    <module>llm-vaadin-commons/protocol</module>
     <module>llm-vaadin-commons</module>
     <module>joi-protocol</module>
     <module>joi-sherpa</module>

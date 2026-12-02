@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.ui.main;
 
-import com.github.enerccio.joi.ui.access.DeviceApprovalDialog;
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
+import com.github.enerccio.llm.commons.ui.dialogs.DeviceApprovalDialog;
 import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -50,7 +51,7 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        List<String> device = event.getLocation().getQueryParameters().getParameters().get("device");
+        List<String> device = event.getLocation().getQueryParameters().getParameters().get(AuthProtocol.VERIFICATION_PARAMETER);
         if (device == null) {
             return;
         }
@@ -64,7 +65,7 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
     private void openDeviceApproval() {
         String code = pendingDevice;
         pendingDevice = null;
-        DeviceApprovalDialog dialog = new DeviceApprovalDialog(code, null);
+        DeviceApprovalDialog dialog = new DeviceApprovalDialog(code.isEmpty() ? null : code, null);
         dialog.create();
         dialog.open();
         // the code is not kept in the address: a reload must not ask again

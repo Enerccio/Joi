@@ -6,21 +6,23 @@ order: 450
 
 # Access tokens
 
-The server's API is how nodes and your own scripts use it. They sign in with a token or by pairing. This is under **User Settings →
+The server's API is how nodes and your own scripts use it. They sign in with an API key or by pairing. This is under **User Settings →
 Access**, and the API is at `<server>/api/v1`.
 
 ![The Access tab](../../images/settings-access.png)
 
-The list shows your tokens and devices: when each was created, when it expires, when it was last used, with **Revoke**.
+The list shows your keys and devices (a device, or **This computer**): when each was created, when it expires, when it was last used, with
+**Revoke**; a key can also be edited (its name, access and expiry).
 
-## A token
+## An API key
 
-**Create token** makes one: a name and an optional expiry. The token (it starts with `joi_`) is shown once, so copy it then. Give
-it to a client as a bearer token. Revoking it stops it at once.
+**New API key** makes one: a name, its **Access** and an optional expiry. **Read** lets it read (the `GET` calls), **Write** also
+chat and change things, and a node needs it. The key (it starts with `joi_`) is shown once, so copy it then. Give it to a client as a
+bearer token. Revoking it stops it at once.
 
 ### Administration from a script
 
-An administrator's **Create token** also has **Access**: *Update the installation* and *Manage the extensions*. A token with them may use the
+An administrator's **New API key** also offers *Update the installation* and *Manage the extensions* under **Access**. A key with them may use the
 administration calls of the API, for example to install a new build of an extension from a script or a CI job:
 
 ```bash
@@ -32,8 +34,8 @@ curl -X PUT --data-binary @joi-grok.jar -H "Authorization: Bearer $JOI_TOKEN" ht
 | Update the installation | `GET /api/v1/admin/update` (the status, as [Updates](administration/updates.md) shows it), `POST` the same to ask for an update, `GET .../update/log` |
 | Manage the extensions | `GET /api/v1/admin/extensions` and `.../{jar}`, `PUT .../{jar}` with the JAR as the body (installs it, or replaces the one of that name), `DELETE .../{jar}`, `POST .../{jar}/stop` and `.../start`, `GET .../{jar}/log` |
 
-They work only while the owner of the token is an administrator: take the role away and the token keeps only what any token does. The
-**Access** column of the list shows them. A device, the phone and this computer never have them. An extension that does not fit this
+They work only while the owner of the key is an administrator: take the role away and the key keeps only read and write. A device,
+the phone and this computer never have them; they read and write. An extension that does not fit this
 version of Joi is refused (`422`) with the report, and nothing changes. All of it is in the API's description (`openapi.yaml`).
 
 ## Connecting a device
@@ -46,7 +48,7 @@ A device (such as the node) can pair with the **OAuth device grant** instead:
 
 ## Pairing a phone with its camera
 
-Press **Pair a phone** (next to **Connect a device**): the window shows a QR code. Scan it with the phone's camera; it opens the Joi app, which
+Press **Pair a device** (next to **Connect a device**): the window shows a QR code. Scan it with the phone's camera; it opens the Joi app, which
 connects to this server and is approved here by itself, so there is no code to type. Keep the window open until the phone says it is connected.
 The code carries the address of this server: if the window shows `localhost`, change it to the address the phone reaches (the computer's
 address on your network, or the server's public one). The code works once, and only while the window is open (ten minutes at most).
@@ -74,8 +76,9 @@ A node on the same computer as the server needs no token and no pairing when the
 
 ## What the administrator allows
 
-Under **Administration → API access** the administrator chooses whether **Tokens** and **OAuth (devices)** are offered, and the
-lifetime of OAuth access and refresh tokens. Turning a way off stops its tokens and devices at once; turning it back on brings
+Under **Administration → API access** the administrator chooses whether **API keys** and the **Device login (OAuth)** are offered,
+whether **Every user may use the API** (on by default; off, only administrators and users with the permission *API access* may), and the
+lifetime of OAuth access and refresh tokens. Turning a way off stops its keys and devices at once; turning it back on brings
 them back.
 
 ## No authentication

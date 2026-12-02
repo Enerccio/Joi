@@ -1,26 +1,31 @@
 openapi: 3.1.0
 info:
   title: Joi API
-  version: "1.20"
+  version: "1.21"
   description: |
     The HTTP API of a Joi server for nodes and other clients: the assistants of the user, chat with one of them,
     answered in text and speech, and the body she is in with the files to show it (`.joim`, `.joia`). The message shapes are the JSON Schemas in `schemas/` (the source of truth); the Java
     records of `joi-protocol` follow them.
 
     **Auth.** `GET /api/v1` says what the server offers (`auth.methods`):
-    - `token`: a token the user created in User Settings → Access, sent as `Authorization: Bearer joi_...`.
+    - `token`: an API key the user created in User Settings → API keys, sent as `Authorization: Bearer joi_...`.
     - `oauth`: the device authorization grant (RFC 8628). The device asks `/oauth/device_authorization` for a code,
       shows it, the user approves it in the server's UI, the device polls `/oauth/token`. The access token
       (`joia_...`) is sent like a token; it expires, and `refresh_token` gives a new pair.
     - `none`: no credentials at all; the server acts as one configured user. Only for development and localhost
       setups, turned on in the server's configuration (`joi.api.no-auth`).
 
-    The administrator chooses which of `token` and `oauth` are offered. A call without valid credentials gets 401.
+    The administrator chooses which of `token` and `oauth` are offered (Administration → API access). A call without
+    valid credentials gets 401. A key has scopes (since 1.21): `READ` for the `GET` calls, `WRITE` for the others and
+    the node WebSocket (a call without it gets 403 `forbidden`, the WebSocket closes with 4001); an OAuth device, the
+    local node and `none` have both. The login of clients is the platform's (llm-vaadin-commons): its schemas are in
+    `../llm-commons-protocol/schemas` (the JAR `llm-vaadin-commons-protocol`), the paths `AuthProtocol`.
 
-    **Administration** (since 1.13). `/api/v1/admin/update` and `/api/v1/admin/extensions` need a token with the scope
-    `update` or `extensions` (`AdminScope`). Only an administrator gives a token these scopes (User Settings → Access →
-    Create token), and they work only while the owner is one: a call without the scope gets 403 `forbidden`. An OAuth
-    device, the local node and `none` never have them. `GET /api/v1/me` lists the scopes of the call.
+    **Administration** (since 1.13). `/api/v1/admin/update` and `/api/v1/admin/extensions` need a key with the scope
+    `UPDATE` or `EXTENSIONS`. Only an administrator gives a key these scopes (User Settings → API keys → New API key),
+    and they work only while the owner is one: a call without the scope gets 403 `forbidden`. An OAuth device, the local
+    node and `none` never have them. `GET /api/v1/me` lists the scopes of the call (since 1.21 by their names: `READ`,
+    `WRITE`, `UPDATE`, `EXTENSIONS`).
 
     **Versioning.** `major.minor`: a minor version only adds fields, calls and stream events, and clients ignore what
     they do not know. A new major version gets a new path.
@@ -438,7 +443,7 @@ paths:
               schema: { $ref: "schemas/ApiError.schema.json" }
   /api/v1/admin/update:
     get:
-      summary: The update of the installation (since 1.13, scope update)
+      summary: The update of the installation (since 1.13, scope UPDATE)
       description: What the watcher outside the server (a built image or a checkout) last wrote about the update.
       responses:
         "200":
@@ -449,7 +454,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
-      summary: Ask for an update of the installation (since 1.13, scope update)
+      summary: Ask for an update of the installation (since 1.13, scope UPDATE)
       description: |
         Writes the request the watcher takes; the server restarts when the update runs. Answers the status with
         `requested` set.
@@ -468,7 +473,7 @@ paths:
               schema: { $ref: "schemas/ApiError.schema.json" }
   /api/v1/admin/update/log:
     get:
-      summary: The log of the last update (since 1.13, scope update)
+      summary: The log of the last update (since 1.13, scope UPDATE)
       parameters:
         - { $ref: "#/components/parameters/LogBytes" }
       responses:
@@ -477,7 +482,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/admin/extensions:
     get:
-      summary: The extensions of the server (since 1.13, scope extensions)
+      summary: The extensions of the server (since 1.13, scope EXTENSIONS)
       responses:
         "200":
           description: The list
@@ -489,7 +494,7 @@ paths:
         "503": { $ref: "#/components/responses/NoExtensions" }
   /api/v1/admin/extensions/{jar}:
     get:
-      summary: An extension (since 1.13, scope extensions)
+      summary: An extension (since 1.13, scope EXTENSIONS)
       parameters:
         - { $ref: "#/components/parameters/Jar" }
       responses:
@@ -503,7 +508,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/NoExtensions" }
     put:
-      summary: Install an extension, or replace the one of this JAR (since 1.13, scope extensions)
+      summary: Install an extension, or replace the one of this JAR (since 1.13, scope EXTENSIONS)
       description: |
         The body is the JAR (any content type, up to 256 MB), streamed to the disk. The server checks that it fits
         its version before it loads it; one that does not is refused with 422 and nothing changes.
@@ -535,7 +540,7 @@ paths:
               schema: { $ref: "schemas/ApiError.schema.json" }
         "503": { $ref: "#/components/responses/NoExtensions" }
     delete:
-      summary: Remove an extension (since 1.13, scope extensions)
+      summary: Remove an extension (since 1.13, scope EXTENSIONS)
       parameters:
         - { $ref: "#/components/parameters/Jar" }
       responses:
@@ -547,7 +552,7 @@ paths:
         "503": { $ref: "#/components/responses/NoExtensions" }
   /api/v1/admin/extensions/{jar}/stop:
     post:
-      summary: Stop an extension; it stays stopped after a restart (since 1.13, scope extensions)
+      summary: Stop an extension; it stays stopped after a restart (since 1.13, scope EXTENSIONS)
       parameters:
         - { $ref: "#/components/parameters/Jar" }
       responses:
@@ -562,7 +567,7 @@ paths:
         "503": { $ref: "#/components/responses/NoExtensions" }
   /api/v1/admin/extensions/{jar}/start:
     post:
-      summary: Start a stopped extension (since 1.13, scope extensions)
+      summary: Start a stopped extension (since 1.13, scope EXTENSIONS)
       parameters:
         - { $ref: "#/components/parameters/Jar" }
       responses:
@@ -577,7 +582,7 @@ paths:
         "503": { $ref: "#/components/responses/NoExtensions" }
   /api/v1/admin/extensions/{jar}/log:
     get:
-      summary: The log of an extension, its end (since 1.13, scope extensions)
+      summary: The log of an extension, its end (since 1.13, scope EXTENSIONS)
       parameters:
         - { $ref: "#/components/parameters/Jar" }
         - { $ref: "#/components/parameters/LogBytes" }
@@ -612,7 +617,7 @@ paths:
           description: The codes
           content:
             application/json:
-              schema: { $ref: "schemas/DeviceAuthorization.schema.json" }
+              schema: { $ref: "../llm-commons-protocol/schemas/DeviceAuthorization.schema.json" }
         "400": { $ref: "#/components/responses/OAuthError" }
         "503": { $ref: "#/components/responses/OAuthError" }
   /oauth/token:
@@ -638,7 +643,7 @@ paths:
           description: The tokens
           content:
             application/json:
-              schema: { $ref: "schemas/TokenResponse.schema.json" }
+              schema: { $ref: "../llm-commons-protocol/schemas/TokenResponse.schema.json" }
         "400": { $ref: "#/components/responses/OAuthError" }
         "503": { $ref: "#/components/responses/OAuthError" }
   /oauth/local:
@@ -666,13 +671,13 @@ paths:
           description: The token
           content:
             application/json:
-              schema: { $ref: "schemas/LocalToken.schema.json" }
+              schema: { $ref: "../llm-commons-protocol/schemas/LocalToken.schema.json" }
         "404": { $ref: "#/components/responses/OAuthError" }
         "409":
           description: "`no_user`: nobody has an account yet, the first one is made in the web UI"
           content:
             application/json:
-              schema: { $ref: "schemas/OAuthError.schema.json" }
+              schema: { $ref: "../llm-commons-protocol/schemas/OAuthError.schema.json" }
   /.well-known/oauth-authorization-server:
     get:
       summary: The OAuth metadata (RFC 8414)
@@ -682,7 +687,7 @@ paths:
           description: The metadata
           content:
             application/json:
-              schema: { $ref: "schemas/OAuthMetadata.schema.json" }
+              schema: { $ref: "../llm-commons-protocol/schemas/OAuthMetadata.schema.json" }
         "404":
           description: OAuth is not offered
 components:
@@ -774,6 +779,6 @@ components:
       description: An OAuth error
       content:
         application/json:
-          schema: { $ref: "schemas/OAuthError.schema.json" }
+          schema: { $ref: "../llm-commons-protocol/schemas/OAuthError.schema.json" }
 security:
   - bearer: [ ]

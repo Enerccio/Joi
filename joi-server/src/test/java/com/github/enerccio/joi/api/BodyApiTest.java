@@ -1,5 +1,7 @@
 package com.github.enerccio.joi.api;
 
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
 import com.github.enerccio.joi.domain.animations.AnimationStep;
 import com.github.enerccio.joi.domain.animations.VrmaTestFiles;
 import com.github.enerccio.joi.domain.bodies.ModelFiles;
@@ -49,7 +51,7 @@ class BodyApiTest extends PlatformTestBase {
     @Autowired
     private JoiApi api;
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private JoiService joiService;
     @Autowired
@@ -86,7 +88,7 @@ class BodyApiTest extends PlatformTestBase {
         UI.setCurrent(ui);
         login();
         joi = joiService.create("Mira");
-        token = accessTokenService.create("test", null).text();
+        token = apiKeyService.create("test", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
         ryuu = vrm("Ryuu");
         ryuu = modelService.find(ryuu.getId());
         ryuu.getCapabilityNames().put("key:Headgear/Hide Halo", "golden halo");
@@ -319,7 +321,7 @@ class BodyApiTest extends PlatformTestBase {
         assertThat(bodyService.animationsFile(body)).exists();
 
         loginAs(createUser());
-        token = accessTokenService.create("theirs", null).text();
+        token = apiKeyService.create("theirs", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
         assertThat(get("/api/v1/jois/" + joi.getUuid() + "/body").status).isEqualTo(404);
         assertThat(get("/api/v1/bodies/" + body.getUuid() + "/joia").status).isEqualTo(404);
         assertThat(get("/api/v1/models/" + ryuu.getUuid() + "/joim").status).isEqualTo(404);

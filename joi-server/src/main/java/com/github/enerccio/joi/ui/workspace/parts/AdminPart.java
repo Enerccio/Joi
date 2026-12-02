@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.joi.ui.access.ApiAccessPanel;
+import com.github.enerccio.llm.commons.ui.components.ApiAccessView;
 import com.github.enerccio.joi.ui.settings.AppSettingsPanel;
 import com.github.enerccio.joi.ui.extensions.ExtensionsPanel;
 import com.github.enerccio.joi.ui.tools.ToolsPanel;
@@ -57,7 +57,7 @@ public class AdminPart implements WorkspacePart {
     private User currentUser;
 
     private final GpuPanel gpuPanel = new GpuPanel();
-    private final ApiAccessPanel apiAccessPanel = new ApiAccessPanel();
+    private final ApiAccessView apiAccessPanel = new ApiAccessView();
     private final AppSettingsPanel appSettingsPanel = new AppSettingsPanel();
     private final ToolsPanel toolsPanel = new ToolsPanel(ToolScope.APP);
     // the platform's panels, as in Marginalia's administration: backups of the database, the cleanup of what users
@@ -83,7 +83,7 @@ public class AdminPart implements WorkspacePart {
         tabs.add(loc.getValue(J_L.LABEL_USERS), createUsers());
         tabs.add(loc.getValue(L.LABEL_GPUS), gpuPanel.create());
         tabs.add(loc.getValue(J_L.LABEL_APP_SETTINGS), appSettingsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_API_ACCESS), apiAccessPanel.create());
+        tabs.add(loc.getValue(J_L.LABEL_API_ACCESS), apiAccessPanel);
         tabs.add(loc.getValue(J_L.LABEL_TOOLS), toolsPanel.create());
         tabs.add(loc.getValue(J_L.LABEL_EXTENSIONS), extensionsPanel.create());
         tabs.add(loc.getValue(J_L.LABEL_UPDATE), updatePanel.create());

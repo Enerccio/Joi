@@ -2,6 +2,7 @@ package io.github.enerccio.joi.client
 
 import io.github.enerccio.joi.client.body.FileHash
 import io.github.enerccio.joi.protocol.ApiError
+import io.github.enerccio.joi.protocol.AuthProtocolInfo
 import io.github.enerccio.joi.protocol.BodyInfo
 import io.github.enerccio.joi.protocol.ChatHistory
 import io.github.enerccio.joi.protocol.ChatReply
@@ -210,14 +211,14 @@ public class JoiClient(
             put("client_name", clientName)
             offer?.let { put("pairing_offer", it) }
         }
-        val response = post(JoiProtocolInfo.DEVICE_AUTHORIZATION, form)
+        val response = post(AuthProtocolInfo.DEVICE_AUTHORIZATION, form)
         if (response.status != 200) throw oauthError(response)
         return JoiJson.decodeFromString(DeviceAuthorization.serializer(), response.body.decodeToString())
     }
 
     /** Asks once whether the user approved the code: true when the tokens are kept, false while it waits; a refused or expired code throws. */
     public suspend fun pollDeviceGrant(deviceCode: String): Boolean {
-        val response = post(JoiProtocolInfo.TOKEN, mapOf("grant_type" to JoiProtocolInfo.DEVICE_CODE_GRANT, "device_code" to deviceCode, "client_id" to clientId))
+        val response = post(AuthProtocolInfo.TOKEN, mapOf("grant_type" to AuthProtocolInfo.DEVICE_CODE_GRANT, "device_code" to deviceCode, "client_id" to clientId))
         if (response.status == 200) {
             keep(JoiJson.decodeFromString(TokenResponse.serializer(), response.body.decodeToString()))
             return true
@@ -317,7 +318,7 @@ public class JoiClient(
     private suspend fun refreshNow() {
         val credentials = store.load()
         val refreshToken = credentials.refreshToken ?: return
-        val response = post(JoiProtocolInfo.TOKEN, mapOf("grant_type" to "refresh_token", "refresh_token" to refreshToken, "client_id" to clientId))
+        val response = post(AuthProtocolInfo.TOKEN, mapOf("grant_type" to AuthProtocolInfo.REFRESH_TOKEN_GRANT, "refresh_token" to refreshToken, "client_id" to clientId))
         if (response.status != 200) {
             // the pair is no longer good: the user pairs the app again
             store.save(credentials.copy(accessToken = null, refreshToken = null, accessExpires = null))

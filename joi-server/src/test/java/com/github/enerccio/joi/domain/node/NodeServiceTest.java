@@ -1,5 +1,8 @@
 package com.github.enerccio.joi.domain.node;
 
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
+import java.util.Set;
 import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.events.JoiEvents;
@@ -66,7 +69,7 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private JoiService joiService;
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private ChatMessageService chatMessageService;
     @Autowired
@@ -192,7 +195,7 @@ class NodeServiceTest extends PlatformTestBase {
         joi = joiService.create("Mira");
         joi.setChatModel(createAI().getId());
         joi = joiService.save(joi);
-        token = accessTokenService.create("node", null).text();
+        token = apiKeyService.create("node", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
         ((NodeServiceImpl) nodeService).setGreeting(false);
         ((NodeServiceImpl) nodeService).setGatherMillis(300);
     }

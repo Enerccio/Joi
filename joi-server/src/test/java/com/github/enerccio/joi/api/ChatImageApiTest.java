@@ -3,7 +3,8 @@ package com.github.enerccio.joi.api;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
-import com.github.enerccio.joi.domain.service.AccessTokenService;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
 import com.github.enerccio.joi.domain.service.ChatImageService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,7 +56,7 @@ class ChatImageApiTest extends PlatformTestBase {
     @Autowired
     private JoiService joiService;
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private ChatMessageService chatMessageService;
     @Autowired
@@ -80,7 +82,7 @@ class ChatImageApiTest extends PlatformTestBase {
     void setUp() throws Exception {
         login();
         joi = joiService.create("Kairo");
-        token = accessTokenService.create("test", null).text();
+        token = apiKeyService.create("test", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
     }
 
     private static final class Answer implements ApiSink {

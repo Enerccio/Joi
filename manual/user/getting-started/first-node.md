@@ -37,7 +37,7 @@ How the node signs in depends on the server:
 - Leave the token field empty and the node pairs by the **device grant**: it shows a code like `WDJB-MJHT` and a link. Open the link in the server's UI
   after you sign in, or open **User Settings → Access → Connect a device** and type the code, then press **Approve**. The
   node goes on by itself.
-- Or type a **token** into the field: make one in **User Settings → Access → Create token**. See
+- Or type a **token** into the field: make one in **User Settings → Access → New API key** (with *Write*). See
   [Access tokens](../access.md).
 
 The server and its pairing are remembered. The **Forget this server** button on the same screen removes them.

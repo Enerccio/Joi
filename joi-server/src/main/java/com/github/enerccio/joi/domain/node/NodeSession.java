@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.node;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.protocol.http.ApiError;
 import com.github.enerccio.joi.protocol.node.Frame;
 import com.github.enerccio.joi.protocol.node.Hello;

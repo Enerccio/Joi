@@ -325,16 +325,15 @@
     </bean>
 
     <!-- the API (joi-protocol): its credentials, what the administrator offers, the OAuth device grant, chat -->
-    <bean id="accessTokenRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAccessTokenRepository">
-        <property name="entityManager" ref="em" />
+    <!-- the login of clients (the platform's): who may use the API and how (Administration → API access; the device login and
+         everyone allowed by default, as Joi's clients pair by the device login), and the codes of the OAuth device login -->
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.ApiAccessServiceImpl">
+        <property name="defaultOauth" value="true" />
+        <property name="defaultEveryone" value="true" />
     </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.AccessTokenServiceImpl">
-        <property name="repository" ref="accessTokenRepository" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.ApiAccessServiceImpl" />
     <!-- the administrator's settings of the installation (Administration → App settings) -->
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiAppSettingsServiceImpl" />
-    <bean class="com.github.enerccio.joi.domain.service.impl.DeviceAuthorizationServiceImpl" />
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.DeviceAuthorizationServiceImpl" />
     <!-- a chat turn: its steps, in the order of TurnStepType (see ChatService) -->
     <bean class="com.github.enerccio.joi.domain.chat.ChatServiceImpl">
         <property name="installedSteps">

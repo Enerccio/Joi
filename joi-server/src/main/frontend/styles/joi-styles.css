@@ -581,12 +581,6 @@
     font-size: var(--lumo-font-size-s);
 }
 
-.pair-qr {
-    background: white;
-    padding: 8px;
-    border-radius: 8px;
-}
-
 /* a template whose text differs from the one it inherits: its (i) in red */
 .info-icon.template-overridden {
     color: var(--lumo-error-text-color);

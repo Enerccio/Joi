@@ -30,7 +30,8 @@ import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.persona.Mood;
 import com.github.enerccio.joi.domain.persona.MoodFace;
 import com.github.enerccio.joi.defaults.JoiDefaults;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.templates.NodeEventTemplateData;
 import com.github.enerccio.joi.protocol.JoiProtocol;
@@ -764,6 +765,12 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         }
         if (principal == null) {
             session.close(4001, "Valid credentials are needed: see GET " + JoiProtocol.API);
+            closed(session);
+            return;
+        }
+        // a node chats and runs tools: it changes things
+        if (!principal.has(ApiScope.WRITE)) {
+            session.close(4001, "The token does not have the scope WRITE");
             closed(session);
             return;
         }

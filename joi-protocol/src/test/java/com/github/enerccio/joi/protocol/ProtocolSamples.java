@@ -2,11 +2,15 @@ package com.github.enerccio.joi.protocol;
 
 import com.github.enerccio.joi.protocol.http.*;
 import com.github.enerccio.joi.protocol.node.*;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.joi.protocol.oauth.LocalToken;
-import com.github.enerccio.joi.protocol.oauth.OAuthError;
-import com.github.enerccio.joi.protocol.oauth.OAuthMetadata;
-import com.github.enerccio.joi.protocol.oauth.TokenResponse;
+import com.github.enerccio.llm.commons.protocol.auth.AuthInfo;
+import com.github.enerccio.llm.commons.protocol.auth.AuthMethod;
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
+import com.github.enerccio.llm.commons.protocol.auth.DeviceAuthorization;
+import com.github.enerccio.llm.commons.protocol.auth.LocalToken;
+import com.github.enerccio.llm.commons.protocol.auth.OAuthEndpoints;
+import com.github.enerccio.llm.commons.protocol.auth.OAuthError;
+import com.github.enerccio.llm.commons.protocol.auth.OAuthMetadata;
+import com.github.enerccio.llm.commons.protocol.auth.TokenResponse;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -31,7 +35,7 @@ public final class ProtocolSamples {
                         new OAuthEndpoints("http://h/oauth/device_authorization", "http://h/oauth/token", "http://h/?device="))));
         out.add(new ServerInfo("1.0", "joi-server", "0.1.0", new AuthInfo(List.of(AuthMethod.NONE), null)));
         out.add(new Me("peter", "Peter", AuthMethod.NONE, List.of()));
-        out.add(new Me("peter", "Peter", AuthMethod.TOKEN, List.of(AdminScope.UPDATE, AdminScope.EXTENSIONS)));
+        out.add(new Me("peter", "Peter", AuthMethod.TOKEN, List.of("READ", "WRITE", "UPDATE", "EXTENSIONS")));
         out.add(new ExtensionList(List.of(new ExtensionInfo("joi-anthropic.jar", "com.github.enerccio.joi.anthropic", "Anthropic", "1.0.0",
                 "ACTIVE", false, true, true, "ab12"), new ExtensionInfo("old.jar", "old", null, null, "INSTALLED", true, false, null, null))));
         out.add(new UpdateStatus(true, false, false, true, true, "1.0.0", "abc", "master", "origin/master", "def", false,
@@ -85,7 +89,7 @@ public final class ProtocolSamples {
         out.add(new LocalToken("joil_x", "Bearer", 3600));
         out.add(new OAuthError("authorization_pending", null));
         out.add(new OAuthMetadata("http://h", "http://h/oauth/device_authorization", "http://h/oauth/token",
-                List.of(JoiProtocol.DEVICE_CODE_GRANT, "refresh_token"), List.of("none")));
+                List.of(AuthProtocol.DEVICE_CODE_GRANT, AuthProtocol.REFRESH_TOKEN_GRANT), List.of("none")));
         return out;
     }
 

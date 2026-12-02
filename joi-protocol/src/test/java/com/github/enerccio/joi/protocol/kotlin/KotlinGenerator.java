@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.protocol.kotlin;
 
 import com.github.enerccio.joi.protocol.JoiProtocol;
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
 import com.github.enerccio.joi.protocol.ProtocolSamples;
 import com.github.enerccio.joi.protocol.swift.SwiftGenerator;
 import com.google.gson.Gson;
@@ -118,6 +119,7 @@ public final class KotlinGenerator {
         }
         files.put(SOURCES + "Frames.kt", framesSource());
         files.put(SOURCES + "JoiProtocolInfo.kt", infoSource());
+        files.put(SOURCES + "AuthProtocolInfo.kt", authInfoSource());
         files.put(TESTS + "FixtureTests.kt", fixturesSource());
         return files;
     }
@@ -336,11 +338,19 @@ public final class KotlinGenerator {
     // ---------------------------------------------------------------- constants and tests
 
     private String infoSource() {
+        return infoSource(JoiProtocol.class, "JoiProtocolInfo", "The version and the paths of Joi's API.");
+    }
+
+    private String authInfoSource() {
+        return infoSource(AuthProtocol.class, "AuthProtocolInfo", "The version and the paths of the login of clients (the platform's).");
+    }
+
+    private String infoSource(Class<?> type, String name, String doc) {
         StringBuilder out = new StringBuilder(HEADER_LINE);
-        out.append("// The version and the paths of the API (JoiProtocol.java).\n\n");
+        out.append("// The constants of ").append(type.getSimpleName()).append(".java.\n\n");
         out.append("package ").append(PACKAGE).append("\n\n");
-        out.append("/** The version and the paths of Joi's API. */\npublic object JoiProtocolInfo {\n");
-        for (Field field : JoiProtocol.class.getFields()) {
+        out.append("/** ").append(doc).append(" */\npublic object ").append(name).append(" {\n");
+        for (Field field : type.getFields()) {
             if (Modifier.isStatic(field.getModifiers()) && field.getType() == String.class) {
                 try {
                     out.append("    public const val ").append(field.getName()).append(": String = ")

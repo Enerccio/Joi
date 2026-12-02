@@ -2,11 +2,6 @@ package com.github.enerccio.joi.protocol;
 
 import com.github.enerccio.joi.protocol.http.*;
 import com.github.enerccio.joi.protocol.node.*;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.joi.protocol.oauth.OAuthError;
-import com.github.enerccio.joi.protocol.oauth.OAuthMetadata;
-import com.github.enerccio.joi.protocol.oauth.LocalToken;
-import com.github.enerccio.joi.protocol.oauth.TokenResponse;
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
 import com.networknt.schema.*;
@@ -28,10 +23,12 @@ class SchemaContractTest {
 
     static final String BASE = "https://github.com/Enerccio/joi/protocol/v1/";
 
-    static final List<Class<? extends Record>> RECORDS = List.of(ServerInfo.class, AuthInfo.class, OAuthEndpoints.class, Me.class,
+    /** The base of the platform's schemas (the login of clients), which some of these refer to. */
+    static final String PLATFORM_BASE = "https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/";
+
+    static final List<Class<? extends Record>> RECORDS = List.of(ServerInfo.class, Me.class,
             JoiSummary.class, JoiList.class, Personality.class, Voice.class, JoiInfo.class, ChatRequest.class, Audio.class, Usage.class,
-            ChatReply.class, TextDelta.class, AudioChunk.class, Done.class, ApiError.class, DeviceAuthorization.class,
-            TokenResponse.class, LocalToken.class, OAuthError.class, OAuthMetadata.class, Download.class, BodyModel.class, BodyPart.class,
+            ChatReply.class, TextDelta.class, AudioChunk.class, Done.class, ApiError.class, Download.class, BodyModel.class, BodyPart.class,
             BodyToggle.class, BodyPartState.class, PartSwitch.class, PartKept.class, PartRefused.class, PlayAnimation.class, MoodState.class, StanceState.class, PrivacyState.class, ShowExpression.class,
             BodyAnimation.class, BodyAnimations.class, BodyOutfit.class, BodyInfo.class, OutfitSwitch.class, JoiAnimations.class, Frame.class, Hello.class, Resume.class, Welcome.class, Manifest.class,
             ToolDefinition.class, Say.class, Stop.class, Display.class, ToolUse.class, ToolCall.class, ToolProgress.class, ToolResult.class,
@@ -40,14 +37,15 @@ class SchemaContractTest {
             ExtensionInfo.class, ExtensionList.class, UpdateStatus.class);
 
     /** The enums with a schema of their own: the values are the schema's enum. */
-    static final List<Class<? extends Enum<?>>> ENUMS = List.of(AuthMethod.class, AdminScope.class, NodePart.class, ToolTier.class,
+    static final List<Class<? extends Enum<?>>> ENUMS = List.of(NodePart.class, ToolTier.class,
             ApprovalState.class);
 
     /** As the server writes them: nulls included, so that "null" and "missing" are both checked against the schemas. */
     static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
     private final JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012,
-            builder -> builder.schemaMappers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
+            builder -> builder.schemaMappers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")
+                    .mapPrefix(PLATFORM_BASE, "classpath:llm-commons-protocol/schemas/")));
 
     @Test
     void everyRecordHasItsSchemaWithTheSameProperties() throws IOException {
@@ -159,7 +157,8 @@ class SchemaContractTest {
     }
 
     private Set<ValidationMessage> errors(Class<?> type, String json) {
-        JsonSchema schema = factory.getSchema(SchemaLocation.of(BASE + type.getSimpleName() + ".schema.json"));
+        String base = type.getPackageName().startsWith("com.github.enerccio.llm.commons.protocol") ? PLATFORM_BASE : BASE;
+        JsonSchema schema = factory.getSchema(SchemaLocation.of(base + type.getSimpleName() + ".schema.json"));
         return schema.validate(json, InputFormat.JSON);
     }
 

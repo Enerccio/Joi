@@ -19,7 +19,7 @@
       "description": "Its version."
     },
     "auth": {
-      "$ref": "AuthInfo.schema.json"
+      "$ref": "https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/AuthInfo.schema.json"
     }
   },
   "required": [

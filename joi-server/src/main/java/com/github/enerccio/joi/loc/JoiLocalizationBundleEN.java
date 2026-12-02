@@ -246,23 +246,9 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_SUMMARY_ORIGIN_MANUAL, "by hand");
         setValue(J_L.LABEL_SUMMARY_ORIGIN_ROLL, "rolled up");
         setValue(J_L.LABEL_CHATS, "Chats");
-        setValue(J_L.LABEL_CREATE_TOKEN, "Create token");
-        setValue(J_L.LABEL_CONNECT_DEVICE, "Connect a device");
-        setValue(J_L.LABEL_PAIR_PHONE, "Pair a phone");
-        setValue(J_L.LABEL_PHONE_SERVER, "Address of this server for the phone");
-        setValue(J_L.LABEL_PHONE_LINK, "The link of the code");
-        setValue(J_L.LABEL_TOKEN, "Token");
         setValue(J_L.LABEL_API_ACCESS, "API access");
         setValue(J_L.LABEL_APP_SETTINGS, "App settings");
         setValue(J_L.LABEL_USERS_MAY_USE_LOCAL_SERVERS, "Users may use servers on this machine or the local network");
-        setValue(J_L.LABEL_ALLOW_TOKENS, "Tokens");
-        setValue(J_L.LABEL_ALLOW_OAUTH, "OAuth (devices)");
-        setValue(J_L.LABEL_ACCESS_TOKEN_MINUTES, "OAuth access token lifetime (minutes)");
-        setValue(J_L.LABEL_REFRESH_TOKEN_DAYS, "OAuth refresh token lifetime (days)");
-        setValue(J_L.LABEL_DEVICE_CODE, "Code");
-        setValue(J_L.LABEL_APPROVE, "Approve");
-        setValue(J_L.LABEL_DENY, "Deny");
-        setValue(J_L.LABEL_FIRST_ADMINISTRATOR, "the first administrator");
         setValue(J_L.LABEL_REASONING, "Reasoning");
         setValue(J_L.LABEL_TOOL_CALLS, "Tools used");
         setValue(J_L.LABEL_TOOL_FAILED, "failed");
@@ -525,10 +511,6 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.ENUM_TTS_MODEL_ORIGINAL, "Chatterbox (English, exaggeration)");
         setValue(J_L.ENUM_TTS_MODEL_MULTILINGUAL, "Chatterbox Multilingual (23 languages)");
         setValue(J_L.ENUM_TTS_MODEL_HIGGS, "Higgs Audio v3 in ComfyUI (emotions, sounds; non-commercial license)");
-        setValue(J_L.ENUM_ACCESS_TOKEN_TOKEN, "Token");
-        setValue(J_L.ENUM_ACCESS_TOKEN_OAUTH, "Device");
-        setValue(J_L.ENUM_ACCESS_TOKEN_LOCAL, "This computer");
-        setValue(J_L.HELP_TOKEN_SCOPES, "The administration calls of the API (/api/v1/admin) this token may use. They work only while you are an administrator.");
 
         // --- HELP ---
         setValue(J_L.HELP_TEXT_LLM_TYPES, "What Joi may use this model for: Chat (the conversation, fast replies), Deep "
@@ -584,13 +566,6 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_ACTOR_DESCRIPTION, "How the voice sounds, in words (\"low and warm, a little husky\"). The assistant reads it: she is told when it becomes her voice, and it is in her system prompt.");
         setValue(J_L.HELP_APP_SETTINGS, "What you decide for everybody on this installation.");
         setValue(J_L.HELP_USERS_MAY_USE_LOCAL_SERVERS, "Off: users who are not administrators cannot mark a TTS model as local, so the server never calls localhost or private addresses for them. Administrators always can.");
-        setValue(J_L.HELP_API_ACCESS, "How nodes and other clients may sign in to the API (joi-protocol). Turning a way off stops its tokens and devices at once; turning it on again brings them back.");
-        setValue(J_L.HELP_NO_AUTH, "No authentication is on in the configuration (joi.api.no-auth): a call without credentials acts as %s. Only for development and localhost setups.");
-        setValue(J_L.HELP_USER_ACCESS, "The tokens and devices that may use the API as you. The API is at %s.");
-        setValue(J_L.HELP_DEVICE_CODE, "The code the device shows, like WDJB-MJHT.");
-        setValue(J_L.HELP_PAIR_PHONE, "Scan the code with the phone's camera: it opens the Joi app and connects it to your account, with no code to type. Keep this window open until the phone is connected.");
-        setValue(J_L.HELP_PHONE_SERVER, "The address the phone reaches this server at: on your network, or from outside.");
-        setValue(J_L.HELP_PHONE_SERVER_LOCAL, "The phone cannot reach %s: use the address of this computer on the network (like http://192.168.1.5:8080), or the public address of the server.");
 
         // --- PLACEHOLDER ---
         setValue(J_L.PLACEHOLDER_TAGLINE, "What the voice is for, or any tag");
@@ -613,13 +588,6 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.MSG_TEMPLATE_INVALID, "The template is not valid: %s");
         setValue(J_L.MSG_TEMPLATE_SAME_AS_INHERITED, "The two texts are the same.");
         setValue(J_L.MSG_UNSAVED_SETTINGS, "Unsaved changes");
-        setValue(J_L.MSG_TOKEN_CREATED, "Copy the token now: it is not shown again.");
-        setValue(J_L.MSG_DEVICE_WANTS, "%s wants to use Joi as you.");
-        setValue(J_L.MSG_DEVICE_APPROVED, "The device is connected.");
-        setValue(J_L.MSG_DEVICE_UNKNOWN, "No device waits for this code: it may have expired.");
-        setValue(J_L.MSG_PHONE_WAITING, "Waiting for the phone to scan the code…");
-        setValue(J_L.MSG_PHONE_CONNECTED, "%s is connected.");
-        setValue(J_L.MSG_API_OFF, "The administrator has turned off tokens and devices.");
         setValue(J_L.MSG_LOADING_EARLIER_MESSAGES, "Loading earlier messages…");
         setValue(J_L.MSG_NO_CHATS, "No chats yet.");
         setValue(J_L.MSG_CHAT_WAITING, "waiting for her reply…");
