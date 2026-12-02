@@ -348,15 +348,17 @@ window does open. Of the Looking Glass only its controls are shown, never the di
 
 The point is cost: running the strongest model for all of the writing is expensive, and reviewing is cheaper than
 writing. A cheaper model writes the code, and the strongest one reads it later, in batches, on the user's request. The
-longer the wait, the more later commits build on a mistake, so the user verifies at the end of a feature, not rarely. The
-repository keeps a log of it:
+longer the wait, the more later commits build on a mistake, so the user verifies at the end of a feature, not rarely. A commit the
+strongest model wrote itself is verified by its author: reading it again with the same model is a second look the user may ask for
+(before a release), not this check, so only the commits of cheaper models, and those whose author is not recorded, wait for a
+verification. The repository keeps a log of it:
 [verification.md](verification.md) at the root. It is mainly a log of verifications: a line saying up to which commit the
 code is verified and a table with one row per verification (date, the model id that verified, the reasoning level it ran at,
-the commits it checked, notes on how). A commit that is not in it is simply unverified, and the next verification goes over all of them. A verification
+the commits it checked, notes on how). A commit that is not in it is unverified unless the strongest model wrote it, and the next verification goes over the others. A verification
 runs only when the user asks for it; it reads the code around each diff, fixes what it finds, and the commits it makes meanwhile
 belong to its row and are verified with it ("Verified up to" moves to the newest of them). A row is a record that a model reviewed the commits, not a proof; the notes say how deep the review went.
 Verified history is never rebased or squashed, since the hashes would point at nothing. The log starts at the last commit before it existed, so the first
-verification has to go over the whole code. Who wrote a commit is secondary: an optional table of hash and model id,
+verification has to go over the whole code. Who wrote a commit is the table of hash and model id that decides which commits need it,
 filled in by the model that made the commit, in the commit itself: a commit cannot contain its own hash, so its row leaves the hash empty and names the commit's parent instead. A commit the verifier makes during a verification is marked verified in itself the same way ("the commit after `<parent>`"). The rules are in
 `CLAUDE.md`. The model id is not written into commit messages.
 

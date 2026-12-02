@@ -207,18 +207,21 @@ Don't add adult content from avatar packages to anything (the converter drops it
 - Write prose (docs, `DESIGN.md`) in plain, short sentences; keep `DESIGN.md` sections current rather than appending
   history.
 - **Who verified (and who wrote):** `verification.md` is mainly a log of verifications (see `DESIGN.md` → Who wrote and
-  who verified the code). A commit that is not in it is simply unverified. Verify only when the user asks: review every
-  commit after the "Verified up to" line (the whole code while it says "nothing yet"), reading the code around each diff,
+  who verified the code). The verifying model is `claude-opus-5-5`: a commit it wrote is verified by its author and needs no
+  pass. Any other commit that is not in the log is unverified. Verify only when the user asks: review every commit after the
+  "Verified up to" line that another model wrote or that has no "Written by" row (a full re-read of Opus's own commits only when
+  the user asks for one), reading the code around each diff,
   not only the diff; fix what you find, add a row to Verifications (date, `<your model id>` as the environment reports it,
   e.g. `claude-sonnet-5-5`, your reasoning level as the environment reports it (`CLAUDE_EFFORT`, e.g. `medium`; say so if it is
   not reported), the commits checked, notes: what you read, whether you ran the tests, what you fixed) and
   move "Verified up to" to the newest of them. The commits you make during the verification (fixes, docs, stamps, and work
   the user asks for meanwhile that you reviewed) are verified with it: list them in its row and move "Verified up to" to the
   newest of them yourself, without being asked. Never mark a commit as verified without really reviewing it. Never rebase or squash verified history. "Written by"
-  is secondary, but follow it every time: **each commit carries its own row.** A commit cannot contain its own hash, so its row
+  decides what needs verifying, so follow it every time: **each commit carries its own row.** A commit cannot contain its own hash, so its row
   names it by its parent: before each commit, add a row to "Written by" in `verification.md` with the Commit cell empty, the
   Parent cell the hash of the commit it goes on (`git rev-parse --short HEAD`) and your model id, and commit that file with the
-  rest. Only commits you made yourself. A commit you make as the verifier during a verification (or right after it, on the user's
+  rest. Only commits you made yourself. When you are the verifying model and every commit after "Verified up to" is
+  verified (or yours), let the same commit move "Verified up to" to "the commit after `<parent>`". A commit you make as the verifier during a verification (or right after it, on the user's
   request, and reviewed) is verified in itself the same way: name it in its Verifications row as "the commit after `<parent>`" and
   let "Verified up to" say "the commit after `<parent>`". Do not put the model id into commit messages.
 - **Docs are part of the feature:** when a feature or fix is implemented and its tests pass, write the docs before you
