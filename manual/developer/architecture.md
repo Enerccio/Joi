@@ -55,7 +55,8 @@ them (see [The protocol](protocol.md)). The server treats every node the same.
 ## The platform underneath
 
 Joi is built on llm-vaadin-commons, the platform layer that was split out of Marginalia: entity base classes, users and permissions, the AI / inference layer and its OpenAI
-compatible implementation, function and tool definitions, templates, GPU locks, jobs, trash, backups and the generic UI widgets.
+compatible implementation, function and tool definitions, templates, GPU locks, jobs, trash, backups, the login of clients of the HTTP API
+(keys, the OAuth device login, the local socket; its wire format the module `llm-vaadin-commons/protocol`) and the generic UI widgets.
 It is the submodule `llm-vaadin-commons/`, pinned at a commit (packages `com.github.enerccio.llm.commons`). Bump it on purpose and
 never edit it from this repository. Joi names itself to it in `build-info.properties`: the name `Joi` and the id `joi`, the prefix
 of the platform's settings (`joi.*`, `JOI_*`), the data folder `~/.joi`, the browser keys, the saved-login cookies and the

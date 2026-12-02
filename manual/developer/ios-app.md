@@ -138,7 +138,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   her words, which are held back, gestures she chooses, falling asleep; her words wait for her voice when speech is on, so the chat does not run ahead of what she says). It
   drives an `AvatarOutput` (`ChatModel` is one): `play`, `text`, `reply`, `speak`, `done`, `failed`, `state`. The renderer and the speech tell back: `animationEnded`
   (`AnimationPlayer.onEnded`) and `speechEnded` (`SpeechPlaying.onFinished`, when the queue of pieces is played). `ChatModel` sends every frame of a turn through it.
-- **Pairing by camera.** The Xcode project registers the scheme `joi`; the QR code of the server's *Pair a phone* dialog is `joi://pair?server=...&offer=...`, the phone's camera
+- **Pairing by camera.** The Xcode project registers the scheme `joi`; the QR code of the server's *Pair a device* dialog is `joi://pair?server=...&offer=...`, the phone's camera
   opens the app, and `RootView.onOpenURL` calls `AppModel.open(_:)`: the link is checked (`AppModel.pairing(from:)`: scheme, host `pair`, an `http(s)` server, an offer of letters,
   digits, `-` and `_`), the old pairing is forgotten, and `startDeviceGrant(offer:)` gives the offer to the server, whose dialog approves the phone; the first poll is at once
   (`waitForApproval(askAtOnce:)`) and no code is shown. Tokens that the Keychain refuses are an error at once

@@ -34,7 +34,8 @@ schema change without a regeneration breaks the build (see [The protocol](protoc
   kept, not a decode failure.
 - `Frame` and `NodeFrameData`, a sealed interface with a case per message type (`NodeFrameData.Say(data)`, `NodeFrameData.Ping`, `Unknown(type, data)`), with
   `Frame.typedData()` and the builders (`Frame.say(data, id, ref)`).
-- `JoiProtocolInfo`: the versions and the paths (`VERSION`, `NODE_VERSION`, `API`, `NODE`, `TOKEN`, `DEVICE_AUTHORIZATION`...).
+- `JoiProtocolInfo`: the versions and the paths (`VERSION`, `NODE_VERSION`, `API`, `NODE`); `AuthProtocolInfo` those of the platform's login of clients
+  (`TOKEN`, `DEVICE_AUTHORIZATION`, `DEVICE_CODE_GRANT`, `REFRESH_TOKEN_GRANT`...), from its schemas and `AuthProtocol`.
 - The tests' `FixtureTests` from `ProtocolSamples`: every valid sample is decoded and encoded again.
 
 By hand: `JoiJson` (unknown keys ignored, nulls and defaults left out), `InstantSerializer` (an offset or a `Z`, with or without fractions) and `Base64Serializer`.
