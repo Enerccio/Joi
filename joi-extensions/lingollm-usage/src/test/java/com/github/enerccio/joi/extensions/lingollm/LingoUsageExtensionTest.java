@@ -119,12 +119,12 @@ class LingoUsageExtensionTest {
         assertEquals(1, settings.size());
         assertFalse(settings.getFirst().field("url").secret());
         assertTrue(settings.getFirst().field("apiKey").secret());
-        assertEquals(List.of("lingollm_profiles", "lingollm_usage", "lingollm_alerts"), tools.stream().map(ExtensionTool::function).toList());
+        assertEquals(List.of("lingollm_profiles", "lingollm_usage", "lingollm_alerts", "lingollm_notes", "lingollm_write_note"), tools.stream().map(ExtensionTool::function).toList());
         assertTrue(tools.stream().allMatch(tool -> tool.fallback() == ToolPermission.ALLOW));
         assertTrue(providers.getFirst().tools(joi).isEmpty());
 
         configure();
-        assertEquals(List.of("lingollm_profiles", "lingollm_usage", "lingollm_alerts"),
+        assertEquals(List.of("lingollm_profiles", "lingollm_usage", "lingollm_alerts", "lingollm_notes", "lingollm_write_note"),
                 providers.getFirst().tools(joi).stream().map(FunctionDefinition::getName).toList());
     }
 
@@ -157,6 +157,61 @@ class LingoUsageExtensionTest {
 
         ExecutionException unknown = assertThrows(ExecutionException.class, () -> call(function("lingollm_usage"), "{\"profile\":\"French\"}"));
         assertTrue(unknown.getCause().getMessage().contains("No profile \"French\""), unknown.getCause().getMessage());
+    }
+
+    @Test
+    void sheWritesReadsChangesAndDeletesTheNotesOfAProfile() throws Exception {
+        configure();
+        load(UTC);
+        FunctionDefinition notes = function("lingollm_notes");
+        FunctionDefinition write = function("lingollm_write_note");
+        assertTrue(call(notes, "{\"action\":\"list\",\"profile\":\"German\"}").contains("has no notes"));
+
+        String written = call(write, "{\"action\":\"write\",\"profile\":\"Deutsch\",\"title\":\"Dativ\",\"category\":\"grammar\","
+                + "\"text\":\"mit, nach, aus, zu, von, bei\",\"forLessonPlanner\":true}");
+        assertTrue(written.startsWith("Written."), written);
+        assertTrue(written.contains("Dativ — GRAMMAR — n-1"), written);
+        assertTrue(written.contains("given to the lesson planner"), written);
+        call(write, "{\"action\":\"write\",\"profile\":\"GERMAN\",\"title\":\"Words of the kitchen\",\"category\":\"WORDS\"}");
+
+        String list = call(notes, "{\"action\":\"list\",\"profile\":\"german\"}");
+        assertTrue(list.indexOf("Words of the kitchen") < list.indexOf("Dativ"), list);
+        assertTrue(list.contains("mit, nach, aus"), list);
+        String grammar = call(notes, "{\"action\":\"list\",\"profile\":\"german\",\"category\":\"GRAMMAR\"}");
+        assertFalse(grammar.contains("kitchen"), grammar);
+
+        String changed = call(write, "{\"action\":\"change\",\"profile\":\"german\",\"id\":\"n-1\",\"text\":\"mit, nach, aus, zu, von, bei, seit\"}");
+        assertTrue(changed.contains("seit"), changed);
+        assertTrue(lingo.bodies.getLast().startsWith("PATCH {\"text\":"), lingo.bodies.getLast());
+        assertTrue(call(notes, "{\"action\":\"read\",\"profile\":\"german\",\"id\":\"n-1\"}").endsWith("mit, nach, aus, zu, von, bei, seit"));
+        call(write, "{\"action\":\"change\",\"profile\":\"german\",\"id\":\"n-1\",\"text\":\"\"}");
+        assertTrue(lingo.bodies.getLast().equals("PATCH {\"text\":null}"), lingo.bodies.getLast());
+
+        assertTrue(call(write, "{\"action\":\"delete\",\"profile\":\"german\",\"id\":\"n-2\"}").contains("trash"));
+        assertFalse(lingo.notes.containsKey("n-2"));
+
+        ExecutionException noTitle = assertThrows(ExecutionException.class,
+                () -> call(write, "{\"action\":\"write\",\"profile\":\"german\",\"text\":\"x\"}"));
+        assertTrue(noTitle.getCause().getMessage().contains("needs a title"), noTitle.getCause().getMessage());
+        ExecutionException badCategory = assertThrows(ExecutionException.class,
+                () -> call(write, "{\"action\":\"write\",\"profile\":\"german\",\"title\":\"x\",\"category\":\"KANJI\"}"));
+        assertTrue(badCategory.getCause().getMessage().contains("GRAMMAR, WORDS, OTHER"), badCategory.getCause().getMessage());
+        ExecutionException unknown = assertThrows(ExecutionException.class,
+                () -> call(notes, "{\"action\":\"read\",\"profile\":\"german\",\"id\":\"n-9\"}"));
+        assertTrue(unknown.getCause().getMessage().contains("404"), unknown.getCause().getMessage());
+    }
+
+    @Test
+    void aKeyWithoutWriteReadsTheNotesButIsToldItCannotWriteThem() throws Exception {
+        config = new ExtensionConfig(Map.of(LingoUsageExtension.URL, lingo.url(), LingoUsageExtension.API_KEY, FakeLingo.READ_KEY),
+                Map.of(LingoUsageExtension.URL, ToolScope.USER, LingoUsageExtension.API_KEY, ToolScope.USER));
+        load(UTC);
+        assertTrue(call(function("lingollm_notes"), "{\"action\":\"list\",\"profile\":\"german\"}").contains("has no notes"));
+        ExecutionException refused = assertThrows(ExecutionException.class,
+                () -> call(function("lingollm_write_note"), "{\"action\":\"write\",\"profile\":\"german\",\"title\":\"x\"}"));
+        assertTrue(refused.getCause().getMessage().contains("403"), refused.getCause().getMessage());
+        assertTrue(refused.getCause().getMessage().contains("WRITE"), refused.getCause().getMessage());
+        assertTrue(lingo.notes.isEmpty());
     }
 
     @Test

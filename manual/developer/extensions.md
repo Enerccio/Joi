@@ -182,11 +182,12 @@ Writing (`WRITE`) is not built: the plugin never runs a command that is not `rea
 
 `joi-extensions/lingollm-usage` (`com.github.enerccio.joi.extensions.lingollm`, symbolic name `lingollm-usage`; user side in
 [LingoLLM](../user/extensions/lingollm-usage.md)). It reads LingoLLM's HTTP API (its manual → HTTP API: `GET languages`, `GET usage?days=`,
-`GET languages/<uuid>/usage?days=`) with a key of scope `READ`, and embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson, the
+`GET languages/<uuid>/usage?days=`, the notes under `languages/<uuid>/notes`) with a key of scope `READ`, and `WRITE` for writing notes;
+it embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson, the
 server's Spring for the cron expressions (`spring-context`, provided).
 
 - `LingoUsageExtension.onJoiLoad`: the settings (`url`, the secret `apiKey`, caption *LingoLLM*), the tools `lingollm_profiles`,
-  `lingollm_usage` and `lingollm_alerts` (all Allow) with a `ToolProvider` that offers them only when both settings are set, then `Alerts.start`.
+  `lingollm_usage`, `lingollm_alerts`, `lingollm_notes` and `lingollm_write_note` (all Allow) with a `ToolProvider` that offers them only when both settings are set, then `Alerts.start`.
   `onJoiUnload` stops the timer.
 - `lingollm_usage(days?, profile?)`: `days` 1 to 366, 7 by default; a profile is found by uuid, name or language (`LingoClient.profile`, as
   Marginalia's books are). `UsageText` writes the JSON as short lines: the counts that are not zero, the login streak, for more than a day the
@@ -195,6 +196,11 @@ server's Spring for the cron expressions (`spring-context`, provided).
   extension's data on her (`{"alerts": [...]}`, `saveData`). A cron of five fields gets `0` seconds before it (Spring's `CronExpression` has six);
   `Alerts.check` refuses one that never goes off or goes off more often than once an hour; at most ten. The description gives her the server's
   zone and time (`AppClock`).
+- `lingollm_notes(action, profile, category?, id?)`: `list` (`GET notes`, `?category=`; title, category, id, changed, the first 200 characters
+  of the text) and `read` (`GET notes/<id>`, the text whole). `lingollm_write_note(action, profile, id?, title?, category?, text?,
+  forLessonPlanner?)`: `write` (`POST`, a title required), `change` (`PATCH` of the fields given; an empty text is sent as `null`, which clears
+  it) and `delete` (`DELETE`, LingoLLM's trash; the note is read first for its title). The category is checked against `GRAMMAR`, `WORDS`,
+  `OTHER` before LingoLLM is called. `LingoClient.send` makes every call; a 403 of a write says the key needs `WRITE`.
 - `Alerts`: one daemon thread (`lingollm-alerts`) times the next time of each alert, by `<joi id>:<alert id>`; when it goes off, the next one after
   it is timed (only while that future is still the alert's: a change meanwhile timed it anew). `save` times her alerts anew; `start` (on load)
   times the alerts of `assistantsWithData()`, each read in her user's scope. Times missed while the server was down are not made up for.
@@ -211,7 +217,8 @@ approved, the stronger model gets the template, the guidance and the extension's
 denied, its extension gone). `marginalia-books` has its own tests against `FakeMarginalia` (a `com.sun.net.httpserver` server on localhost):
 `MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring. `ExtensionPointsTest` also checks the
 data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected. `lingollm-usage` has
-`LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the alerts (add, refuse, list, remove), what an
+`LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the notes (write, list by category, read, change and clear the text, delete, a missing title, a wrong category, an
+unknown note; a key of `READ` only reads them and is refused a write), the alerts (add, refuse, list, remove), what an
 alert tells her (a busy day, an idle one, LingoLLM down, an alert removed meanwhile) and one timed alert going off on a clock a second before it.
 
 `JoiExtensionsTest` runs an extension (a proxy of `JoiExtension` with a proxy bundle) through the loader: a function she calls, a tab, a turn

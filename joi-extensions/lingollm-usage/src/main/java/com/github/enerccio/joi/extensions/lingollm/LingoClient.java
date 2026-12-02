@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.extensions.lingollm;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -18,13 +19,16 @@ import java.util.List;
 
 /**
  * LingoLLM's HTTP API ({@code /api/v1}, see LingoLLM's manual → HTTP API), as the user's key sees it: the language profiles
- * ({@code GET languages}) and what the learner did, day by day ({@code GET usage}, {@code GET languages/<uuid>/usage}). Only reads:
- * a key with the scope {@code READ} is enough.
+ * ({@code GET languages}), what the learner did, day by day ({@code GET usage}, {@code GET languages/<uuid>/usage}), and the notes of a
+ * profile ({@code languages/<uuid>/notes}). Reading needs a key with the scope {@code READ}; writing, changing and deleting notes
+ * needs {@code WRITE}.
  */
 public final class LingoClient {
 
     /** The most days LingoLLM gives at once. */
     static final int MAX_DAYS = 366;
+    /** The categories of a note ({@code NoteCategory} in LingoLLM). */
+    static final List<String> NOTE_CATEGORIES = List.of("GRAMMAR", "WORDS", "OTHER");
 
     /**
      * A language profile of the user.
@@ -47,7 +51,7 @@ public final class LingoClient {
 
     /**
      * @param url the address of LingoLLM, with or without {@code /api/v1}
-     * @param key a key made in LingoLLM → Settings → API keys ({@code READ} is enough)
+     * @param key a key made in LingoLLM → Settings → API keys ({@code READ}, and {@code WRITE} for writing notes)
      */
     public LingoClient(String url, String key) {
         this(url, key, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build());
@@ -135,6 +139,45 @@ public final class LingoClient {
         return object(get("languages/" + encode(profileUuid) + "/usage?days=" + days(days)));
     }
 
+    // --- notes ---------------------------------------------------------------------------------------------------------
+
+    /** The notes of a profile, the newest change first; {@code category} (GRAMMAR, WORDS, OTHER) keeps one, null all. */
+    public JsonArray notes(String profileUuid, String category) throws LingoException {
+        JsonElement answer = send("GET", notesPath(profileUuid, null) + (category == null ? "" : "?category=" + encode(category)), null);
+        return answer.isJsonArray() ? answer.getAsJsonArray() : new JsonArray();
+    }
+
+    /** One note of a profile. */
+    public JsonObject note(String profileUuid, String noteUuid) throws LingoException {
+        return note(send("GET", notesPath(profileUuid, noteUuid), null));
+    }
+
+    /** Writes a new note into a profile ({@code title} required; {@code category}, {@code text}, {@code forLessonPlanner}). */
+    public JsonObject createNote(String profileUuid, JsonObject note) throws LingoException {
+        return note(send("POST", notesPath(profileUuid, null), note));
+    }
+
+    /** Changes the fields the body names; {@code "text": null} clears the text. */
+    public JsonObject changeNote(String profileUuid, String noteUuid, JsonObject fields) throws LingoException {
+        return note(send("PATCH", notesPath(profileUuid, noteUuid), fields));
+    }
+
+    /** Moves a note to LingoLLM's trash. */
+    public void deleteNote(String profileUuid, String noteUuid) throws LingoException {
+        send("DELETE", notesPath(profileUuid, noteUuid), null);
+    }
+
+    private static String notesPath(String profileUuid, String noteUuid) {
+        return "languages/" + encode(profileUuid) + "/notes" + (noteUuid == null ? "" : "/" + encode(noteUuid));
+    }
+
+    private static JsonObject note(JsonElement element) throws LingoException {
+        if (!element.isJsonObject() || text(element.getAsJsonObject(), "uuid") == null) {
+            throw new LingoException(0, "LingoLLM answered with no note");
+        }
+        return element.getAsJsonObject();
+    }
+
     private static int days(int days) {
         return Math.clamp(days, 1, MAX_DAYS);
     }
@@ -149,8 +192,20 @@ public final class LingoClient {
     // ----------------------------------------------------------------------------------------------------------------
 
     private JsonElement get(String path) throws LingoException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/" + path)).timeout(Duration.ofSeconds(60))
-                .header("Authorization", "Bearer " + key).header("Accept", "application/json").GET().build();
+        return send("GET", path, null);
+    }
+
+    private JsonElement send(String method, String path, JsonObject body) throws LingoException {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(base + "/" + path)).timeout(Duration.ofSeconds(60))
+                .header("Authorization", "Bearer " + key).header("Accept", "application/json");
+        if (body == null) {
+            builder.method(method, HttpRequest.BodyPublishers.noBody());
+        } else {
+            builder.header("Content-Type", "application/json")
+                    .method(method, HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
+        }
+        HttpRequest request = builder.build();
+        boolean writes = !method.equals("GET");
         HttpResponse<String> response;
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -163,15 +218,16 @@ public final class LingoClient {
         }
         int status = response.statusCode();
         JsonElement json = parse(response.body());
-        if (status == 200) {
+        if (status == 200 || status == 201) {
             return json;
         }
         String error = json.isJsonObject() ? text(json.getAsJsonObject(), "error") : null;
         throw new LingoException(status, switch (status) {
             case 401 -> "LingoLLM does not take the key (401): make a new one in LingoLLM → Settings → API keys";
-            case 403 -> "The key may not do that (403)" + (error == null ? "" : ": " + error) + ". It needs the scope READ";
+            case 403 -> "The key may not do that (403)" + (error == null ? "" : ": " + error) + ". It needs the scope "
+                    + (writes ? "WRITE: the user makes a key with READ and WRITE in LingoLLM → Settings → API keys" : "READ");
             case 404 -> "LingoLLM has no such thing (404)" + (error == null ? "" : ": " + error)
-                    + ". An older LingoLLM may not have the usage calls yet";
+                    + ". An older LingoLLM may not have this call yet";
             default -> "LingoLLM answered " + status + (error == null ? "" : ": " + error);
         });
     }

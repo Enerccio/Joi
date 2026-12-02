@@ -797,8 +797,8 @@ everybody; each field of the user's wins). Nothing is offered until both are set
     command that is not `readOnly`, whatever the key may do.
 
 **LingoLLM's usage (built): a plugin.** She sees what the user learns in LingoLLM, the language-learning application, through an extension
-(`joi-extensions/lingollm-usage`) that reads LingoLLM's HTTP API with a key of scope `READ` (LingoLLM's address and the key in User Settings →
-Tools, as for Marginalia). Functions of her turn, declared tools, Allow by default:
+(`joi-extensions/lingollm-usage`) that reads LingoLLM's HTTP API with a key of scope `READ`, and writes the user's notes with `WRITE` (LingoLLM's
+address and the key in User Settings → Tools, as for Marginalia). Functions of her turn, declared tools, Allow by default:
   - **`lingollm_profiles`**: the language profiles, their language, level and note.
   - **`lingollm_usage(days?, profile?)`**: what was done, all profiles or one, 1 to 366 days (7 by default): logins, lessons, graded answers,
     items learned, SRS levels, tests, stories, chat messages, the login streak.
@@ -806,6 +806,11 @@ Tools, as for Marginalia). Functions of her turn, declared tools, Allow by defau
     at most), the extension reads what the user did that day and tells her in an event with her note, so she praises or nudges. They are kept on
     her (the extension's data), timed by a thread of the extension, timed again when it is loaded; a time missed while the server was down is
     not made up for.
+  - **`lingollm_notes(action, profile, category?, id?)`**: the notes of a language profile (LingoLLM's Notes tab: grammar, words, other;
+    Markdown), listed (newest change first, the start of each text) or one read whole.
+  - **`lingollm_write_note(action, profile, id?, title?, category?, text?, forLessonPlanner?)`**: writes a note, changes the fields she gives
+    (the text replaced whole), or deletes one into LingoLLM's trash. The only function that writes into LingoLLM; a key without `WRITE` gets a
+    403 she is told plainly, and the user may Deny the tool alone.
   - **Not built:** a per-assistant time zone (the server's is used), and an alert only when nothing was done (she decides from the report).
 
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
