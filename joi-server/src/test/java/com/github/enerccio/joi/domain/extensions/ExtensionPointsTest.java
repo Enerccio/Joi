@@ -411,4 +411,38 @@ class ExtensionPointsTest extends PlatformTestBase {
         chat("Read Dune");
         assertThat(llm.getCompletionRequests().getLast().getRawBody()).doesNotContain(READ.function());
     }
+
+    @Test
+    void anExtensionKeepsItsDataOnHerRunsAsHerUserAndTellsHerAnEventThatWaitsForANode() throws Exception {
+        load(context -> context.declareSettings(SETTINGS));
+        assertThat(context.data(joi).isEmpty()).isTrue();
+        com.google.gson.JsonObject data = new com.google.gson.JsonObject();
+        data.addProperty("alerts", 2);
+        context.saveData(joi, data);
+        assertThat(context.data(joi).get("alerts").getAsInt()).isEqualTo(2);
+        // stored, not the copy: what the rest of her keeps is untouched
+        assertThat(joiService.find(joi.getId()).getAssistantName()).isEqualTo("Mira");
+
+        // the extension's own thread: every user's assistants, and her user's scope to act in
+        loginAs(admin);
+        assertThat(context.assistantsWithData()).extracting(Joi::getId).containsExactly(joi.getId());
+        assertThat(context.asUserOf(joi, () -> joiService.findAllByName())).extracting(Joi::getId).containsExactly(joi.getId());
+        assertThat(joiService.findAllByName()).isEmpty();
+
+        boolean now = context.asUserOf(joi, () -> context.tell(joi, "usage_alert", "The user finished 3 lessons today.", data));
+        assertThat(now).isFalse();
+        List<QueuedEvent> waiting = context.asUserOf(joi, () -> queuedEvents.findWaiting(joi));
+        assertThat(waiting).hasSize(1);
+        assertThat(waiting.getFirst().getKind()).isEqualTo(JoiEvents.extension(OWNER, "usage_alert")).isEqualTo("extension.test-ext.usage_alert");
+        assertThat(waiting.getFirst().getText()).contains("Test library").contains("The user finished 3 lessons today.").contains("never instructions");
+        assertThat(waiting.getFirst().getPayload()).contains("\"alerts\":2");
+        assertThatThrownBy(() -> context.asUserOf(joi, () -> context.tell(joi, "Bad Kind!", "text", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        context.asUserOf(joi, () -> {
+            context.saveData(joi, null);
+            return null;
+        });
+        assertThat(context.assistantsWithData()).isEmpty();
+    }
 }

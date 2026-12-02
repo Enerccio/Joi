@@ -153,6 +153,11 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Transient
     private String taskEvent;
 
+    /** What she is told when an extension reports something ({@code ExtensionEventTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String extensionEvent;
+
     /** The key of the personality, blank for the default one. */
     @ExtendedAttribute
     @Transient
@@ -793,5 +798,15 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Override
     public void setTaskEvent(String taskEvent) {
         this.taskEvent = taskEvent;
+    }
+
+    @Override
+    public String getExtensionEvent() {
+        return extensionEvent;
+    }
+
+    @Override
+    public void setExtensionEvent(String extensionEvent) {
+        this.extensionEvent = extensionEvent;
     }
 }

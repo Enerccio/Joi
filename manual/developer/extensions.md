@@ -10,6 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/tools/ExtensionSettingsPanel.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools/ApprovableTool.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/ExtensionTaskTemplateData.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/ExtensionEventTemplateData.java
   - joi-server/src/main/resources/META-INF/spring/extensions-config.xml
   - joi-extensions
   - llm-vaadin-commons-extensions
@@ -79,7 +80,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 | Type | What it is |
 |---|---|
 | `JoiExtension` | extends `ApplicationExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
-| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)` |
+| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)` |
 | `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn |
 | `ExtensionPart` | a tab of the workspace: `key`, `caption`, `create`, `shown` |
 | `ExtensionTool` | a tool under the chain of permissions: `function` (`[a-z][a-z0-9_]*`, the key of its settings), `label`, `description`, `fallback` (its built-in default). An `ApprovableTool`, as `ServerTool` is |
@@ -132,6 +133,24 @@ keeps it, blank removes it; `clear` empties the place. The checks are a tool's: 
 `ExtensionSettingsPanel` (in `ToolsPanel`, Administration → Tools and User Settings → Tools) shows a section per extension that was loaded when the
 page was made. No page writes the JOI place yet.
 
+### Acting by itself: data, the user's scope and events
+
+An extension that does something on its own (a timer, a watcher) has no turn and no page, so no request scope. `asUserOf(joi, work)` runs the
+work in the scope of the user the assistant belongs to (an `ApiRequestAttributes` of her owner, the scope before it current again
+afterwards), as the summarizer's and the web tasks' workers do.
+
+`data(joi)` / `saveData(joi, json)` keep the extension's own data on the assistant: a `JsonObject` under the extension's symbolic name in
+`Joi.attributes` (the dynamic extended attributes: no table, no migration, in her backups), written through `JoiService.update` so what was
+saved since is not put back; null or empty removes the key. `assistantsWithData()` lists every assistant, of every user, that has data of the
+extension (`JoiService.findAll`, not in a scope): what an extension times again when it is loaded.
+
+`tell(joi, kind, text, payload)` tells her something: the text goes into the template `JoiPromptField.EXTENSION_EVENT`
+(`ExtensionEventTemplateData`: `source`, the caption of the extension's settings or its symbolic name, and `report`; `JoiDefaults.extensionEvent`
+marks it as data, in both Templates tabs as *Extension reports*). Then as the server's own events (`WebTaskServiceImpl.report`): `NodeService.tell`
+with the cause `events_waited` (with a null cause the gathered turn would be `part_switched`), else a `QueuedEvent` of the kind
+`JoiEvents.extension(owner, kind)`, `extension.<symbolic name>.<kind>` (the kind `[a-z0-9_]{1,40}`), with the payload. `QueuedEventPlan` tells
+such events as they came (dropped after a week, as any). Call it in her user's scope: rendering reads the user's settings.
+
 An extension that needs more (tabs of the assistant's dialog, prompt sections) is not served yet: those extension points are added when
 one is needed, and are additions to the context.
 
@@ -159,6 +178,30 @@ one is needed, and are additions to the context.
 
 Writing (`WRITE`) is not built: the plugin never runs a command that is not `readOnly`.
 
+## LingoLLM's usage
+
+`joi-extensions/lingollm-usage` (`com.github.enerccio.joi.extensions.lingollm`, symbolic name `lingollm-usage`; user side in
+[LingoLLM](../user/extensions/lingollm-usage.md)). It reads LingoLLM's HTTP API (its manual → HTTP API: `GET languages`, `GET usage?days=`,
+`GET languages/<uuid>/usage?days=`) with a key of scope `READ`, and embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson, the
+server's Spring for the cron expressions (`spring-context`, provided).
+
+- `LingoUsageExtension.onJoiLoad`: the settings (`url`, the secret `apiKey`, caption *LingoLLM*), the tools `lingollm_profiles`,
+  `lingollm_usage` and `lingollm_alerts` (all Allow) with a `ToolProvider` that offers them only when both settings are set, then `Alerts.start`.
+  `onJoiUnload` stops the timer.
+- `lingollm_usage(days?, profile?)`: `days` 1 to 366, 7 by default; a profile is found by uuid, name or language (`LingoClient.profile`, as
+  Marginalia's books are). `UsageText` writes the JSON as short lines: the counts that are not zero, the login streak, for more than a day the
+  days that had anything.
+- `lingollm_alerts(action, cron?, note?, id?)`: `list`, `add`, `remove`. An alert (`Alerts.Alert`: id, cron, note, created) is kept in the
+  extension's data on her (`{"alerts": [...]}`, `saveData`). A cron of five fields gets `0` seconds before it (Spring's `CronExpression` has six);
+  `Alerts.check` refuses one that never goes off or goes off more often than once an hour; at most ten. The description gives her the server's
+  zone and time (`AppClock`).
+- `Alerts`: one daemon thread (`lingollm-alerts`) times the next time of each alert, by `<joi id>:<alert id>`; when it goes off, the next one after
+  it is timed (only while that future is still the alert's: a change meanwhile timed it anew). `save` times her alerts anew; `start` (on load)
+  times the alerts of `assistantsWithData()`, each read in her user's scope. Times missed while the server was down are not made up for.
+- `LingoUsageExtension.alertWentOff` (on the timer's thread, in `asUserOf`): skips an alert that is gone, reads `GET usage?days=1` and `tell`s her
+  the kind `usage_alert` (`extension.lingollm-usage.usage_alert`, payload `alert`, `cron`): her alert, her note and the day; when LingoLLM cannot
+  be read, the reason instead.
+
 ## Tests
 
 `ExtensionPointsTest` loads a proxy extension through the loader for the new points: settings along the chain with a protected secret (kept,
@@ -166,7 +209,10 @@ removed, refused for an unknown key or a user writing the administrator's, kept 
 offered only on Allow (the user's Deny and Ask, the administrator's ceiling, a name taken), and a task end to end with the fake model (waits,
 approved, the stronger model gets the template, the guidance and the extension's function, she is told once without the chapter; bad arguments,
 denied, its extension gone). `marginalia-books` has its own tests against `FakeMarginalia` (a `com.sun.net.httpserver` server on localhost):
-`MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring.
+`MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring. `ExtensionPointsTest` also checks the
+data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected. `lingollm-usage` has
+`LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the alerts (add, refuse, list, remove), what an
+alert tells her (a busy day, an idle one, LingoLLM down, an alert removed meanwhile) and one timed alert going off on a clock a second before it.
 
 `JoiExtensionsTest` runs an extension (a proxy of `JoiExtension` with a proxy bundle) through the loader: a function she calls, a tab, a turn
 listener, removal on unregister, an extension that fails to load, one that breaks another's functions. The framework itself is not started in the

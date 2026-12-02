@@ -63,6 +63,14 @@ public final class JoiEvents {
      */
     public static final String STANCE_ENDED = "stance.ended";
 
+    /**
+     * What an extension told her ({@code JoiExtensionContext.tell}): {@code extension.<symbolic name>.<kind>}, the kind the
+     * extension's own (payload: the extension's).
+     */
+    public static String extension(String owner, String kind) {
+        return "extension." + owner + "." + kind;
+    }
+
     private JoiEvents() {
     }
 }

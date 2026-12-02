@@ -46,7 +46,8 @@ is shown, not live. `JoiEventsPartTest` covers the order and the delete.
 `body.switched`, `body.part_switched`, `body.outfit_changed`, `body.added`, `body.described`; `task.finished`, `task.failed`, `task.denied`; `summary.created`
 (a summary was made, see [Summaries](summaries.md)); and the
 events a node starts: `node.first_boot`, `node.connected`, `node.looking_glass_entered`, `node.looking_glass_exited`, `node.server_restarted`,
-`node.part_switched`.
+`node.part_switched`; and what an extension tells her, `extension.<symbolic name>.<kind>` (`JoiExtensionContext.tell`, template
+`EXTENSION_EVENT`, cause `events_waited`; see [Extensions](extensions.md#acting-by-itself-data-the-users-scope-and-events)).
 
 ## Causes of a turn started by the server
 

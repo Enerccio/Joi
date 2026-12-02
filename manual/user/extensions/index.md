@@ -7,7 +7,7 @@ order: 920
 # Extensions
 
 Extensions add to Joi without changing the server: model providers, and features that bring their own tools for her or tabs of their own.
-They are JARs that an administrator loads, stops and unloads at runtime, see [Managing extensions](../administration/extensions.md). Five
+They are JARs that an administrator loads, stops and unloads at runtime, see [Managing extensions](../administration/extensions.md). Six
 come with Joi:
 
 | Extension | What it adds |
@@ -17,6 +17,7 @@ come with Joi:
 | [xAI Grok](#xai-grok) | xAI's Grok models as a provider, over xAI's own API. |
 | [Prompt history](#prompt-history) | The last requests the pages of your browser session sent to the models, with the answers and the reasoning. |
 | [Marginalia's books](marginalia-books.md) | She reads your books in Marginalia, the writing application, through its API. |
+| [LingoLLM](lingollm-usage.md) | She sees what you learn in LingoLLM, the language-learning application, and checks on your studying at the times she sets (alerts). |
 
 !!!warning What she says goes to the provider
 Every request of a model that uses one of these providers (her prompt with what she remembers, the summaries, what you say and what she

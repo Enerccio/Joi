@@ -112,6 +112,10 @@ public interface PersonaAttributes {
 
     void setTaskEvent(String taskEvent);
 
+    String getExtensionEvent();
+
+    void setExtensionEvent(String extensionEvent);
+
     /** The key of the personality, blank when not set. */
     String getPersonality();
 

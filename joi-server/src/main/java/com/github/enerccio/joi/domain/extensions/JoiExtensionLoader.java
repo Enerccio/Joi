@@ -13,6 +13,24 @@ import com.github.enerccio.joi.extensions.JoiExtensionContext;
 import com.github.enerccio.joi.extensions.ToolProvider;
 import com.github.enerccio.llm.commons.domain.service.OsgiService;
 import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
+import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.service.PersonaService;
+import com.github.enerccio.joi.domain.service.JoiService;
+import com.github.enerccio.joi.domain.service.NodeService;
+import com.github.enerccio.joi.domain.service.QueuedEventService;
+import com.github.enerccio.joi.domain.service.impl.NodeServiceImpl;
+import com.github.enerccio.joi.domain.templates.ExtensionEventTemplateData;
+import com.github.enerccio.llm.commons.bound.ApiRequestAttributes;
+import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.security.service.UserService;
+import com.github.enerccio.llm.commons.bound.SessionPoint;
+import com.github.enerccio.llm.commons.utils.AppClock;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import org.apache.commons.lang3.StringUtils;
 import org.osgi.framework.Bundle;
 import org.slf4j.Logger;
 import org.springframework.beans.BeansException;
@@ -20,6 +38,11 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 
 /**
  * Hands the {@link JoiExtensionContext} to the extensions of Joi: when the platform's {@code OsgiService} reports that an extension
@@ -38,7 +61,25 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
     @Autowired
     private ExtensionSettingsService settingsService;
 
+    @Autowired
+    private JoiService joiService;
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private NodeService nodeService;
+
+    @Autowired
+    private QueuedEventService queuedEventService;
+
+    @Autowired
+    private PersonaService personaService;
+
     private ApplicationContext applicationContext;
+
+    /** The kind of an extension's event, after {@code extension.<name>.}. */
+    private static final Pattern EVENT_KIND = Pattern.compile("^[a-z0-9_]{1,40}$");
 
     @Override
     public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
@@ -157,6 +198,75 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
         @Override
         public ExtensionConfig settings(Joi joi) throws Exception {
             return settingsService.resolve(joi, owner);
+        }
+    
+        @Override
+        public <T> T asUserOf(Joi joi, Callable<T> work) throws Exception {
+            User owner = joi.getOwner() == null ? null : userService.find(joi.getOwner().getId());
+            if (owner == null || owner.isDeleted()) {
+                throw new IllegalStateException("The user of the assistant " + joi.getId() + " is gone");
+            }
+            try (ApiRequestAttributes attributes = new ApiRequestAttributes(owner, new SessionPoint());
+                 InRequestScope _ = new InRequestScope(attributes)) {
+                return work.call();
+            }
+        }
+
+        @Override
+        public JsonObject data(Joi joi) throws Exception {
+            Joi stored = joiService.find(joi.getId());
+            JsonElement data = stored == null ? null : stored.getAttributes().get(owner);
+            return data != null && data.isJsonObject() ? data.getAsJsonObject().deepCopy() : new JsonObject();
+        }
+
+        @Override
+        public void saveData(Joi joi, JsonObject data) throws Exception {
+            joiService.update(joi, stored -> {
+                if (data == null || data.isEmpty()) {
+                    stored.getAttributes().remove(owner);
+                } else {
+                    stored.getAttributes().add(owner, data.deepCopy());
+                }
+            });
+        }
+
+        @Override
+        public List<Joi> assistantsWithData() throws Exception {
+            List<Joi> found = new ArrayList<>();
+            for (Joi joi : joiService.findAll()) {
+                if (!joi.isDeleted() && joi.getAttributes() != null && joi.getAttributes().has(owner)) {
+                    found.add(joi);
+                }
+            }
+            return found;
+        }
+
+        @Override
+        public boolean tell(Joi joi, String kind, String text, JsonObject payload) throws Exception {
+            if (kind == null || !EVENT_KIND.matcher(kind).matches()) {
+                throw new IllegalArgumentException("The kind of an event is letters, digits and _: " + kind);
+            }
+            if (StringUtils.isBlank(text)) {
+                throw new IllegalArgumentException("An event says something");
+            }
+            ExtensionEventTemplateData data = new ExtensionEventTemplateData();
+            data.names(joiService.name(joi), personaService.userName());
+            ExtensionSettings declared = extensions.settings(owner);
+            data.setSource(declared != null && StringUtils.isNotBlank(declared.caption()) ? declared.caption() : owner);
+            data.setReport(text.strip());
+            String rendered = personaService.render(joi, JoiPromptField.EXTENSION_EVENT, data).strip();
+            // a node plays it as a plain turn about events (with a null cause it would be taken for a part the user switched)
+            if (nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED)) {
+                return true;
+            }
+            QueuedEvent event = new QueuedEvent();
+            event.setJoi(joi);
+            event.setKind(JoiEvents.extension(owner, kind));
+            event.setOccurredAt(AppClock.now());
+            event.setText(rendered);
+            event.setPayload(payload == null ? null : payload.toString());
+            queuedEventService.save(event);
+            return false;
         }
     }
 }

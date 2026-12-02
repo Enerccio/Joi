@@ -159,6 +159,11 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String taskEvent;
 
+    /** What she is told when an extension reports something ({@code ExtensionEventTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String extensionEvent;
+
     @ExtendedAttribute
     @Transient
     private String personality;
@@ -979,5 +984,15 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Override
     public void setTaskEvent(String taskEvent) {
         this.taskEvent = taskEvent;
+    }
+
+    @Override
+    public String getExtensionEvent() {
+        return extensionEvent;
+    }
+
+    @Override
+    public void setExtensionEvent(String extensionEvent) {
+        this.extensionEvent = extensionEvent;
     }
 }

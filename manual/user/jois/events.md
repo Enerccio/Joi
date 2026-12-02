@@ -26,6 +26,7 @@ its kind. She reads it as something that happened, and may answer in her own wor
 | `node.server_restarted` | a node connected again after the server was down |
 | `mood.changed` | you chose her mood in the Joi dialog (her own `set_mood` is not told to her) |
 | `node.part_switched` | you changed a part of her on a node |
+| `extension.<extension>.<kind>` | an [extension](../extensions/index.md) told her something, for example an alert of [LingoLLM](../extensions/lingollm-usage.md) went off (`extension.lingollm-usage.usage_alert`) |
 
 Changes in her setup are staged: you save, and she gets one event of what changed, not one per field.
 
@@ -50,5 +51,6 @@ told it. The list is read again each time you open the tab.
 ## The texts
 
 What she is told is made from templates you can change: see [Persona and personality](persona.md). The greeting when you come
-back, her first waking up, the Looking Glass events and the server-restarted event each have one. The greeting knows how
+back, her first waking up, the Looking Glass events and the server-restarted event each have one; so has what an extension tells her
+(*Extension reports*: the extension's name and its report, marked as data). The greeting knows how
 long you were away and the times: when you last talked and when you are back, so she can tell a night's sleep from a lunch break.

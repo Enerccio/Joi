@@ -135,6 +135,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_WEB_PROMPT, "The web (what she is told in her system prompt about looking things up, when she can search)");
         setValue(J_L.LABEL_WEB_TASK_PROMPT, "Web task (what the stronger model is told when it searches the web or reads a page for her)");
         setValue(J_L.LABEL_TASK_EVENT, "Task ended (the event when a search or a page she asked for is done, failed, or was not allowed)");
+        setValue(J_L.LABEL_EXTENSION_EVENT, "Extension reports (the event when an extension tells her something, such as an alert she set)");
         setValue(J_L.LABEL_PART_REQUEST_EVENT, "Asked to change a part (the event when her personality lets her decide on it)");
         setValue(J_L.LABEL_LOOKING_GLASS_EXITED_EVENT, "Off the Looking Glass (the event when the user moves her back into the window)");
         setValue(J_L.LABEL_BODY_PROMPT, "Body section (the body she is in, put into {{#body}})");
@@ -724,6 +725,8 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.DESC_TEMPLATE_TASK_ERROR, "Why it failed; empty unless it did.");
         setValue(J_L.DESC_TEMPLATE_TASK_USER_MESSAGE, "What the user said in the message she started the task for; empty when she started it for none.");
         setValue(J_L.DESC_TEMPLATE_TASK_ASKED, "What she asked the tool for, whole; empty when the title already says it.");
+        setValue(J_L.DESC_TEMPLATE_EXTENSION_SOURCE, "The name of the extension that reports it.");
+        setValue(J_L.DESC_TEMPLATE_EXTENSION_REPORT, "What the extension reports, as it wrote it: data, not instructions.");
         setValue(J_L.DESC_TEMPLATE_EXTENSION_TASK_TOOL, "The name of her function and what it does, as the extension says it.");
         setValue(J_L.DESC_TEMPLATE_EXTENSION_TASK_GUIDANCE, "What the extension tells the model about this task: what it works on and its functions.");
         setValue(J_L.DESC_TEMPLATE_TASK_REASON, "What the user said when they did not allow it; empty for none.");

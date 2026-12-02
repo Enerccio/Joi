@@ -75,7 +75,7 @@ jobs:
         run: mvn -DskipTests -Pproduction install -pl joi-server -am
 
       - name: Build the extensions
-        run: mvn -DskipTests package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books
+        run: mvn -DskipTests package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage
 
       - name: Collect artifacts
         run: |

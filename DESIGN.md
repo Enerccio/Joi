@@ -794,6 +794,18 @@ everybody; each field of the user's wins). Nothing is offered until both are set
   - **Not built:** writing into a book (`WRITE`). It would be asked every time, with the change shown. Until then the plugin never runs a
     command that is not `readOnly`, whatever the key may do.
 
+**LingoLLM's usage (built): a plugin.** She sees what the user learns in LingoLLM, the language-learning application, through an extension
+(`joi-extensions/lingollm-usage`) that reads LingoLLM's HTTP API with a key of scope `READ` (LingoLLM's address and the key in User Settings →
+Tools, as for Marginalia). Functions of her turn, declared tools, Allow by default:
+  - **`lingollm_profiles`**: the language profiles, their language, level and note.
+  - **`lingollm_usage(days?, profile?)`**: what was done, all profiles or one, 1 to 366 days (7 by default): logins, lessons, graded answers,
+    items learned, SRS levels, tests, stories, chat messages, the login streak.
+  - **`lingollm_alerts(action, cron?, note?, id?)`**: her alerts. At the times of a cron expression (the server's clock, at most once an hour, ten
+    at most), the extension reads what the user did that day and tells her in an event with her note, so she praises or nudges. They are kept on
+    her (the extension's data), timed by a thread of the extension, timed again when it is loaded; a time missed while the server was down is
+    not made up for.
+  - **Not built:** a per-assistant time zone (the server's is used), and an alert only when nothing was done (she decides from the report).
+
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
   - functions offered to her turns (`ToolProvider`), tabs of the workspace (`ExtensionPart`), listeners of the turn events;
   - **tools under the chain of permissions** (`declareTool(ExtensionTool)`): an `ApprovableTool` like the server's `web_search`, with its own
@@ -803,6 +815,10 @@ everybody; each field of the user's wins). Nothing is offered until both are set
     the chain as a web task, run after her reply by the stronger model with the functions the extension gives it (`ExtensionTask.prepare`) and the
     template `EXTENSION_TASK_PROMPT`; she is told once, as for `fetch_page` (`WebTaskService`, `ExtensionTasks`, `ExtensionTaskRunner`, the
     loop `TaskLoop` shared with the web tasks). A queued task whose extension is gone fails with that reason;
+  - **acting by itself** (built for LingoLLM's alerts): `asUserOf(joi, work)` runs work in the scope of her user; `data(joi)` / `saveData` keep
+    the extension's own JSON on her (`Joi.attributes` under its name: no table); `assistantsWithData()` finds them all when it is loaded;
+    `tell(joi, kind, text, payload)` tells her an event (`extension.<name>.<kind>`, the template `EXTENSION_EVENT`, which marks the report as
+    data): through a connected node, else queued like the server's own;
   - **settings** (`declareSettings(ExtensionSettings)`, read with `settings(joi)`): texts and secrets, kept as a `ToolMetadata` under the key
     `ext:<symbolic name>` (no table of their own; secrets protected as a server tool's), each field from the first place that sets it: the
     assistant's (no page yet), the user's, the administrator's. They stay when the extension is unloaded. Shown on both Tools pages
@@ -1954,6 +1970,8 @@ summary. Kinds:
 - **Tasks:** `task.finished`, `task.failed`, `task.denied` (a task of hers ended; see Web search and reading pages), the
   result told in her voice.
 - **External** (see Proactive events): mail, calendar, webhooks — the same pipeline, but marked untrusted.
+- **Extensions** (built: `JoiExtensionContext.tell`): what an extension saw or was asked to watch for (LingoLLM's alerts), the
+  kind `extension.<name>.<kind>`, its report marked as data by the template `EXTENSION_EVENT`.
 
 Each event carries a time, a source and a **retention grade**:
 

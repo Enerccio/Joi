@@ -71,4 +71,39 @@ public interface JoiExtensionContext {
      * of a user (a turn, a task, a page): the user's place is the current user's.
      */
     ExtensionConfig settings(Joi joi) throws Exception;
+
+    /**
+     * Runs work in the request scope of the user the assistant belongs to: what the services need when the extension acts on its own
+     * (a timer of its own, a thread), not in a turn or a page. Called within another scope, that scope is current again afterwards.
+     *
+     * @throws IllegalStateException when her user is gone
+     */
+    <T> T asUserOf(Joi joi, java.util.concurrent.Callable<T> work) throws Exception;
+
+    /**
+     * The extension's own data on the assistant (a copy: change it and {@link #saveData save} it), empty when it kept none. Kept in
+     * her attributes under the extension's name, so it needs no table, goes with her backups and stays when the extension is unloaded.
+     * Call it in the request scope of her user.
+     */
+    com.google.gson.JsonObject data(Joi joi) throws Exception;
+
+    /** Stores the extension's data on the assistant, see {@link #data}; null or empty removes it. In the request scope of her user. */
+    void saveData(Joi joi, com.google.gson.JsonObject data) throws Exception;
+
+    /**
+     * Every assistant, of every user, on which the extension keeps data ({@link #saveData}): what an extension that wakes up by itself
+     * (an alert at a time) looks at when it is loaded. Not in a request scope.
+     */
+    java.util.List<Joi> assistantsWithData() throws Exception;
+
+    /**
+     * Tells her something the extension saw or was asked to watch for (an alert she set): one event, through a node of hers that is
+     * connected now, else kept for when one connects (Joi dialog → Events). The text goes into the template {@code EXTENSION_EVENT}, which
+     * marks it as data: write what happened, not what she should do. Call it in the request scope of her user.
+     *
+     * @param kind    what it is, for the extension (letters, digits, {@code _}): the event's kind is {@code extension.<name>.<kind>}
+     * @param payload stored with a queued event; may be null
+     * @return true when a node took it now, false when it waits
+     */
+    boolean tell(Joi joi, String kind, String text, com.google.gson.JsonObject payload) throws Exception;
 }
