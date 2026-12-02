@@ -55,6 +55,8 @@ class AlertTimeTest {
                 JsonParser.parseString("{\"days\":1}").getAsJsonObject(), Instant.parse("2026-12-02T18:00:00Z"));
         String json = Alerts.write(List.of(once, daily));
         assertThat(Alerts.read(json)).containsExactly(once, daily);
+        Alert gone = daily.wentOff(Instant.parse("2026-12-02T20:00:00Z"));
+        assertThat(Alerts.read(Alerts.write(List.of(gone))).getFirst().last()).isEqualTo(Instant.parse("2026-12-02T20:00:00Z"));
         assertThat(daily.call()).isEqualTo("lingollm_usage {\"days\":1}");
         assertThat(once.call()).isNull();
         assertThat(Alerts.write(List.of())).isNull();

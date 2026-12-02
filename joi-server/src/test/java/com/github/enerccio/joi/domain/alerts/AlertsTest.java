@@ -187,7 +187,7 @@ class AlertsTest extends PlatformTestBase {
         assertThat(waiting.getFirst().getText()).isEqualTo(told);
         assertThat(waiting.getFirst().getPayload()).contains("\"alert\":\"" + daily.id() + "\"").contains("\"function\":\"test_shelf\"");
         // a repeating one stays
-        assertThat(alertService.alerts(joi)).containsExactly(daily);
+        assertThat(alertService.alerts(joi)).extracting(Alert::id).containsExactly(daily.id());
 
         // denied meanwhile: she is told why
         ToolMetadata metadata = metadataService.edit(ToolScope.USER, null, SHELF);
@@ -199,7 +199,7 @@ class AlertsTest extends PlatformTestBase {
         // a reminder, once: removed when it went off
         Alert reminder = alertService.add(joi, "2h", "call mom", null, null, true);
         assertThat(alertService.goOff(joi, reminder.id())).contains("Your note: call mom").doesNotContain("called.");
-        assertThat(alertService.alerts(joi)).containsExactly(daily);
+        assertThat(alertService.alerts(joi)).extracting(Alert::id).containsExactly(daily.id());
         assertThat(alertService.goOff(joi, reminder.id())).isNull();
     }
 
@@ -218,6 +218,32 @@ class AlertsTest extends PlatformTestBase {
         QueuedEvent late = await(() -> queuedEvents.findWaiting(joi).stream().filter(e -> e.getText().contains("water the plants")).findFirst().orElse(null));
         assertThat(late.getText()).contains("it was due").contains("the server was down");
         assertThat(alertService.alerts(joi)).isEmpty();
+    }
+
+    @Test
+    void aRepeatingAlertKeepsItsLastTimeAndMakesUpOnceForTimesMissedWhileTheServerWasDown() throws Exception {
+        Alert daily = alertService.add(joi, "0 21 * * *", "what is new on the shelf", "test_shelf",
+                JsonParser.parseString("{\"shelf\":\"top\"}").getAsJsonObject(), true);
+        assertThat(daily.last()).isNull();
+        alertService.goOff(joi, daily.id());
+        Instant last = alertService.alerts(joi).getFirst().last();
+        assertThat(last).isNotNull();
+        // just went off: nothing missed
+        assertThat(alertServiceImpl.missed(alertService.alerts(joi).getFirst())).isNull();
+
+        // as if it last went off three days ago: three evenings passed while the server was down, it goes off once for the latest
+        Alert stale = alertService.alerts(joi).getFirst().wentOff(last.minus(java.time.Duration.ofDays(3)));
+        joiService.update(joi, stored -> stored.setAlerts(Alerts.write(List.of(stale))));
+        Instant missed = alertServiceImpl.missed(stale);
+        assertThat(missed).isNotNull().isBefore(Instant.now()).isAfter(Instant.now().minus(java.time.Duration.ofDays(1)));
+        int before = queuedEvents.findWaiting(joi).size();
+        alertServiceImpl.start();
+        QueuedEvent late = await(() -> queuedEvents.findWaiting(joi).size() > before ? queuedEvents.findWaiting(joi).getLast() : null);
+        assertThat(late.getText()).contains("it was due").contains("21:00").contains("On the top shelf");
+        assertThat(shelfCalls).hasSize(2);
+        // it stays, with the missed time as its last one: a second start makes up for nothing
+        Alert kept = await(() -> alertService.alerts(joi).getFirst().last().equals(missed) ? alertService.alerts(joi).getFirst() : null);
+        assertThat(alertServiceImpl.missed(kept)).isNull();
     }
 
     @Test

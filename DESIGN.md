@@ -2044,8 +2044,9 @@ reminder: she is told only her note. One mechanism for all of it: a reminder ("t
   the result marked as data. A node of hers connected: a turn at once (cause `events_waited`); else a `QueuedEvent` of the
   kind `alert.went_off` that waits in her Events tab.
 - **Kept** on her (`Joi.alerts`, an extended attribute: JSON), timed by one thread of the server (`AlertServiceImpl`), timed
-  again at start. A one-time alert is removed once it went off; one whose time passed while the server was down goes off at the
-  start (late, `due` says when it was due). A repeating one does not make up for times missed.
+  again at start. A one-time alert is removed once it went off. A repeating one keeps the time it last went off (`last`). What was due
+  while the server was down goes off at the start, once and late (`due` says when it was due): a one-time alert whose time passed, and a
+  repeating one for the latest of its times after `last` (or when it was set), however many were missed.
 - **The UI:** her dialog's Events tab lists her alerts above the waiting events: when, the next time, the note, the function and
   its arguments; the user deletes one there.
 - **Not built:** a time zone per assistant, alerts that only speak up on a condition (she decides from the result), node tools.

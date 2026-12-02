@@ -32,8 +32,10 @@ Just ask her. She picks the time, writes the note, and chooses the function and 
   why. The tools of your nodes cannot be called by an alert, since no node may be connected then.
 - What it answered goes to her as an [event](events.md) (`alert.went_off`), marked as data. When a node of hers is connected she
   answers there at once; otherwise the event waits in her dialog's **Events** tab until a node connects.
-- A one-time alert is gone once it went off. If the server was down at its time, it goes off when the server starts, and she is
-  told it was due earlier. A repeating alert does not make up for times missed while the server was down.
+- A one-time alert is gone once it went off.
+- **Missed while the server was down:** when the server starts, what was due meanwhile goes off once, and she is told when it was due.
+  A one-time alert goes off late; a repeating one goes off once for the latest time it missed (a server down for three evenings gives
+  one late evening check, not three).
 
 ## Seeing and removing them
 

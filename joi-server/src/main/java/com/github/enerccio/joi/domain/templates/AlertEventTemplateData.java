@@ -23,7 +23,7 @@ public class AlertEventTemplateData extends JoiTemplateData {
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_ALERT_ERROR)
     private String error;
 
-    /** When a one-time alert was due, when it goes off late; null otherwise. */
+    /** When it was due, when it goes off late (the server was down then); null otherwise. */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_ALERT_DUE)
     private String due;
 

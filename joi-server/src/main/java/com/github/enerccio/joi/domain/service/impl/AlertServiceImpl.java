@@ -58,9 +58,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Her alerts, timed by one thread ({@code joi-alerts}); what goes off runs on a virtual thread, as her user. A repeating alert is timed
- * again from the time it went off; a one-time alert is removed before its function is called (it goes off once, also when the call
- * hangs). At the start, after {@link #START_PROPERTY a few seconds}, the alerts of every assistant are timed; a one-time alert whose
- * time passed while the server was down goes off then, late.
+ * again from the time it went off, and that time is kept on it ({@link Alert#last()}); a one-time alert is removed before its function is
+ * called (it goes off once, also when the call hangs). At the start, after {@link #START_PROPERTY a few seconds}, the alerts of every
+ * assistant are timed; what was due while the server was down goes off then, once and late: a one-time alert whose time passed, and a
+ * repeating one with a time between its last one (or when it was set) and now (the latest such time; she is told when it was due).
  */
 public class AlertServiceImpl implements AlertService, InitializingBean, DisposableBean {
 
@@ -135,7 +136,15 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
                     continue;
                 }
                 try {
-                    schedule(joi, Alerts.read(joi.getAlerts()));
+                    List<Alert> alerts = Alerts.read(joi.getAlerts());
+                    for (Alert alert : alerts) {
+                        Instant missed = missed(alert);
+                        if (missed != null) {
+                            Long joiId = joi.getId();
+                            runner.execute(() -> wentOff(joiId, alert.id(), missed));
+                        }
+                    }
+                    schedule(joi, alerts);
                 } catch (Exception e) {
                     log.warn("The alerts of assistant {} were not timed: {}", joi.getId(), e.getMessage());
                 }
@@ -299,6 +308,29 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
         };
     }
 
+    /**
+     * The latest time of a repeating alert that passed while the server was down: after its last time (or when it was set) and before now;
+     * null for none, and for a one-time alert (its own time is timed at once when it has passed).
+     */
+    public Instant missed(Alert alert) {
+        if (alert.once()) {
+            return null;
+        }
+        Instant since = alert.last() != null ? alert.last() : alert.created();
+        if (since == null) {
+            return null;
+        }
+        ZonedDateTime limit = now();
+        ZonedDateTime latest = null;
+        ZonedDateTime next = AlertTime.next(alert.cron(), since.atZone(clock.getZone()));
+        // at most a year of times: a repeating alert is at most every 15 minutes
+        for (int i = 0; next != null && next.isBefore(limit) && i < 40_000; i++) {
+            latest = next;
+            next = AlertTime.next(alert.cron(), next);
+        }
+        return latest == null ? null : latest.toInstant();
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
     // the timer
     // ----------------------------------------------------------------------------------------------------------------
@@ -386,14 +418,18 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
         if (alert.once()) {
             // it goes off once, also when what follows fails or hangs
             change(joi, list -> list.removeIf(a -> a.id().equals(id)));
+        } else {
+            // the time it went off: a time after it that the server misses is made up for at the start
+            change(joi, list -> list.replaceAll(a -> a.id().equals(id) && (a.last() == null || due.isAfter(a.last())) ? a.wentOff(due) : a));
         }
         AlertEventTemplateData data = new AlertEventTemplateData();
         data.names(joiService.name(joi), personaService.userName());
         data.setNote(alert.note());
         data.setFunction(alert.call());
         Instant now = clock.instant();
-        if (alert.once() && Duration.between(alert.at(), now).compareTo(LATE) > 0) {
-            data.setDue(WHEN.format(alert.at().atZone(clock.getZone())));
+        Instant dueAt = alert.once() ? alert.at() : due;
+        if (Duration.between(dueAt, now).compareTo(LATE) > 0) {
+            data.setDue(WHEN.format(dueAt.atZone(clock.getZone())));
         }
         if (alert.function() != null) {
             try {

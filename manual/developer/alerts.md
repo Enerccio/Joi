@@ -19,7 +19,7 @@ expression, the server calls one of her functions with the arguments she gave an
 ## Kept and read
 
 - `Alert` (record): `id` (8 hex characters), `cron` (six fields, Spring's) or `at` (an instant), `note`, `function`, `arguments` (a Gson
-  `JsonObject`), `created`. `call()` is what she is told (`lingollm_usage {"days":1}`).
+  `JsonObject`), `created`, `last` (when a repeating alert last went off: its time, not when it ran; `wentOff(time)`). `call()` is what she is told (`lingollm_usage {"days":1}`).
 - `Alerts`: the JSON array on her, `Joi.alerts` (an extended attribute, no migration); `read` leaves out what it cannot read. `MAX` 20,
   `NOTE_LENGTH` 300.
 - `AlertTime.parse(when, now)`: `20m` / `2h` / `1d` / `in 90 minutes`, `18:30` (today or tomorrow), an ISO date and time (the server's
@@ -37,12 +37,14 @@ expression, the server calls one of her functions with the arguments she gave an
 - The timer: one platform thread (`joi-alerts`), a `ScheduledFuture` per alert by `<joi id>:<alert id>`. When one fires it is let go only
   while it is still the alert's future (a change meanwhile timed it anew); a repeating one is timed again from its own time (not from now: a
   clock a little early would fire twice); the work runs on a virtual thread (`joi-alert`) as her user (`ApiRequestAttributes` of the owner).
-- `fire`: reads her alerts again (gone: nothing), removes a one-time alert first (so it goes off once even when the call hangs), calls the
+- `fire`: reads her alerts again (gone: nothing), removes a one-time alert first (so it goes off once even when the call hangs) or stores
+  the time on a repeating one as its `last` (never back to an earlier one), calls the
   function by name in `alertFunctions` (not there: the error says so) with `CALL_LIMIT` (two minutes), renders `ALERT_EVENT`
-  (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due` for a one-time alert more than a minute late) and tells her: a
+  (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due` when its time is more than a minute ago) and tells her: a
   connected node (`NodeService.tell`, cause `events_waited`), else a `QueuedEvent` of the kind `alert.went_off` (payload `alert`, `function`).
 - `start()`: a few seconds after the start (`joi.alerts.start-seconds`, 5; `-1` in the tests, which call it themselves) it times the alerts of
-  every assistant; a one-time alert whose time passed fires at once.
+  every assistant; a one-time alert whose time passed fires at once, and a repeating one whose `missed()` is not null (the latest of its
+  times after `last`, or after `created` when it never went off, that is before now) fires once for that time.
 - `goOff(joi, id)`: fires one now (the tests).
 
 ## Her functions outside a turn
@@ -68,5 +70,6 @@ with a confirmation) and reads them again when shown.
 (a proxy extension offers `test_shelf`): she sets, lists and removes an alert in her turns with the fake model; refused for a function she
 does not have, an alert function, wrong or missing arguments, past `MAX`; `alertFunctions` has the extension's function and `remember`,
 not `set_alert`; an alert goes off and leaves a queued event with the answer; denied meanwhile (the error); a reminder once (removed); the
-real timer two seconds ahead; a one-time alert missed while the server was down (late, `due`); an extension's `setAlert` without the check;
+real timer two seconds ahead; a one-time alert missed while the server was down (late, `due`); a repeating one keeping `last` and making up
+once for three missed evenings, then nothing more; an extension's `setAlert` without the check;
 the Events tab lists and deletes.

@@ -17,8 +17,19 @@ import java.time.Instant;
  * @param function  the function called when it goes off, null for a reminder
  * @param arguments the arguments of the function (a JSON object), null for none
  * @param created   when she set it
+ * @param last      when a repeating alert last went off (its time, not when it ran), null before the first time; a time after it that
+ *                  passed while the server was down is made up for once at the start
  */
-public record Alert(String id, String cron, Instant at, String note, String function, JsonObject arguments, Instant created) {
+public record Alert(String id, String cron, Instant at, String note, String function, JsonObject arguments, Instant created, Instant last) {
+
+    public Alert(String id, String cron, Instant at, String note, String function, JsonObject arguments, Instant created) {
+        this(id, cron, at, note, function, arguments, created, null);
+    }
+
+    /** The same alert, gone off at {@code time}. */
+    public Alert wentOff(Instant time) {
+        return new Alert(id, cron, at, note, function, arguments, created, time);
+    }
 
     /** Whether it goes off once. */
     public boolean once() {
@@ -59,6 +70,9 @@ public record Alert(String id, String cron, Instant at, String note, String func
         if (created != null) {
             json.addProperty("created", created.toString());
         }
+        if (last != null) {
+            json.addProperty("last", last.toString());
+        }
         return json;
     }
 
@@ -72,7 +86,8 @@ public record Alert(String id, String cron, Instant at, String note, String func
         }
         JsonElement arguments = json.get("arguments");
         return new Alert(id, cron, at, text(json, "note"), text(json, "function"),
-                arguments != null && arguments.isJsonObject() ? arguments.getAsJsonObject().deepCopy() : null, instant(text(json, "created")));
+                arguments != null && arguments.isJsonObject() ? arguments.getAsJsonObject().deepCopy() : null, instant(text(json, "created")),
+                instant(text(json, "last")));
     }
 
     private static String text(JsonObject json, String name) {
