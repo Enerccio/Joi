@@ -592,7 +592,10 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.MSG_UNSAVED_SETTINGS, "Unsaved changes");
         setValue(J_L.MSG_LOADING_EARLIER_MESSAGES, "Loading earlier messages…");
         setValue(J_L.MSG_NO_CHATS, "No chats yet.");
-        setValue(J_L.MSG_CHAT_WAITING, "waiting for her reply…");
+        setValue(J_L.MSG_CHAT_WAITING, "waiting for her turn…");
+        setValue(J_L.MSG_CHAT_THINKING, "%s is thinking…");
+        setValue(J_L.MSG_CHAT_WRITING, "%s is writing…");
+        setValue(J_L.MSG_CHAT_USING_TOOL, "%s is using %s…");
         setValue(J_L.MSG_CHATS_SELECT_HINT, "Check messages to delete or summarize them; shift-click checks a range.");
         setValue(J_L.MSG_CONFIRM_DELETE_CHATS, "Delete %d messages? She forgets them: they leave her conversation.");
         setValue(J_L.MSG_CONFIRM_DELETE_CHAT, "Delete this message? She forgets it: it leaves her conversation.");

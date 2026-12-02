@@ -80,7 +80,13 @@ User Settings → Extensions (`UserSettingsPart.createExtensions`) is the platfo
 `JoiChatsPart` (the Chats tab) has the compose row: a text area (Enter sends: `Shortcuts`; its value change mode is `EAGER`, or the Enter would send the value of the last blur and lose the words), a `Upload` as the attach button (`image/*`, at most 4, 20 MB, `UploadHandler.toFile`), paste and drop
 (`JoiJavascriptLibrary.takeImages` hands the files of a paste or drop to the `vaadin-upload`), the waiting images as thumbnails with a remove button, and Send. `send()` checks the images
 (`ChatService.checkImages`: a `no_vision` is the notification `MSG_CHAT_NO_VISION`, nothing is lost), then runs the turn in a virtual thread with `ApiRequestAttributes` and `InRequestScope`, as
-the API's chat does, with `speak` on and `pieces` off: `SpeechStep` speaks the whole reply when she has a voice, keeps the clip on the message and `ChatService.Feed.voiced` gives the card its play button (nothing plays on its own); the tab shows the waiting message when the turn starts and the exchange when it is stored. Attach is disabled when `ChatImageService.canSee` is false. The cards show the
+the API's chat does, with `speak` on and `pieces` off: `SpeechStep` speaks the whole reply when she has a voice, keeps the clip on the message and `ChatService.Feed.voiced` gives the card its play button (nothing plays on its own); the tab shows the waiting message when the turn is asked for and the exchange when it is stored. Meanwhile the waiting card is live:
+`ChatService.Feed` also tells `started` (the turn left the line), `reasoning` and `text` (each piece, on the model's thread: the
+engine wraps the caller's listener, `TurnEngine.Watched`) and `tool` (a function about to run). The tab keeps the pieces per
+turn (`Pieces`, guarded by itself) and draws what came every 100 ms (`LIVE_MS`) in one `ui.access`, appended to two `Markdown`
+components (`appendContent`): the reasoning in an open `Details`, then the reply. The state line says "waiting for her turn",
+"*name* is thinking", "is using *function*" or "is writing" (`MSG_CHAT_*`, class `chat-state`, which pulses unless the user
+asked for reduced motion). The pieces are kept, so a reload of the tab draws them again. Attach is disabled when `ChatImageService.canSee` is false. The cards show the
 images as `Anchor` + `Image` on a `StreamResource` of the stored file (`ChatImageService.file`); her reply shows the pictures her tools brought (`ChatMessage.toolImageUuids`, alt text
 `LABEL_CHAT_TOOL_IMAGE`) the same way, after the tools list; the styles are `.chat-images`, `.chat-image`, `.chat-compose*`. A card sent before
 `SummarizerService.coveredUpTo` (read at each load, and again when a turn or note comes in: `fadeSummarized`) has `.chat-message-summarized`

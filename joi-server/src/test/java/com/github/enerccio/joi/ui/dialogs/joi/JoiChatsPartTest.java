@@ -305,6 +305,75 @@ class JoiChatsPartTest extends PlatformTestBase {
         }
     }
 
+    /** A UI that runs what is sent to it at once, one command at a time (a test has no session to queue it in). */
+    private static final class AtOnce extends UI {
+        @Override
+        public java.util.concurrent.Future<Void> access(com.vaadin.flow.server.Command command) {
+            synchronized (this) {
+                command.execute();
+            }
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+    }
+
+    private JoiChatsPart.Live live(UI on, JoiChatsPart part) {
+        synchronized (on) {
+            return part.liveForTest();
+        }
+    }
+
+    @Test
+    void whileSheWorksTheCardSaysSheIsThinkingAndShowsHerReasoningAndReplyAsTheyCome() throws Exception {
+        AtOnce on = new AtOnce();
+        UI.setCurrent(on);
+        Joi joi = joiService.create("Vox");
+        joi.setChatModel(createAI().getId());
+        joi = joiService.save(joi);
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(com.github.enerccio.llm.commons.test.llm.MockLLMResponse.chunks("Hello", " there.")
+                .withReasoning("Let me see")
+                .waitFor(gate)
+                .chunkDelay(java.time.Duration.ofMillis(700)));
+        JoiChatsPart part = chats(joi);
+
+        part.sendForTest("Say hello", java.util.List.of());
+
+        // the model holds its answer: she is thinking
+        long end = System.currentTimeMillis() + 20_000;
+        JoiChatsPart.Live seen = null;
+        while (System.currentTimeMillis() < end) {
+            seen = live(on, part);
+            if (seen != null && seen.state().equals("Vox is thinking…")) {
+                break;
+            }
+            Thread.sleep(20);
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.state()).isEqualTo("Vox is thinking…");
+        assertThat(seen.text()).isEmpty();
+
+        // the pieces come one by one: the card shows them before the reply is stored
+        gate.countDown();
+        while (System.currentTimeMillis() < end) {
+            seen = live(on, part);
+            if (seen != null && seen.text().equals("Hello")) {
+                break;
+            }
+            Thread.sleep(20);
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.reasoning()).isEqualTo("Let me see");
+        assertThat(seen.text()).isEqualTo("Hello");
+        assertThat(seen.state()).isEqualTo("Vox is writing…");
+
+        // the reply is stored: the waiting card goes
+        while (System.currentTimeMillis() < end && live(on, part) != null) {
+            Thread.sleep(20);
+        }
+        assertThat(live(on, part)).isNull();
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getResponse()).isEqualTo("Hello there.");
+    }
+
     @Test
     void aMessageListsEveryToolUsedInItsReply() throws Exception {
         Joi joi = joiService.create("Mira");

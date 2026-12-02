@@ -570,7 +570,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
             this.joi = joi;
             this.ai = ai;
             this.input = input;
-            this.listener = listener;
+            this.listener = new Watched(listener);
             this.requestAttributes = requestAttributes;
             this.job = new TurnJob(label(joi));
             this.scoped = runnable -> executor.execute(() -> {
@@ -583,7 +583,50 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
 
         void start() {
             started = true;
+            tell(joi.getId(), feed -> feed.started(runId));
             executeStep();
+        }
+
+        /** The caller's listener, and the watchers of the conversation told the pieces as they come. */
+        private final class Watched implements Listener {
+            private final Listener inner;
+
+            Watched(Listener inner) {
+                this.inner = inner;
+            }
+
+            @Override
+            public void onReasoning(String delta) throws Exception {
+                tell(joi.getId(), feed -> feed.reasoning(runId, delta));
+                inner.onReasoning(delta);
+            }
+
+            @Override
+            public void onText(String delta) throws Exception {
+                tell(joi.getId(), feed -> feed.text(runId, delta));
+                inner.onText(delta);
+            }
+
+            @Override
+            public void onReply(ChatMessage message) throws Exception {
+                inner.onReply(message);
+            }
+
+            @Override
+            public void onAudio(int index, String text, byte[] audio) throws Exception {
+                inner.onAudio(index, text, audio);
+            }
+
+            @Override
+            public void onToolStart(String name, String arguments) throws Exception {
+                tell(joi.getId(), feed -> feed.tool(runId, name));
+                inner.onToolStart(name, arguments);
+            }
+
+            @Override
+            public void onToolCall(String name, String arguments, String result, boolean failed) throws Exception {
+                inner.onToolCall(name, arguments, result, failed);
+            }
         }
 
         // ---------------------------------------------------------------------------------------------- the steps

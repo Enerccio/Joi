@@ -82,8 +82,12 @@ Everything is shown as it was sent, your words and her memories included: do not
 The tab opens at the latest 30 messages at the bottom. Scroll to the top and the 30 before them load, with what you were reading
 kept in place. Nothing is dropped.
 
-The tab follows the conversation while it is open: a message you just sent shows dimmed ("waiting for her reply") and is
-replaced by the exchange when her reply is stored. The turns of one assistant run one at a time.
+The tab follows the conversation while it is open. A message you just sent shows dimmed under the transcript, with what she
+does now: "waiting for her turn" while a turn before it runs, then "*name* is thinking", "*name* is using *function*" while she
+calls one, and "*name* is writing". Her reasoning (open) and her reply show on that card as the model writes them. When her
+reply is stored, the card is replaced by the exchange. The turns of one assistant run one at a time.
+
+A turn that started before you opened the tab shows when it is stored.
 
 ## Deleting
 

@@ -29,6 +29,8 @@ public final class JoiCssStyles {
     public static final String CHAT_INPUT_LOG = "chat-input-log";
     /** An exchange asked for, her reply still to come. */
     public static final String CHAT_WAITING = "chat-waiting";
+    /** What she does now, on the card of a turn that has no reply yet. */
+    public static final String CHAT_STATE = "chat-state";
     /** The kind of an event, above its text. */
     public static final String CHAT_EVENT_KIND = "chat-event-kind";
     /** Her reply: the reasoning and the response. */

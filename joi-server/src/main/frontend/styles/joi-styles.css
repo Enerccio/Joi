@@ -189,7 +189,22 @@
 }
 
 .chat-waiting {
-    opacity: 0.7;
+    opacity: 0.85;
+}
+
+.chat-state {
+    font-style: italic;
+    animation: chat-state-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes chat-state-pulse {
+    50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-state {
+        animation: none;
+    }
 }
 
 .chat-meta {

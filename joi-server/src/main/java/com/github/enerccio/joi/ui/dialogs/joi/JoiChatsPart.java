@@ -27,6 +27,7 @@ import com.github.enerccio.llm.commons.ui.widgets.ScrollPanel;
 import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Text;
+import com.github.enerccio.joi.domain.service.JoiService;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -113,6 +114,14 @@ public class JoiChatsPart implements JoiDialogPart {
     @Autowired
     private PrivacyService privacyService;
 
+    @Autowired
+    private JoiService joiService;
+
+    /** How often the pieces of her thinking and reply that came meanwhile are drawn (one push to the browser for them all). */
+    private static final long LIVE_MS = 100;
+    /** Her name, for what the waiting card says she does. */
+    private String name = "Joi";
+
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private VerticalLayout layout;
     private ScrollPanel panel;
@@ -134,6 +143,8 @@ public class JoiChatsPart implements JoiDialogPart {
     private Checkbox privacyBox;
     /** What was asked for and has no reply yet, by turn, oldest first: shown below the transcript, and its card. */
     private final Map<String, Waiting> waiting = new LinkedHashMap<>();
+    /** What the turns that run thought and wrote so far, by turn: written on the model's thread, drawn on the UI's. */
+    private final Map<String, Pieces> live = new java.util.concurrent.ConcurrentHashMap<>();
     private Registration watching;
     /** The one player of the tab: a clip played stops the one before it. */
     private final Element audio = new Element("audio");
@@ -146,7 +157,38 @@ public class JoiChatsPart implements JoiDialogPart {
     /** Whether she can look at images (her chat model takes them, or a model that does describes them for it), see {@link #load}. */
     private boolean canSee;
 
-    private record Waiting(TurnInput input, Date at, Div card) {
+    /** A turn asked for and not answered yet: what was asked, and its card, which shows what she does and has so far. */
+    private static final class Waiting {
+        final TurnInput input;
+        final Date at;
+        Div card;
+        Span state;
+        Div reply;
+        Markdown reasoning;
+        Markdown text;
+        /** Whether it left the line of the turns before it. */
+        boolean running;
+
+        Waiting(TurnInput input, Date at) {
+            this.input = input;
+            this.at = at;
+        }
+
+        Div card() {
+            return card;
+        }
+    }
+
+    /** What a running turn thought and wrote so far, and how much of it its card shows. Guarded by itself. */
+    private static final class Pieces {
+        final StringBuilder reasoning = new StringBuilder();
+        final StringBuilder text = new StringBuilder();
+        int shownReasoning;
+        int shownText;
+        /** The function she is calling now; null when none, or once she writes again. */
+        String tool;
+        /** Whether a drawing is asked for already. */
+        boolean drawing;
     }
 
     @Override
@@ -370,6 +412,18 @@ public class JoiChatsPart implements JoiDialogPart {
         });
     }
 
+    /** For tests: what the card of the oldest turn with no reply says, and its thinking and reply so far; null when there is none. */
+    record Live(String state, String reasoning, String text) {
+    }
+
+    Live liveForTest() {
+        if (waiting.isEmpty()) {
+            return null;
+        }
+        Waiting w = waiting.values().iterator().next();
+        return new Live(w.state.getText(), w.reasoning == null ? "" : w.reasoning.getContent(), w.text == null ? "" : w.text.getContent());
+    }
+
     /** For tests: writes and sends as the user does. */
     void sendForTest(String text, List<String> images) {
         messageField.setValue(text);
@@ -387,6 +441,11 @@ public class JoiChatsPart implements JoiDialogPart {
     @Override
     public void load(Joi joi) throws Exception {
         this.joi = joi;
+        try {
+            name = joiService.name(joi);
+        } catch (Exception e) {
+            name = "Joi";
+        }
         privacyBox.setValue(joi.isPrivacyMode());
         refreshVision();
         shown.clear();
@@ -405,8 +464,19 @@ public class JoiChatsPart implements JoiDialogPart {
             panel.add(card(message));
         }
         shown.addAll(latest);
-        waiting.replaceAll((turn, w) -> new Waiting(w.input(), w.at(), waitingCard(w.input(), w.at())));
-        waiting.values().forEach(w -> panel.add(w.card()));
+        waiting.forEach((turn, w) -> {
+            Pieces pieces = live.get(turn);
+            if (pieces != null) {
+                // the new card shows all of it again
+                synchronized (pieces) {
+                    pieces.shownReasoning = 0;
+                    pieces.shownText = 0;
+                }
+            }
+            drawWaiting(w);
+            panel.add(w.card());
+            draw(turn);
+        });
         showEmpty();
         checkedChanged();
         settle(false);
@@ -427,7 +497,37 @@ public class JoiChatsPart implements JoiDialogPart {
             }
 
             @Override
+            public void started(String turn) {
+                ui.access(() -> {
+                    Waiting w = waiting.get(turn);
+                    if (w != null) {
+                        w.running = true;
+                        showState(turn, w);
+                    }
+                });
+            }
+
+            @Override
+            public void reasoning(String turn, String delta) {
+                came(ui, turn, pieces -> pieces.reasoning.append(delta));
+            }
+
+            @Override
+            public void text(String turn, String delta) {
+                came(ui, turn, pieces -> {
+                    pieces.text.append(delta);
+                    pieces.tool = null;
+                });
+            }
+
+            @Override
+            public void tool(String turn, String called) {
+                came(ui, turn, pieces -> pieces.tool = called);
+            }
+
+            @Override
             public void finished(String turn, ChatMessage message) {
+                live.remove(turn);
                 ui.access(() -> answered(turn, message));
             }
 
@@ -486,9 +586,12 @@ public class JoiChatsPart implements JoiDialogPart {
         if (waiting.containsKey(turn)) {
             return;
         }
-        Div card = waitingCard(input, at);
-        waiting.put(turn, new Waiting(input, at, card));
-        panel.add(card);
+        Waiting w = new Waiting(input, at);
+        drawWaiting(w);
+        waiting.put(turn, w);
+        panel.add(w.card());
+        // it may have started (and written) before this card was drawn
+        draw(turn);
         showEmpty();
         followEnd();
     }
@@ -584,8 +687,10 @@ public class JoiChatsPart implements JoiDialogPart {
                 """, panel.getElement());
     }
 
-    /** What was asked, with her reply still to come. */
-    private Div waitingCard(TurnInput input, Date at) {
+    /** Draws the card of what was asked, with her reply still to come: what she does now, and what she thought and wrote so far. */
+    private void drawWaiting(Waiting w) {
+        TurnInput input = w.input;
+        Date at = w.at;
         Div card = new Div();
         card.addClassNames(JoiCssStyles.CHAT_MESSAGE, JoiCssStyles.CHAT_WAITING);
         Div text = new Div();
@@ -599,12 +704,116 @@ public class JoiChatsPart implements JoiDialogPart {
             text.add(imagesOf(input.images()));
         }
         text.add(new Text(StringUtils.defaultString(input.text())));
-        Span state = new Span(loc.getValue(J_L.MSG_CHAT_WAITING));
-        state.addClassName(JoiCssStyles.CHAT_META);
+        Span state = new Span();
+        state.addClassNames(JoiCssStyles.CHAT_META, JoiCssStyles.CHAT_STATE);
         Span info = new Span(format.format(at));
         info.addClassName(JoiCssStyles.CHAT_META);
-        card.add(text, new Div(info, new Text(" · "), state));
-        return card;
+        Div reply = new Div();
+        reply.addClassName(JoiCssStyles.CHAT_REPLY);
+        reply.setVisible(false);
+        card.add(text, reply, new Div(info, new Text(" · "), state));
+        w.card = card;
+        w.state = state;
+        w.reply = reply;
+        w.reasoning = null;
+        w.text = null;
+        showState(null, w);
+    }
+
+    /** What the card says she does: waits for the turn before it, thinks, calls a function or writes. */
+    private void showState(String turn, Waiting w) {
+        Pieces pieces = turn == null ? null : live.get(turn);
+        String tool;
+        boolean writing;
+        if (pieces == null) {
+            tool = null;
+            writing = false;
+        } else {
+            synchronized (pieces) {
+                tool = pieces.tool;
+                writing = !pieces.text.isEmpty();
+            }
+        }
+        String said;
+        if (!w.running && pieces == null) {
+            said = loc.getValue(J_L.MSG_CHAT_WAITING);
+        } else if (tool != null) {
+            said = String.format(loc.getValue(J_L.MSG_CHAT_USING_TOOL), name, tool);
+        } else if (writing) {
+            said = String.format(loc.getValue(J_L.MSG_CHAT_WRITING), name);
+        } else {
+            said = String.format(loc.getValue(J_L.MSG_CHAT_THINKING), name);
+        }
+        w.state.setText(said);
+    }
+
+    /**
+     * A piece of a running turn came (on the model's thread): it is kept, and drawn with the others that come in the next moment, so
+     * the browser gets one push for them.
+     */
+    private void came(UI ui, String turn, java.util.function.Consumer<Pieces> what) {
+        Pieces pieces = live.computeIfAbsent(turn, _ -> new Pieces());
+        boolean ask;
+        synchronized (pieces) {
+            what.accept(pieces);
+            ask = !pieces.drawing;
+            pieces.drawing = true;
+        }
+        if (ask) {
+            java.util.concurrent.CompletableFuture.delayedExecutor(LIVE_MS, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
+                try {
+                    ui.access(() -> draw(turn));
+                } catch (com.vaadin.flow.component.UIDetachedException e) {
+                    // the tab is gone
+                }
+            });
+        }
+    }
+
+    /** Draws on the turn's card what came since it was drawn last. */
+    private void draw(String turn) {
+        Pieces pieces = live.get(turn);
+        Waiting w = waiting.get(turn);
+        if (pieces == null) {
+            return;
+        }
+        String reasoning;
+        String text;
+        synchronized (pieces) {
+            pieces.drawing = false;
+            if (w == null) {
+                return;
+            }
+            reasoning = pieces.reasoning.substring(pieces.shownReasoning);
+            text = pieces.text.substring(pieces.shownText);
+            pieces.shownReasoning = pieces.reasoning.length();
+            pieces.shownText = pieces.text.length();
+        }
+        // a piece came: it runs, whether or not this tab saw it start
+        w.running = true;
+        if (!reasoning.isEmpty()) {
+            if (w.reasoning == null) {
+                w.reasoning = new Markdown();
+                w.reasoning.addClassName(JoiCssStyles.CHAT_MARKDOWN);
+                Details details = new Details(loc.getValue(J_L.LABEL_REASONING), w.reasoning);
+                details.addClassName(JoiCssStyles.CHAT_REASONING);
+                // open while she thinks: that is what there is to see
+                details.setOpened(true);
+                w.reply.addComponentAsFirst(details);
+            }
+            w.reasoning.appendContent(reasoning);
+        }
+        if (!text.isEmpty()) {
+            if (w.text == null) {
+                w.text = new Markdown();
+                w.text.addClassName(JoiCssStyles.CHAT_MARKDOWN);
+                w.reply.add(w.text);
+            }
+            w.text.appendContent(text);
+        }
+        w.reply.setVisible(w.reply.getComponentCount() > 0);
+        showState(turn, w);
+        followEnd();
     }
 
     /** The tab was selected: its panel had no size while hidden, so it scrolls to the end now. */

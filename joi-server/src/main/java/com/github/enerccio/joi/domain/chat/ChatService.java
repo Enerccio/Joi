@@ -127,12 +127,29 @@ public interface ChatService {
     Registration addEventObserver(TurnEvents event, TurnObserver observer);
 
     /**
-     * What a conversation shows from the outside: a turn asked for, and the end of it. Called on the thread that asks
-     * or ends the turn; it returns quickly, what it throws is logged.
+     * What a conversation shows from the outside: a turn asked for, its start, the pieces of her thinking and reply as they
+     * come, and the end of it. Called on the thread that asks, runs or ends the turn; it returns quickly, what it throws is
+     * logged.
      */
     interface Feed {
         /** A turn was asked for: it waits for the turn before it, or runs. {@code turn} names it until it finishes. */
         default void queued(String turn, TurnInput input, Date at) {
+        }
+
+        /** The turn left the line of the turns before it and runs: she is thinking. */
+        default void started(String turn) {
+        }
+
+        /** A piece of the thinking of the model, as it comes (on the model's thread: return quickly). */
+        default void reasoning(String turn, String delta) {
+        }
+
+        /** A piece of her reply, as it comes (on the model's thread: return quickly). */
+        default void text(String turn, String delta) {
+        }
+
+        /** She is about to call a function. */
+        default void tool(String turn, String name) {
         }
 
         /** The turn is over: the message it stored, null when it was stopped or failed. */

@@ -1066,7 +1066,10 @@ public class JoiNodeApp extends Application {
                 if (PART_SWITCHED.equals(cause)) {
                     partsTurn = turn;
                 }
-                Platform.runLater(() -> director.turnStarted(turn, cause, voiced));
+                Platform.runLater(() -> {
+                    chat.thinking(turn);
+                    director.turnStarted(turn, cause, voiced);
+                });
             }
 
             /** Her reaction to the parts began (or the turn is over): what waited for it is shown. */
@@ -1167,7 +1170,10 @@ public class JoiNodeApp extends Application {
             @Override
             public void done(String turn, Done done) {
                 reacted(turn);
-                Platform.runLater(() -> director.done(turn));
+                Platform.runLater(() -> {
+                    chat.settled(turn);
+                    director.done(turn);
+                });
             }
 
             @Override
@@ -1176,7 +1182,10 @@ public class JoiNodeApp extends Application {
                     return;
                 }
                 reacted(ref);
-                Platform.runLater(() -> director.failed(ref, error));
+                Platform.runLater(() -> {
+                    chat.settled(ref);
+                    director.failed(ref, error);
+                });
             }
 
             @Override
@@ -1586,6 +1595,8 @@ public class JoiNodeApp extends Application {
         };
         private final String name;
         private final Map<String, Label> streaming = new HashMap<>();
+        /** The line "<name> is thinking…" of a turn that runs and has shown no words yet, by turn. */
+        private final Map<String, Label> thinking = new HashMap<>();
         private java.util.function.Consumer<String> onSay = text -> {
         };
         private java.util.function.Consumer<String> onSayWithParts = text -> {
@@ -2107,18 +2118,46 @@ public class JoiNodeApp extends Application {
             window.show();
         }
 
+        /** A turn began: she is thinking, until her words come (the line becomes them) or the turn ends without any. */
+        void thinking(String turn) {
+            if (turn == null || thinking.containsKey(turn) || streaming.containsKey(turn)) {
+                return;
+            }
+            Label line = add(name + " is thinking…");
+            line.setStyle("-fx-opacity: 0.6; -fx-font-style: italic;");
+            thinking.put(turn, line);
+        }
+
+        /** The turn is over: a "thinking" line that got no words goes. */
+        void settled(String turn) {
+            Label line = thinking.remove(turn);
+            if (line != null) {
+                lines.getChildren().remove(line);
+            }
+        }
+
+        /** Her line of the turn: the "thinking" one, which becomes her words, or a new one. */
+        private Label herLine(String turn) {
+            Label line = thinking.remove(turn);
+            if (line == null) {
+                return add(name + ": ");
+            }
+            line.setStyle(null);
+            line.setText(name + ": ");
+            return line;
+        }
+
         void herText(String turn, String delta) {
-            Label line = streaming.computeIfAbsent(turn, t -> add(name + ": "));
+            Label line = streaming.computeIfAbsent(turn, this::herLine);
             line.setText(line.getText() + delta);
         }
 
         void herReply(String turn, String text) {
             Label line = streaming.remove(turn);
             if (line == null) {
-                add(name + ": " + text);
-            } else {
-                line.setText(name + ": " + text);
+                line = herLine(turn);
             }
+            line.setText(name + ": " + text);
         }
 
         void note(String text) {
