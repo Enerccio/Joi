@@ -8,7 +8,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/AlertServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/AlertTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/AlertEventTemplateData.java
-verified: 2eecf8c
+verified: 751a347
 ---
 
 # Alerts
