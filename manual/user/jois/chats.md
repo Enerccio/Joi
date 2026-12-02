@@ -64,8 +64,10 @@ when it is switched on a node or by her. A message said in privacy mode shows a 
 
 Every message she answered has an **(i)** button, **Prompt info**: what was sent to the model for it, read only, in tabs:
 
-- **Request**: every message of the prompt under its role (system, user, assistant, tool): her persona, the summaries and memories that were in it,
-  the conversation, the tools she called in that turn and what they answered. Images are named, not shown.
+- **Request**: first her functions (each name, description and parameters: what the model gets beside the messages, and reads before
+  them), then every message of the prompt under its role (system, user, assistant, tool): her persona, the summaries and memories that were in it,
+  the conversation, the tools she called in that turn and what they answered. Images are named, not shown. Messages stored before
+  2026-12-02 have no functions.
 - **Reasoning** and **Response**: what the model thought and answered (and, when you edited her reply, what she wrote first).
 - **Tools used**: each call with its arguments and its result.
 - **Details**: the model and protocol, the tokens sent and answered, the time to the first token and to the end, the node, how many memories

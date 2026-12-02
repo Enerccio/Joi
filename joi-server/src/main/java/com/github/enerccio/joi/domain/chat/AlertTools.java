@@ -91,17 +91,20 @@ public class AlertTools implements InitializingBean, DisposableBean {
         properties.putObject("arguments").put("type", "object").put("description",
                 "The arguments of the function, as you would call it, e.g. {\"days\": 1}.");
         schema.putArray("required").add("when").add("note");
-        ZonedDateTime now = alertService.now();
+        java.time.ZoneId zone = alertService.now().getZone();
         return FunctionDefinition.dynamic(SET_ALERT, "Sets an alert: at that time you are told your note, and, when you name one of your "
                 + "functions, what it answered (called then with these arguments). For reminders the user asks for, and for things to "
-                + "check by yourself, e.g. what the user learned today, the news every morning. The server's time: zone " + now.getZone()
-                + ", now " + WHEN.format(now) + ". At most " + Alerts.MAX + " alerts.", schema, (continuation, arguments) -> {
+                + "check by yourself, e.g. what the user learned today, the news every morning. Times are in the server's zone, "
+                // never the time now: the definitions come before her system prompt, and a text that changes every minute
+                // makes the model's server read the whole prompt again on every turn (its cache keeps only what is the same)
+                + zone.getId() + ". At most " + Alerts.MAX + " alerts.", schema, (continuation, arguments) -> {
             try {
                 Alert alert = alertService.add(joi, text(arguments, "when"), text(arguments, "note"), text(arguments, "function"),
                         object(arguments.get("arguments")), true);
                 ZonedDateTime next = alertService.next(alert);
                 continuation.complete("Alert " + alert.id() + " set" + (alert.once() ? "" : " (" + alert.shortCron() + ")") + ": "
-                        + (alert.once() ? "it goes off on " : "it goes off first on ") + (next == null ? "?" : WHEN.format(next)) + ".");
+                        + (alert.once() ? "it goes off on " : "it goes off first on ") + (next == null ? "?" : WHEN.format(next)) + " (now "
+                        + WHEN.format(alertService.now()) + ").");
             } catch (IllegalArgumentException e) {
                 continuation.fail(e.getMessage());
             } catch (Exception e) {
@@ -126,10 +129,12 @@ public class AlertTools implements InitializingBean, DisposableBean {
     }
 
     String list(List<Alert> alerts) {
+        // the time now is told here, in the result, and never in the definitions (they come before her prompt)
+        String now = " It is now " + WHEN.format(alertService.now()) + ".";
         if (alerts.isEmpty()) {
-            return "You have no alerts.";
+            return "You have no alerts." + now;
         }
-        StringBuilder out = new StringBuilder("Your alerts (id — when — next time — note — function):");
+        StringBuilder out = new StringBuilder("Your alerts (id — when — next time — note — function):" + now);
         for (Alert alert : alerts) {
             ZonedDateTime next = alertService.next(alert);
             out.append("\n- ").append(alert.id()).append(" — ").append(alert.once() ? "once" : alert.shortCron()).append(" — ")

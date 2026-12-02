@@ -74,6 +74,10 @@ class AlertsTest extends PlatformTestBase {
     private JoiExtensionLoader loader;
     @Autowired
     private ToolMetadataService metadataService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.ChatMessageService chatMessageService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.MessagePromptService messagePromptService;
 
     private Joi joi;
     private JoiExtensionContext context;
@@ -118,6 +122,35 @@ class AlertsTest extends PlatformTestBase {
 
     private void chat(String text) throws Exception {
         chatService.chat(joi, new TurnInput(text, null, false, false), null).get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void herFunctionsReadTheSameAtAnyTimeSoTheModelServerKeepsItsCache() throws Exception {
+        // the definitions come before her system prompt: a text that changes with the clock makes every turn's prompt new from there
+        java.time.ZoneId zone = java.time.ZoneId.of("Europe/Prague");
+        try {
+            alertServiceImpl.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-12-02T20:00:00Z"), zone));
+            llm.enqueue(MockLLMResponse.text("Hi."));
+            chat("Hello");
+            alertServiceImpl.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-12-03T09:17:00Z"), zone));
+            llm.enqueue(MockLLMResponse.text("Hi again."));
+            chat("Hello again");
+            ObjectMapper json = new ObjectMapper();
+            String before = json.readTree(llm.getCompletionRequests().get(0).getRawBody()).get("tools").toString();
+            String after = json.readTree(llm.getCompletionRequests().get(1).getRawBody()).get("tools").toString();
+            assertThat(before).contains(AlertTools.SET_ALERT).contains("Europe/Prague");
+            assertThat(after).isEqualTo(before);
+
+            // the prompt history keeps them too, first, as the model's template writes them: a change in them shows in its diff
+            var messages = chatMessageService.findLatest(joi, 1);
+            String stored = messagePromptService.findByMessage(messages.getFirst()).getBuiltPrompt();
+            var entries = json.readTree(stored);
+            assertThat(entries.get(0).get("role").asText()).isEqualTo("functions");
+            assertThat(entries.get(0).get("content").asText()).contains(AlertTools.SET_ALERT).contains("Europe/Prague");
+            assertThat(entries.get(1).get("role").asText()).isEqualTo("system");
+        } finally {
+            alertServiceImpl.setClock(com.github.enerccio.llm.commons.utils.AppClock.INSTANCE);
+        }
     }
 
     @Test

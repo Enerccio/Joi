@@ -14,6 +14,7 @@ import com.github.enerccio.joi.domain.service.MessagePromptService;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMAttachment;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
@@ -94,7 +95,7 @@ public class StoreStep extends TurnStepBase {
                     log.warn("The pictures of her tools could not be linked to her message", e);
                 }
             }
-            messagePromptService.store(message, promptText(controller.getPayload()));
+            messagePromptService.store(message, promptText(controller.getFunctions().getDefinitions(), controller.getPayload()));
             controller.setMessage(message);
             try {
                 controller.getListener().onReply(message);
@@ -115,7 +116,30 @@ public class StoreStep extends TurnStepBase {
 
     /** The prompt as it is stored with the message: the messages as JSON. */
     static String promptText(List<LLMChatMessage> payload) {
+        return promptText(List.of(), payload);
+    }
+
+    /**
+     * The prompt as it is stored with the message, as JSON: first her functions (an entry of the role {@code functions}, when there are
+     * any), then the messages. The functions go with the request beside the messages, and the model's template writes them before her
+     * system prompt: kept here, a change in them shows in the prompt history and its diff, as it breaks the model server's cache.
+     */
+    static String promptText(List<FunctionDefinition> functions, List<LLMChatMessage> payload) {
         JsonArray messages = new JsonArray();
+        if (!functions.isEmpty()) {
+            StringBuilder text = new StringBuilder();
+            for (FunctionDefinition function : functions) {
+                if (!text.isEmpty()) {
+                    text.append("\n\n");
+                }
+                text.append(function.getName()).append('\n').append(StringUtils.defaultString(function.getDescription()))
+                        .append('\n').append(function.getParametersSchema());
+            }
+            JsonObject entry = new JsonObject();
+            entry.addProperty("role", "functions");
+            entry.addProperty("content", text.toString());
+            messages.add(entry);
+        }
         for (LLMChatMessage message : payload) {
             JsonObject entry = new JsonObject();
             entry.addProperty("role", message.getRole().name().toLowerCase(Locale.ROOT));

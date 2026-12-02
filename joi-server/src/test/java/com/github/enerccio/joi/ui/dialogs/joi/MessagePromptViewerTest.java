@@ -68,6 +68,15 @@ class MessagePromptViewerTest extends PlatformTestBase {
     }
 
     @Test
+    void herFunctionsAreShownFirstAsTheModelGetsThem() {
+        String json = """
+                [{"role":"functions","content":"shelf\\nLists the books\\n{\\"type\\":\\"object\\"}"},
+                 {"role":"system","content":"You are Mira."}]""";
+        assertThat(MessagePromptViewer.formatPrompt(json)).startsWith("── FUNCTIONS ──\nshelf\nLists the books\n{")
+                .contains("── SYSTEM ──\nYou are Mira.");
+    }
+
+    @Test
     void aTurnsPromptIsItsInfoAndHerLatestMessagesAreTheHistory() throws Exception {
         Joi joi = joiService.create("Mira");
         OpenAICompatible ai = createAI();

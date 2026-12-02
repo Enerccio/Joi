@@ -57,7 +57,8 @@ would: the chain of permissions, the extensions loaded now, her settings. `NodeS
 its own.
 
 `AlertTools` offers `set_alert(when, note, function?, arguments?)`, `list_alerts` and `remove_alert(id)` to every turn; the description
-of `set_alert` carries the server's zone and time. `arguments` may come as an object or as JSON text.
+of `set_alert` carries the server's zone, never the time now (it would change her prompt every minute and break the model server's cache:
+see *Events* in [A chat turn](chat-turn.md)); the results of `set_alert` and `list_alerts` say the time now. `arguments` may come as an object or as JSON text.
 
 ## The UI
 
