@@ -14,7 +14,7 @@ covers:
   - joi-server/src/main/resources/META-INF/spring/extensions-config.xml
   - joi-extensions
   - llm-vaadin-commons-extensions
-verified: 846cf64
+verified: 93ecb9f
 ---
 
 # Extensions

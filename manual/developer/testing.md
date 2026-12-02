@@ -5,7 +5,7 @@ order: 690
 covers:
   - joi-server/src/test
   - joi-node/src/test
-verified: 0e78482
+verified: 93ecb9f
 ---
 
 # Testing
@@ -52,7 +52,7 @@ registered on the turn must be unregistered after the test: the chat service is 
 | `ui/workspace/parts` | `PersonaAndSettingsTest` also checks the boxes of each role's model in privacy mode (only private models of the role), shows a panel an extension registers in `UserExtensionContainer` in User Settings → Extensions, and takes it away when it is unregistered |
 | `ui/jobs` | `AssistantsRunsTest`: what the assistants do now (the second list of `/jobs`); the job log is checked in `ChatTurnTest` and `SummarizerTest` with `Jobs.addSink` (never `Jobs.reset()`) |
 | `domain/workspace` | `AssistantWorkspaceTest`: a workspace per assistant, the file functions, the administrator's limits, ownership, the admin panel, private files (what a public view and the functions show and refuse, the access of a model, the marks following moves, copies and deletes; the lock of the Files tab in `JoiFilesPartTest`); the task writing a file is in `WebTasksTest`, the clipboard offer through a fake node in `NodeServiceTest` |
-| `domain/extensions` | `JoiExtensionsTest`: an extension of Joi (a proxy) through the loader; `ExtensionPointsTest`: its settings, its tools under the chain, a function that runs as a task; no OSGi framework in tests (profile `test`) |
+| `domain/extensions` | `JoiExtensionsTest`: an extension of Joi (a proxy) through the loader; `ExtensionPointsTest`: its settings, its tools under the chain, a function that runs as a task, its data on her, `asUserOf` and an event it tells her (queued without a node); the plugins test themselves against fake servers (`MarginaliaBooksExtensionTest`, `LingoUsageExtensionTest` with its alerts); no OSGi framework in tests (profile `test`) |
 | `domain/summary` | the pure logic of the summaries (`SummaryDaysTest`, `SummaryPlanTest`, `SummaryQueueTest`): no database, no clock. `SummarizerTest` in `domain/service` runs the whole thing with the fake model (also: a summary is a job; the context bounds the history with auto summaries off; the shares of the context are settings, so a huge context is not filled; a turn that would overfill the context summarizes first and tells her with its words, one that fits is not held up); the minute tick is off in tests (`joi.summary.tick-seconds` 0), so a test calls `check(joi)` |
 | `ui` | dialogs and parts, driven without a browser |
 | images | `ChatImagesTest` (pure: formats, EXIF, scaling, limits), `ChatImageApiTest` (the upload, a multimodal model gets the same data URLs in later prompts, the describer's note once, her own deep reasoning model as the describer when the user's settings have none, `no_vision`, limits, deleting), the say with an image in `NodeServiceTest`, the compose row, the pictures of her tools with her reply and the summarized messages faded in `JoiChatsPartTest`; the node's `NodeSocketTest`, `ServerClientTasksTest` (also the chat's images cached and the history's window) and `UnixSocketTest`; the app's `ImagePreparerTests` and `ChatModelTests` |
