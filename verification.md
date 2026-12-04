@@ -3,7 +3,7 @@
 A log of which model verified which commits. The rules are in `CLAUDE.md`, the reason is in `DESIGN.md` → Code base and
 style → Who wrote and who verified the code.
 
-**Verified up to:** the commit after `f28ddab` (the whole code in three passes up to `3dd8af1`, then each commit after it written by
+**Verified up to:** the commit after `93affe3` (the whole code in three passes up to `3dd8af1`, then each commit after it written by
 another model or by nobody recorded; the commits written by the verifying model count as verified by their author).
 Every commit after that line (`git log <hash>..HEAD`) is unverified, unless its row under Written by names the verifying model.
 
@@ -295,3 +295,4 @@ that is). Older rows name the commit itself.
 | | `282f986` | `claude-opus-5-5` |
 | | `c03ce0b` | `claude-opus-5-5` |
 | | `f28ddab` | `claude-opus-5-5` |
+| | `93affe3` | `claude-opus-5-5` |
