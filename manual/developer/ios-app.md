@@ -5,7 +5,7 @@ order: 765
 covers:
   - joi-ios
   - tools/install_ios_device.sh
-verified: 0e78482
+verified: 0a5be89
 ---
 
 # The iOS app
@@ -190,8 +190,15 @@ no longer opens until the script is run again.
 
 `mvn -Pswift,ios verify -pl joi-ios -am` (the profile `ios` of the root POM adds `joi-ios`; `swift` writes and tests the protocol package): the protocol
 package, the renderer page (`npm install`, `npm run build` in `joi-node/src/main/renderer`, as the node's build, then `rsync` into `joi-ios/App/Renderer`), `xcodegen`, `swift test` of `JoiClient` and `JoiApp`, then `xcodebuild` for the Simulator into `joi-ios/target/DerivedData`. A device archive is only made
-with `-Dios.skipArchive=false -Dios.team=<team id>`; the version is `-Dios.marketingVersion=x.y.z -Dios.buildNumber=n`. Needs Xcode and XcodeGen (macOS only). The `.ipa`
-and TestFlight are not done.
+with `-Dios.skipArchive=false -Dios.team=<team id>`; the version is `-Dios.marketingVersion=x.y.z -Dios.buildNumber=n` (the build settings
+`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which `project.yml` writes into the Info.plist; without them XcodeGen writes 1.0 (1)). Needs Xcode and XcodeGen (macOS only).
+The app declares `ITSAppUsesNonExemptEncryption: false` (HTTPS only), so App Store Connect asks nothing about encryption per build.
+
+TestFlight is not in the build yet. The first build (0.1.0, 2026120401, app record `io.github.enerccio.joi`, team UN7458WJ4G) was uploaded by
+hand from the archive: `xcodebuild -exportArchive -archivePath joi-ios/target/Joi.xcarchive -exportOptionsPlist <plist> -exportPath
+joi-ios/target/export -allowProvisioningUpdates`, the plist with `method` `app-store-connect`, `destination` `upload`, `teamID`, `signingStyle`
+`automatic`. Xcode signs it for distribution with Apple's cloud-managed certificate (no certificate in the Keychain). Each upload needs a higher
+build number (the date and a counter: `2026120501`).
 
 ## Tests
 

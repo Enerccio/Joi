@@ -23,7 +23,7 @@ covers:
   - tools/sign_firefox_extension.sh
   - joi-browser/package.json
   - .github/dependabot.yml
-verified: 2eecf8c
+verified: 0a5be89
 ---
 
 # Building
@@ -194,6 +194,7 @@ fail to compile and she is offered none (`WorkspaceTools` logs "The functions of
 
 `mvn -Pswift,ios verify -pl joi-ios -am` builds the app for the Simulator (Xcode and XcodeGen, macOS only; the profile `ios` adds the module, `swift` writes the
 protocol's Swift package); it also builds the node's renderer page with npm (like the node) into `joi-ios/App/Renderer`. The Simulator build is signed ad hoc (the Keychain needs a signature's entitlements). See [The iOS app](ios-app.md#building-with-maven).
+A device archive (`-Dios.skipArchive=false -Dios.team=<team id> -Dios.marketingVersion=x.y.z -Dios.buildNumber=n`) is what goes to TestFlight, uploaded by hand for now: see [The iOS app](ios-app.md#building-with-maven).
 `tools/install_ios_device.sh` builds it for the iPhone plugged into the Mac, with automatic signing, and installs and launches it: see [The iOS app](ios-app.md#on-a-phone).
 
 ## The protocol in Swift
