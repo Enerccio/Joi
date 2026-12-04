@@ -30,6 +30,9 @@ The client of a server, on `JoiProtocol`. It has no UI and uses only Foundation 
   end is made again from the refresh token before a call, and after a 401 (once, and not when another call did it meanwhile); **one refresh at a time**, since a
   second one would use the refresh token the first one replaced, which ends the pairing; a refresh the server refuses clears the credentials, so the user pairs
   again. A server on a path (`https://example.com/joi`) is allowed. Errors are `ServerError` (the API's `code`, OAuth's `error`, else `http_<status>`).
+- **Redirects** (`RedirectKeeper` of `URLSessionTransport`): a redirect is followed with the same request (method, body, headers; the `Authorization` only to
+  the same host). URLSession turns a POST into a GET without its body on a 301 or 302, so an address that redirects (`http://` to `https://` at a proxy) broke the
+  login and the pairing with the server's "Use POST".
 - **`uploadImage(_:file:)`** (1.11): the image as the body of `POST .../images`, streamed from the file (`HTTPTransport.upload`, `URLSession.upload(for:fromFile:)`; a fake gets the file as
   `httpBody`), with the refresh after a 401 like every call; the answer is an `ImageUpload`. `NodeConnection.say` has `images`.
 - **`CredentialStore`**: `KeychainCredentialStore` on the phone (`AfterFirstUnlockThisDeviceOnly`, so a node in the background can sign in), `MemoryCredentialStore`
