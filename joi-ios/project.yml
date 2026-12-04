@@ -38,6 +38,11 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Joi
+        # the version from the build settings (Maven's ios.marketingVersion and ios.buildNumber); without these XcodeGen writes 1.0 (1)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # only the standard encryption of the system (HTTPS, WebSocket over TLS): App Store Connect asks nothing per build
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         # the QR code of the server's Pair a phone screen: the camera opens joi://pair?server=...&offer=... in the app
         CFBundleURLTypes:

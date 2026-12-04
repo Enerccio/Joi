@@ -199,6 +199,20 @@ Don't add adult content from avatar packages to anything (the converter drops it
   model tested on purpose (see `DESIGN.md` → Model roles). Never hard-code a model id or API key in code; they are
   settings.
 - Never print, log or commit API keys.
+- **Mind the prompt cache.** The model server (llama.cpp locally, the providers' caches too) reuses a prompt only up to the first
+  token that differs, and her prompt is ~30k tokens: one changed character near the start makes every turn read it all again (a
+  minute or more on the local model). The order the model sees is: the function definitions, her system prompt, the summaries,
+  the history, the new message. So, when designing a tool or changing a prompt:
+  - Function names, descriptions and schemas are the same in every turn: never the time now, a count, a list that changes, or
+    anything per turn or per node in them (a past bug: "now <date time>" in an alert tool's description). Offer the same functions
+    every turn and let one fail with a message when there is nothing to work on (`DESIGN.md` / `manual/developer/chat-turn.md` →
+    *The tools are the same every turn*).
+  - What changes goes as late as it can: the time, recalled memories and notes in the new user message, what is live in a tool's
+    result. The system prompt changes only when what it says really changed (a new memory is appended at the end of its list,
+    oldest first), and stored history is rebuilt the same way every turn (stable ids, the same text).
+  - The prompt history (Prompt info) stores the functions first and then the messages: when a turn is slow on the model server,
+    diff two turns there to find what changed. Add a test like `AlertsTest`'s, which compares the `tools` of two turns at different
+    times, for anything that could vary.
 
 ## Other
 
