@@ -81,7 +81,8 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 |---|---|
 | `JoiExtension` | extends `ApplicationExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
 | `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)`, `setAlert(Joi, when, note, function, arguments)` |
-| `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn |
+| `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn; Joi calls `tools(Joi, ExtensionTurn)`, which gives `tools(Joi)` unless the provider was made with `ToolProvider.withTurn((joi, turn) -> ...)`. Offer the same functions, descriptions and schemas every turn (the model server's prompt cache): one with nothing to work on fails with a message |
+| `ExtensionTurn` | the turn a provider offers to: `privateTurn()`, and `images()`, the images the user sent her (`Image(number, sentAt, words, file)`: the JPEG as `ChatImageService` keeps it), numbered as her `list_chat_images` numbers them, so she names a picture the same to every function. Read it in a function's handler, never to change what is offered. `ExtensionTurn.NONE` outside a turn |
 | `ExtensionPart` | a tab of the workspace: `key`, `caption`, `create`, `shown` |
 | `ExtensionTool` | a tool under the chain of permissions: `function` (`[a-z][a-z0-9_]*`, the key of its settings), `label`, `description`, `fallback` (its built-in default). An `ApprovableTool`, as `ServerTool` is |
 | `ExtensionTask` | a function that runs as a task: `tool()`, `description()`, `parameters()` (the JSON Schema of her call), `offered(joi)`, `check(arguments)`, `question` / `title`, and `prepare(joi, arguments)`, which gives the `Work`: the guidance for the template, the functions of the stronger model, how many rounds of calls it has |
@@ -91,7 +92,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 `domain/extensions/JoiExtensions` keeps what was registered, by owner (the symbolic name of the bundle): it is the `ExtensionRegistrations` bean, so
 `unregisterAll(owner)` removes the providers, the tabs and the turn listeners when the extension is unloaded, stopped, replaced or fails in
 `onJoiLoad`. It keeps one `COLLECT_TOOLS` listener, which adds the functions of every provider (one that throws is left out, a name already taken
-is not offered). `JoiExtensionLoader` is the `OsgiService.ExtensionListener` that calls `onJoiLoad` / `onJoiUnload` for an extension that is a
+is not offered) and gives each the turn: `JoiExtensions.turn(event)` asks `WorkspaceTools.sentImages(joi, access, now)` (the images of the message being answered, then those of the last 200 messages, at most 12, no private message's outside a private turn) only when a function reads `images()`. `JoiExtensionLoader` is the `OsgiService.ExtensionListener` that calls `onJoiLoad` / `onJoiUnload` for an extension that is a
 `JoiExtension`, with a context bound to the owner. `JoiWorkspace.create` adds the tabs of the loaded extensions after the user's settings
 (`ExtensionTab`, key `ext:<owner>:<key>`); one loaded later shows in the next workspace. The services check their user as usual: call them in
 a request scope (a turn, a page).
@@ -202,6 +203,40 @@ nothing of Spring.
   it) and `delete` (`DELETE`, LingoLLM's trash; the note is read first for its title). The category is checked against `GRAMMAR`, `WORDS`,
   `OTHER` before LingoLLM is called. `LingoClient.send` makes every call; a 403 of a write says the key needs `WRITE`.
 
+## nomd
+
+`joi-extensions/nomd` (`com.github.enerccio.joi.extensions.nomd`, symbolic name `nomd`; user side in [nomd](../user/extensions/nomd.md)). It talks to
+nomd's HTTP API (`/api/v1`, nomd's `nomd-protocol/openapi.yaml` and schemas) with a key of the scope `read`, and `write` for everything that
+changes; it embeds nothing (the JDK's `HttpClient`, the server's Gson and Jackson). nomd needed no change: its API for the phone apps has all of it.
+
+- `NomdExtension.onJoiLoad`: the settings (`url`, the secret `apiKey`, caption *nomd*), the tools below (all Allow), and one
+  `ToolProvider.withTurn` that offers all six in every turn, set up or not: `client(joi)` fails the call with where to set it up.
+- `nomd_foods(action, query?, kind?, id?, barcode?, limit?)`: `search` (`GET foods/search?q=&limit=`, 10 by default, 25 at most), `list`
+  (`GET foods?kind=`, the user's own, 100 shown), `read` (`GET foods/<id>` with `GET catalog` for the nutrients' names and units), `barcode`
+  (`GET foods/barcode/<code>`), `catalog`. Every food line carries its id, energy and macronutrients per 100 g (per unit of a supplement), its
+  portions with their keys, what was logged last, and whether it is a database's (`own` false).
+- `nomd_write_food(action, id?, name?, kind?, brand?, category?, notes?, barcodes?, unitName?, portions?, defaultPortion?, nutrients?)`:
+  `create` (`POST foods`), `change` (`PUT foods/<id>`, the fields given), `delete` (`DELETE foods/<id>`, nomd's trash, read first for its name).
+  `nutrients` is an object of codes and values (`{"energy": 120}`), sent as nomd's `[{code, value}]`. The description tells her never to invent
+  values (nomd's own principle).
+- `nomd_write_recipe(action, id?, name?, category?, notes?, ingredients?, finalWeight?, servings?)`: `POST recipes` / `PUT recipes/<id>`;
+  `servings` becomes a portion *1 serving* by count. The answer is the recipe whole as nomd computed it.
+- `nomd_diary(day?, allNutrients?)`: `GET days/<day>`: entries by meal group with entry and food ids, exercise, the budget, the totals (the main
+  nutrients, all with `allNutrients`). A day is `today`, `yesterday` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as
+  nomd's day may start after midnight).
+- `nomd_log(action, day?, mealGroup?, entries?, entry?, amount?, portion?, time?)`: `add` (`POST days/<day>/entries` per entry; when one fails
+  after another was logged the answer says which), `change` (`PUT entries/<id>`), `remove` (`DELETE entries/<id>`).
+- `nomd_analyze(action, text?, images?, day?, mealGroup?)`: `meal` posts one user message with the words and photos to `assistant/log` (the
+  answer's proposal is shown with food ids, amounts and portion keys; nothing is logged, she logs it with `nomd_log` once the user agrees);
+  `label` posts to `assistant/foods`, which creates the foods. `images` are numbers of `ExtensionTurn.images()` (the label takes 1 when none
+  is named), at most 4. `NomdClient.sendMessage` writes the body to a temporary file, the JPEGs streamed through `Base64.getEncoder().wrap`,
+  and sends it with `BodyPublishers.ofFile`: a photo is never held whole in memory. Calls of `assistant/` wait 300 seconds, the others 60.
+- `NomdText` writes nomd's JSON as short lines; `NomdClient.exchange` makes every call and words the errors (401 a new key, 403 the scope
+  `write` or a database's food, 404, 409 nomd's model missing or blind).
+
+Not built: exercise, measurements (weight), targets, statistics, the recipe assistant and the day's evaluation of nomd's model; each is a
+call of nomd's API already.
+
 ## Tests
 
 `ExtensionPointsTest` loads a proxy extension through the loader for the new points: settings along the chain with a protected secret (kept,
@@ -212,9 +247,9 @@ denied, its extension gone). `marginalia-books` has its own tests against `FakeM
 `MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring. `ExtensionPointsTest` also checks the
 data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected. `lingollm-usage` has
 `LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the notes (write, list by category, read, change and clear the text, delete, a missing title, a wrong category, an
-unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once.
+unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once. `nomd` has `NomdExtensionTest` against `FakeNomd` (an in-memory nomd with its JSON): the same definitions in every turn, set up or not and with or without images; foods searched, listed, read, by barcode; foods and recipes written (a read-only key refused, a database's food refused); a day logged, read, changed; photos sent by number and compared byte for byte with what nomd decoded.
 
 `JoiExtensionsTest` runs an extension (a proxy of `JoiExtension` with a proxy bundle) through the loader: a function she calls, a tab, a turn
-listener, removal on unregister, an extension that fails to load, one that breaks another's functions. The framework itself is not started in the
+listener, removal on unregister, an extension that fails to load, one that breaks another's functions, and a `ToolProvider.withTurn` whose function reads the images of this message and an earlier one, numbered as `list_chat_images`. The framework itself is not started in the
 tests; the three providers have their own tests in their modules (fake servers). Loading a JAR into a running server is checked by hand: see the
 Docker guide.

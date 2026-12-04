@@ -25,7 +25,7 @@ public interface JoiExtensionContext {
      */
     <T> T bean(Class<T> type);
 
-    /** Offers functions to her turns, see {@link ToolProvider}. */
+    /** Offers functions to her turns, see {@link ToolProvider}; {@link ToolProvider#withTurn} for functions that need the turn (her images). */
     void offerTools(ToolProvider provider);
 
     /**

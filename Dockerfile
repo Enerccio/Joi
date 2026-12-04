@@ -24,6 +24,7 @@ COPY llm-vaadin-commons-extensions/grok/pom.xml ./llm-vaadin-commons-extensions/
 COPY llm-vaadin-commons-extensions/prompt-history/pom.xml ./llm-vaadin-commons-extensions/prompt-history/pom.xml
 COPY joi-extensions/marginalia-books/pom.xml ./joi-extensions/marginalia-books/pom.xml
 COPY joi-extensions/lingollm-usage/pom.xml ./joi-extensions/lingollm-usage/pom.xml
+COPY joi-extensions/nomd/pom.xml ./joi-extensions/nomd/pom.xml
 RUN mvn install -N -B -f pom.xml \
     && mvn install -B -DskipTests -f llm-vaadin-commons/protocol/pom.xml \
     && mvn dependency:go-offline -B -f llm-vaadin-commons/pom.xml
@@ -54,8 +55,9 @@ COPY llm-vaadin-commons-extensions/grok/src ./llm-vaadin-commons-extensions/grok
 COPY llm-vaadin-commons-extensions/prompt-history/src ./llm-vaadin-commons-extensions/prompt-history/src
 COPY joi-extensions/marginalia-books/src ./joi-extensions/marginalia-books/src
 COPY joi-extensions/lingollm-usage/src ./joi-extensions/lingollm-usage/src
+COPY joi-extensions/nomd/src ./joi-extensions/nomd/src
 RUN mkdir /jars \
-    && mvn package -B -DskipTests -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage \
+    && mvn package -B -DskipTests -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd \
     && cp llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar /jars/
 
 # The extension JARs; the command copies them into the mounted folder /output, replacing the ones from an earlier build

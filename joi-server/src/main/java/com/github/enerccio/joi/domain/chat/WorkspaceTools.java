@@ -130,8 +130,11 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                 (continuation, arguments) -> offer(joi, access, text(arguments, "path"), text(arguments, "node"), continuation));
     }
 
-    /** An image the user sent: the words with it, when, and what was written about it for a model that does not see. */
-    private record SentImage(String uuid, Date sentAt, String words, String note) {
+    /**
+     * An image the user sent: the words with it, when (null: with the message being answered), and what was written about it for a
+     * model that does not see.
+     */
+    public record SentImage(String uuid, Date sentAt, String words, String note) {
     }
 
     private FunctionDefinition listImages(Joi joi, Access access, List<String> now) {
@@ -219,9 +222,10 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
 
     /**
      * The images of the user, the newest first: those of the message being answered, then those of the messages before; none that are gone,
-     * and outside a private turn none of a private message.
+     * and outside a private turn none of a private message; at most 12. Their numbers in {@code list_chat_images} are their places here,
+     * from 1, and the extensions number them the same ({@code ExtensionTurn}). Call it in the request scope of her user.
      */
-    private List<SentImage> sentImages(Joi joi, Access access, List<String> now) throws Exception {
+    public List<SentImage> sentImages(Joi joi, Access access, List<String> now) throws Exception {
         List<SentImage> found = new ArrayList<>();
         java.util.Set<String> seen = new HashSet<>();
         for (String uuid : now) {

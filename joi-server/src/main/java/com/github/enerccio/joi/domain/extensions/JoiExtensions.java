@@ -1,9 +1,12 @@
 package com.github.enerccio.joi.domain.extensions;
 
 import com.github.enerccio.joi.domain.chat.ChatService;
+import com.github.enerccio.joi.domain.chat.WorkspaceTools;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.service.ChatImageService;
+import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
@@ -11,6 +14,7 @@ import com.github.enerccio.joi.extensions.ExtensionPart;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.extensions.ExtensionTask;
 import com.github.enerccio.joi.extensions.ExtensionTool;
+import com.github.enerccio.joi.extensions.ExtensionTurn;
 import com.github.enerccio.joi.extensions.ToolProvider;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
@@ -22,6 +26,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +49,12 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
 
     @Autowired
     private ToolPermissionService permissionService;
+
+    @Autowired
+    private WorkspaceTools workspaceTools;
+
+    @Autowired
+    private ChatImageService chatImageService;
 
     private final Map<String, List<ToolProvider>> tools = new ConcurrentHashMap<>();
     /** The tools under the chain of permissions, by function name (unique over all extensions). */
@@ -183,15 +194,46 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
         return tool == null || permissionService.effective(joi, tool.tool()) == ToolPermission.ALLOW && permissionService.offered(joi, local, tool.tool());
     }
 
+    /** The turn as an extension sees it: whether it is private, and the images of the user, looked up when a function asks. */
+    private ExtensionTurn turn(TurnControllerEvent event) {
+        boolean privateTurn = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        com.github.enerccio.joi.domain.model.impl.Joi joi = event.getJoi();
+        List<String> now = event.getInput() == null ? List.of() : event.getInput().images();
+        Access access = privateTurn
+                ? Access.PRIVATE_TURN
+                : Access.PUBLIC;
+        return new ExtensionTurn() {
+            @Override
+            public boolean privateTurn() {
+                return privateTurn;
+            }
+
+            @Override
+            public List<Image> images() throws Exception {
+                List<Image> images = new ArrayList<>();
+                List<WorkspaceTools.SentImage> sent = workspaceTools.sentImages(joi, access, now);
+                for (int i = 0; i < sent.size(); i++) {
+                    File file = chatImageService.file(sent.get(i).uuid());
+                    // numbered by their places in the list, as list_chat_images numbers them: one gone since keeps the others' numbers
+                    if (file != null) {
+                        images.add(new Image(i + 1, sent.get(i).sentAt(), sent.get(i).words(), file));
+                    }
+                }
+                return images;
+            }
+        };
+    }
+
     /** At the start of a turn: the functions of every extension that offers some; one that fails is left out of the turn. */
     private void collect(TurnControllerEvent event, TurnControllerEvent.EventChain chain) {
         try {
             FunctionSet functions = event.getFunctions();
+            ExtensionTurn turn = turn(event);
             for (Map.Entry<String, List<ToolProvider>> entry : tools.entrySet()) {
                 for (ToolProvider provider : entry.getValue()) {
                     try {
                         List<FunctionDefinition> offered = new ArrayList<>();
-                        for (FunctionDefinition definition : provider.tools(event.getJoi())) {
+                        for (FunctionDefinition definition : provider.tools(event.getJoi(), turn)) {
                             if (functions.contains(definition.getName())) {
                                 log.warn("The extension {} offers {}, which is taken already: not offered", entry.getKey(), definition.getName());
                             } else if (!allowed(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi()), definition.getName())) {

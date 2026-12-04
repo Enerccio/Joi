@@ -41,6 +41,10 @@ class JoiExtensionsTest extends PlatformTestBase {
     private ChatService chatService;
     @Autowired
     private JoiService joiService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.ChatImageService imageService;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
 
     private Joi joi;
 
@@ -187,5 +191,53 @@ class JoiExtensionsTest extends PlatformTestBase {
         chat("Say it");
 
         assertThat(calls).containsExactly("still here");
+    }
+
+    /** An image uploaded for the assistant's user, as the HTTP call keeps it. */
+    private String image(int width) throws Exception {
+        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(width, 30, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.File file = imageService.newUploadFile();
+        javax.imageio.ImageIO.write(picture, "png", file);
+        return imageService.store(file).id();
+    }
+
+    @Test
+    void aFunctionOfATurnProviderGetsTheImagesTheUserSentNumberedAsListChatImagesDoes() throws Exception {
+        var ai = createAI();
+        ai.setMultimodal(true);
+        joi = joiService.find(joi.getId());
+        joi.setChatModel(aiService.save(ai).getId());
+        joi = joiService.save(joi);
+        List<String> seen = new CopyOnWriteArrayList<>();
+        JoiExtension looking = (JoiExtension) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {JoiExtension.class},
+                (_, method, args) -> {
+                    if (method.getName().equals("onJoiLoad")) {
+                        ((JoiExtensionContext) args[1]).offerTools(com.github.enerccio.joi.extensions.ToolProvider.withTurn((_, turn) -> {
+                            ObjectNode schema = new ObjectMapper().createObjectNode().put("type", "object");
+                            schema.putObject("properties");
+                            return List.of(FunctionDefinition.dynamic("test_images", "Looks at the images", schema, (continuation, _) -> {
+                                try {
+                                    for (var image : turn.images()) {
+                                        seen.add(image.number() + " " + (image.sentAt() == null ? "now" : "before") + " "
+                                                + javax.imageio.ImageIO.read(image.file()).getWidth() + " " + image.words() + " " + turn.privateTurn());
+                                    }
+                                    continuation.complete("seen");
+                                } catch (Exception e) {
+                                    continuation.fail(e.getMessage());
+                                }
+                            }));
+                        }));
+                    }
+                    return null;
+                });
+        loader.load(looking, bundle("test-ext"), LOG);
+
+        llm.enqueue(MockLLMResponse.text("Nice."));
+        chatService.chat(joi, new TurnInput("My breakfast", null, false, false, null, List.of(image(40))), null).get(30, TimeUnit.SECONDS);
+        llm.enqueue(MockLLMResponse.text("Looking.").andToolCall("test_images", "{}"), MockLLMResponse.text("Done."));
+        chatService.chat(joi, new TurnInput("And the label", null, false, false, null, List.of(image(50))), null).get(30, TimeUnit.SECONDS);
+
+        // the image of this message first, then the earlier one with its words; JPEGs the extension can read
+        assertThat(seen).containsExactly("1 now 50 null false", "2 before 40 My breakfast false");
     }
 }

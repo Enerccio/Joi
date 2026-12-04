@@ -6,7 +6,7 @@
 
   <!-- The extensions that come with Joi: OSGi bundles (JARs) the server loads at runtime (Administration -> Extensions, or the
        extensions folder of the data folder). The model providers and the prompt history are llm-vaadin-commons-extensions (the
-       submodule, built against the platform only, their own version); marginalia-books and lingollm-usage are extensions of Joi (JoiExtension),
+       submodule, built against the platform only, their own version); marginalia-books, lingollm-usage and nomd are extensions of Joi (JoiExtension),
        built against the server's classes (joi-server's -classes JAR). -->
   <parent>
     <groupId>io.github.enerccio</groupId>
@@ -26,5 +26,6 @@
     <module>../llm-vaadin-commons-extensions/prompt-history</module>
     <module>marginalia-books</module>
     <module>lingollm-usage</module>
+    <module>nomd</module>
   </modules>
 </project>

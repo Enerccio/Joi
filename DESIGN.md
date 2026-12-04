@@ -810,8 +810,21 @@ address and the key in User Settings → Tools, as for Marginalia). Functions of
     (the text replaced whole), or deletes one into LingoLLM's trash. The only function that writes into LingoLLM; a key without `WRITE` gets a
     403 she is told plainly, and the user may Deny the tool alone.
 
+**nomd (built): a plugin.** She works with the user's nomd, the nutrition tracker, through an extension (`joi-extensions/nomd`) that talks to
+nomd's HTTP API (the one its phone apps use; nomd needed no change) with a key of scope `read`, and `write` for changes (address and key in User
+Settings → Tools). Functions of her turn, declared tools, Allow by default, **offered in every turn** whether nomd is set up or not (a call
+then fails and says where to set it up), with the same descriptions and schemas (the prompt cache):
+  - **`nomd_foods`**: search (the user's foods and nomd's databases), list the user's own, read one whole, by barcode, the catalog.
+  - **`nomd_write_food`**, **`nomd_write_recipe`**: create, change, delete foods; create and change recipes (nomd computes their values).
+    She never invents nutrient values (nomd's principle): values come from the user or a label.
+  - **`nomd_diary`** (a day: entries with ids, exercise, budget, totals) and **`nomd_log`** (add entries, change, remove). Today is nomd's.
+  - **`nomd_analyze`**: photos the user sent her (by their numbers in `list_chat_images`) and words go to nomd's model: a meal comes back
+    as a proposal she shows and logs only when the user agrees; a label becomes a food. The JPEG is streamed into the request from the file.
+  - Not built: exercise, measurements, targets, statistics, nomd's recipe assistant (each is a call of nomd's API already).
+
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
-  - functions offered to her turns (`ToolProvider`), tabs of the workspace (`ExtensionPart`), listeners of the turn events;
+  - functions offered to her turns (`ToolProvider`; `ToolProvider.withTurn` gives them the turn, `ExtensionTurn`: whether it is private and the
+    images the user sent, numbered as `list_chat_images` numbers them, their JPEG files), tabs of the workspace (`ExtensionPart`), listeners of the turn events;
   - **tools under the chain of permissions** (`declareTool(ExtensionTool)`): an `ApprovableTool` like the server's `web_search`, with its own
     built-in default, a row on the Tools pages and in her Tasks tab, its settings kept in `ToolMetadata` under its function name. A function of
     her turn of that name is offered only when the chain says Allow: Ask has nobody to ask in the middle of a turn, so it leaves it out as Deny does;
