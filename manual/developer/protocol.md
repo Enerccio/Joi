@@ -11,7 +11,7 @@ covers:
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
-verified: 0e78482
+verified: d14f979
 ---
 
 # The protocol
