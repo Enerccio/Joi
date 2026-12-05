@@ -31,7 +31,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.tools`, `domain.web` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading |
 | `domain.events`, `domain.node` | queued events and their merge; a node's session |
 | `domain.alerts` | her alerts: `Alert`, `Alerts` (the JSON on her), `AlertTime` (when); timed by `AlertServiceImpl` (see [Alerts](alerts.md)) |
-| `extensions`, `domain.extensions` | the API of Joi's extensions, what they registered, their settings and their tasks (see [Extensions](extensions.md)) |
+| `extensions`, `domain.extensions` | the API of Joi's extensions, what they registered, their settings, their tasks and their hooks (webhooks; see [Extensions](extensions.md)) |
 | `domain.workspace` | tests only for now; the assistant's workspace is `JoiWorkspaceService` in `domain.service` (see [Server tools](tools.md)) |
 | `domain.jobs` | the names of the work logged as jobs (see [Jobs](jobs.md)) |
 | `domain.summary` | the pure logic of the summaries: her days, what is due, the queue, the tokens of a message (`MessageTokens`; see [Summaries](summaries.md)) |

@@ -64,7 +64,8 @@ wire format, the module `llm-vaadin-commons-protocol` (records and schemas in `c
 `AuthProtocol`, the QR link in `PairingLink`). Joi's schemas refer to them by that absolute `$id` (`ServerInfo.auth`, `Me.method`), and the
 generators read both folders (`AuthProtocolInfo` is the Kotlin and Swift form of `AuthProtocol`). The platform's `OAuthServlet` serves
 `/oauth/*` and the metadata (mapped by `JoiApplicationInitializer`); `JoiApi` authenticates with `ApiKeyService.authenticateHeader` and
-builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. See the platform's manual, *The HTTP API*.
+builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. `/api/v1` itself and the extensions' hooks (`/api/v1/hooks/...`, routed first) need no
+credentials. See the platform's manual, *The HTTP API*.
 
 The administrator chooses (Administration → API access, the platform's `ApiAccessView`) whether keys and the device login are offered and
 whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `services-config.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**
