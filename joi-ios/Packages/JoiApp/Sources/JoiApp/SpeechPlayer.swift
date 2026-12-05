@@ -44,11 +44,10 @@ import JoiProtocol
     /// pauses (`interruptSpokenAudioAndMixWithOthers`); both come back when she is done (`releaseAudio`). Without these options `.playback`
     /// stops the other app, and without the release it is never told it may go on.
     private func takeAudio() {
-        if release != nil {
-            release?.cancel()
-            release = nil
-            return // still held from the piece before
-        }
+        release?.cancel()
+        release = nil
+        // set for every piece, even while it is still held: between two pieces the microphone may have taken the session (the wake word sets
+        // playAndRecord), and a piece played in that category is quiet and does not duck the other apps
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio,
                                                         options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
@@ -84,7 +83,7 @@ import JoiProtocol
             return
         }
         let (number, chunk) = queue.removeFirst()
-        if player == nil { takeAudio() } // the first piece of her speech; the next ones keep the session
+        takeAudio()
         do {
             let next = try AVAudioPlayer(data: chunk.data)
             next.delegate = self
