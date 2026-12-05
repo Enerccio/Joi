@@ -7,6 +7,10 @@ import JoiProtocol
     private var queue: [(number: Int, chunk: AudioChunk)] = []
     private var player: AVAudioPlayer?
     private var numbers = 0
+    /// The release of the audio after her last piece, held back a moment: the next sentence often comes right after, and the music should
+    /// not swell between them.
+    private var release: Task<Void, Never>?
+    private let releaseDelay: Duration
     public var onFinished: (@MainActor () -> Void)?
     /// A piece came, before it plays: the number it plays under and the piece (her mouth is read from its sound).
     public var onQueued: (@MainActor (Int, AudioChunk) -> Void)?
@@ -15,7 +19,8 @@ import JoiProtocol
     /// Nothing plays any more: her speech is over, or was stopped.
     public var onStopped: (@MainActor () -> Void)?
 
-    public override init() {
+    public init(releaseDelay: Duration = .milliseconds(1500)) {
+        self.releaseDelay = releaseDelay
         super.init()
     }
 
@@ -30,8 +35,41 @@ import JoiProtocol
     public func stop() {
         queue = []
         player?.stop()
+        if player != nil { releaseAudio() }
         player = nil
         onStopped?()
+    }
+
+    /// The phone's audio while she speaks, as a navigation app has it: other apps' music goes quieter (`duckOthers`), a podcast or an audiobook
+    /// pauses (`interruptSpokenAudioAndMixWithOthers`); both come back when she is done (`releaseAudio`). Without these options `.playback`
+    /// stops the other app, and without the release it is never told it may go on.
+    private func takeAudio() {
+        if release != nil {
+            release?.cancel()
+            release = nil
+            return // still held from the piece before
+        }
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio,
+                                                        options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+    }
+
+    /// She is done: the other apps get their volume back, and a paused one is told it may resume. Before `onFinished` / `onStopped`, which
+    /// may open the microphone again (the wake word takes the session with its own category); it fails harmlessly while that runs. Held
+    /// back by `releaseDelay`, and dropped when another piece comes first.
+    private func releaseAudio() {
+        release?.cancel()
+        let delay = releaseDelay
+        release = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, self.player == nil else { return }
+            self.release = nil
+            #if os(iOS)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            #endif
+        }
     }
 
     private func playNext() {
@@ -39,17 +77,15 @@ import JoiProtocol
             let wasPlaying = player != nil
             player = nil
             if wasPlaying {
+                releaseAudio()
                 onStopped?()
                 onFinished?()
             }
             return
         }
         let (number, chunk) = queue.removeFirst()
+        if player == nil { takeAudio() } // the first piece of her speech; the next ones keep the session
         do {
-            #if os(iOS)
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-            try AVAudioSession.sharedInstance().setActive(true)
-            #endif
             let next = try AVAudioPlayer(data: chunk.data)
             next.delegate = self
             next.play()

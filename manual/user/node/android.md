@@ -26,7 +26,8 @@ A server on your home network without TLS works only at the emulator's or the ph
 
 ## Talk to her
 
-- Type in the field and press **Send** (or the keyboard's send key). Her answer is written as her voice plays.
+- Type in the field and press **Send** (or the keyboard's send key). Her answer is written as her voice plays. While she speaks, music from
+  other apps goes quieter and a podcast or an audiobook pauses, as with a navigation app; both come back when she is done.
 - **The microphone**: tap it and talk. A pause sends what you said; tap again to send it at once; the **×** cancels. The words are
   recognized **on the phone** (Android's own recognizer); no sound goes anywhere, only the words go to her. The first time, Android asks
   for the microphone. A phone without an on-device recognizer says so: install the language in the phone's speech settings.

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.media.AudioManager
 import android.os.Build
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -35,7 +36,7 @@ class JoiApplication : Application() {
             override val bodyCache = File(cacheDir, "joi-body")
             override val transport: HttpTransport = OkHttpTransport()
             override val images: ImagePreparing = AndroidImagePreparer(File(cacheDir, "prepared"))
-            override fun makeSpeech(bridge: RendererBridge): SpeechPlaying = MediaSpeechPlayer(File(cacheDir, "speech"), bridge)
+            override fun makeSpeech(bridge: RendererBridge): SpeechPlaying = MediaSpeechPlayer(File(cacheDir, "speech"), bridge, getSystemService(AudioManager::class.java))
             override fun makeDictation(): Dictating = AndroidDictation(app) { askMicrophone?.invoke() ?: false }
             override fun wakeListening(on: Boolean, phrase: String) = ListeningService.set(app, on, phrase)
         }

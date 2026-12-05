@@ -92,7 +92,9 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
   so no sound leaves the phone; Android 11 (API 30) has none, and a phone without one gets an error that says so, not a quiet fall back to the network), with her name as a biasing string. The wake word
   keeps the microphone open in the background through `ListeningService`, a foreground service of the type `microphone` with its notification; it runs only while the
   wake word is listened for.
-- **`android/MediaSpeechPlayer`**: her voice, one `MediaPlayer` per piece (written to a file of the cache), the pieces numbered for her mouth.
+- **`android/MediaSpeechPlayer`**: her voice, one `MediaPlayer` per piece (written to a file of the cache), the pieces numbered for her mouth. While she
+  speaks it holds the audio focus `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (`USAGE_ASSISTANT`, `CONTENT_TYPE_SPEECH`): the system ducks music, a speech app pauses.
+  It gives the focus back `releaseDelayMs` (1.5 s) after her last piece unless another comes, so the music does not swell between sentences.
 - **`android/KeystoreCredentialStore`**: the credentials encrypted with AES-GCM by a key of the Android Keystore (`joi-credentials`), in `noBackupFilesDir`, so they
   are not in a backup and are of this phone only.
 - **`android/JoiApplication`**, **`MainActivity`**: the app's `AppModel` (it outlives the activity), the battery's broadcasts for *Only while charging*, the

@@ -20,6 +20,9 @@ import Speech
         }
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
+        // her speech may have paused a podcast (SpeechPlayer): the session is let go first, so the other app is told it may go on, before the
+        // microphone takes it again (nothing runs now: `cancel()` above closed it)
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
         // mixed with other audio: the wake word listens all day and must not stop the user's music
         try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
         try session.setActive(true)
