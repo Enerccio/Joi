@@ -5,7 +5,7 @@ order: 765
 covers:
   - joi-ios
   - tools/install_ios_device.sh
-verified: c3b5e53
+verified: e94e53e
 ---
 
 # The iOS app
@@ -63,9 +63,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   (`launch()`); the credentials are in the Keychain, with the address of the server that made them (`joi.credentialsServer`): an app pointed at another server drops them before it calls it, so no server gets another one's token. The node's id is a UUID in `UserDefaults`; its name is the device's (`AppModel.nodeName`: the host name, `Peters-iPhone` → `peters-iphone`, or the model, `iphone`, when iOS says only `localhost`; `phone` when nothing is left), so two phones are told apart in her Profiles tab and in her tools.
 - **`ChatModel`**: her history, the user's words, her answer as the `text` frames come (a message per turn, found by the `ref` of the frame; a turn the server
   started, `turn`, makes its own), `reply` setting the whole text, `audio` handed to the `SpeechPlaying` (`SpeechPlayer`: `AVAudioPlayer` one piece after the
-  other; the session `playback` / `spokenAudio` with `duckOthers` and `interruptSpokenAudioAndMixWithOthers`, as a navigation app has it: other apps' music goes
+  other; each piece sets the session `playback` / `spokenAudio` with `duckOthers` and `interruptSpokenAudioAndMixWithOthers`, as a navigation app has it: other apps' music goes
   quieter and spoken audio pauses; `releaseDelay` (1.5 s) after her last piece, unless another comes, it is deactivated with `notifyOthersOnDeactivation`, so the
-  music comes back up and a paused app may go on; plain `playback` stopped the other app and never let it go on), the status of the connection (`connecting`, `connected`, `reconnecting`, `offline`) and a note when a turn is cut off by a lost connection. It needs
+  music comes back up and a paused app may go on; plain `playback` stopped the other app and never let it go on; set for every piece, since between two the wake word's microphone may have taken the session as `playAndRecord`, in which a piece plays quiet and ducks nothing), the status of the connection (`connecting`, `connected`, `reconnecting`, `offline`) and a note when a turn is cut off by a lost connection. It needs
   `NodeLink` and `HistorySource` (which `NodeConnection` and `JoiClient` are), so its tests have neither server nor socket. Privacy mode (1.19):
   `privacyOn` is the server's `privacy` frame, `setPrivacy(_:)` sends the switch, and an `error` with its id is shown in the chat; the view shows a
   lock over her body and **Privacy mode** in the menu.
