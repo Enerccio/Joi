@@ -4,7 +4,7 @@ icon: device-mobile
 order: 764
 covers:
   - joi-android
-verified: 0e78482
+verified: f1778bb
 ---
 
 # The Android app
