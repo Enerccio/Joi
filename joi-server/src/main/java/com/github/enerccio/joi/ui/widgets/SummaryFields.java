@@ -81,8 +81,7 @@ public class SummaryFields {
         autoPercent = new IntegerField(loc.getValue(J_L.LABEL_AUTO_SUMMARY_PERCENT));
         autoPercent.setMin(1);
         autoPercent.setMax(JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
-        autoPercent.setStep(5);
-        autoPercent.setStepButtonsVisible(true);
+        buttonsBy5(autoPercent);
         autoPercent.setSuffixComponent(new com.vaadin.flow.component.html.Span("%"));
         autoPercent.setPlaceholder(String.valueOf(JoiDefaults.AUTO_SUMMARY_PERCENT));
         autoPercent.setHelperText(loc.getValue(J_L.HELP_AUTO_SUMMARY_PERCENT));
@@ -91,8 +90,7 @@ public class SummaryFields {
         forcedPercent = new IntegerField(loc.getValue(J_L.LABEL_HISTORY_SUMMARY_PERCENT));
         forcedPercent.setMin(1);
         forcedPercent.setMax(JoiDefaults.HISTORY_SUMMARY_MAX_PERCENT);
-        forcedPercent.setStep(5);
-        forcedPercent.setStepButtonsVisible(true);
+        buttonsBy5(forcedPercent);
         forcedPercent.setSuffixComponent(new com.vaadin.flow.component.html.Span("%"));
         forcedPercent.setPlaceholder(String.valueOf(JoiDefaults.HISTORY_SUMMARY_PERCENT));
         forcedPercent.setHelperText(loc.getValue(J_L.HELP_HISTORY_SUMMARY_PERCENT));
@@ -103,6 +101,18 @@ public class SummaryFields {
         yearly = timePicker(J_L.LABEL_YEARLY_SUMMARY_TIME);
         weekly.setHelperText(loc.getValue(J_L.HELP_SUMMARY_TIME));
         return this;
+    }
+
+    /**
+     * The + and − buttons move by 5 %, and any whole percentage typed is valid. Only the page gets the step: {@code setStep(5)} would
+     * make the server accept only the values counted from the minimum (1, 6, 11...), so neither 25 nor 60 would be valid. The page
+     * counts its steps from its own minimum too, so it gets 0 (25 goes to 30, not 26); the server keeps the real minimum. Call it after
+     * {@code setMin}, which sets the page's minimum as well.
+     */
+    private static void buttonsBy5(IntegerField field) {
+        field.getElement().setProperty("step", 5);
+        field.getElement().setProperty("min", 0);
+        field.setStepButtonsVisible(true);
     }
 
     private TimePicker timePicker(J_L label) {

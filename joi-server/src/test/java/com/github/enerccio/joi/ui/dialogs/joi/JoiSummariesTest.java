@@ -210,4 +210,22 @@ class JoiSummariesTest extends PlatformTestBase {
         assertThat(stored.getMonthlySummaryTime()).isNull();
         assertThat(stored.getSummaryModel()).isEqualTo(model.getId());
     }
+
+    @Test
+    void theSharesTakeAnyWholePercentageWhileTheButtonsMoveByFive() throws Exception {
+        var fields = dialog().getAboutPart().getSummaryFields();
+        for (int value : new int[]{1, 25, 42, 60, 75}) {
+            fields.getAutoPercent().setValue(value);
+            fields.getForcedPercent().setValue(value);
+            assertThat(fields.getAutoPercent().isInvalid()).as("auto %s", value).isFalse();
+            assertThat(fields.getForcedPercent().isInvalid()).as("forced %s", value).isFalse();
+        }
+        // the step is the page's alone, counted from 0 there; the server keeps its range
+        assertThat(fields.getAutoPercent().getElement().getProperty("step")).isEqualTo("5");
+        assertThat(fields.getAutoPercent().getElement().getProperty("min")).isEqualTo("0");
+        fields.getAutoPercent().setValue(76);
+        assertThat(fields.getAutoPercent().isInvalid()).isTrue();
+        fields.getAutoPercent().setValue(0);
+        assertThat(fields.getAutoPercent().isInvalid()).isTrue();
+    }
 }

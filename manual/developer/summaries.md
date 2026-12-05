@@ -56,7 +56,7 @@ the prompt is sent as it is. The full texts and the public texts are rolled up a
   `historyContext` (`historySummaryPercent` of it, `SummarizerServiceImpl.historyPercent`: the chain, 60 by default, held between 1 and
   `HISTORY_SUMMARY_MAX_PERCENT`, 75), and `AUTO` is on at that limit even when the user did not turn it on: the history has no count
   of messages, so the context bounds it (`SummarizerServiceImpl.config`). A model that does not say how long its context is gets
-  `AUTO_SUMMARY_TOKENS` (16 000) when the user turned it on. `SummaryFields` shows both shares in tokens for the chat model that applies.
+  `AUTO_SUMMARY_TOKENS` (16 000) when the user turned it on. `SummaryFields` shows both shares in tokens for the chat model that applies. Their + and − buttons move by 5 % and any whole percentage from 1 is valid: the step is set on the page only (`buttonsBy5`, the page's minimum 0 so the buttons stop at multiples of 5), since Vaadin's `setStep` makes the server accept only values counted from the minimum (1, 6, 11...).
 - `CONTEXT`: never planned. A turn that would overfill the context asks for it (`SummarizerService.makeRoom`, see Chat turn). It is not put in
   the queue, because the queue's jobs first wait for her turn to end (`awaitIdle`) and that would never happen. It runs on the summarizer's
   executor as an administrator's job, under the lock per assistant that the queue's jobs take after their wait (`SummarizerServiceImpl.lock`),
