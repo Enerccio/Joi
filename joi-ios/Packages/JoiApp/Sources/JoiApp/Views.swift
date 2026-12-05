@@ -353,8 +353,11 @@ struct ChatColumn: View {
     let model: AppModel
     @Binding var focused: Bool
     @State private var input = ""
-    /// Files of the images waiting to be sent with the words.
-    @State private var images: [URL] = []
+
+    /// The images waiting to be sent: the chat's, so that the words said aloud take them too.
+    private var images: Binding<[URL]> {
+        Binding(get: { chat.pendingImages }, set: { chat.pendingImages = $0 })
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -378,15 +381,15 @@ struct ChatColumn: View {
                     if let last = chat.messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
             }
-            if !images.isEmpty {
-                PendingImages(images: $images).padding(.horizontal)
+            if !chat.pendingImages.isEmpty {
+                PendingImages(images: images).padding(.horizontal)
             }
             if let voice = chat.voice {
                 VoiceStrip(voice: voice)
             }
             HStack {
                 if chat.canSeeImages {
-                    ImageAttachButton(images: $images, limit: ChatModel.maxImages).font(.title3)
+                    ImageAttachButton(images: images, limit: ChatModel.maxImages).font(.title3)
                 }
                 if let voice = chat.voice {
                     VoiceButton(voice: voice, connected: chat.status == .connected && !chat.sending).font(.title3)
@@ -394,12 +397,8 @@ struct ChatColumn: View {
                 #if canImport(UIKit)
                 // a UITextView: SwiftUI's TextField does not paste images
                 ChatTextView(text: $input, focused: $focused, placeholder: "Say something to \(chat.joiName)",
-                             acceptsImages: chat.canSeeImages && images.count < ChatModel.maxImages) { url in
-                    if images.count < ChatModel.maxImages {
-                        images.append(url)
-                    } else {
-                        try? FileManager.default.removeItem(at: url)
-                    }
+                             acceptsImages: chat.canSeeImages && chat.pendingImages.count < ChatModel.maxImages) { url in
+                    if !chat.attach(url) { try? FileManager.default.removeItem(at: url) }
                 }
                 #else
                 TextField("Say something to \(chat.joiName)", text: $input, axis: .vertical)
@@ -419,23 +418,17 @@ struct ChatColumn: View {
     }
 
     private var canSend: Bool {
-        !chat.sending && (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty)
+        !chat.sending && (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !chat.pendingImages.isEmpty)
     }
 
-    /// The words and the images leave the field at once and come back when the message was not sent.
+    /// The words leave the field at once and come back when the message was not sent; the images wait in the chat
+    /// (`ChatModel.sendWithPending`).
     private func send() {
         guard canSend else { return }
         let text = input
-        let files = images
         input = ""
-        images = []
         Task {
-            if await chat.send(text, images: files) {
-                for file in files { try? FileManager.default.removeItem(at: file) }
-            } else {
-                if input.isEmpty { input = text }
-                images = files
-            }
+            if await chat.sendWithPending(text) == false, input.isEmpty { input = text }
         }
     }
 }

@@ -258,6 +258,61 @@ struct FakeHistory: HistorySource {
         #expect(link.sentWords.isEmpty)
     }
 
+    @Test func wordsSaidAloudTakeTheImagesThatWait() async throws {
+        let dictation = FakeDictation()
+        dictation.finalOnEnd = "what is this"
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, speech: speech, dictation: dictation)
+        chat.setCanSeeImages(true)
+        await chat.start()
+        let file = try photo()
+        #expect(chat.attach(file))
+        let voice = try #require(chat.voice)
+        voice.start()
+        for _ in 0..<200 where voice.state != .listening { try await Task.sleep(for: .milliseconds(5)) }
+        dictation.hear("what is this")
+        voice.finish()
+        for _ in 0..<200 where link.sentWords.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(link.sentWords == ["what is this"])
+        #expect(link.sentImageIDs == [["img-jpg"]])
+        #expect(chat.messages[0].role == .user && chat.messages[0].imageCount == 1)
+        // nothing waits after, and the app's copy is gone
+        #expect(chat.pendingImages.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func theImagesThatWaitGoWithTypedWordsOrAlone() async throws {
+        let chat = model()
+        chat.setCanSeeImages(true)
+        await chat.start()
+        chat.attach(try photo())
+        chat.attach(try photo())
+        #expect(await chat.sendWithPending("  "))
+        #expect(link.sentWords == [""])
+        #expect(link.sentImageIDs == [["img-jpg", "img-jpg"]])
+        #expect(chat.pendingImages.isEmpty)
+        // nothing to send: no words, no images
+        #expect(await chat.sendWithPending(" ") == false)
+        #expect(link.sentWords.count == 1)
+    }
+
+    @Test func atMostFourImagesWait() throws {
+        let chat = model()
+        for _ in 0..<ChatModel.maxImages { #expect(chat.attach(try photo())) }
+        #expect(chat.attach(try photo()) == false)
+        #expect(chat.pendingImages.count == ChatModel.maxImages)
+    }
+
+    @Test func theImagesWaitAgainWhenTheMessageWasNotSent() async throws {
+        let chat = model(history: FakeHistory(uploadError: ServerError(status: 400, code: "bad_image", message: "Not an image")))
+        chat.setCanSeeImages(true)
+        await chat.start()
+        let file = try photo()
+        chat.attach(file)
+        #expect(await chat.sendWithPending("Hi") == false)
+        #expect(chat.pendingImages == [file])
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func anImageTheServerRefusesIsNotSentAndTheReasonIsShown() async throws {
         let chat = model(history: FakeHistory(uploadError: ServerError(status: 400, code: "bad_image", message: "Not an image")))
         chat.setCanSeeImages(true)

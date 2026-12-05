@@ -96,6 +96,9 @@ public final class ChatModel: AvatarOutput {
     private var started = false
     /// Whether she can look at an image (`JoiInfo.images`, since 1.11): the app offers no way to attach one when not.
     public private(set) var canSeeImages = false
+    /// Files of the images waiting to be sent with the next words, typed (Send) or said (the microphone, the wake word): at most
+    /// `maxImages`. They are the app's own copies: deleted once sent.
+    public var pendingImages: [URL] = []
     /// The user is sending a message with images (they are uploaded first): one at a time.
     public private(set) var sending = false
     /// Push-to-talk (nil when the app has no speech recognizer): the user's speech as typed words.
@@ -117,7 +120,8 @@ public final class ChatModel: AvatarOutput {
         player?.onEnded = { [weak self] in self?.director.animationEnded() }
         // talking over her stops her; the words go as typed ones
         voice = dictation.map { dictation in
-            VoiceInput(dictation: dictation, send: { [weak self] in await self?.send($0) ?? false },
+            // the words go with the images that wait, as Send's do
+            VoiceInput(dictation: dictation, send: { [weak self] in await self?.sendWithPending($0) ?? false },
                        beforeListening: { [weak self] in self?.stopSpeaking() })
         }
         wake = voice.map { WakeWordController(name: joiName, voice: $0, defaults: wakeDefaults) }
@@ -338,6 +342,30 @@ public final class ChatModel: AvatarOutput {
             messages.append(ChatMessage(role: .error, text: "Not sent: " + Self.describe(error)))
             return false
         }
+    }
+
+    /// Adds an image to those waiting to be sent; false (the caller keeps or deletes the file) when `maxImages` already wait.
+    @discardableResult
+    public func attach(_ file: URL) -> Bool {
+        guard pendingImages.count < Self.maxImages else { return false }
+        pendingImages.append(file)
+        return true
+    }
+
+    /// The user's words, typed or said, with the images that wait (`pendingImages`): the same as `send`, with the same limits. The images
+    /// leave the waiting row at once (those attached meanwhile stay) and are deleted once sent; when the message was not sent they wait
+    /// again. A message of only images goes when nothing is typed; a talk that heard nothing sends nothing (`VoiceInput`), the images wait.
+    @discardableResult
+    public func sendWithPending(_ text: String) async -> Bool {
+        let files = pendingImages
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !files.isEmpty, !sending else { return false }
+        pendingImages = []
+        if await send(text, images: files) {
+            for file in files { try? FileManager.default.removeItem(at: file) }
+            return true
+        }
+        pendingImages = files + pendingImages
+        return false
     }
 
     /// Barge-in: what she was saying is dropped.

@@ -68,7 +68,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   `privacyOn` is the server's `privacy` frame, `setPrivacy(_:)` sends the switch, and an `error` with its id is shown in the chat; the view shows a
   lock over her body and **Privacy mode** in the menu.
 - **Images.** `ChatModel.send(_:images:)` takes files: each goes through `ImagePreparer` (ImageIO: a thumbnail at 1568 pixels with the orientation applied, written as JPEG; nothing is held whole in
-  memory), is uploaded (`HistorySource.uploadImage`) and its id goes in `say`; it returns whether the message was sent, and the view keeps the words and images in the field when it was not. It refuses
+  memory), is uploaded (`HistorySource.uploadImage`) and its id goes in `say`; it returns whether the message was sent. The images that wait are the chat's, not the view's:
+  `ChatModel.pendingImages` (`attach(_:)` adds one while fewer than four wait), and `sendWithPending(_:)` sends the words with them, for the Send button and for push-to-talk and the wake word
+  alike (`VoiceInput`'s `send`). They leave the row at once, are deleted once sent and wait again when the message was not; the view keeps the words in the field then. It refuses
   without an upload when `canSeeImages` is false (`JoiInfo.images`, read by `AppModel` and again on the server's `joi` event) or when there are more than four. `ChatMessage.imageCount` is what the
   user sent (the history's `ChatEntry.images`; a message of only images comes with no text and is kept): the bubble says "📷 2 images", the pictures themselves are not shown on the phone yet. `toolImageCount` is the same for her reply (`ChatEntry.toolImages`, 1.16:
   "🖼 2 pictures from her tools"). The history starts with 500 messages (`ChatModel.historyWindow`); after the last one with `summarized` (1.16)
@@ -83,7 +85,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
 - **Push-to-talk** (`VoiceInput.swift`, `AppleDictation.swift`). The microphone button in the chat's input row: tap to talk, tap again to send what was said at once, the cross in the strip over the field
   cancels (nothing is sent). `VoiceInput` (`@Observable`, a state of `idle`, `starting`, `listening`, `finishing`) is the logic and has no audio in it: it is given a `Dictating` (`begin()`
   returns an `AsyncStream<DictationEvent>` of `partial` / `final` / `failed`, `endAudio()`, `cancel()`) and the closures `send` and `beforeListening`; `ChatModel` makes it when it is given a
-  `dictation` (`AppModel.makeDictation()`), sending through `send(_:)` and stopping her voice first (`stopSpeaking()`: talking over her is barge-in, as the Stop of the other nodes). The talk ends
+  `dictation` (`AppModel.makeDictation()`), sending through `sendWithPending(_:)` (the images that wait go with the words) and stopping her voice first (`stopSpeaking()`: talking over her is barge-in, as the Stop of the other nodes). The talk ends
   at a pause of 1.2 s after words (a timer started again by each partial result: Apple's recognizer has no end of speech of its own), when the user taps, after 60 s at most, and gives up after 8 s with
   no words (the note *I did not hear anything.*); a recognizer that does not finish within 5 s of `endAudio` does not hold back what was heard. What was heard goes as `say` text, never audio; words that
   could not be sent (no connection) are `leftover`, which the text field takes. Every timer and stream belongs to one talk (`session`), so what an earlier talk does late is dropped; a cancel while the
