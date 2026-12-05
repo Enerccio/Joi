@@ -308,6 +308,11 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String privacyLeft;
 
+    /** The note before the next message after a reply of hers that a device may not have received whole ({@code DeliveryLostTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String deliveryLostNote;
+
     /** Her alerts, JSON ({@code domain/alerts/Alerts}: a list of {@code Alert}); null for none. */
     @ExtendedAttribute
     @Transient
@@ -756,6 +761,14 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Override
     public void setPrivacyLeft(String privacyLeft) {
         this.privacyLeft = privacyLeft;
+    }
+
+    public String getDeliveryLostNote() {
+        return deliveryLostNote;
+    }
+
+    public void setDeliveryLostNote(String deliveryLostNote) {
+        this.deliveryLostNote = deliveryLostNote;
     }
 
     public String getProfiles() {

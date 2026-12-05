@@ -65,7 +65,9 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   started, `turn`, makes its own), `reply` setting the whole text, `audio` handed to the `SpeechPlaying` (`SpeechPlayer`: `AVAudioPlayer` one piece after the
   other; each piece sets the session `playback` / `spokenAudio` with `duckOthers` and `interruptSpokenAudioAndMixWithOthers`, as a navigation app has it: other apps' music goes
   quieter and spoken audio pauses; `releaseDelay` (1.5 s) after her last piece, unless another comes, it is deactivated with `notifyOthersOnDeactivation`, so the
-  music comes back up and a paused app may go on; plain `playback` stopped the other app and never let it go on; set for every piece, since between two the wake word's microphone may have taken the session as `playAndRecord`, in which a piece plays quiet and ducks nothing), the status of the connection (`connecting`, `connected`, `reconnecting`, `offline`) and a note when a turn is cut off by a lost connection. It needs
+  music comes back up and a paused app may go on; plain `playback` stopped the other app and never let it go on; set for every piece, since between two the wake word's microphone may have taken the session as `playAndRecord`, in which a piece plays quiet and ducks nothing), the status of the connection (`connecting`, `connected`, `reconnecting`, `offline`) and a note when a turn is cut off by a lost connection; then, on `.reconnected`, `catchUpMissed` reads the history again (after 0, 2, 5, 10, 20 and 40 s,
+`catchUpDelays`, not while a turn of the user runs) until its newest message is not the newest the chat knew (`newestStored`: the history's last, or the
+`messageId` of her last `reply` / `done`), and shows it as stored. It needs
   `NodeLink` and `HistorySource` (which `NodeConnection` and `JoiClient` are), so its tests have neither server nor socket. Privacy mode (1.19):
   `privacyOn` is the server's `privacy` frame, `setPrivacy(_:)` sends the switch, and an `error` with its id is shown in the chat; the view shows a
   lock over her body and **Privacy mode** in the menu.

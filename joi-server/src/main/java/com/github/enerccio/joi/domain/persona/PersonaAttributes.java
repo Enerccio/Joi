@@ -250,4 +250,8 @@ public interface PersonaAttributes {
     String getPrivacyLeft();
 
     void setPrivacyLeft(String privacyLeft);
+
+    String getDeliveryLostNote();
+
+    void setDeliveryLostNote(String deliveryLostNote);
 }

@@ -365,6 +365,37 @@ struct FakeHistory: HistorySource {
         #expect(chat.status == .connected)
     }
 
+    @Test func aReplyCutOffByALostConnectionIsFetchedWhenItIsBack() async throws {
+        // her voice holds her words back until it plays: without speech they show as they come
+        let date = Date()
+        let before = ChatHistory(messages: [ChatEntry(id: "m1", sentAt: date, type: "user", text: "Hi", reply: "Hello!")], more: false)
+        let history = ChangingHistory([before, before,
+            ChatHistory(messages: [ChatEntry(id: "m1", sentAt: date, type: "user", text: "Hi", reply: "Hello!"),
+                                   ChatEntry(id: "m2", sentAt: date, type: "user", text: "Explain", reply: "The whole long answer.")], more: false)])
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: history, link: link)
+        chat.catchUpDelays = [.zero, .milliseconds(20), .milliseconds(20)]
+        await chat.start()
+        await chat.send("Explain")
+        chat.apply(frame("t1", .text(TextDelta(delta: "The whole"))))
+        chat.apply(.disconnected(code: 1006, reason: "lost"))
+        #expect(chat.messages.last?.role == .note)
+        chat.apply(.reconnected(Welcome(protocol: "1.8", server: "s", version: "v", session: "s2", joi: JoiSummary(id: "j1", name: "Joi"), heartbeatSeconds: 30)))
+        // the server was still finishing the turn at the first try: the second has her stored reply
+        for _ in 0..<100 where chat.messages.last?.text != "The whole long answer." { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(chat.messages.map(\.text) == ["Hi", "Hello!", "Explain", "The whole long answer."])
+        #expect(history.calls == 3)
+    }
+
+    @Test func aReconnectWithNoTurnCutOffReadsNothing() async {
+        let history = ChangingHistory([ChatHistory(messages: [], more: false)])
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: history, link: link, speech: speech)
+        await chat.start()
+        chat.apply(.disconnected(code: 1006, reason: "lost"))
+        chat.apply(.reconnected(Welcome(protocol: "1.8", server: "s", version: "v", session: "s2", joi: JoiSummary(id: "j1", name: "Joi"), heartbeatSeconds: 30)))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(history.calls == 1)
+    }
+
     @Test func aConnectionThatEndedForGoodIsOffline() async {
         let chat = model()
         await chat.start()
@@ -574,6 +605,27 @@ struct FakeHistory: HistorySource {
         #expect(AppModel.url("ftp://x") == nil)
         #expect(AppModel.url("  ") == nil)
     }
+}
+
+/// A history that changes between calls: the pages in turn, the last one again after.
+final class ChangingHistory: HistorySource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pages: [ChatHistory]
+    private var count = 0
+    var calls: Int { lock.withLock { count } }
+
+    init(_ pages: [ChatHistory]) { self.pages = pages }
+
+    func history(_ joi: String, limit: Int, before: String?) async throws -> ChatHistory {
+        lock.withLock {
+            count += 1
+            return pages.count > 1 ? pages.removeFirst() : pages[0]
+        }
+    }
+
+    func uploadImage(_ joi: String, file: URL) async throws -> ImageUpload { throw CancellationError() }
+    func approveTask(_ joi: String, _ task: String, always: Bool) async throws -> TaskInfo { throw CancellationError() }
+    func denyTask(_ joi: String, _ task: String, reason: String?) async throws -> TaskInfo { throw CancellationError() }
 }
 
 /// A source of tasks that records the answers.

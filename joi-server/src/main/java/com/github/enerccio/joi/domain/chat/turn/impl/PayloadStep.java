@@ -11,6 +11,7 @@ import com.github.enerccio.llm.commons.domain.model.impl.AI;
 import com.github.enerccio.joi.domain.chat.MessageStamps;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.templates.DeliveryLostTemplateData;
 import com.github.enerccio.joi.domain.service.MemoryService;
 import com.github.enerccio.joi.domain.service.SummarizerService;
 import com.github.enerccio.joi.domain.templates.RecalledMemoriesTemplateData;
@@ -113,6 +114,10 @@ public class PayloadStep extends TurnStepBase {
             payload.addAll(keptCalls(earlier));
             if (StringUtils.isNotBlank(earlier.getResponse())) {
                 payload.add(LLMChatMessage.of(LLMRole.ASSISTANT, earlier.getResponse()));
+                if (earlier.getDeliveryLost() != null) {
+                    // a device lost its connection while the reply was delivered: a note before the next message, the same in every prompt
+                    hiddenNotes = join(hiddenNotes, deliveryLost(joi, earlier.getDeliveryLost()));
+                }
             }
             previous = earlier.getSentAt();
         }
@@ -246,5 +251,12 @@ public class PayloadStep extends TurnStepBase {
     @Override
     public TurnStepType getType() {
         return TurnStepType.PAYLOAD;
+    }
+
+    private String deliveryLost(Joi joi, String node) throws Exception {
+        DeliveryLostTemplateData data = new DeliveryLostTemplateData();
+        data.setNode(node);
+        String note = personaService.render(joi, JoiPromptField.DELIVERY_LOST_NOTE, data).strip();
+        return note.isEmpty() ? null : note;
     }
 }

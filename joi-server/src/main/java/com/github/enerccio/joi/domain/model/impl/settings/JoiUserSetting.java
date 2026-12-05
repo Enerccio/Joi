@@ -330,6 +330,11 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
     @Transient
     private String privacyLeft;
 
+    /** The note before the next message after a reply of hers that a device may not have received whole ({@code DeliveryLostTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String deliveryLostNote;
+
     public String getAssistantName() {
         return assistantName;
     }
@@ -665,6 +670,14 @@ public class JoiUserSetting extends BaseUserSetting implements PersonaAttributes
 
     public void setPrivacyLeft(String privacyLeft) {
         this.privacyLeft = privacyLeft;
+    }
+
+    public String getDeliveryLostNote() {
+        return deliveryLostNote;
+    }
+
+    public void setDeliveryLostNote(String deliveryLostNote) {
+        this.deliveryLostNote = deliveryLostNote;
     }
 
     @Override

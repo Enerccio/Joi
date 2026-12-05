@@ -62,6 +62,14 @@ public class ChatMessage extends ExtendableEntity {
     private String node;
 
     /**
+     * The device (node) that lost its connection while her reply was delivered to it, null when none did: the user may have missed the
+     * end of it, and her next prompt says so before the next message ({@code JoiPromptField.DELIVERY_LOST_NOTE}).
+     */
+    @ExtendedAttribute
+    @Transient
+    private String deliveryLost;
+
+    /**
      * The images the user sent with the words, as the uuids of their resources (JSON array, in the order sent), null for none. Each
      * resource is linked to the message and kept until it goes (see {@code ChatImageService}).
      */
@@ -223,6 +231,14 @@ public class ChatMessage extends ExtendableEntity {
 
     public void setEventKind(String eventKind) {
         this.eventKind = eventKind;
+    }
+
+    public String getDeliveryLost() {
+        return deliveryLost;
+    }
+
+    public void setDeliveryLost(String deliveryLost) {
+        this.deliveryLost = deliveryLost;
     }
 
     public String getNode() {

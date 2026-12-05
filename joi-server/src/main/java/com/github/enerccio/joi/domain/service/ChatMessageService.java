@@ -14,6 +14,12 @@ import java.util.Map;
 /** The exchanges of a conversation. */
 public interface ChatMessageService extends ExtendableService<ChatMessage, ChatMessageRepository> {
 
+    /**
+     * Marks her reply as one a device lost its connection while receiving ({@link ChatMessage#getDeliveryLost()}): her next prompt tells
+     * her the user may have missed part of it. In the request scope of her user.
+     */
+    void markDeliveryLost(String messageUuid, String node) throws Exception;
+
     /** The exchanges (no notes of the system) sent in {@code [from, to)}, oldest first. */
     List<ChatMessage> findBetween(Joi joi, Date from, Date to) throws Exception;
 

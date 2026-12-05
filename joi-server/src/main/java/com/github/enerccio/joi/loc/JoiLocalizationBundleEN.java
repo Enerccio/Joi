@@ -138,6 +138,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_WEB_PROMPT, "The web (what she is told in her system prompt about looking things up, when she can search)");
         setValue(J_L.LABEL_WEB_TASK_PROMPT, "Web task (what the stronger model is told when it searches the web or reads a page for her)");
         setValue(J_L.LABEL_TASK_EVENT, "Task ended (the event when a search or a page she asked for is done, failed, or was not allowed)");
+        setValue(J_L.LABEL_DELIVERY_LOST_NOTE, "A reply cut off (the note before the next message when a device lost its connection while her reply was delivered)");
         setValue(J_L.LABEL_ALERT_EVENT, "Alerts (the event when an alert she set goes off: her note and what her function answered)");
         setValue(J_L.LABEL_EXTENSION_EVENT, "Extension reports (the event when an extension tells her something, such as an alert she set)");
         setValue(J_L.LABEL_PART_REQUEST_EVENT, "Asked to change a part (the event when her personality lets her decide on it)");
@@ -713,6 +714,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.DESC_TEMPLATE_SUMMARY_KIND, "What was summarized, in words: the conversation so far, a day, a week.");
         setValue(J_L.DESC_TEMPLATE_SUMMARY_TEXT, "The summary, as it reads.");
         setValue(J_L.DESC_TEMPLATE_PRIVACY, "While privacy mode is on: what it asks of her (its own template); empty while it is off.");
+        setValue(J_L.DESC_TEMPLATE_LOST_NODE, "The name of the device that lost its connection while her reply was delivered to it.");
         setValue(J_L.DESC_TEMPLATE_PRIVACY_TIME, "When privacy mode was turned on or off, as a day and a time.");
         setValue(J_L.DESC_TEMPLATE_PAST_SUMMARIES, "The summaries of what happened before the messages of the prompt, the oldest first.");
         setValue(J_L.DESC_TEMPLATE_KNOWN_MEMORIES, "The facts already remembered.");

@@ -310,14 +310,43 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             // a node that closed or crashed does not stop her turn once the turn has written something or called a function that
             // changes state (not a gesture): it finishes, her words and her voice are kept in the chat, and its frames go nowhere.
             // A turn that has only thought so far is dropped. The turn works in the connection's request scope: closed after it
-            if (!session.produced()) {
+            boolean goesOn = session.produced();
+            if (!goesOn) {
                 turn.cancel(true);
             }
-            turn.whenComplete((r, e) -> closeQuietly(attributes));
+            turn.whenComplete((r, e) -> {
+                try {
+                    // the user saw a part of her reply at most: she is told so before the next message
+                    if (goesOn && r instanceof ChatService.Result result && result.message() != null) {
+                        deliveryLost(session, attributes, result.message().getUuid());
+                    }
+                } finally {
+                    closeQuietly(attributes);
+                }
+            });
         } else {
+            // her last reply went out just now: its last frames (the end of her words, her voice) may have been lost with the connection
+            String recent = session.deliveredWithin(DELIVERY_LOST_MILLIS);
+            if (recent != null) {
+                deliveryLost(session, attributes, recent);
+            }
             closeQuietly(attributes);
         }
         log.info("Node {} of {} disconnected", session.name(), session.joiUuid());
+    }
+
+    /** A connection lost this soon after her reply went out may have lost the end of it. */
+    static final long DELIVERY_LOST_MILLIS = 3000;
+
+    private void deliveryLost(NodeSession session, ApiRequestAttributes attributes, String messageUuid) {
+        if (attributes == null) {
+            return;
+        }
+        try (InRequestScope _ = new InRequestScope(attributes)) {
+            chatMessageService.markDeliveryLost(messageUuid, session.name());
+        } catch (Exception e) {
+            log.warn("Node {}: her reply {} could not be marked as cut off: {}", session.name(), messageUuid, e.getMessage(), e);
+        }
     }
 
     private static void closeQuietly(ApiRequestAttributes attributes) {
@@ -1448,6 +1477,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 }
                 if (error == null) {
                     session.send(NodeMessage.DONE, null, turn, new Done(done.message().getUuid(), done.speechError()));
+                    session.delivered(done.message().getUuid());
                     return;
                 }
                 Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;

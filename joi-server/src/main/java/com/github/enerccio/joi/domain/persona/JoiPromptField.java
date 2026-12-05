@@ -6,6 +6,7 @@ import com.github.enerccio.joi.domain.templates.BodyTemplateData;
 import com.github.enerccio.joi.domain.templates.ChatTemplateData;
 import com.github.enerccio.joi.domain.templates.ExtensionTaskTemplateData;
 import com.github.enerccio.joi.domain.templates.MessageStampTemplateData;
+import com.github.enerccio.joi.domain.templates.DeliveryLostTemplateData;
 import com.github.enerccio.joi.domain.templates.ImageDescriptionTemplateData;
 import com.github.enerccio.joi.domain.templates.ImageNoteTemplateData;
 import com.github.enerccio.joi.domain.templates.ToolImagesTemplateData;
@@ -101,7 +102,9 @@ public enum JoiPromptField {
     EXTENSION_EVENT("extensionEvent", ExtensionEventTemplateData.class, PersonaAttributes::getExtensionEvent,
             PersonaAttributes::setExtensionEvent, JoiDefaults::extensionEvent),
     ALERT_EVENT("alertEvent", AlertEventTemplateData.class, PersonaAttributes::getAlertEvent,
-            PersonaAttributes::setAlertEvent, JoiDefaults::alertEvent);
+            PersonaAttributes::setAlertEvent, JoiDefaults::alertEvent),
+    DELIVERY_LOST_NOTE("deliveryLostNote", DeliveryLostTemplateData.class, PersonaAttributes::getDeliveryLostNote,
+            PersonaAttributes::setDeliveryLostNote, JoiDefaults::deliveryLostNote);
 
     private final String templateName;
     private final Class<? extends TemplateData> dataClass;

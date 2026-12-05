@@ -45,6 +45,16 @@ public class ChatMessageServiceImpl extends ExtendableServiceImpl<ChatMessage, C
     }
 
     @Override
+    @CommonTx
+    public void markDeliveryLost(String messageUuid, String node) throws Exception {
+        ChatMessage own = findForUser(messageUuid);
+        if (own != null && own.getDeliveryLost() == null) {
+            own.setDeliveryLost(node);
+            save(own);
+        }
+    }
+
+    @Override
     @CommonTxReadOnly
     public File clipFile(ChatMessage message) throws Exception {
         Resource resource = clip(message);

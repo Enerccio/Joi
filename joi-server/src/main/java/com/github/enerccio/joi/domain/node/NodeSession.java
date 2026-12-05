@@ -258,6 +258,9 @@ public class NodeSession {
     }
 
     private volatile boolean produced;
+    /** Her last reply that went to this node whole ({@code done} sent), and when: a connection lost right after may not have delivered it. */
+    private volatile String deliveredMessage;
+    private volatile long deliveredAt;
 
     public String turnId() {
         return turnId;
@@ -275,6 +278,18 @@ public class NodeSession {
     /** The turn about to start has produced nothing yet ({@code false}), or it has now ({@code true}). */
     public void produced(boolean produced) {
         this.produced = produced;
+    }
+
+    /** Her reply went out whole: the {@code done} frame of its turn was sent now. */
+    public void delivered(String messageUuid) {
+        deliveredMessage = messageUuid;
+        deliveredAt = System.currentTimeMillis();
+    }
+
+    /** Her reply sent whole at most {@code withinMillis} ago, null when none was: the frames may still have been on the way when the connection went. */
+    public String deliveredWithin(long withinMillis) {
+        String message = deliveredMessage;
+        return message != null && System.currentTimeMillis() - deliveredAt <= withinMillis ? message : null;
     }
 
     public synchronized void turnStarted(String id, CompletableFuture<?> turn) {

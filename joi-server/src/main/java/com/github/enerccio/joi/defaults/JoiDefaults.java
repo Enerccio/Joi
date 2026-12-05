@@ -235,6 +235,15 @@ Privacy mode is on (since {{at}}): {{user}} asked that what is said now stays in
 [{{at}}: privacy mode was turned off.]""";
     }
 
+    /**
+     * The note before the next message when a device lost its connection while her reply was delivered to it
+     * ({@code DeliveryLostTemplateData}): the user may have missed the end of it, and she should not say nothing was cut off.
+     */
+    public String deliveryLostNote() {
+        return """
+[Your reply above may not have reached {{user}} whole: {{node}} lost its connection while it was being delivered. The whole reply is stored, and the app shows it again once it reconnects.]""";
+    }
+
     /** Pulls the facts worth remembering out of a conversation ({@code FactsTemplateData}). */
     public String factsPrompt() {
         return """

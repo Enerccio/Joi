@@ -83,6 +83,7 @@ public final class PromptAreas {
             case TASK_EVENT -> J_L.LABEL_TASK_EVENT;
             case EXTENSION_EVENT -> J_L.LABEL_EXTENSION_EVENT;
             case ALERT_EVENT -> J_L.LABEL_ALERT_EVENT;
+            case DELIVERY_LOST_NOTE -> J_L.LABEL_DELIVERY_LOST_NOTE;
         };
     }
 

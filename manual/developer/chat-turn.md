@@ -128,6 +128,10 @@ seldom as it can:
 - **Web results once.** A long web result (a block `[Web result r12: …]`, longer than 1500 characters) in a kept call's result or in an earlier
   message's input (a task's event) is a note in the later prompts (`WebResults.brief` in `PayloadStep`); it was shown in full in its own turn,
   and `recall_web_result` brings it back. The note is made from the text alone, so it is the same in every prompt (see [Server tools](tools.md)).
+- **A reply cut off.** A reply a device lost its connection while receiving (`ChatMessage.deliveryLost`, set by `NodeServiceImpl.closed`:
+  a turn that goes on without the node, or a `done` sent at most `DELIVERY_LOST_MILLIS` (3 s) before; `ChatMessageService.markDeliveryLost`)
+  gets the note `DELIVERY_LOST_NOTE` (`DeliveryLostTemplateData`, `{{node}}`) before the next user message, in `PayloadStep`. It is stored with the
+  message, so the note stands in the same place in every prompt after.
 - **A turn that would overfill the context.** `PayloadStep.overfills` estimates the prompt (the system prompt and the words by characters / 4,
   the history by `MessageTokens`, the turn's images by their pixels). Past `JoiDefaults.HISTORY_PROMPT_PERCENT` (80) of the chat model's
   `maxContext`, it calls `SummarizerService.makeRoom` once (`TurnProperties.ROOM_ASKED`) and returns; when the future completes, the turn goes

@@ -717,6 +717,39 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(llm.getCompletionRequests()).hasSize(2);
     }
 
+    @Test
+    void aReplyWhoseConnectionWasLostAsItWentOutIsNotedBeforeTheNextMessage() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Here is the long answer."), MockLLMResponse.text("Sorry, again then."),
+                MockLLMResponse.text("Fine."));
+        Node phone = connect("Bearer " + token);
+        phone.hello("p1", "phone", joi.getUuid(), "1.2");
+        phone.next("welcome");
+        phone.frame("say", "t1", "{\"text\": \"Explain it\", \"speak\": false}");
+        String messageId = phone.next("done").getAsJsonObject("data").get("messageId").getAsString();
+        // the connection goes the moment her reply went out: the end of it may never have arrived
+        nodeService.closed(phone.session);
+        assertThat(chatMessageService.findForUser(messageId).getDeliveryLost()).isEqualTo("phone");
+
+        Node back = connect("Bearer " + token);
+        back.frame("hello", "h1", "{\"protocol\": \"1.3\", \"nodeId\": \"p1\", \"name\": \"phone\", \"joi\": \""
+                + joi.getUuid() + "\", \"parts\": [], \"resumed\": true}");
+        back.next("welcome");
+        back.frame("say", "t2", "{\"text\": \"It was cut off\", \"speak\": false}");
+        back.next("done");
+        String note = "may not have reached";
+        String second = llm.getCompletionRequests().getLast().getRawBody();
+        assertThat(second).contains(note).contains("phone lost its connection");
+        // the note stands in the same place in every prompt after (her prompt cache holds), and only once
+        back.frame("say", "t3", "{\"text\": \"Thanks\", \"speak\": false}");
+        back.next("done");
+        String third = llm.getCompletionRequests().getLast().getRawBody();
+        assertThat(third.indexOf(note)).isEqualTo(second.indexOf(note));
+        assertThat(third.split(note, -1)).hasSize(2);
+        // a reply delivered with the connection kept is not marked
+        String kept = chatMessageService.findLatest(joi, 1).getFirst().getUuid();
+        assertThat(chatMessageService.findForUser(kept).getDeliveryLost()).isNull();
+    }
+
     /** A node starts anew (no {@code resumed}), as a phone app the system unloaded does when the user opens it again. */
     private Node freshStart(String nodeId, String name, String kind) throws Exception {
         Node node = connect("Bearer " + token);

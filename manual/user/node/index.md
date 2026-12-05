@@ -50,5 +50,8 @@ is not connected the chat, Send, Talk and Stop, her parts and the Looking Glass 
 above the input counts down to the next try, with **Reconnect now**.
 
 A reply that she was already writing is kept in the conversation when the connection is lost after she wrote something or
-changed something; one that had only thought so far is dropped. After the server was down, she is told when the first node comes
+changed something; one that had only thought so far is dropped. The phone apps load such a reply when they are back, so you see it
+whole. She is told that the device lost its connection while her reply went out (also when it went just as the reply ended), so when
+you say it was cut off she does not answer that nothing was; the note is in her prompt before your next message, under **A reply
+cut off** in the templates. After the server was down, she is told when the first node comes
 back.

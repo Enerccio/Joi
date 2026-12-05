@@ -93,6 +93,13 @@ public final class ChatModel: AvatarOutput {
     private var eventTask: Task<Void, Never>?
     /// The turn the user's last words started: only one at a time.
     private var runningTurn: String?
+    /// The newest stored message the chat shows (the last of the history, or her last reply): a catch-up looks for anything newer.
+    @ObservationIgnored private var newestStored: String?
+    /// A turn was running when the connection was lost: her reply is stored on the server, and is fetched when the connection is back.
+    @ObservationIgnored private var missedTurn = false
+    @ObservationIgnored private var catchUp: Task<Void, Never>?
+    /// The pauses between the tries of a catch-up: the server may still be finishing the turn (it goes on without the phone).
+    @ObservationIgnored var catchUpDelays: [Duration] = [.zero, .seconds(2), .seconds(5), .seconds(10), .seconds(20), .seconds(40)]
     private var started = false
     /// Whether she can look at an image (`JoiInfo.images`, since 1.11): the app offers no way to attach one when not.
     public private(set) var canSeeImages = false
@@ -384,6 +391,7 @@ public final class ChatModel: AvatarOutput {
             let page = try await history.history(joiID, limit: Self.historyWindow, before: nil)
             messages = Self.messages(of: page.messages)
             hasMoreHistory = page.more
+            newestStored = page.messages.last?.id
         } catch {
             messages.append(ChatMessage(role: .error, text: "The history could not be loaded: " + Self.describe(error)))
         }
@@ -437,6 +445,7 @@ public final class ChatModel: AvatarOutput {
             endRunningTurn(note: "The connection was lost.")
         case .reconnected:
             status = .connected
+            if missedTurn { catchUpMissed() }
         case .closed(let code, let reason):
             questions = []
             status = .offline(reason.isEmpty ? "Closed (\(code))" : reason)
@@ -455,10 +464,12 @@ public final class ChatModel: AvatarOutput {
         case .text(let delta):
             if let turn = incoming.ref { director.text(turn, delta.delta) }
         case .reply(let reply):
+            newestStored = reply.messageId
             if let turn = incoming.ref { director.reply(turn, reply) }
         case .audio(let chunk):
             if let turn = incoming.ref { director.audio(turn, chunk) } else { speech?.enqueue(chunk) }
-        case .done:
+        case .done(let done):
+            newestStored = done.messageId
             director.done(incoming.ref)
         case .partKept(let kept):
             answerPart(incoming.ref, .kept(told: kept.told))
@@ -569,6 +580,31 @@ public final class ChatModel: AvatarOutput {
         guard let turn = runningTurn else { return }
         finish(turn)
         messages.append(ChatMessage(role: .note, text: note))
+        missedTurn = true
+    }
+
+    /// After a turn was cut off by a lost connection: the history is read again until it has her stored reply (the server finishes the
+    /// turn without the phone, so it may come a while later), and the chat is shown as stored. Not while the user's next turn runs.
+    private func catchUpMissed() {
+        catchUp?.cancel()
+        catchUp = Task { [weak self] in
+            guard let delays = self?.catchUpDelays else { return }
+            for delay in delays {
+                if delay > .zero { try? await Task.sleep(for: delay) }
+                guard !Task.isCancelled, let self, self.missedTurn else { return }
+                if self.runningTurn != nil || self.sending { continue }
+                guard let page = try? await self.history.history(self.joiID, limit: Self.historyWindow, before: nil) else { continue }
+                guard !Task.isCancelled, self.runningTurn == nil, !self.sending else { continue }
+                if let last = page.messages.last?.id, last != self.newestStored {
+                    self.messages = Self.messages(of: page.messages)
+                    self.hasMoreHistory = page.more
+                    self.newestStored = last
+                    self.missedTurn = false
+                    return
+                }
+            }
+            self?.missedTurn = false
+        }
     }
 
     /// An event the server told her (`node.first_boot`, `node.part_switched`...) as a line for the user.
