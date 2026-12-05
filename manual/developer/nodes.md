@@ -10,7 +10,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/NodeService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/NodeServiceImpl.java
   - joi-server/src/main/frontend/joi-lipsync.js
-verified: e25481b
+verified: 45ec37b
 ---
 
 # Writing a node
@@ -41,7 +41,9 @@ answers. Unknown types and fields are ignored.
    carried; `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `COLLECT_TOOLS` takes them from
    `offering` (the registered nodes and the phones away in their window, sorted by key), so the start of her prompt, where the model renders
    the tools, stays the same and the model server's cache holds; `callTool` on the closed connection answers that the node is away for now,
-   or goes to the connection that came back. The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
+   or goes to the connection that came back. `closed` also marks her reply the connection was delivering (a turn going on without it, or a
+   `done` sent at most `DELIVERY_LOST_MILLIS`, 3 s, before: `NodeSession.delivered`), so she is told it may not have arrived whole (see
+   [A chat turn](chat-turn.md)). The greeting is one reaction: `manifest` holds the session (`NodeSession.hold`), the events that waited are pended, and
    `greet` waits for `SummarizerService.settle` (the summaries due now are queued and made; at most `summaryWaitMillis`, three minutes), so a
    summary made meanwhile is pended too (`tell` prefers the held session). Then `greetNow` starts one turn: what waited first, the greeting
    last. A `say` before that releases the hold and the greeting is dropped; a `display` meanwhile is pended, not a turn of its own beside the greeting. `CONNECTED_EVENT` gets the clock times of the last talk and of
