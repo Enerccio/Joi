@@ -115,6 +115,22 @@ Each summary a model wrote is told to her through `NodeService.tell` with the ca
 `summary.created` when no node is connected. `settle(joi)` queues what is due now and completes when no job of hers waits or runs: a node's
 greeting waits for it, so a summary due as the node connects is told in the greeting's turn (see [Nodes](nodes.md)). A part that only took the whole day, and a week made of one summary, are not new: no event.
 
+## A summary in the middle of something
+
+A summary is written while the conversation goes on (`AUTO`, `CONTEXT`) and after a pause that may only be a break. A model that reads a summary
+as the end of a chapter wraps up what is going on: a game, a task, a lesson. The defaults guard against it, all in templates the user can change:
+
+- `SUMMARY_PROMPT` says the conversation may not be over, forbids rounding it off, and asks for a last part "Still going on:" in the present
+  tense: what is in progress, where it stands and what comes next. `DAY_SUMMARY_PROMPT` keeps what the last part says is going on.
+- The `{{#summaries}}` section of the master template says a summary is bookkeeping, that the last one runs into the messages, and that what it
+  says is going on is still going on. It is fixed text, so the system prompt stays the same from turn to turn.
+- `SUMMARY_EVENT` says nothing stopped, that she goes on where it stands without wrapping up, recapping or asking what's next, and replies in a few
+  words (an empty reply is an error, so she must say something; if it is her move, she makes it).
+
+The cut itself keeps recent messages where it can: `AUTO` and `CONTEXT` leave about half of the limit (`Work.oldest`), never the newest message.
+`QUIET` takes everything after a pause; the "Still going on" part carries the thread over. `SummarizerTest.aSummaryWrittenMidActivityKeepsItOpenAndTellsHerItEndedNothing`
+checks the prompt, the cut and the event.
+
 ## The UI
 
 `SummaryFields` (`ui/widgets`) holds the settings, the same in `UserSettingsPart` and her About tab. `JoiSummariesPart` is the Summaries tab (both texts, the full one under a lock; the pen edits both through

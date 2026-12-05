@@ -13,7 +13,7 @@ nothing is deleted.
 ## What she remembers of the past
 
 Her system prompt has a section **What happened before** with her summaries, the oldest first, and the messages that follow
-start where the summaries end. A summary covers a **time**, not a list of messages: a day, a week, a month, a year. A longer
+start where the summaries end. The last summary runs straight into those messages: what it says is still going on, she carries on. A summary covers a **time**, not a list of messages: a day, a week, a month, a year. A longer
 summary covers the shorter ones inside it, so a week shows as one week, not as seven days.
 
 ## When a summary is made
@@ -36,8 +36,9 @@ still to come into the conversation.
 
 ## She is told
 
-Every summary a model wrote is told to her as an **event**, in her own voice and with the summary text, so she can react: something
-she promised, something still open. The event is the *Summary made (event)* prompt. If no node of hers is connected, she is told when one
+Every summary a model wrote is told to her as an **event**, with the summary text. A summary is bookkeeping, not an ending: one written
+while you are in the middle of something (a task, a game, a lesson) ends with what is **still going on** and where it stands, and the event tells
+her to carry on where you were, in a few words, without wrapping up. She mentions the summary only for something she promised. The event is the *Summary made (event)* prompt. If no node of hers is connected, she is told when one
 connects. A summary that is due as you come back (the day rolled over while the server was off, or the pause before) is made first, and she
 is told it together with her greeting, in one reply (her greeting waits up to three minutes for it). What she says in reply never makes a summary of its own, so it is not an endless chain.
 
@@ -65,6 +66,9 @@ out of the public text.
 In the **Chats** tab check a message and press **Summarize**. A summary never leaves a gap: it starts where the one before it ended,
 so every message from there up to the last one you checked is checked too (the ones already summarized are not), and you are asked
 before it is queued. Cancel and your selection is as it was. She is told about it like about any summary.
+
+**Changed prompts.** The built-in prompts change with new versions of Joi. A prompt you or she changed keeps your text: to take the new
+built-in one, open the (i) of the field, **Compare with the inherited text**, **Use the inherited text**, and save, or empty the field.
 
 ## Settings
 

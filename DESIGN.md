@@ -1492,6 +1492,11 @@ UI — nothing is deleted):
   one assistant never run side by side and run in the order days, weeks, months, years. The platform's gate and GPU lock still apply to each request.
 - **She is told** (`SUMMARY_EVENT`, the cause `summary_created`, the event `summary.created`): every summary a model wrote is an event with its text,
   through a node, or queued until one connects.
+- **A summary ends nothing.** Summaries are written mid-conversation, and a model took one as the end of what was going on and wrapped it up.
+  So the defaults say otherwise: the summary prompt ends with "Still going on:" (what is in progress, where it stands, what comes next, in the
+  present tense) and never rounds a conversation off; the day prompt keeps it; the `{{#summaries}}` section says a summary is bookkeeping and the
+  last one runs into the messages; the event says nothing stopped and she goes on where it stands, in a few words. `AUTO` and `CONTEXT` keep
+  about half of the limit of recent messages; `QUIET` takes all, the "Still going on" part carries the thread.
 - **Two texts.** A summary of private messages (or of summaries that have a full text) has a public text and a full one, written in two
   passes: the full one by a private model, the public one by the summary model with notes in place of the private messages. Her prompt
   shows the full texts to a private turn and the public ones to any other. See Privacy mode.

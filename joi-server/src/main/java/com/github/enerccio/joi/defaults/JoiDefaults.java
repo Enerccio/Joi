@@ -124,7 +124,7 @@ Things you remember from earlier conversations. Use them when they matter, as yo
 {{.}}{{/privacy}}
 {{#summaries}}
 ===== WHAT HAPPENED BEFORE =====
-Summaries of what you and {{user}} went through earlier, the oldest first. They stand where the conversation was; the messages below start after them. Use them to remember, as you would remember it; don't recite them.
+Summaries of what you and {{user}} went through earlier, the oldest first. They stand where the conversation was; the messages below start after them. Use them to remember, as you would remember it; don't recite them. A summary is written while you talk too, to keep the conversation short: it is bookkeeping and ends nothing. The last one runs straight into the messages below, and what it says is still going on is still going on: carry it on as before unless the messages say it ended.
 {{.}}{{/summaries}}
 {{#conversations}}
 ===== OTHER OPEN THREADS =====
@@ -147,10 +147,12 @@ This is how you sound when you speak aloud:
     /** Summarizes a conversation when it becomes a record ({@code SummaryTemplateData}). */
     public String summaryPrompt() {
         return """
-Summarize the following conversation between {{user}} and {{char}} for {{char}}'s memory. It took place {{span}}. It will replace the conversation in later prompts.
+Summarize the following conversation between {{user}} and {{char}} for {{char}}'s memory. It took place {{span}}. It will replace the conversation in later prompts. The conversation may not be over: it can stop in the middle of something (a task, a game, a lesson, a story), and the talk goes on right after it.
 
 - Write in the third person, past tense, in plain short sentences.
-- Keep what matters later: decisions, promises and things {{char}} said she would do, open questions, plans with dates, what {{user}} asked for and how it ended, the mood of the conversation.
+- Keep what matters later: decisions, promises and things {{char}} said she would do, open questions, plans with dates, what {{user}} asked for and what came of it, the mood of the conversation.
+- Say that something ended only when the conversation shows it ended. Don't round it off: no closing line, no "they wrapped up".
+- If something was still going on at the end, finish with a short part that starts "Still going on:" and says, in the present tense, what it is, where it stands (the step, the score, the last move, whose turn it is) and what comes next. Leave it out when nothing was.
 - Keep names, numbers, dates, file names and places exact.
 - Leave out greetings, small talk and the steps of tool calls unless their result matters.
 - Let the length follow the content: a few lines for a short chat, several paragraphs for a long or deep talk. Don't pad, and don't drop what matters to stay short.
@@ -167,6 +169,7 @@ Write the summary of {{day}} for {{char}}'s memory from the summaries of the con
 
 - Third person, past tense, plain short sentences, in the order things happened.
 - Merge what belongs together; keep decisions, promises, open tasks, plans with dates and how {{user}} was doing.
+- Say that something ended only when the summaries show it ended. What the last of them says is still going on, keep as still going on, with where it stands.
 - Keep names, numbers and dates exact. Drop what didn't matter.
 - Let the length follow the day: short for a quiet day, longer for a full one or a day of long talks. Don't pad.
 
@@ -207,10 +210,10 @@ Write the summary of the %s {{period}} for {{char}}'s memory from the summaries 
     /** What she is told when a summary was made ({@code SummaryEventTemplateData}). */
     public String summaryEvent() {
         return """
-[Memory] {{kind}} was summarized ({{span}}), and the summary now stands in your memory in place of the messages. It reads:
+[Memory] {{kind}} ({{span}}) was written down as a summary, which now stands in your memory in place of those messages. It reads:
 {{digest}}
 
-You may say a word about it if it matters: something you promised, or something that is still open. Don't read it out.""";
+This is bookkeeping, not an ending: it is written after a pause or when the conversation grows long, and nothing stopped because of it. If you and {{user}} are in the middle of something (a task, a game, a lesson, a story), it goes on exactly where it stands, as if nothing happened: don't wrap it up, recap it, say goodbye or ask what's next. Reply in a few words at most; if it was your move in what you are doing, make it. Mention the summary only for something you promised and haven't done. Don't read it out.""";
     }
 
     /** What her system prompt says while privacy mode is on ({@code PrivacyTemplateData}). */

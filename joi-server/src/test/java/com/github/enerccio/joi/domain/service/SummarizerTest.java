@@ -333,6 +333,35 @@ class SummarizerTest extends PlatformTestBase {
     }
 
     @Test
+    void aSummaryWrittenMidActivityKeepsItOpenAndTellsHerItEndedNothing() throws Exception {
+        // the user is in the middle of a game when the conversation grows past the limit
+        model.setMaxContext(4000);
+        model = aiService.save(model);
+        joi.setAutoSummary(true);
+        joi.setAutoSummaryPercent(25);
+        joi = joiService.save(joi);
+        String move = "Let's play chess. " + "x".repeat(2400);
+        message(ago(Duration.ofMinutes(30)), move, "e4, your move.");
+        message(ago(Duration.ofMinutes(29)), move, "Nf3, your move.");
+        message(ago(Duration.ofMinutes(28)), move, "Bc4, your move.");
+        answers("They started a game of chess.\nStill going on: the game, after Bc4; it is the user's move.");
+
+        summarizer.check(joi);
+        await(() -> all().isEmpty() ? null : Boolean.TRUE, "the summary");
+        awaitNoJobs();
+
+        // the summary model is told the conversation may go on, and to end with what is still going on
+        String prompt = llm.getCompletionRequests().getFirst().getPromptText();
+        assertThat(prompt).contains("may not be over").contains("Still going on:").contains("Say that something ended only when");
+        // the newest message stays in her history
+        assertThat(summarizer.coveredUpTo(joi)).isBefore(Date.from(ago(Duration.ofMinutes(28))));
+        // she is told it is bookkeeping and to go on where it stands
+        String event = told().getFirst().getText();
+        assertThat(event).contains("it is the user's move").contains("not an ending").contains("goes on exactly where it stands")
+                .contains("don't wrap it up");
+    }
+
+    @Test
     void theForcedShareIsASettingSoAHugeContextIsNotFilled() throws Exception {
         // she does not summarize on her own; the history is summarized past 25 % of 4000 tokens anyway, not 60 %
         model.setMaxContext(4000);
