@@ -201,7 +201,7 @@ with `-Dios.skipArchive=false -Dios.team=<team id>`; the version is `-Dios.marke
 The app declares `ITSAppUsesNonExemptEncryption: false` (HTTPS only), so App Store Connect asks nothing about encryption per build.
 
 TestFlight is not in the build yet. The builds (app record `io.github.enerccio.joi`, team UN7458WJ4G; the last one uploaded is the default
-`ios.buildNumber` in `joi-ios/pom.xml`, now 0.1.0 (2026120503)) are uploaded by hand from the archive: `xcodebuild -exportArchive -archivePath joi-ios/target/Joi.xcarchive -exportOptionsPlist <plist> -exportPath
+`ios.buildNumber` in `joi-ios/pom.xml`, now 0.1.0 (2026120504)) are uploaded by hand from the archive: `xcodebuild -exportArchive -archivePath joi-ios/target/Joi.xcarchive -exportOptionsPlist <plist> -exportPath
 joi-ios/target/export -allowProvisioningUpdates`, the plist with `method` `app-store-connect`, `destination` `upload`, `teamID`, `signingStyle`
 `automatic`. Xcode signs it for distribution with Apple's cloud-managed certificate (no certificate in the Keychain). Each upload needs a higher
 build number (the date and a counter): raise `ios.buildNumber` in the POM with each upload.
