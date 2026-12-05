@@ -53,12 +53,26 @@ final class NomdWebhook implements ExtensionHook {
     private final Clock clock;
     private final Duration quiet;
     private final Duration longest;
+    /** The client of an assistant's settings, to ask nomd which key is hers. */
+    private final ClientOf clients;
+    /** Which key is hers, by assistant id: found once for the address and the key of her settings. */
+    private final Map<Long, OwnKey> ownKeys = new java.util.concurrent.ConcurrentHashMap<>();
     /** Tells her the events, one at a time, in the order they came. */
     private final ScheduledExecutorService worker;
     /** The ids of the events seen, oldest first: assistant id and event id. */
     private final Set<String> seen = new LinkedHashSet<>();
     /** The entries that wait to be told, by assistant id. */
     private final Map<Long, Batch> batches = new HashMap<>();
+
+    /** The client of the settings in force for an assistant; throws when nomd is not set up. */
+    @FunctionalInterface
+    interface ClientOf {
+        NomdClient of(Joi joi) throws Exception;
+    }
+
+    /** The uuid of her key in nomd, for the address and the key (a hash of them) it was asked with. */
+    private record OwnKey(String settings, String uuid) {
+    }
 
     /** Entries of one assistant that wait. */
     private static final class Batch {
@@ -73,8 +87,9 @@ final class NomdWebhook implements ExtensionHook {
         }
     }
 
-    NomdWebhook(JoiExtensionContext context, Clock clock, Duration quiet, Duration longest) {
+    NomdWebhook(JoiExtensionContext context, Clock clock, Duration quiet, Duration longest, ClientOf clients) {
         this.context = context;
+        this.clients = clients;
         this.clock = clock;
         this.quiet = quiet;
         this.longest = longest;
@@ -211,6 +226,9 @@ final class NomdWebhook implements ExtensionHook {
     /** On the worker: an entry waits for the next; anything else tells the waiting entries, then itself. */
     private void accept(Joi joi, String type, JsonObject event) {
         try {
+            if (type.startsWith("diary.entry.") && hers(joi, event)) {
+                return;
+            }
             if (WebhookText.entry(type)) {
                 long now = clock.millis();
                 Batch batch = batches.computeIfAbsent(joi.getId(), _ -> new Batch(joi, now));
@@ -229,6 +247,51 @@ final class NomdWebhook implements ExtensionHook {
             }
         } catch (Throwable t) {
             context.log().warn("nomd's event {} could not be told: {}", type, t.getMessage(), t);
+        }
+    }
+
+    /**
+     * Whether the change of a diary entry the event is about was made with her own key (her functions logging food): nomd names the key
+     * that made a change of its API or MCP as {@code actor.key}, and she knows what she did. An event without an actor, from another key,
+     * or when nomd can not be asked which key is hers, is not hers: it is told. What follows from her change (the budget passed) is not
+     * hers: she did not see it happen.
+     */
+    private boolean hers(Joi joi, JsonObject event) {
+        String actor = NomdText.text(NomdText.object(event, "actor"), "key");
+        if (actor == null) {
+            return false;
+        }
+        try {
+            ExtensionConfig config = context.settings(joi);
+            if (!NomdExtension.configured(config)) {
+                return false;
+            }
+            String settings = fingerprint(config.value(NomdExtension.URL), config.value(NomdExtension.API_KEY));
+            OwnKey known = ownKeys.get(joi.getId());
+            if (known == null || !known.settings().equals(settings)) {
+                String uuid = clients.of(joi).keyId();
+                known = new OwnKey(settings, uuid);
+                if (uuid != null) {
+                    ownKeys.put(joi.getId(), known);
+                }
+            }
+            return actor.equals(known.uuid());
+        } catch (Exception e) {
+            context.log().info("nomd's event could not be checked for being her own change, told: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /** A hash of what the key is asked with, so the key itself is not kept. */
+    private static String fingerprint(String url, String key) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(StringUtils.strip(url).getBytes(StandardCharsets.UTF_8));
+            digest.update((byte) 0);
+            digest.update(StringUtils.strip(key).getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 

@@ -68,6 +68,10 @@ What nomd can send, and what she hears:
 | `summary.weekly` | the week's averages and the change of weight |
 | `ping` | nothing: it is nomd's **Send test** |
 
+She does not hear of what she logged herself: when she logs, changes or removes an entry with her functions, nomd names her key in its
+message and she skips it. This works when her **API key** is a key you made in nomd's settings (not a phone's login). The phone's entries,
+the web app's and those of other keys and agents she does hear of, and so does what follows from her change, such as the budget being passed.
+
 Each event she gets is a fact, not an order. With her node connected she hears it at once; otherwise it waits in her **Events** tab for the
 next time one connects.
 

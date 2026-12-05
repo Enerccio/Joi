@@ -263,7 +263,14 @@ user's or the administrator's for what she leaves empty.
   info, never the secret). Not JSON, no id or type: 400. Then 200 at once, for: an id seen before (`<her id>/<event id>`, the newest 5 000 kept in
   memory; nomd sends the same id at each retry, with a new timestamp and signature), a version other than 1, `ping`, a type not known, a type
   she is not set to hear of. The others are handed to a single thread (`nomd-webhook`) and answered 200.
-- On that thread: entries (`diary.entry.added` / `changed` / `deleted`) wait for the next of the same assistant: 45 seconds after the last, 3
+- On that thread, first, the **actor**: nomd gives a change made by a call of its API or MCP server the credential that made it (`actor.key`, a uuid).
+  For `diary.entry.*`, `hers` compares it with her own key's uuid, which `NomdClient.keyId` reads from `GET /me` (`key.uuid`) once per address and
+  key of her settings (kept in memory under a SHA-256 of both, so a new key asks again) and drops the event: she logged it herself, through
+  `nomd_log`. No actor (the web app), another key (a phone's login too), an unset extension, or a `/me` that fails: told. Other
+  types are never dropped: what follows from her change (the budget passed) she did not see happen. Needs nomd with `WebhookActor` (nomd's
+  `openapi.yaml`); an older nomd sends no actor and she hears of everything, as before. A device's token changes at each refresh, so it is only her
+  key (made in nomd's settings) that is recognised.
+- Then: entries (`diary.entry.added` / `changed` / `deleted`) wait for the next of the same assistant: 45 seconds after the last, 3
   minutes after the first at most (`ENTRIES_QUIET`, `ENTRIES_LONGEST`), then one event of the kind `diary_entries`. Any other event first tells
   the waiting entries, then itself, of the kind of its type with `_` (`diary_day_finished`, `budget_exceeded`...). `tell` runs in `asUserOf`; the
   payload is `{"events": [the envelopes]}`. `onJoiUnload` tells what waits (`drain`) and stops the thread.

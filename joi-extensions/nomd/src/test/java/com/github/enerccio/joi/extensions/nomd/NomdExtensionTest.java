@@ -348,6 +348,44 @@ class NomdExtensionTest {
     }
 
     @Test
+    void aDiaryChangeMadeWithHerOwnKeyIsNotToldToHerButAnotherKeysIs() throws Exception {
+        configureWebhook(null);
+        Map<String, String> values = new java.util.HashMap<>(config.values());
+        values.put(NomdExtension.URL, nomd.url());
+        values.put(NomdExtension.API_KEY, FakeNomd.KEY);
+        config = new ExtensionConfig(values, Map.of());
+
+        // her own key: the event of what she logged is dropped (and so are the others of her key, in a row)
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.KEY_ID, "own-1", "diary.entry.added", FakeNomd.TODAY, EGGS)).status());
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.KEY_ID, "own-2", "diary.entry.deleted", FakeNomd.TODAY, EGGS)).status());
+        extension.webhook().drain();
+        assertTrue(told.isEmpty(), told.toString());
+        // she asked nomd which key is hers once
+        assertEquals(1, nomd.requests().stream().filter("GET me"::equals).count());
+
+        // another key (the phone's, an agent's), no actor (the web app) and what follows from her change are told
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.READ_KEY_ID, "other-1", "diary.entry.added", FakeNomd.TODAY, EGGS)).status());
+        extension.webhook().drain();
+        assertEquals(1, told.size());
+        assertEquals(200, deliver(FakeNomd.event("web-1", "diary.entry.added", FakeNomd.TODAY, BREAD)).status());
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.KEY_ID, "own-3", "budget.exceeded", FakeNomd.TODAY,
+                "{\"eaten\":2100,\"limit\":2000}")).status());
+        extension.webhook().drain();
+        assertEquals(3, told.size(), told.toString());
+        assertEquals(1, nomd.requests().stream().filter("GET me"::equals).count());
+
+        // a new key in her settings is asked about again
+        values.put(NomdExtension.API_KEY, FakeNomd.READ_KEY);
+        config = new ExtensionConfig(values, Map.of());
+        told.clear();
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.KEY_ID, "other-2", "diary.entry.added", FakeNomd.TODAY, EGGS)).status());
+        assertEquals(200, deliver(FakeNomd.eventBy(FakeNomd.READ_KEY_ID, "own-4", "diary.entry.added", FakeNomd.TODAY, EGGS)).status());
+        extension.webhook().drain();
+        assertEquals(1, told.size(), told.toString());
+        assertEquals(2, nomd.requests().stream().filter("GET me"::equals).count());
+    }
+
+    @Test
     void aSignedFreshCallIsTakenAndAWrongOrStaleOneIsRefused() throws Exception {
         String body = FakeNomd.event("ev-1", "diary.nothing_logged", FakeNomd.TODAY, "{}");
 

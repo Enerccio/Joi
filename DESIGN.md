@@ -826,7 +826,8 @@ then fails and says where to set it up), with the same descriptions and schemas 
     of timestamp and raw body, 5 minutes of skew), deduplicated by the event's id (in memory, bounded), answered at once; then told to her as
     facts (`EXTENSION_EVENT`): entries logged, changed or removed (several in a row are one event, after 45 s of quiet), a day finished, the
     evaluation, over budget, short of targets, nothing logged, a measurement, the week's summary. Ping and unknown types tell nothing; the user
-    picks the types she hears of. Her functions do not change.
+    picks the types she hears of. She does not hear of her own changes to the diary: nomd names the key of an API or MCP call in the event's
+    `actor.key`, and she drops the `diary.entry.*` events carrying her own key's uuid (`GET /me`, asked once per address and key). Her functions do not change.
 
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
   - functions offered to her turns (`ToolProvider`; `ToolProvider.withTurn` gives them the turn, `ExtensionTurn`: whether it is private and the

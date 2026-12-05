@@ -29,6 +29,9 @@ final class FakeNomd implements AutoCloseable {
 
     static final String KEY = "nomd_test_key_rw";
     static final String READ_KEY = "nomd_test_key_ro";
+    /** The uuids {@code GET /me} gives the two keys. */
+    static final String KEY_ID = "11111111-aaaa-4aaa-8aaa-000000000001";
+    static final String READ_KEY_ID = "22222222-bbbb-4bbb-8bbb-000000000002";
     /** The user's today in nomd. */
     static final String TODAY = "2026-12-04";
 
@@ -118,7 +121,9 @@ final class FakeNomd implements AutoCloseable {
             bodies.add(method + " " + path + " " + body);
         }
         String[] parts = path.split("/");
-        if (path.equals("catalog")) {
+        if (path.equals("me")) {
+            answer(exchange, 200, "{\"login\":\"admin\",\"key\":{\"uuid\":\"" + (write ? KEY_ID : READ_KEY_ID) + "\",\"name\":\"Joi\",\"kind\":\"KEY\"}}");
+        } else if (path.equals("catalog")) {
             answer(exchange, 200, CATALOG);
         } else if (path.equals("foods/search")) {
             String q = param(query, "q").toLowerCase(Locale.ROOT);
@@ -372,6 +377,12 @@ final class FakeNomd implements AutoCloseable {
     static String event(String id, String type, String day, String data) {
         return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"version\":1,\"createdAt\":\"2026-12-04T19:30:00.000Z\",\"user\":\"admin\""
                 + (day == null ? "" : ",\"day\":\"" + day + "\"") + ",\"data\":" + data + "}";
+    }
+
+    /** The envelope of a change made with the key of this uuid (an API or MCP call), as nomd writes it. */
+    static String eventBy(String keyId, String id, String type, String day, String data) {
+        return event(id, type, day, data).replaceFirst("\"user\":\"admin\"", "\"user\":\"admin\",\"actor\":{\"key\":\"" + keyId
+                + "\",\"name\":\"a key\",\"kind\":\"key\"}");
     }
 
     /** The POST nomd sends to a webhook: its headers, signed with the secret at the time (unix seconds), as nomd's WebhookSender signs. */

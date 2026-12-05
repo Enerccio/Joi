@@ -115,6 +115,15 @@ public final class NomdClient {
         return object(send("PUT", "recipes/" + encode(id), recipe), "recipe");
     }
 
+    /**
+     * The uuid of the key this client calls with ({@code GET /me} → {@code key.uuid}): what nomd's webhook events of its changes carry as
+     * {@code actor.key}. Null when nomd does not say.
+     */
+    public String keyId() throws NomdException {
+        JsonObject key = object(get("me"), "me").getAsJsonObject("key");
+        return key == null ? null : StringUtils.trimToNull(text(key, "uuid"));
+    }
+
     /** The nutrients (codes, names, units), the meal groups and the other names of nomd. */
     public JsonObject catalog() throws NomdException {
         return object(get("catalog"), "catalog");

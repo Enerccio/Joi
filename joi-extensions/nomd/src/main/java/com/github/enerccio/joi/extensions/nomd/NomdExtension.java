@@ -117,7 +117,7 @@ public class NomdExtension implements JoiExtension {
         context.offerTools(ToolProvider.withTurn((joi, turn) -> List.of(foods(joi), writeFood(joi), writeRecipe(joi), diary(joi), log(joi),
                 analyze(joi, turn))));
         // nomd's webhooks: events of the diary told to her (each assistant has her own address, with her own secret)
-        webhook = new NomdWebhook(context, Clock.systemUTC(), ENTRIES_QUIET, ENTRIES_LONGEST);
+        webhook = new NomdWebhook(context, Clock.systemUTC(), ENTRIES_QUIET, ENTRIES_LONGEST, this::client);
         context.addHook(webhook);
         context.log().info("nomd's functions are offered; they work for the users who set nomd's address and key");
     }
