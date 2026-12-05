@@ -63,7 +63,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -372,25 +371,18 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var input by rememberSaveable { mutableStateOf("") }
-    /** Files of the images waiting to be sent with the words. */
-    val images = remember { mutableStateListOf<File>() }
+    /** The images waiting to be sent: the chat's, so that the words said aloud take them too. */
+    val images = chat.pendingImages
     val list = rememberLazyListState()
     val voice = chat.voice
 
     fun send() {
         if (chat.sending || (input.isBlank() && images.isEmpty())) return
         val text = input
-        val files = images.toList()
         input = ""
-        images.clear()
         scope.launch {
-            // the words and the images leave the field at once and come back when the message was not sent
-            if (chat.send(text, files)) {
-                files.forEach { it.delete() }
-            } else {
-                if (input.isEmpty()) input = text
-                images.addAll(files)
-            }
+            // the words leave the field at once and come back when the message was not sent; the images wait in the chat
+            if (!chat.sendWithPending(text) && input.isEmpty()) input = text
         }
     }
 
@@ -412,10 +404,10 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(chat.messages, key = { it.id }) { MessageRow(it) }
         }
-        if (images.isNotEmpty()) PendingImages(images)
+        if (images.isNotEmpty()) PendingImages(chat)
         if (voice != null) VoiceStrip(voice)
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (chat.canSeeImages) ImageAttachButton(context, images)
+            if (chat.canSeeImages) ImageAttachButton(context, chat)
             if (voice != null) VoiceButton(voice, connected = chat.status == ChatModel.Status.Connected && !chat.sending)
             OutlinedTextField(
                 value = input,
@@ -435,16 +427,16 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier) {
 
 /** Take a photo with the camera, or choose up to four from the photos: each is copied to a file of the cache (never held in memory). */
 @Composable
-private fun ImageAttachButton(context: Context, images: MutableList<File>) {
+private fun ImageAttachButton(context: Context, chat: ChatModel) {
     var menu by remember { mutableStateOf(false) }
     var photo by remember { mutableStateOf<File?>(null) }
-    val left = ChatModel.MAX_IMAGES - images.size
+    val left = ChatModel.MAX_IMAGES - chat.pendingImages.size
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ChatModel.MAX_IMAGES)) { uris ->
-        for (uri in uris.take(ChatModel.MAX_IMAGES - images.size)) copy(context, uri)?.let { images.add(it) }
+        for (uri in uris.take(ChatModel.MAX_IMAGES - chat.pendingImages.size)) copy(context, uri)?.let { if (!chat.attach(it)) it.delete() }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val file = photo
-        if (taken && file != null && file.length() > 0) images.add(file) else file?.delete()
+        if (file != null && !(taken && file.length() > 0 && chat.attach(file))) file.delete()
         photo = null
     }
     val hasCamera = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY) }
@@ -480,9 +472,9 @@ private fun copy(context: Context, uri: Uri): File? = runCatching {
 
 /** The images waiting to be sent, small, each with a button to take it away. */
 @Composable
-private fun PendingImages(images: MutableList<File>) {
+private fun PendingImages(chat: ChatModel) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (file in images.toList()) {
+        for (file in chat.pendingImages.toList()) {
             val thumb = remember(file) {
                 runCatching {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -496,10 +488,7 @@ private fun PendingImages(images: MutableList<File>) {
                 if (thumb != null) {
                     Image(thumb, contentDescription = "An image to send", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)))
                 }
-                IconButton(onClick = {
-                    images.remove(file)
-                    file.delete()
-                }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
+                IconButton(onClick = { chat.detach(file) }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
                     Icon(Icons.Filled.Cancel, contentDescription = "Remove", tint = Color.White)
                 }
             }

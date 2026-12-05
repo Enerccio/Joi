@@ -70,7 +70,10 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
 - **`core/ChatModel`**: her history (500 messages, the line after the last summarized one), the user's words and images, her answer as it comes (her words wait for her
   voice), the parts and outfits (`switchPart`, `wearOutfit`), her tasks that wait (`questions`, `answer`), the connection's status, the server's events. Images: at most
   four, each made ready by `ImagePreparing` (`AndroidImagePreparer`: decoded at a power of two, scaled to 1568 pixels (`ImageSizes`), turned upright by its EXIF,
-  written as JPEG), uploaded, and the copy deleted. Privacy mode (1.19): `privacyOn` is the server's `privacy` frame, `setPrivacy` sends the switch, and
+  written as JPEG), uploaded, and the copy deleted. The images that wait are the chat's, not the screen's: `pendingImages` (`attach` adds one while fewer
+  than four wait, `detach` takes one away and deletes it), and `sendWithPending` sends the words with them, for the Send button and for push-to-talk and the
+  wake word alike (`VoiceInput`'s `send`). They leave the row at once, are deleted once sent and wait again when the message was not; the screen keeps the
+  words in the field then. Privacy mode (1.19): `privacyOn` is the server's `privacy` frame, `setPrivacy` sends the switch, and
   an `error` with its id is shown in the chat; `ChatScreen` shows a lock over her body and **Privacy mode** in the menu.
 - **`body/AvatarDirector`**: the same logic as the node's and the iOS app's (idle, talking, her first waking up with her words held back, gestures, her stance, falling
   asleep).

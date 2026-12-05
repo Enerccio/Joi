@@ -139,13 +139,18 @@ class ChatModel(
     @set:JvmName("assignCanSeeImages")
     var canSeeImages by mutableStateOf(false)
         private set
+    /**
+     * Files of the images waiting to be sent with the next words, typed (Send) or said (the microphone, the wake word): at most
+     * [MAX_IMAGES], added with [attach]. They are the app's own copies: deleted once sent.
+     */
+    val pendingImages = mutableStateListOf<File>()
     /** The user is sending a message with images (they are uploaded first): one at a time. */
     var sending by mutableStateOf(false)
         private set
     /** Push-to-talk (null when the phone has no speech recognizer): the user's speech as typed words. */
     val voice: VoiceInput? = dictation?.let {
-        // talking over her stops her; the words go as typed ones
-        VoiceInput(scope, it, send = { words -> send(words) }, beforeListening = { stopSpeaking() })
+        // talking over her stops her; the words go as typed ones, with the images that wait, as Send's do
+        VoiceInput(scope, it, send = { words -> sendWithPending(words) }, beforeListening = { stopSpeaking() })
     }
     /** The wake word "Hey <her name>" (null without a recognizer): the user's choices and when it is listened for. */
     val wake: WakeWordController? = voice?.let { WakeWordController(joiName, it, settings, onWakeListening) }
@@ -432,6 +437,36 @@ class ChatModel(
             messages.add(ChatMessage(ChatMessage.Role.ERROR, "Not sent: " + describe(e)))
             false
         }
+    }
+
+    /** Adds an image to those waiting to be sent; false (the caller keeps or deletes the file) when [MAX_IMAGES] already wait. */
+    fun attach(file: File): Boolean {
+        if (pendingImages.size >= MAX_IMAGES) return false
+        pendingImages.add(file)
+        return true
+    }
+
+    /** Takes an image away from those waiting to be sent, and deletes the app's copy. */
+    fun detach(file: File) {
+        if (pendingImages.remove(file)) file.delete()
+    }
+
+    /**
+     * The user's words, typed or said, with the images that wait ([pendingImages]): the same as [send], with the same limits. The
+     * images leave the waiting row at once (those attached meanwhile stay) and are deleted once sent; when the message was not sent
+     * they wait again. A message of only images goes when nothing is typed; a talk that heard nothing sends nothing ([VoiceInput]),
+     * the images wait.
+     */
+    suspend fun sendWithPending(text: String): Boolean {
+        val files = pendingImages.toList()
+        if ((text.isBlank() && files.isEmpty()) || sending) return false
+        pendingImages.clear()
+        if (send(text, files)) {
+            files.forEach { it.delete() }
+            return true
+        }
+        pendingImages.addAll(0, files)
+        return false
     }
 
     /** Barge-in: what she was saying is dropped. */

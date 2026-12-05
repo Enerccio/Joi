@@ -329,6 +329,67 @@ class ChatModelTest {
         assertTrue(link.sentWords.isEmpty())
     }
 
+    @Test fun wordsSaidAloudTakeTheImagesThatWait() = runTest {
+        val dictation = FakeDictation()
+        dictation.finalOnEnd = "what is this"
+        val chat = ChatModel(backgroundScope, "j1", "Joi", FakeHistory(), link, speech = speech, dictation = dictation, images = jpegCopies)
+        chat.setCanSeeImages(true)
+        chat.start()
+        val file = photo()
+        assertTrue(chat.attach(file))
+        val voice = assertNotNull(chat.voice)
+        voice.start()
+        until { voice.state == VoiceInput.State.LISTENING }
+        dictation.hear("what is this")
+        runCurrent()
+        voice.finish()
+        until { link.sentWords.isNotEmpty() }
+        assertEquals(listOf("what is this"), link.sentWords)
+        assertEquals(listOf<List<String>?>(listOf("img-jpg")), link.sentImageIds)
+        assertTrue(chat.messages[0].role == Role.USER && chat.messages[0].imageCount == 1)
+        // nothing waits after, and the app's copy is gone
+        assertTrue(chat.pendingImages.isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test fun theImagesThatWaitGoWithTypedWordsOrAlone() = runTest {
+        val chat = model()
+        chat.setCanSeeImages(true)
+        chat.start()
+        chat.attach(photo())
+        chat.attach(photo())
+        assertTrue(chat.sendWithPending("  "))
+        assertEquals(listOf(""), link.sentWords)
+        assertEquals(listOf<List<String>?>(listOf("img-jpg", "img-jpg")), link.sentImageIds)
+        assertTrue(chat.pendingImages.isEmpty())
+        // nothing to send: no words, no images
+        assertFalse(chat.sendWithPending(" "))
+        assertEquals(1, link.sentWords.size)
+    }
+
+    @Test fun atMostFourImagesWait() = runTest {
+        val chat = model()
+        repeat(ChatModel.MAX_IMAGES) { assertTrue(chat.attach(photo())) }
+        assertFalse(chat.attach(photo()))
+        assertEquals(ChatModel.MAX_IMAGES, chat.pendingImages.size)
+        // one taken away is deleted, and makes room for another
+        val first = chat.pendingImages.first()
+        chat.detach(first)
+        assertFalse(first.exists())
+        assertTrue(chat.attach(photo()))
+    }
+
+    @Test fun theImagesWaitAgainWhenTheMessageWasNotSent() = runTest {
+        val chat = model(history = FakeHistory(uploadError = ServerError(400, "bad_image", "Not an image")))
+        chat.setCanSeeImages(true)
+        chat.start()
+        val file = photo()
+        chat.attach(file)
+        assertFalse(chat.sendWithPending("Hi"))
+        assertEquals(listOf(file), chat.pendingImages.toList())
+        assertTrue(file.exists())
+    }
+
     @Test fun anImageTheServerRefusesIsNotSentAndTheReasonIsShown() = runTest {
         val chat = model(history = FakeHistory(uploadError = ServerError(400, "bad_image", "Not an image")))
         chat.setCanSeeImages(true)
