@@ -592,6 +592,36 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/NoExtensions" }
+  /api/v1/hooks/{extension}/{hook}/{id}:
+    post:
+      summary: Another application calls an extension's hook for an assistant (a webhook)
+      description: |
+        Not a call of Joi's clients: the address an extension of the server gives another application, one per assistant (shown in
+        her dialog → Tasks → Extension settings), for example nomd's outgoing webhooks. No credentials of Joi's: the extension checks
+        the call itself (a signature with a secret of her settings). The method, headers, query and body (at most 1 MB) are the
+        extension's; it answers with a status and a short plain text. Any method is handed to the hook, which may refuse it (405).
+        Added without a new version: no client uses it.
+      security: [ ]
+      parameters:
+        - { name: extension, in: path, required: true, description: "The symbolic name of the extension", schema: { type: string } }
+        - { name: hook, in: path, required: true, description: "The name of the hook, [a-z0-9_-]", schema: { type: string } }
+        - { name: id, in: path, required: true, description: "The assistant's id (uuid)", schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          "*/*":
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Taken (any 2xx or other status is the hook's own)
+          content:
+            text/plain:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: The body is larger than 1 MB
+        "500":
+          description: The hook failed (logged in the extension's log)
   /oauth/device_authorization:
     post:
       summary: A device asks for its codes (RFC 8628, 3.1)

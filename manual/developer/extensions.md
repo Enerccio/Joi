@@ -80,13 +80,14 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 | Type | What it is |
 |---|---|
 | `JoiExtension` | extends `ApplicationExtension`; the bundle registers an instance as that service. `onJoiLoad(bundle, context)` registers what it adds, `onJoiUnload` lets go of what it holds |
-| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)`, `setAlert(Joi, when, note, function, arguments)` |
+| `JoiExtensionContext` | `owner()`, `log()`, `bean(Class)` (any bean of the server), `offerTools`, `keepResults(String...)` (the functions whose calls and results stay in her history), `addWorkspacePart`, `onTurnEvent`, `declareTool`, `offerTask`, `declareSettings`, `settings(Joi)`, `addHook(ExtensionHook)`, `hookPath(Joi, name)`; for an extension that acts by itself: `asUserOf(Joi, Callable)`, `data(Joi)` / `saveData(Joi, JsonObject)`, `assistantsWithData()`, `tell(Joi, kind, text, payload)`, `setAlert(Joi, when, note, function, arguments)` |
 | `ToolProvider` | `tools(Joi)` returns `FunctionDefinition`s (`FunctionDefinition.dynamic`), asked at the start of every turn; Joi calls `tools(Joi, ExtensionTurn)`, which gives `tools(Joi)` unless the provider was made with `ToolProvider.withTurn((joi, turn) -> ...)`. Offer the same functions, descriptions and schemas every turn (the model server's prompt cache): one with nothing to work on fails with a message |
 | `ExtensionTurn` | the turn a provider offers to: `privateTurn()`, and `images()`, the images the user sent her (`Image(number, sentAt, words, file)`: the JPEG as `ChatImageService` keeps it), numbered as her `list_chat_images` numbers them, so she names a picture the same to every function. Read it in a function's handler, never to change what is offered. `ExtensionTurn.NONE` outside a turn |
 | `ExtensionPart` | a tab of the workspace: `key`, `caption`, `create`, `shown` |
 | `ExtensionTool` | a tool under the chain of permissions: `function` (`[a-z][a-z0-9_]*`, the key of its settings), `label`, `description`, `fallback` (its built-in default). An `ApprovableTool`, as `ServerTool` is |
 | `ExtensionTask` | a function that runs as a task: `tool()`, `description()`, `parameters()` (the JSON Schema of her call), `offered(joi)`, `check(arguments)`, `question` / `title`, and `prepare(joi, arguments)`, which gives the `Work`: the guidance for the template, the functions of the stronger model, how many rounds of calls it has |
 | `ExtensionSettings`, `ExtensionSetting` | the settings an extension asks for: a caption, a description, fields (`text` or `secret`, by key) |
+| `ExtensionHook` | an address another application calls (a webhook), one per assistant: `name()` (`[a-z0-9_-]{1,40}`), `label()`, `description()`, `handle(joi, Call)` → `Answer(status, text)`; `Call(method, headers, query, body)` with the raw body. See [Hooks](#hooks-webhooks) |
 | `ExtensionConfig` | the settings in force for an assistant: `value(key)`, `has(key)`, `from()` (whose place each value came from); secrets in the clear, never in `toString` |
 
 `domain/extensions/JoiExtensions` keeps what was registered, by owner (the symbolic name of the bundle): it is the `ExtensionRegistrations` bean, so
@@ -132,7 +133,22 @@ under `ext:<symbolic name>` in each place (APP, USER, JOI): the texts in its `co
 the user's, the administrator's (a secret that cannot be revealed, of another installation's key, counts as not set). `save` with a secret of null
 keeps it, blank removes it; `clear` empties the place. The checks are a tool's: administrators write APP, a user their USER, an owner her JOI.
 `ExtensionSettingsPanel` (in `ToolsPanel`, Administration → Tools and User Settings → Tools) shows a section per extension that was loaded when the
-page was made. No page writes the JOI place yet.
+page was made. Her dialog's Tasks tab (`JoiTasksPart`, *Extension settings*, shown when an extension asks for settings) has one of `ToolScope.JOI`,
+`load(joi)`: it writes her own place, and under each section the addresses of the extension's hooks for her (read only, selected on focus).
+
+### Hooks (webhooks)
+
+`addHook(hook)` gives the extension an address that another application calls, one per assistant:
+`<server>/api/v1/hooks/<symbolic name>/<hook name>/<her uuid>` (`JoiExtensions.hookPath`; `context.hookPath(joi, name)` gives the path). The
+server's address in her dialog is the API's public address (`joi.api.public-url`, Administration → API), else the one the browser used.
+`JoiApi.handle` routes `/api/v1/hooks/...` before the authentication: no credentials, the hook checks the call itself (a signature with a secret
+of its settings). `JoiExtensionLoader.callHook` finds the hook (`JoiExtensions.hook(owner, name)`) and the assistant (`JoiService.find(uuid)`, not
+deleted; any user's), and runs `handle` in the scope of her user (`asUserOf`), so `settings(joi)`, `data` and `tell` work there. No hook, no
+assistant, a path of other than three parts, her user gone: 404 alike. A hook that throws: logged in the extension's log, answered 500 with no
+detail. Its answer is `text/plain`. The servlet reads at most 1 MB of body (`JoiApiServlet.MAX_BODY_BYTES`). A name used twice by the same
+extension, or not `[a-z0-9_-]{1,40}`, is refused; `unregisterAll` removes the hooks.
+
+A hook answers quickly (the sender waits and may retry): slow work, such as telling her, goes to a thread of the extension.
 
 ### Acting by itself: data, the user's scope and events
 
@@ -237,6 +253,24 @@ changes; it embeds nothing (the JDK's `HttpClient`, the server's Gson and Jackso
 Not built: exercise, measurements (weight), targets, statistics, the recipe assistant and the day's evaluation of nomd's model; each is a
 call of nomd's API already.
 
+**nomd's webhooks.** nomd POSTs events to a user's webhooks (nomd's `openapi.yaml` → `webhooks`, the schemas `WebhookEvent`, `WebhookData` and
+the rest). The extension adds the hook `webhook` (`NomdWebhook`) and two settings: the secret `webhookSecret` (nomd shows it once) and the text
+`webhookEvents` (the types she hears of, commas or spaces, `diary.entry.*` for a prefix; all when empty). Set per assistant in her dialog, the
+user's or the administrator's for what she leaves empty.
+
+- `handle`: POST only (405); no secret: 403; `verify` checks `X-Nomd-Signature: sha256=<hex HMAC-SHA256(secret's UTF-8, X-Nomd-Timestamp + "." +
+  raw body)>` (compared with `MessageDigest.isEqual`, hex in any case) and a timestamp at most 5 minutes from now: 401 with the reason (logged at
+  info, never the secret). Not JSON, no id or type: 400. Then 200 at once, for: an id seen before (`<her id>/<event id>`, the newest 5 000 kept in
+  memory; nomd sends the same id at each retry, with a new timestamp and signature), a version other than 1, `ping`, a type not known, a type
+  she is not set to hear of. The others are handed to a single thread (`nomd-webhook`) and answered 200.
+- On that thread: entries (`diary.entry.added` / `changed` / `deleted`) wait for the next of the same assistant: 45 seconds after the last, 3
+  minutes after the first at most (`ENTRIES_QUIET`, `ENTRIES_LONGEST`), then one event of the kind `diary_entries`. Any other event first tells
+  the waiting entries, then itself, of the kind of its type with `_` (`diary_day_finished`, `budget_exceeded`...). `tell` runs in `asUserOf`; the
+  payload is `{"events": [the envelopes]}`. `onJoiUnload` tells what waits (`drain`) and stops the thread.
+- `WebhookText` writes the texts: facts only (what was logged, the day's totals against the budget and the macros' targets, the evaluation
+  (Markdown, 4 000 characters at most), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
+  out left out. Her functions are the same with or without the webhook (the prompt cache).
+
 ## Tests
 
 `ExtensionPointsTest` loads a proxy extension through the loader for the new points: settings along the chain with a protected secret (kept,
@@ -245,9 +279,15 @@ offered only on Allow (the user's Deny and Ask, the administrator's ceiling, a n
 approved, the stronger model gets the template, the guidance and the extension's function, she is told once without the chapter; bad arguments,
 denied, its extension gone). `marginalia-books` has its own tests against `FakeMarginalia` (a `com.sun.net.httpserver` server on localhost):
 `MarginaliaClientTest` and `MarginaliaBooksExtensionTest` (a proxy of `JoiExtensionContext`), no Spring. `ExtensionPointsTest` also checks the
-data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected. `lingollm-usage` has
+data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an event while no node is connected, and the hooks: called through
+`JoiApi.handle` with nobody logged in, in her user's scope with her settings, 404 for another hook, assistant, extension, path or a deleted
+assistant, 500 without detail for one that throws, gone after an unload; a name taken or bad refused; her dialog's panel showing her address
+(the user's none) and keeping her own settings before the user's. `lingollm-usage` has
 `LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the notes (write, list by category, read, change and clear the text, delete, a missing title, a wrong category, an
-unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once. `nomd` has `NomdExtensionTest` against `FakeNomd` (an in-memory nomd with its JSON): the same definitions in every turn, set up or not and with or without images; foods searched, listed, read, by barcode; foods and recipes written (a read-only key refused, a database's food refused); a day logged, read, changed; photos sent by number and compared byte for byte with what nomd decoded.
+unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once. `nomd` has `NomdExtensionTest` against `FakeNomd` (an in-memory nomd with its JSON): the same definitions in every turn, set up or not and with or without images; foods searched, listed, read, by barcode; foods and recipes written (a read-only key refused, a database's food refused); a day logged, read, changed; photos sent by number and compared byte for byte with what nomd decoded; and the webhook: `FakeNomd.delivery` signs an envelope as nomd's
+`WebhookSender` does, the hook refuses another secret, a changed body, a timestamp 10 minutes off either way, no signature, a GET and a missing
+secret; an id sent again is told once; ping, an unknown type and an unknown field tell nothing; entries in a row become one event, told before a
+day finished; only the chosen types are told; the texts of each type.
 
 `JoiExtensionsTest` runs an extension (a proxy of `JoiExtension` with a proxy bundle) through the loader: a function she calls, a tab, a turn
 listener, removal on unregister, an extension that fails to load, one that breaks another's functions, and a `ToolProvider.withTurn` whose function reads the images of this message and an earlier one, numbered as `list_chat_images`. The framework itself is not started in the

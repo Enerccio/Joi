@@ -130,6 +130,9 @@ public class JoiApi implements DisposableBean {
     @Autowired
     private JoiAdminApi adminApi;
 
+    @Autowired
+    private com.github.enerccio.joi.domain.extensions.JoiExtensionLoader extensionLoader;
+
     /** Nulls written out: a client sees every field of the schema. */
     private final Gson gson = new GsonBuilder().serializeNulls().create();
 
@@ -167,6 +170,8 @@ public class JoiApi implements DisposableBean {
                 } else {
                     json(sink, 200, serverInfo(call));
                 }
+            } else if (path.startsWith(JoiProtocol.API + "/hooks/")) {
+                hook(call, path.substring((JoiProtocol.API + "/hooks/").length()), sink);
             } else if (path.startsWith(JoiProtocol.API + "/")) {
                 api(call, path.substring(JoiProtocol.API.length() + 1), sink);
             } else {
@@ -178,6 +183,23 @@ public class JoiApi implements DisposableBean {
             log.error("API: {} {} failed", call.method(), call.path(), e);
             error(sink, 500, "internal", "Internal error");
         }
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // the hooks of the extensions (webhooks): no credentials, the hook checks the call itself
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /** {@code /api/v1/hooks/<extension>/<name>/<her uuid>}: handed to the extension's hook, 404 for no hook or no assistant. */
+    private void hook(ApiCall call, String path, ApiSink sink) throws Exception {
+        String[] segments = path.split("/");
+        com.github.enerccio.joi.extensions.ExtensionHook.Answer answer = segments.length != 3 ? null
+                : extensionLoader.callHook(segments[0], segments[1], segments[2],
+                new com.github.enerccio.joi.extensions.ExtensionHook.Call(call.method(), call.headers(), call.query(), call.body()));
+        if (answer == null) {
+            error(sink, 404, "not_found", "Not found: " + call.path());
+            return;
+        }
+        sink.respond(answer.status(), "text/plain;charset=UTF-8", answer.text().getBytes(StandardCharsets.UTF_8), Map.of());
     }
 
     // ----------------------------------------------------------------------------------------------------------------

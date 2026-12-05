@@ -4,6 +4,7 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.joi.extensions.ExtensionConfig;
+import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.extensions.ExtensionTool;
 import com.github.enerccio.joi.extensions.ExtensionTurn;
@@ -51,6 +52,10 @@ class NomdExtensionTest {
     private final List<ExtensionSettings> settings = new CopyOnWriteArrayList<>();
     private final List<ExtensionTool> tools = new CopyOnWriteArrayList<>();
     private final List<ToolProvider> providers = new CopyOnWriteArrayList<>();
+    private final List<ExtensionHook> hooks = new CopyOnWriteArrayList<>();
+    /** What it told her: kind, text, payload. */
+    private final List<List<String>> told = new CopyOnWriteArrayList<>();
+    private NomdExtension extension;
     private Joi joi;
     /** The images of the turn, as Joi gives them. */
     private List<ExtensionTurn.Image> images = List.of();
@@ -65,6 +70,12 @@ class NomdExtensionTest {
                     case "declareSettings" -> settings.add((ExtensionSettings) args[0]) ? null : null;
                     case "declareTool" -> tools.add((ExtensionTool) args[0]) ? null : null;
                     case "offerTools" -> providers.add((ToolProvider) args[0]) ? null : null;
+                    case "addHook" -> hooks.add((ExtensionHook) args[0]) ? null : null;
+                    case "asUserOf" -> ((java.util.concurrent.Callable<?>) args[1]).call();
+                    case "tell" -> {
+                        told.add(List.of((String) args[1], (String) args[2], String.valueOf(args[3])));
+                        yield true;
+                    }
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
@@ -86,11 +97,13 @@ class NomdExtensionTest {
         nomd = new FakeNomd();
         joi = new Joi();
         joi.setId(7L);
-        new NomdExtension(NomdClient::new).onJoiLoad(null, context());
+        extension = new NomdExtension(NomdClient::new);
+        extension.onJoiLoad(null, context());
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws Exception {
+        extension.onJoiUnload(null, context());
         nomd.close();
     }
 
@@ -289,5 +302,176 @@ class NomdExtensionTest {
         assertTrue(failure("nomd_analyze", "{\"action\":\"label\",\"images\":[1,2,1,2,1]}").contains("At most 4"));
         images = List.of();
         assertTrue(failure("nomd_analyze", "{\"action\":\"label\"}").contains("The user has sent you no images"));
+    }
+
+    // --- nomd's webhooks -------------------------------------------------------------------------------------------------
+
+    private static long now() {
+        return System.currentTimeMillis() / 1000;
+    }
+
+    private void configureWebhook(String events) {
+        Map<String, String> values = new java.util.HashMap<>(Map.of(NomdExtension.WEBHOOK_SECRET, FakeNomd.WEBHOOK_SECRET));
+        if (events != null) {
+            values.put(NomdExtension.WEBHOOK_EVENTS, events);
+        }
+        config = new ExtensionConfig(values, Map.of());
+    }
+
+    private ExtensionHook.Answer deliver(String body) throws Exception {
+        return deliver(FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now(), body));
+    }
+
+    private ExtensionHook.Answer deliver(ExtensionHook.Call call) throws Exception {
+        return hooks.getFirst().handle(joi, call);
+    }
+
+    private static final String EGGS = "{\"entryId\":\"e1\",\"mealGroup\":{\"key\":\"breakfast\",\"name\":\"Breakfast\"},"
+            + "\"food\":{\"id\":\"f-egg\",\"name\":\"Egg\"},\"grams\":100,\"portion\":{\"name\":\"1 large egg\",\"count\":2},"
+            + "\"time\":\"08:15\",\"energy\":143,\"protein\":12.6,\"carbs\":0.7,\"fat\":9.5}";
+    private static final String BREAD = "{\"entryId\":\"e2\",\"mealGroup\":{\"key\":null,\"name\":\"Other\"},"
+            + "\"food\":{\"id\":\"f-bread\",\"name\":\"Rye bread\"},\"grams\":40,\"energy\":100}";
+
+    @Test
+    void itAddsAWebhookAndAsksForItsSecretAndEventsWithoutChangingTheFunctions() throws Exception {
+        assertEquals(List.of("webhook"), hooks.stream().map(ExtensionHook::name).toList());
+        assertTrue(ExtensionHook.NAME.matcher(hooks.getFirst().name()).matches());
+        assertTrue(settings.getFirst().field(NomdExtension.WEBHOOK_SECRET).secret());
+        assertFalse(settings.getFirst().field(NomdExtension.WEBHOOK_EVENTS).secret());
+
+        // her functions read the same with the webhook set up and after events came (the prompt cache)
+        String before = definitions(ExtensionTurn.NONE);
+        configureWebhook(null);
+        deliver(FakeNomd.event("ev-1", "diary.nothing_logged", FakeNomd.TODAY, "{}"));
+        extension.webhook().drain();
+        assertEquals(before, definitions(ExtensionTurn.NONE));
+    }
+
+    @Test
+    void aSignedFreshCallIsTakenAndAWrongOrStaleOneIsRefused() throws Exception {
+        String body = FakeNomd.event("ev-1", "diary.nothing_logged", FakeNomd.TODAY, "{}");
+
+        // no secret in Joi yet
+        assertEquals(403, deliver(body).status());
+
+        configureWebhook(null);
+        // signed with another secret
+        assertEquals(401, deliver(FakeNomd.delivery("another-secret-another-secret-another-secre", now(), body)).status());
+        // the body changed after signing
+        ExtensionHook.Call signed = FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now(), body);
+        ExtensionHook.Call tampered = new ExtensionHook.Call("POST", signed.headers(), Map.of(), body.replace("nothing_logged", "day.finished")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(401, deliver(tampered).status());
+        // too old, and too far ahead
+        assertEquals(401, deliver(FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now() - 600, body)).status());
+        assertEquals(401, deliver(FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now() + 600, body)).status());
+        // no signature
+        Map<String, String> unsigned = new java.util.HashMap<>(signed.headers());
+        unsigned.remove("x-nomd-signature");
+        assertEquals(401, deliver(new ExtensionHook.Call("POST", unsigned, Map.of(), signed.body())).status());
+        // not a POST
+        assertEquals(405, deliver(new ExtensionHook.Call("GET", signed.headers(), Map.of(), signed.body())).status());
+        extension.webhook().drain();
+        assertTrue(told.isEmpty(), told.toString());
+
+        // a minute old is fine
+        assertEquals(200, deliver(FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now() - 60, body)).status());
+        extension.webhook().drain();
+        assertEquals(1, told.size());
+        assertEquals("diary_nothing_logged", told.getFirst().get(0));
+        assertEquals("Nothing is logged in nomd's diary on " + FakeNomd.TODAY + " yet.", told.getFirst().get(1));
+
+        // the check itself, apart from the clock
+        byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(null, NomdWebhook.verify("s", "1000", NomdWebhook.sign("s", "1000", bytes), bytes, 1000 + 300));
+        assertEquals("The timestamp is too old or too new", NomdWebhook.verify("s", "1000", NomdWebhook.sign("s", "1000", bytes), bytes, 1000 + 301));
+        assertEquals("The signature is wrong", NomdWebhook.verify("s", "1000", NomdWebhook.sign("t", "1000", bytes), bytes, 1000));
+        assertEquals(null, NomdWebhook.verify("s", "1000", NomdWebhook.sign("s", "1000", bytes).toUpperCase().replace("SHA256", "sha256"), bytes, 1000));
+    }
+
+    @Test
+    void anEventSentAgainIsToldOnceAndAPingOrAnUnknownTypeIsAnsweredWithNoEvent() throws Exception {
+        configureWebhook(null);
+        String body = FakeNomd.event("ev-1", "budget.exceeded", FakeNomd.TODAY, "{\"eaten\":2350.4,\"budget\":2100}");
+        assertEquals(200, deliver(body).status());
+        // nomd sends it again (its answer was lost): a new timestamp and signature, the same id
+        ExtensionHook.Answer again = deliver(FakeNomd.delivery(FakeNomd.WEBHOOK_SECRET, now() + 1, body));
+        assertEquals(200, again.status());
+        assertEquals("Seen before", again.text());
+
+        assertEquals(200, deliver(FakeNomd.event("ev-2", "ping", null, "{\"webhook\":\"Joi\",\"message\":\"Test\"}")).status());
+        assertEquals(200, deliver(FakeNomd.event("ev-3", "diary.something.new", FakeNomd.TODAY, "{\"x\":1}")).status());
+        // a field nomd adds later is ignored
+        assertEquals(200, deliver(FakeNomd.event("ev-4", "diary.nothing_logged", FakeNomd.TODAY, "{\"later\":true}")
+                .replace("\"version\":1", "\"version\":1,\"extra\":\"x\"")).status());
+        extension.webhook().drain();
+
+        assertEquals(List.of("budget_exceeded", "diary_nothing_logged"), told.stream().map(t -> t.getFirst()).toList());
+        assertEquals("The user went over the energy budget in nomd on " + FakeNomd.TODAY + ": eaten 2350 kcal of a budget of 2100 kcal.",
+                told.getFirst().get(1));
+        assertTrue(told.getFirst().get(2).contains("\"id\":\"ev-1\""), told.getFirst().get(2));
+    }
+
+    @Test
+    void entriesInARowAreToldAsOneEventAndAnotherEventTellsThemFirst() throws Exception {
+        configureWebhook(null);
+        deliver(FakeNomd.event("ev-1", "diary.entry.added", FakeNomd.TODAY, EGGS));
+        deliver(FakeNomd.event("ev-2", "diary.entry.added", FakeNomd.TODAY, BREAD));
+        deliver(FakeNomd.event("ev-3", "diary.entry.changed", FakeNomd.TODAY, EGGS.replace("\"count\":2", "\"count\":3")));
+        deliver(FakeNomd.event("ev-4", "diary.entry.deleted", "2026-12-03", BREAD));
+        // a day finished: the entries before it are told first
+        deliver(FakeNomd.event("ev-5", "diary.day.finished", FakeNomd.TODAY, "{\"eaten\":1850,\"burned\":300,\"limit\":1800,"
+                + "\"budget\":2100,\"left\":250,\"macros\":[{\"nutrient\":\"protein\",\"amount\":90,\"target\":105,\"below\":95},"
+                + "{\"nutrient\":\"fat\",\"amount\":60,\"target\":70}]}"));
+        extension.webhook().drain();
+
+        assertEquals(List.of("diary_entries", "diary_day_finished"), told.stream().map(t -> t.getFirst()).toList());
+        assertEquals("nomd's diary changed (4 entries, on " + FakeNomd.TODAY + ", 2026-12-03):\n"
+                + "- logged: 100 g Egg (2 × 1 large egg) at breakfast, 08:15 — 143 kcal, protein 12.6 g, carbs 0.7 g, fat 9.5 g (" + FakeNomd.TODAY + ")\n"
+                + "- logged: 40 g Rye bread at other — 100 kcal (" + FakeNomd.TODAY + ")\n"
+                + "- changed: 100 g Egg (3 × 1 large egg) at breakfast, 08:15 — 143 kcal, protein 12.6 g, carbs 0.7 g, fat 9.5 g (" + FakeNomd.TODAY + ")\n"
+                + "- removed: 40 g Rye bread at other — 100 kcal (2026-12-03)", told.getFirst().get(1));
+        assertEquals("The user finished the day " + FakeNomd.TODAY + " in nomd: eaten 1850 kcal, burned 300 kcal, budget 2100 kcal, 250 kcal left."
+                + " Macronutrients: protein 90 g of 105 g (too little), fat 60 g of 70 g.", told.get(1).get(1));
+
+        // one entry alone
+        told.clear();
+        deliver(FakeNomd.event("ev-6", "diary.entry.added", FakeNomd.TODAY, BREAD));
+        extension.webhook().drain();
+        assertEquals("nomd's diary on " + FakeNomd.TODAY + ", logged: 40 g Rye bread at other — 100 kcal.", told.getFirst().get(1));
+    }
+
+    @Test
+    void onlyTheTypesSheIsSetToHearOfBecomeEvents() throws Exception {
+        configureWebhook("diary.entry.*, summary.weekly");
+        deliver(FakeNomd.event("ev-1", "diary.nothing_logged", FakeNomd.TODAY, "{}"));
+        deliver(FakeNomd.event("ev-2", "targets.short", FakeNomd.TODAY, "{\"macros\":[{\"nutrient\":\"protein\",\"amount\":40,\"target\":105}]}"));
+        deliver(FakeNomd.event("ev-3", "diary.entry.deleted", FakeNomd.TODAY, BREAD));
+        deliver(FakeNomd.event("ev-4", "summary.weekly", "2026-11-30", "{\"from\":\"2026-11-30\",\"to\":\"2026-12-06\",\"daysLogged\":5,"
+                + "\"daysFinished\":4,\"average\":{\"energy\":1950.4,\"protein\":98.5,\"carbs\":210,\"fat\":70.2},"
+                + "\"weightStart\":72.4,\"weightEnd\":71.9,\"weightChange\":-0.5}"));
+        extension.webhook().drain();
+        assertEquals(List.of("diary_entries", "summary_weekly"), told.stream().map(t -> t.getFirst()).toList());
+        assertEquals("nomd's summary of the week 2026-11-30 to 2026-12-06: 5 days logged, 4 finished. Average per logged day: 1950 kcal, "
+                + "protein 98.5 g, carbs 210 g, fat 70.2 g. Weight 72.4 → 71.9 (-0.5).", told.get(1).get(1));
+    }
+
+    @Test
+    void theOtherEventsReadAsFacts() {
+        assertEquals("In nomd the user is short of their targets on 2026-12-04 so far: protein 40 g of 105 g, fiber 8 g of 25 g.",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "targets.short", "2026-12-04",
+                        "{\"macros\":[{\"nutrient\":\"protein\",\"amount\":40,\"target\":105},{\"nutrient\":\"fiber\",\"amount\":8,"
+                                + "\"target\":25}]}")).getAsJsonObject()));
+        assertEquals("nomd wrote its evaluation of the day 2026-12-04:\nA **good** day.",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.evaluation.ready", "2026-12-04",
+                        "{\"text\":\"A **good** day.\"}")).getAsJsonObject()));
+        assertEquals("nomd recorded weight 72.4 kg, measured 2026-12-04T07:10:00Z (manual).",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "biometric.recorded", "2026-12-04",
+                        "{\"id\":\"b1\",\"metric\":\"weight\",\"value\":72.4,\"unit\":\"kg\",\"measuredAt\":\"2026-12-04T07:10:00Z\","
+                                + "\"origin\":\"manual\"}")).getAsJsonObject()));
+        assertEquals("nomd recorded a body photo, measured 2026-12-04T07:10:00Z (manual).",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "biometric.recorded", "2026-12-04",
+                        "{\"id\":\"b2\",\"metric\":\"body_photo\",\"measuredAt\":\"2026-12-04T07:10:00Z\",\"origin\":\"manual\"}"))
+                        .getAsJsonObject()));
     }
 }

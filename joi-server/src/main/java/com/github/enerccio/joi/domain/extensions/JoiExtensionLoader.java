@@ -4,6 +4,7 @@ import com.github.enerccio.joi.domain.chat.turn.TurnEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.extensions.ExtensionConfig;
+import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.extensions.ExtensionPart;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.extensions.ExtensionTask;
@@ -82,6 +83,9 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
 
     private ApplicationContext applicationContext;
 
+    /** The log of each loaded extension, for what Joi logs about it outside its calls (a hook that failed). */
+    private final java.util.Map<String, Logger> loggers = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** The kind of an extension's event, after {@code extension.<name>.}. */
     private static final Pattern EVENT_KIND = Pattern.compile("^[a-z0-9_]{1,40}$");
 
@@ -118,6 +122,7 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
     /** Calls {@code onJoiLoad}; an extension that fails has what it registered until then removed again. */
     public void load(JoiExtension extension, Bundle bundle, Logger log) {
         Context context = new Context(bundle.getSymbolicName(), log);
+        loggers.put(context.owner(), log);
         try {
             extension.onJoiLoad(bundle, context);
         } catch (Throwable t) {
@@ -133,6 +138,60 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
         } catch (Throwable t) {
             log.warn("The extension {} did not unload cleanly: {}", bundle.getSymbolicName(), t.getMessage(), t);
         }
+    }
+
+    /** Runs the work in the request scope of the assistant's user. */
+    private <T> T asUserOf(Joi joi, Callable<T> work) throws Exception {
+        User owner = joi.getOwner() == null ? null : userService.find(joi.getOwner().getId());
+        if (owner == null || owner.isDeleted()) {
+            throw new IllegalStateException("The user of the assistant " + joi.getId() + " is gone");
+        }
+        try (ApiRequestAttributes attributes = new ApiRequestAttributes(owner, new SessionPoint());
+             InRequestScope _ = new InRequestScope(attributes)) {
+            return work.call();
+        }
+    }
+
+    /**
+     * A call of an extension's hook for an assistant ({@code /api/v1/hooks/<extension>/<name>/<her uuid>}), with no credentials: the hook
+     * checks the call itself. Runs it in the request scope of her user; null when there is no such hook or assistant (the API answers
+     * 404, the same for both). A hook that fails is logged in the extension's log and answered 500.
+     */
+    public ExtensionHook.Answer callHook(String owner, String name, String joiUuid, ExtensionHook.Call call) throws Exception {
+        ExtensionHook hook = extensions.hook(owner, name);
+        if (hook == null || StringUtils.isBlank(joiUuid)) {
+            return null;
+        }
+        Long id = joiService.find(joiUuid);
+        Joi joi = id == null ? null : joiService.find(id);
+        if (joi == null || joi.isDeleted()) {
+            return null;
+        }
+        // what the hook throws is kept apart from asUserOf's own refusal (her user is gone)
+        Throwable[] failed = new Throwable[1];
+        ExtensionHook.Answer answer;
+        try {
+            answer = asUserOf(joi, () -> {
+                try {
+                    return hook.handle(joi, call);
+                } catch (Throwable t) {
+                    failed[0] = t;
+                    return null;
+                }
+            });
+        } catch (IllegalStateException e) {
+            return null;
+        }
+        if (failed[0] != null) {
+            hookLog(owner).warn("The hook {} failed: {}", name, failed[0].getMessage(), failed[0]);
+            return new ExtensionHook.Answer(500, "The hook failed");
+        }
+        return answer == null ? ExtensionHook.Answer.ok("") : answer;
+    }
+
+    private Logger hookLog(String owner) {
+        Logger logger = loggers.get(owner);
+        return logger != null ? logger : org.slf4j.LoggerFactory.getLogger("extension." + owner);
     }
 
     private final class Context implements JoiExtensionContext {
@@ -206,14 +265,17 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
     
         @Override
         public <T> T asUserOf(Joi joi, Callable<T> work) throws Exception {
-            User owner = joi.getOwner() == null ? null : userService.find(joi.getOwner().getId());
-            if (owner == null || owner.isDeleted()) {
-                throw new IllegalStateException("The user of the assistant " + joi.getId() + " is gone");
-            }
-            try (ApiRequestAttributes attributes = new ApiRequestAttributes(owner, new SessionPoint());
-                 InRequestScope _ = new InRequestScope(attributes)) {
-                return work.call();
-            }
+            return JoiExtensionLoader.this.asUserOf(joi, work);
+        }
+
+        @Override
+        public void addHook(ExtensionHook hook) {
+            extensions.addHook(owner, hook);
+        }
+
+        @Override
+        public String hookPath(Joi joi, String name) {
+            return JoiExtensions.hookPath(owner, name, joi.getUuid());
         }
 
         @Override

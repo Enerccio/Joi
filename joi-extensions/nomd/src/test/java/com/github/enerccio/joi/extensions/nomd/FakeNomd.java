@@ -362,4 +362,32 @@ final class FakeNomd implements AutoCloseable {
     public void close() {
         server.stop(0);
     }
+
+    // --- its outgoing webhooks -------------------------------------------------------------------------------------------
+
+    /** A webhook's secret as nomd makes it: 32 random bytes, base64url without padding (43 characters). */
+    static final String WEBHOOK_SECRET = "q3v0R8m-LzT1cY5aWb7xNe2HkPu9sJd4Gf6iOy_Ah0E";
+
+    /** The envelope {@code WebhookEvent} of version 1, as nomd writes it. */
+    static String event(String id, String type, String day, String data) {
+        return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"version\":1,\"createdAt\":\"2026-12-04T19:30:00.000Z\",\"user\":\"admin\""
+                + (day == null ? "" : ",\"day\":\"" + day + "\"") + ",\"data\":" + data + "}";
+    }
+
+    /** The POST nomd sends to a webhook: its headers, signed with the secret at the time (unix seconds), as nomd's WebhookSender signs. */
+    static com.github.enerccio.joi.extensions.ExtensionHook.Call delivery(String secret, long timestamp, String body) {
+        String id = JsonParser.parseString(body).getAsJsonObject().get("id").getAsString();
+        String type = JsonParser.parseString(body).getAsJsonObject().get("type").getAsString();
+        String signature;
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            signature = "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal((timestamp + "." + body).getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+        return new com.github.enerccio.joi.extensions.ExtensionHook.Call("POST", Map.of("content-type", "application/json",
+                "user-agent", "nomd-webhooks", "x-nomd-event", type, "x-nomd-delivery", id, "x-nomd-timestamp", Long.toString(timestamp),
+                "x-nomd-signature", signature), Map.of(), body.getBytes(StandardCharsets.UTF_8));
+    }
 }

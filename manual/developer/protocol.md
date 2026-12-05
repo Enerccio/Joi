@@ -51,6 +51,7 @@ do not know. The server supports at least the previous major version and says so
 | `GET/PUT/DELETE .../auto-approved[/{tool}]` | the standing approvals |
 | `GET/POST /api/v1/admin/update`, `GET .../update/log` | the update of the installation (1.13, scope `update`) |
 | `GET /api/v1/admin/extensions[/{jar}]`, `PUT/DELETE .../{jar}`, `POST .../{jar}/stop`, `.../start`, `GET .../{jar}/log` | the extensions (1.13, scope `extensions`): list, install or replace (the JAR as the body), remove, stop, start, the log |
+| `* /api/v1/hooks/{extension}/{hook}/{id}` | an extension's hook for an assistant, called by another application (a webhook, nomd's): no credentials, the extension checks the call; not a client call, so added without a new version. See [Extensions → Hooks](extensions.md#hooks-webhooks) |
 
 A file to download is its URL, SHA-256, size, time and whether it is **current** (it holds what is set up now; else it is written again on the Exit of its
 dialog). A task or file of another user is 404; a call that does not fit the status is 409 `conflict`.

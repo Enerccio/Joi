@@ -26,6 +26,7 @@ import com.github.enerccio.joi.extensions.ExtensionTool;
 import com.github.enerccio.joi.extensions.JoiExtension;
 import com.github.enerccio.joi.extensions.JoiExtensionContext;
 import com.github.enerccio.joi.ui.tools.ExtensionSettingsPanel;
+import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.ui.tools.ToolPermissionsPanel;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
@@ -81,6 +82,8 @@ class ExtensionPointsTest extends PlatformTestBase {
     private JoiTaskMessageService transcripts;
     @Autowired
     private QueuedEventService queuedEvents;
+    @Autowired
+    private com.github.enerccio.joi.api.JoiApi api;
 
     private Joi joi;
     private JoiExtensionContext context;
@@ -444,5 +447,169 @@ class ExtensionPointsTest extends PlatformTestBase {
             return null;
         });
         assertThat(context.assistantsWithData()).isEmpty();
+    }
+
+    /** A call of the API, its answer kept. */
+    private record Answer(int status, String body) {
+    }
+
+    private Answer call(String method, String path, String body, Map<String, String> headers) throws Exception {
+        int[] status = new int[1];
+        StringBuilder out = new StringBuilder();
+        api.handle(new com.github.enerccio.joi.api.ApiCall(method, path, Map.of(), headers, body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                "http://joi.test"), new com.github.enerccio.joi.api.ApiSink() {
+            @Override
+            public void respond(int code, String contentType, byte[] bytes, Map<String, String> answerHeaders) {
+                status[0] = code;
+                out.append(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+            }
+
+            @Override
+            public void file(int code, String contentType, java.io.File file, Map<String, String> answerHeaders) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public EventStream events() {
+                throw new UnsupportedOperationException();
+            }
+        });
+        return new Answer(status[0], out.toString());
+    }
+
+    @Test
+    void aHookIsCalledWithoutCredentialsAsHerUserAndGoesWithTheExtension() throws Exception {
+        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        load(c -> {
+            c.declareSettings(SETTINGS);
+            c.addHook(new ExtensionHook() {
+                @Override
+                public String name() {
+                    return "events";
+                }
+
+                @Override
+                public String label() {
+                    return "The library's webhook";
+                }
+
+                @Override
+                public Answer handle(Joi her, Call call) throws Exception {
+                    if (call.text().equals("fail")) {
+                        throw new IllegalStateException("broken");
+                    }
+                    // her user's scope: her settings and her assistants
+                    seen.add(her.getUuid() + " " + call.method() + " " + call.header("X-Signature") + " " + call.text() + " "
+                            + context.settings(her).value("url") + " " + joiService.findAllByName().size());
+                    return new Answer(202, "taken");
+                }
+            });
+        });
+        String path = context.hookPath(joi, "events");
+        assertThat(path).isEqualTo("/api/v1/hooks/" + OWNER + "/events/" + joi.getUuid());
+        assertThatThrownBy(() -> context.addHook(new ExtensionHook() {
+            @Override
+            public String name() {
+                return "events";
+            }
+
+            @Override
+            public String label() {
+                return "again";
+            }
+
+            @Override
+            public Answer handle(Joi her, Call call) {
+                return null;
+            }
+        })).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> context.addHook(new ExtensionHook() {
+            @Override
+            public String name() {
+                return "Bad/Name";
+            }
+
+            @Override
+            public String label() {
+                return "bad";
+            }
+
+            @Override
+            public Answer handle(Joi her, Call call) {
+                return null;
+            }
+        })).isInstanceOf(IllegalArgumentException.class);
+        settingsService.save(ToolScope.USER, null, OWNER, Map.of("url", "http://library.example"), Map.of());
+
+        // nobody is logged in: a hook needs no credentials
+        loginAs(admin);
+        Answer answer = call("POST", path, "{\"a\":1}", Map.of("x-signature", "abc"));
+        assertThat(answer).isEqualTo(new Answer(202, "taken"));
+        assertThat(seen).containsExactly(joi.getUuid() + " POST abc {\"a\":1} http://library.example 1");
+
+        // no such hook, assistant or path: 404 alike; a hook that fails: 500, with nothing of why
+        assertThat(call("POST", "/api/v1/hooks/" + OWNER + "/other/" + joi.getUuid(), "", Map.of()).status()).isEqualTo(404);
+        assertThat(call("POST", "/api/v1/hooks/" + OWNER + "/events/no-such-assistant", "", Map.of()).status()).isEqualTo(404);
+        assertThat(call("POST", "/api/v1/hooks/" + OWNER + "/events", "", Map.of()).status()).isEqualTo(404);
+        assertThat(call("POST", "/api/v1/hooks/other-ext/events/" + joi.getUuid(), "", Map.of()).status()).isEqualTo(404);
+        Answer failed = call("POST", path, "fail", Map.of());
+        assertThat(failed.status()).isEqualTo(500);
+        assertThat(failed.body()).doesNotContain("broken");
+
+        // a deleted assistant has no address
+        loginAs(me);
+        Joi other = joiService.create("Gone");
+        String otherPath = context.hookPath(other, "events");
+        joiService.delete(other, false);
+        assertThat(call("POST", otherPath, "", Map.of()).status()).isEqualTo(404);
+
+        extensions.unregisterAll(OWNER);
+        assertThat(call("POST", path, "{}", Map.of()).status()).isEqualTo(404);
+    }
+
+    @Test
+    void herDialogShowsTheAddressesOfTheHooksAndKeepsHerOwnSettings() throws Exception {
+        UI.setCurrent(new UI());
+        load(c -> {
+            c.declareSettings(SETTINGS);
+            c.addHook(new ExtensionHook() {
+                @Override
+                public String name() {
+                    return "events";
+                }
+
+                @Override
+                public String label() {
+                    return "The library's webhook";
+                }
+
+                @Override
+                public Answer handle(Joi her, Call call) {
+                    return Answer.ok("");
+                }
+            });
+        });
+        settingsService.save(ToolScope.USER, null, OWNER, Map.of("url", "http://mine.example"), Map.of("key", "my-key"));
+
+        ExtensionSettingsPanel panel = new ExtensionSettingsPanel(ToolScope.JOI);
+        panel.create();
+        assertThat(panel.hasSettings()).isTrue();
+        panel.load(joi);
+        assertThat(panel.getHookField(OWNER, "events").getValue()).endsWith("/api/v1/hooks/" + OWNER + "/events/" + joi.getUuid());
+        assertThat(panel.getHookField(OWNER, "events").isReadOnly()).isTrue();
+        // the user's places show no addresses: each assistant has her own
+        ExtensionSettingsPanel user = new ExtensionSettingsPanel(ToolScope.USER);
+        user.create();
+        assertThat(user.getHookField(OWNER, "events")).isNull();
+
+        panel.getField(OWNER, "key").setValue("her-key");
+        panel.save(OWNER);
+        assertThat(settingsService.place(ToolScope.JOI, joi, OWNER).secrets()).containsExactly("key");
+        assertThat(settingsService.place(ToolScope.USER, null, OWNER).secrets()).containsExactly("key");
+        // hers first, the user's for what she leaves empty; another assistant keeps the user's
+        assertThat(context.settings(joi).value("key")).isEqualTo("her-key");
+        assertThat(context.settings(joi).value("url")).isEqualTo("http://mine.example");
+        Joi other = joiService.create("Ava");
+        assertThat(context.settings(other).value("key")).isEqualTo("my-key");
     }
 }

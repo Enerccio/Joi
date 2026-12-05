@@ -133,6 +133,8 @@ public final class JoiCssStyles {
     public static final String TOOLS_PANEL = "tools-panel";
     /** The settings of the extensions on the Tools pages. */
     public static final String EXTENSION_SETTINGS = "extension-settings";
+    /** The address of an extension's hook in her dialog (a webhook to paste elsewhere). */
+    public static final String EXTENSION_HOOK = "extension-hook";
     /** The rows of the permissions of the tools. */
     public static final String TOOL_PERMISSIONS = "tool-permissions";
     /** The grid of the search sources. */

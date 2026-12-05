@@ -67,7 +67,21 @@ public interface JoiExtensionContext {
     void declareSettings(ExtensionSettings settings);
 
     /**
-     * The extension's settings in force for the assistant (null: the user's, else the administrator's). Call it in the request scope
+     * Adds an address that another application calls (a webhook), one per assistant, see {@link ExtensionHook}. Its address is shown with
+     * the extension's settings in her dialog, so an extension with a hook declares settings too (the secret it checks calls with).
+     *
+     * @throws IllegalArgumentException when the name is not {@link ExtensionHook#NAME} or the extension has a hook of that name
+     */
+    void addHook(ExtensionHook hook);
+
+    /**
+     * The path of the assistant's address of the hook, after the server's address: {@code /api/v1/hooks/<extension>/<name>/<her uuid>}.
+     */
+    String hookPath(Joi joi, String name);
+
+    /**
+     * The extension's settings in force for the assistant: hers (her dialog → Tasks → Extension settings), else the user's, else the
+     * administrator's, each value apart (null: the user's, else the administrator's). Call it in the request scope
      * of a user (a turn, a task, a page): the user's place is the current user's.
      */
     ExtensionConfig settings(Joi joi) throws Exception;

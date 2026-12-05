@@ -36,6 +36,48 @@ The administrator loads the extension (the JAR `nomd`, see [Managing extensions]
 Click **Save**. An administrator can set both in **Administration → Tools** for everybody; each field you set yourself takes the place of
 the administrator's. Until the address and a key are set, her functions are there but tell her that nomd is not set up, and where you set it.
 
+## 3. Let nomd tell her what happens
+
+So far she reads nomd when she is asked. nomd can also **tell her** when something happens: a meal logged on the phone, the day finished,
+the evaluation of the day, the budget passed. nomd sends each event to Joi (a *webhook*) and she hears of it as of her other events: what
+happened, for her to bring up or not.
+
+1. **In Joi**, open her dialog → **Tasks** → **Extension settings** → **nomd**. **nomd's webhook address** is her address: copy it (it is
+   hers alone; each assistant has her own).
+2. **In nomd**, open **Settings → Webhooks** and add a webhook: paste the address, pick the events, save. nomd shows a **secret** once:
+   copy it.
+3. **Back in Joi**, in the same section, paste it into **Webhook secret** and click **Save**.
+4. In nomd, click **Send test**. nomd shows the delivery as delivered (Joi answers it and tells her nothing).
+
+| Field | |
+|---|---|
+| **Webhook secret** | The secret nomd showed. Calls not signed with it are refused. Stored protected, never shown again. |
+| **Webhook events she hears of** | Which events become events for her, separated by commas, for example `diary.day.finished, budget.exceeded`; `diary.entry.*` for all the entries. Empty: all of them. |
+
+What nomd can send, and what she hears:
+
+| Event | She hears |
+|---|---|
+| `diary.entry.added`, `.changed`, `.deleted` | what was logged, changed or removed, with its amount, meal, time and values. Several in a row (a whole meal) come as one event, once nothing more came for 45 seconds |
+| `diary.day.finished` | the day's energy against the budget and the macronutrients against their targets |
+| `diary.evaluation.ready` | nomd's evaluation of the day |
+| `budget.exceeded` | that the energy budget was passed, by how much |
+| `targets.short` | which macronutrients are short of their targets so far (at the hour set in nomd) |
+| `diary.nothing_logged` | that nothing is logged yet (at the hour set in nomd) |
+| `biometric.recorded` | a measurement (weight, body fat...); never a photo |
+| `summary.weekly` | the week's averages and the change of weight |
+| `ping` | nothing: it is nomd's **Send test** |
+
+Each event she gets is a fact, not an order. With her node connected she hears it at once; otherwise it waits in her **Events** tab for the
+next time one connects.
+
+!!!info What nomd needs
+In nomd, webhooks need the permission for notifications (**NOTIFICATIONS**); an administrator of nomd gives it. When Joi runs on the same
+machine as nomd or in the same network (an address like `localhost`, `192.168.…`, a container's name), nomd also has to allow local
+addresses for you (**notificationsAllowLocal**); nomd's administrators always may. And nomd must reach Joi: the address must work from
+nomd's server. Joi shows the address it is opened at, or the API's public address when the administrator set one (Administration → API).
+!!!
+
 ## What she can do
 
 | Function | What it does | Permission by default |
@@ -86,6 +128,10 @@ all, so she reads the recipe first. Foods of nomd's databases (USDA and the like
 | *nomd cannot do it now (409)* | nomd has no model set up, or its model does not take pictures. |
 | *nomd could not be reached* | The address is wrong, or nomd is down, or the Joi server cannot reach it (a firewall, a container network). |
 | *There is no image 3* | You sent her fewer pictures, or that one is older than the last twelve. |
+| nomd's delivery fails with *401* | The webhook secret in Joi is not the one nomd showed (or nomd made a new one), or the clocks of the two servers are more than 5 minutes apart. |
+| nomd's delivery fails with *403* | The webhook secret is not set in Joi for her. |
+| nomd's delivery fails with *404* | The address is not hers any more (she was deleted), or the extension is not loaded. |
+| nomd says it may only send to public addresses | nomd does not allow you local addresses: see *What nomd needs* above. |
 
 !!!warning What she reads goes to the model, the photos go to nomd
 What she reads in nomd (your foods, your diary) goes to her chat model; with a model of an outside provider, it goes to that provider.

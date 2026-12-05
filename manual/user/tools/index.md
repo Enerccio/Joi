@@ -31,7 +31,9 @@ administrator)"). A change is stored at once. The web search panel below the per
 
 A loaded [extension](../extensions/index.md) can add rows of its own tools under the server's (for example *Marginalia: read a book*), which
 follow the same chain, and a section of its settings at the bottom of the Administration and User Settings tabs, with its own **Save**
-(for example [Marginalia's books](../extensions/marginalia-books.md)). An extension's tool that runs during her reply, not as a task, has
+(for example [Marginalia's books](../extensions/marginalia-books.md)). Her dialog's **Tasks** tab has the same sections under **Extension
+settings**, for her alone: what you leave empty there is yours, else the administrator's. An extension that another application calls (a
+webhook, as [nomd](../extensions/nomd.md) does) shows her address for it there, to paste into that application. An extension's tool that runs during her reply, not as a task, has
 nobody to ask: *Ask* leaves it out of her reply as *Deny* does.
 
 ![The Tools tab of the User Settings](../../images/settings-tools.png)

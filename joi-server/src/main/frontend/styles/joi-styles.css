@@ -615,3 +615,9 @@
     flex: 1 1 24em;
     min-width: 0;
 }
+
+/* the address of an extension's hook (her dialog → Tasks → Extension settings): one long line to copy */
+.extension-hook::part(input-field) {
+    font-family: var(--lumo-font-family-monospace, monospace);
+    font-size: var(--lumo-font-size-s);
+}

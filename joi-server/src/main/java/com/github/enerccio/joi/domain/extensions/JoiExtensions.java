@@ -10,6 +10,7 @@ import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
+import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.extensions.ExtensionPart;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.extensions.ExtensionTask;
@@ -66,6 +67,8 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
     private final Map<String, java.util.Set<String>> kept = new ConcurrentHashMap<>();
     private final Map<String, List<ExtensionPart>> parts = new ConcurrentHashMap<>();
     private final Map<String, List<TurnControllerEvent.Registration>> listeners = new ConcurrentHashMap<>();
+    /** The hooks (webhooks) of each extension, by name. */
+    private final Map<String, Map<String, ExtensionHook>> hooks = new ConcurrentHashMap<>();
     private TurnControllerEvent.Registration collecting;
 
     @Override
@@ -147,6 +150,34 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
         return List.copyOf(tasks.values());
     }
 
+    public synchronized void addHook(String owner, ExtensionHook hook) {
+        if (hook == null || hook.name() == null || !ExtensionHook.NAME.matcher(hook.name()).matches()) {
+            throw new IllegalArgumentException("The name of a hook is [a-z0-9_-], at most 40: " + (hook == null ? null : hook.name()));
+        }
+        Map<String, ExtensionHook> own = hooks.computeIfAbsent(owner, _ -> new java.util.LinkedHashMap<>());
+        if (own.containsKey(hook.name())) {
+            throw new IllegalArgumentException("The extension has a hook " + hook.name() + " already");
+        }
+        own.put(hook.name(), hook);
+    }
+
+    /** The hook of the extension of that name, null for none (or its extension is not loaded). */
+    public synchronized ExtensionHook hook(String owner, String name) {
+        Map<String, ExtensionHook> own = owner == null ? null : hooks.get(owner);
+        return own == null || name == null ? null : own.get(name);
+    }
+
+    /** The hooks of the extension, in the order they were added. */
+    public synchronized List<ExtensionHook> hooks(String owner) {
+        Map<String, ExtensionHook> own = hooks.get(owner);
+        return own == null ? List.of() : List.copyOf(own.values());
+    }
+
+    /** The path of the assistant's address of a hook, after the server's address. */
+    public static String hookPath(String owner, String name, String joiUuid) {
+        return com.github.enerccio.joi.protocol.JoiProtocol.API + "/hooks/" + owner + "/" + name + "/" + joiUuid;
+    }
+
     public void addPart(String owner, ExtensionPart part) {
         parts.computeIfAbsent(owner, _ -> new CopyOnWriteArrayList<>()).add(part);
     }
@@ -178,6 +209,7 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
         declared.values().removeIf(d -> d.owner().equals(owner));
         tasks.values().removeIf(t -> t.owner().equals(owner));
         settings.remove(owner);
+        hooks.remove(owner);
         List<TurnControllerEvent.Registration> own = listeners.remove(owner);
         if (own != null) {
             own.forEach(TurnControllerEvent.Registration::unregister);

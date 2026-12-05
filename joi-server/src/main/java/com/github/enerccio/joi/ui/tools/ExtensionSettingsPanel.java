@@ -5,6 +5,8 @@ import com.github.enerccio.joi.domain.extensions.ExtensionSettingsService;
 import com.github.enerccio.joi.domain.extensions.ExtensionSettingsService.Place;
 import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.domain.tools.ToolScope;
+import com.github.enerccio.joi.domain.model.impl.Joi;
+import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.extensions.ExtensionSetting;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.loc.J_L;
@@ -26,6 +28,9 @@ import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.textfield.TextFieldBase;
+import com.github.enerccio.llm.commons.domain.security.service.ApiAccessService;
+import com.vaadin.flow.server.VaadinRequest;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
@@ -34,7 +39,9 @@ import java.util.Map;
 
 /**
  * The settings the loaded extensions ask for ({@link ExtensionSettings}) in one place of the chain: the administrator's (Administration
- * → Tools) or the user's (User Settings → Tools). A section per extension: its fields (a secret is never shown again: its field says
+ * → Tools), the user's (User Settings → Tools) or an assistant's (her dialog → Tasks → Extension settings, after {@link #load}; there
+ * each section also shows the addresses of the extension's hooks for her, {@link ExtensionHook}, to paste into the other application).
+ * A section per extension: its fields (a secret is never shown again: its field says
  * whether one is saved, and an empty field keeps it), Save, and Remove, which takes the place's settings away (the user's then
  * inherit the administrator's). Shows the extensions that were loaded when the page was made; nothing when none asks for settings.
  */
@@ -50,10 +57,17 @@ public class ExtensionSettingsPanel {
     @Autowired
     private ExtensionSettingsService settingsService;
 
+    @Autowired
+    private ApiAccessService apiAccessService;
+
     private final ToolScope scope;
     private VerticalLayout layout;
     /** The fields of each extension, by its symbolic name and the key of the setting. */
     private final Map<String, Map<String, TextFieldBase<?, String>>> fields = new LinkedHashMap<>();
+    /** The addresses of the hooks of each extension, by its symbolic name and the hook's name (her place only). */
+    private final Map<String, Map<String, TextField>> hookFields = new LinkedHashMap<>();
+    /** The assistant of her place, null elsewhere. */
+    private Joi joi;
 
     public ExtensionSettingsPanel(ToolScope scope) {
         this.scope = scope;
@@ -79,7 +93,11 @@ public class ExtensionSettingsPanel {
             description.addClassName(CssStyles.HINT_TEXT);
             section.add(description);
         }
-        Span help = new Span(loc.getValue(scope == ToolScope.APP ? J_L.HELP_EXTENSION_SETTINGS_APP : J_L.HELP_EXTENSION_SETTINGS_USER));
+        Span help = new Span(loc.getValue(switch (scope) {
+            case APP -> J_L.HELP_EXTENSION_SETTINGS_APP;
+            case USER -> J_L.HELP_EXTENSION_SETTINGS_USER;
+            case JOI -> J_L.HELP_EXTENSION_SETTINGS_JOI;
+        }));
         help.addClassName(CssStyles.HINT_TEXT);
         section.add(help);
         FormLayout form = new FormLayout();
@@ -102,6 +120,20 @@ public class ExtensionSettingsPanel {
             form.add(field);
         }
         fields.put(owner, own);
+        if (scope == ToolScope.JOI) {
+            Map<String, TextField> addresses = new LinkedHashMap<>();
+            for (ExtensionHook hook : extensions.hooks(owner)) {
+                TextField address = new TextField(hook.label());
+                address.setReadOnly(true);
+                address.setWidthFull();
+                address.addClassName(JoiCssStyles.EXTENSION_HOOK);
+                address.setHelperText(hook.description() != null ? hook.description() : loc.getValue(J_L.HELP_EXTENSION_HOOK));
+                address.addFocusListener(_ -> address.getElement().executeJs("this.inputElement.select()"));
+                addresses.put(hook.name(), address);
+                section.add(address);
+            }
+            hookFields.put(owner, addresses);
+        }
         Button save = new Button(loc.getValue(L.LABEL_SAVE), Solid.SAVE.create(), _ -> save(owner));
         save.setThemeName("primary");
         Button remove = new Button(loc.getValue(J_L.LABEL_REMOVE_EXTENSION_SETTINGS), Solid.TRASH.create(),
@@ -110,12 +142,42 @@ public class ExtensionSettingsPanel {
         return section;
     }
 
+    /** Shows the assistant's place (her dialog). */
+    public void load(Joi joi) {
+        this.joi = joi;
+        refresh();
+    }
+
+    /** The assistant the place is of: hers in her place, else nobody's. */
+    private Joi joi() {
+        return scope == ToolScope.JOI ? joi : null;
+    }
+
+    /** The server's address as another application reaches it: the public address of the API, else the one the browser used. */
+    private String server() {
+        String publicUrl = apiAccessService.configuration().getPublicUrl();
+        if (StringUtils.isNotBlank(publicUrl)) {
+            return StringUtils.removeEnd(publicUrl, "/");
+        }
+        VaadinRequest request = VaadinRequest.getCurrent();
+        String host = request == null ? null : request.getHeader("Host");
+        return host == null ? "" : (request.isSecure() ? "https://" : "http://") + host + request.getContextPath();
+    }
+
     /** Shows what is stored now. */
     public void refresh() {
+        if (scope == ToolScope.JOI && (joi == null || joi.getUuid() == null)) {
+            return;
+        }
+        if (scope == ToolScope.JOI) {
+            String server = server();
+            hookFields.forEach((owner, addresses) -> addresses.forEach((name, address) ->
+                    address.setValue(server + JoiExtensions.hookPath(owner, name, joi.getUuid()))));
+        }
         for (Map.Entry<String, Map<String, TextFieldBase<?, String>>> entry : fields.entrySet()) {
             try {
                 ExtensionSettings settings = settingsService.declared(entry.getKey());
-                Place place = settingsService.place(scope, null, entry.getKey());
+                Place place = settingsService.place(scope, joi(), entry.getKey());
                 for (Map.Entry<String, TextFieldBase<?, String>> field : entry.getValue().entrySet()) {
                     ExtensionSetting setting = settings == null ? null : settings.field(field.getKey());
                     if (setting != null && setting.secret()) {
@@ -154,7 +216,7 @@ public class ExtensionSettingsPanel {
                     values.put(key, field.getValue());
                 }
             });
-            settingsService.save(scope, null, owner, values, secrets);
+            settingsService.save(scope, joi(), owner, values, secrets);
             refresh();
             Notification.success(loc.getValue(J_L.MSG_SETTINGS_SAVED));
         } catch (Exception e) {
@@ -164,11 +226,22 @@ public class ExtensionSettingsPanel {
 
     private void clear(String owner) {
         try {
-            settingsService.clear(scope, null, owner);
+            settingsService.clear(scope, joi(), owner);
             refresh();
         } catch (Exception e) {
             UIUtils.internalServerError(loc, e);
         }
+    }
+
+    /** Whether any extension asks for settings (the panel shows something). */
+    public boolean hasSettings() {
+        return !fields.isEmpty();
+    }
+
+    /** The address of a hook in her place, for tests. */
+    public TextField getHookField(String owner, String name) {
+        Map<String, TextField> own = hookFields.get(owner);
+        return own == null ? null : own.get(name);
     }
 
     /** The field of a setting, for tests. */

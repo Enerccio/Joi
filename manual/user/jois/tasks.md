@@ -29,7 +29,9 @@ which tool it called, how long it took and its tokens.
 | **Done**, **Failed**, **Cancelled** | ended; a task you denied is shown as cancelled with your reason |
 
 Her own permission for each tool is also set on this tab (Inherit, Allow, Ask, Deny: see [Permissions](../tools/permissions.md)),
-and **Auto-approved** lists the tools you approved ahead of time.
+and **Auto-approved** lists the tools you approved ahead of time. **Extension settings** (when a loaded extension asks for settings) holds
+her own settings of each extension, before yours of User Settings → Tools, and her addresses for the applications that call her (a webhook,
+for example [nomd's](../extensions/nomd.md#3-let-nomd-tell-her-what-happens)).
 
 ## Approving
 

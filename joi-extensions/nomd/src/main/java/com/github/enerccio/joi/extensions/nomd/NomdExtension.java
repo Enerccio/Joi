@@ -23,6 +23,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.osgi.framework.Bundle;
 
 import java.io.File;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -41,17 +43,32 @@ import java.util.function.BiFunction;
  * <p>
  * The functions are offered in every turn, the same, whether nomd is set up or not (the model server's cache of the prompt); without the
  * address and the key a call fails and says where to set them.
+ * <p>
+ * nomd's outgoing webhooks come to her address of the hook {@link NomdWebhook}, checked with the webhook secret of her settings, and are
+ * told to her as events ({@link WebhookText}); her functions do not change with them.
  */
 public class NomdExtension implements JoiExtension {
 
     static final String URL = "url";
     static final String API_KEY = "apiKey";
+    static final String WEBHOOK_SECRET = "webhookSecret";
+    static final String WEBHOOK_EVENTS = "webhookEvents";
 
     static final ExtensionSettings SETTINGS = new ExtensionSettings("nomd",
             "Where your nomd is and the key she uses it with: make it in nomd's settings (API keys) with the scope read, and write too if she "
-                    + "may log food and create foods and recipes.",
+                    + "may log food and create foods and recipes. For nomd to tell her what happens in the diary, add a webhook in nomd → "
+                    + "Settings → Webhooks with her address (her dialog → Tasks → Extension settings) and paste the secret nomd shows here.",
             List.of(ExtensionSetting.text(URL, "nomd's address", "The address you open nomd at, e.g. https://nomd.example.org"),
-                    ExtensionSetting.secret(API_KEY, "API key", "The key made in nomd's settings: read, and write if she may change things")));
+                    ExtensionSetting.secret(API_KEY, "API key", "The key made in nomd's settings: read, and write if she may change things"),
+                    ExtensionSetting.secret(WEBHOOK_SECRET, "Webhook secret",
+                            "The secret nomd shows once when you add her webhook address (nomd → Settings → Webhooks)"),
+                    ExtensionSetting.text(WEBHOOK_EVENTS, "Webhook events she hears of",
+                            "nomd's events that become events for her, separated by commas, e.g. diary.day.finished, budget.exceeded, "
+                                    + "diary.entry.*; all when empty: " + String.join(", ", WebhookText.TYPES))));
+
+    /** How long entries of the diary wait for the next before they are told to her as one event, and how long at most. */
+    static final Duration ENTRIES_QUIET = Duration.ofSeconds(45);
+    static final Duration ENTRIES_LONGEST = Duration.ofMinutes(3);
 
     static final ExtensionTool FOODS = new ExtensionTool("nomd_foods", "nomd: find and read foods",
             "Searches the user's foods, recipes and nomd's food databases, and reads a food whole", ToolPermission.ALLOW);
@@ -79,6 +96,7 @@ public class NomdExtension implements JoiExtension {
     /** Makes the client of the settings; the tests give their own. */
     private final BiFunction<String, String, NomdClient> clients;
     private volatile JoiExtensionContext context;
+    private volatile NomdWebhook webhook;
 
     public NomdExtension() {
         this(NomdClient::new);
@@ -98,7 +116,24 @@ public class NomdExtension implements JoiExtension {
         // the same functions every turn, set up or not: the model reads them before her prompt
         context.offerTools(ToolProvider.withTurn((joi, turn) -> List.of(foods(joi), writeFood(joi), writeRecipe(joi), diary(joi), log(joi),
                 analyze(joi, turn))));
+        // nomd's webhooks: events of the diary told to her (each assistant has her own address, with her own secret)
+        webhook = new NomdWebhook(context, Clock.systemUTC(), ENTRIES_QUIET, ENTRIES_LONGEST);
+        context.addHook(webhook);
         context.log().info("nomd's functions are offered; they work for the users who set nomd's address and key");
+    }
+
+    @Override
+    public void onJoiUnload(Bundle bundle, JoiExtensionContext context) {
+        NomdWebhook own = webhook;
+        webhook = null;
+        if (own != null) {
+            own.close();
+        }
+    }
+
+    /** The webhook, for tests. */
+    NomdWebhook webhook() {
+        return webhook;
     }
 
     /** Whether the address and the key are set. */

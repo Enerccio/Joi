@@ -821,6 +821,12 @@ then fails and says where to set it up), with the same descriptions and schemas 
   - **`nomd_analyze`**: photos the user sent her (by their numbers in `list_chat_images`) and words go to nomd's model: a meal comes back
     as a proposal she shows and logs only when the user agrees; a label becomes a food. The JPEG is streamed into the request from the file.
   - Not built: exercise, measurements, targets, statistics, nomd's recipe assistant (each is a call of nomd's API already).
+  - **nomd tells her (built): webhooks, not polling.** nomd POSTs signed events (its `openapi.yaml` → `webhooks`) to her address of the
+    extension's hook (her dialog → Tasks → Extension settings), with the secret nomd shows once set as her webhook secret. Checked (HMAC-SHA256
+    of timestamp and raw body, 5 minutes of skew), deduplicated by the event's id (in memory, bounded), answered at once; then told to her as
+    facts (`EXTENSION_EVENT`): entries logged, changed or removed (several in a row are one event, after 45 s of quiet), a day finished, the
+    evaluation, over budget, short of targets, nothing logged, a measurement, the week's summary. Ping and unknown types tell nothing; the user
+    picks the types she hears of. Her functions do not change.
 
 **Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
   - functions offered to her turns (`ToolProvider`; `ToolProvider.withTurn` gives them the turn, `ExtensionTurn`: whether it is private and the
@@ -837,13 +843,16 @@ then fails and says where to set it up), with the same descriptions and schemas 
     `tell(joi, kind, text, payload)` tells her an event (`extension.<name>.<kind>`, the template `EXTENSION_EVENT`, which marks the report as
     data): through a connected node, else queued like the server's own; `setAlert(joi, when, note, function, arguments)` sets one of her
     alerts (see Her alerts): an extension times nothing itself;
+  - **hooks** (built, `addHook(ExtensionHook)`): an address another application calls (a webhook), one per assistant,
+    `/api/v1/hooks/<extension>/<hook>/<her uuid>`. No credentials of Joi's: the hook checks the call itself (a signature with a secret of her
+    settings), runs in her user's scope and answers at once; 404 for no such hook or assistant. Pushed events instead of polling another
+    application;
   - **settings** (`declareSettings(ExtensionSettings)`, read with `settings(joi)`): texts and secrets, kept as a `ToolMetadata` under the key
     `ext:<symbolic name>` (no table of their own; secrets protected as a server tool's), each field from the first place that sets it: the
-    assistant's (no page yet), the user's, the administrator's. They stay when the extension is unloaded. Shown on both Tools pages
-    (`ExtensionSettingsPanel`).
+    assistant's, the user's, the administrator's. They stay when the extension is unloaded. Shown on both Tools pages and in her dialog's
+    Tasks tab, which writes her own place and shows the addresses of the hooks (`ExtensionSettingsPanel`).
 
-**Not built, added when one is needed:** tabs of the assistant's dialog, the assistant's own settings of an extension (the chain reads them, no
-page writes them), prompt sections, an API JAR (a bundle sees the server's classes by boot delegation; Joi's own extensions compile against
+**Not built, added when one is needed:** tabs of the assistant's dialog, prompt sections, an API JAR (a bundle sees the server's classes by boot delegation; Joi's own extensions compile against
 `joi-server`'s `-classes` JAR, so an extension is built against the server of one version, as Marginalia's are). See
 `manual/developer/extensions.md`.
 

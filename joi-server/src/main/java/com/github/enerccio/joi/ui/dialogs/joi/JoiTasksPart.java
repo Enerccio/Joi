@@ -14,6 +14,7 @@ import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.joi.ui.dialogs.AutoApprovedDialog;
+import com.github.enerccio.joi.ui.tools.ExtensionSettingsPanel;
 import com.github.enerccio.joi.ui.tools.ToolPermissionsPanel;
 import com.github.enerccio.joi.ui.widgets.LongText;
 import com.github.enerccio.llm.commons.CssStyles;
@@ -59,7 +60,7 @@ import java.util.List;
  * approved or denied here (the same as the API's), "Approve all of this tool" approves it and every later one without asking
  * (listed under Auto-approved, where it is taken back), a task that has not ended is cancelled, and the selected task shows
  * what was asked, what it found or why it failed, and its transcript. Follows the tasks live. The assistant's own
- * permissions of the tools are above the list.
+ * permissions of the tools and her own settings of the extensions (with the addresses of their hooks) are above the list.
  */
 @Configurable
 public class JoiTasksPart implements JoiDialogPart {
@@ -77,6 +78,7 @@ public class JoiTasksPart implements JoiDialogPart {
 
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private final ToolPermissionsPanel permissions = new ToolPermissionsPanel(ToolScope.JOI);
+    private final ExtensionSettingsPanel extensionSettings = new ExtensionSettingsPanel(ToolScope.JOI);
     private Joi joi;
     private Grid<JoiTask> grid;
     private final List<JoiTask> items = new ArrayList<>();
@@ -98,6 +100,9 @@ public class JoiTasksPart implements JoiDialogPart {
         hint.addClassName(CssStyles.HINT_TEXT);
         Details tools = new Details(loc.getValue(J_L.LABEL_TOOL_PERMISSIONS), permissions.create());
         tools.setWidthFull();
+        Details settings = new Details(loc.getValue(J_L.LABEL_EXTENSION_SETTINGS), extensionSettings.create());
+        settings.setWidthFull();
+        settings.setVisible(extensionSettings.hasSettings());
 
         approveButton = new Button(loc.getValue(J_L.LABEL_TASK_APPROVE), Solid.CHECK.create(), e -> approve());
         approveButton.setThemeName("primary");
@@ -123,7 +128,7 @@ public class JoiTasksPart implements JoiDialogPart {
         details = new Div();
         details.addClassName(JoiCssStyles.TASK_DETAILS);
 
-        VerticalLayout layout = new VerticalLayout(hint, tools, buttons, grid, details);
+        VerticalLayout layout = new VerticalLayout(hint, tools, settings, buttons, grid, details);
         layout.setSizeFull();
         layout.setPadding(false);
         layout.setFlexGrow(1, details);
@@ -137,6 +142,7 @@ public class JoiTasksPart implements JoiDialogPart {
         this.joi = joi;
         if (joi.getId() != null) {
             permissions.load(joi);
+            extensionSettings.load(joi);
             refresh();
         }
     }
@@ -183,6 +189,11 @@ public class JoiTasksPart implements JoiDialogPart {
             case CANCELLED -> J_L.LABEL_TASK_STATUS_CANCELLED;
         });
         return task.isAutoApproved() ? text + " (" + loc.getValue(J_L.LABEL_TASK_AUTO) + ")" : text;
+    }
+
+    /** Her settings of the extensions, for tests. */
+    public ExtensionSettingsPanel getExtensionSettings() {
+        return extensionSettings;
     }
 
     /** Reads the tasks again, keeping the selected one. */
