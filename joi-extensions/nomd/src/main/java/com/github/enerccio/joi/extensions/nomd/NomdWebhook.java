@@ -262,20 +262,23 @@ final class NomdWebhook implements ExtensionHook {
             return false;
         }
         try {
-            ExtensionConfig config = context.settings(joi);
-            if (!NomdExtension.configured(config)) {
-                return false;
-            }
-            String settings = fingerprint(config.value(NomdExtension.URL), config.value(NomdExtension.API_KEY));
-            OwnKey known = ownKeys.get(joi.getId());
-            if (known == null || !known.settings().equals(settings)) {
-                String uuid = clients.of(joi).keyId();
-                known = new OwnKey(settings, uuid);
-                if (uuid != null) {
-                    ownKeys.put(joi.getId(), known);
+            // on the worker: her settings are read as her user
+            return context.asUserOf(joi, () -> {
+                ExtensionConfig config = context.settings(joi);
+                if (!NomdExtension.configured(config)) {
+                    return false;
                 }
-            }
-            return actor.equals(known.uuid());
+                String settings = fingerprint(config.value(NomdExtension.URL), config.value(NomdExtension.API_KEY));
+                OwnKey known = ownKeys.get(joi.getId());
+                if (known == null || !known.settings().equals(settings)) {
+                    String uuid = clients.of(joi).keyId();
+                    known = new OwnKey(settings, uuid);
+                    if (uuid != null) {
+                        ownKeys.put(joi.getId(), known);
+                    }
+                }
+                return actor.equals(known.uuid());
+            });
         } catch (Exception e) {
             context.log().info("nomd's event could not be checked for being her own change, told: {}", e.getMessage());
             return false;

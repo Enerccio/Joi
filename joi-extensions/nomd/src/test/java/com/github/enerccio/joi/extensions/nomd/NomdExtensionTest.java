@@ -60,18 +60,42 @@ class NomdExtensionTest {
     /** The images of the turn, as Joi gives them. */
     private List<ExtensionTurn.Image> images = List.of();
 
+    /** The thread of the test, which is in her user's scope as a hook's call is; another thread is only in {@code asUserOf}. */
+    private final Thread testThread = Thread.currentThread();
+    private final ThreadLocal<Boolean> asUser = ThreadLocal.withInitial(() -> false);
+
+    /** Runs a function as a turn does: on another thread, in her user's scope. */
+    private final java.util.concurrent.Executor inTurn = work -> Thread.ofVirtual().start(() -> {
+        asUser.set(true);
+        work.run();
+    });
+
     /** The part of Joi's context the extension uses. */
     private JoiExtensionContext context() {
         return (JoiExtensionContext) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {JoiExtensionContext.class},
                 (_, method, args) -> switch (method.getName()) {
                     case "owner" -> "nomd";
                     case "log" -> LoggerFactory.getLogger("extension.nomd");
-                    case "settings" -> config;
+                    case "settings" -> {
+                        // as on the server: the settings are read as her user (a session's scope)
+                        if (Thread.currentThread() != testThread && !asUser.get()) {
+                            throw new IllegalStateException("Scope 'session' is not active for the current thread");
+                        }
+                        yield config;
+                    }
                     case "declareSettings" -> settings.add((ExtensionSettings) args[0]) ? null : null;
                     case "declareTool" -> tools.add((ExtensionTool) args[0]) ? null : null;
                     case "offerTools" -> providers.add((ToolProvider) args[0]) ? null : null;
                     case "addHook" -> hooks.add((ExtensionHook) args[0]) ? null : null;
-                    case "asUserOf" -> ((java.util.concurrent.Callable<?>) args[1]).call();
+                    case "asUserOf" -> {
+                        boolean before = asUser.get();
+                        asUser.set(true);
+                        try {
+                            yield ((java.util.concurrent.Callable<?>) args[1]).call();
+                        } finally {
+                            asUser.set(before);
+                        }
+                    }
                     case "tell" -> {
                         told.add(List.of((String) args[1], (String) args[2], String.valueOf(args[3])));
                         yield true;
@@ -114,7 +138,7 @@ class NomdExtensionTest {
 
     private String call(String name, String arguments) throws Exception {
         FunctionDefinition definition = providers.getFirst().tools(joi, turn).stream().filter(f -> f.getName().equals(name)).findFirst().orElseThrow();
-        return FunctionSet.bind(List.of(definition), definition).call(name, arguments, Executors.newVirtualThreadPerTaskExecutor(), () -> false)
+        return FunctionSet.bind(List.of(definition), definition).call(name, arguments, inTurn, () -> false)
                 .get(30, TimeUnit.SECONDS);
     }
 
