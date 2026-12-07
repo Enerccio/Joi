@@ -117,7 +117,7 @@ public class WebSourceDialog extends Dialog {
         key = new PasswordField(loc.getValue(J_L.LABEL_SOURCE_API_KEY));
         key.setHelperText(keySaved ? loc.getValue(J_L.HELP_SOURCE_KEY_SAVED) : null);
         key.setWidthFull();
-        key.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.OFF);
+        key.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
         removeKey = new Checkbox(loc.getValue(J_L.LABEL_SOURCE_REMOVE_KEY));
         removeKey.setVisible(keySaved);
         engineId = new TextField(loc.getValue(J_L.LABEL_SOURCE_ENGINE_ID));

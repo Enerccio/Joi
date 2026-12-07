@@ -183,7 +183,8 @@ public class WebSearchPanel {
 
     private PasswordField secret(J_L label) {
         PasswordField field = new PasswordField(loc.getValue(label));
-        field.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.OFF);
+        // "off" is ignored on a password field: the browser would fill in a saved password, and Save would store it
+        field.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
         return field;
     }
 

@@ -124,6 +124,8 @@ public class TtsModelDialog extends Dialog {
         addressField.setRequired(true);
 
         keyField = new PasswordField(loc.getValue(L.LABEL_API_KEY));
+        // the browser fills a saved password into a field with any other autocomplete, and Save would store it
+        keyField.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
         Button removeKeyButton = new Button(Solid.TIMES.create(), e -> {
             removeKey = true;
             keyField.clear();

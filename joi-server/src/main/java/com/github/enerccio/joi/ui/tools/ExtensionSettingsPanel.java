@@ -107,7 +107,8 @@ public class ExtensionSettingsPanel {
             TextFieldBase<?, String> field;
             if (setting.secret()) {
                 PasswordField password = new PasswordField(setting.label());
-                password.setAutocomplete(Autocomplete.OFF);
+                // "off" is ignored on a password field: the browser would fill in a saved password, and Save would store it
+                password.setAutocomplete(Autocomplete.NEW_PASSWORD);
                 field = password;
             } else {
                 field = new TextField(setting.label());

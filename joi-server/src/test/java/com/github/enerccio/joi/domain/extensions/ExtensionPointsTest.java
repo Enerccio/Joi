@@ -236,6 +236,9 @@ class ExtensionPointsTest extends PlatformTestBase {
         // the secret is never shown again; its field says it is saved
         assertThat(panel.getField(OWNER, "key").getValue()).isEmpty();
         assertThat(panel.getField(OWNER, "key").getHelperText()).isNotBlank();
+        // a browser fills no saved password into it ("off" is ignored on a password field)
+        assertThat(((com.vaadin.flow.component.textfield.PasswordField) panel.getField(OWNER, "key")).getAutocomplete())
+                .isEqualTo(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
 
         ToolPermissionsPanel permissions = new ToolPermissionsPanel(ToolScope.USER);
         permissions.create();
