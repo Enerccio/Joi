@@ -25,7 +25,7 @@ the private mark and the guard of calls written as text), **General Settings** (
 | **Model** | the model's id on that server |
 | **Used for** | the roles: Chat, Deep reasoning, Auxiliary (several allowed) |
 | **Max Context Size**, **Max Response Tokens** | the limits of the model |
-| **Enable Reasoning**, **Reasoning Effort** | whether and how much the model thinks, for models that support it |
+| **Enable Reasoning**, **Reasoning Effort** | whether and how much the model thinks, for models that support it. *Custom* sends the text of **Custom Reasoning Effort** as written (`xhigh`, `off`...), for a model whose chat template takes other values |
 | **Send the thinking back** | whether the model's thinking goes back to it in the next request (none, between tool calls, always); most models want none |
 | **Multimodal (accepts images)** | the model takes images. Needed to describe a body and an outfit, and for her to look at the images you send in the [chat](../jois/chats.md#showing-her-an-image) |
 | **Image placement**, **Function definitions** | where images and function definitions go in a request, for models that care |
