@@ -94,7 +94,9 @@ class AlertsTest extends PlatformTestBase {
                     if (method.getName().equals("onJoiLoad")) {
                         context = (JoiExtensionContext) args[1];
                         context.declareTool(SHELF);
-                        context.offerTools(_ -> List.of(shelf()));
+                        context.declareSettings(new com.github.enerccio.joi.extensions.ExtensionSettings("Shelf", "Where the shelf is",
+                                List.of(com.github.enerccio.joi.extensions.ExtensionSetting.text("room", "Room", "The room of the shelf"))));
+                        context.offerTools(her -> List.of(shelf(her)));
                     }
                     return null;
                 });
@@ -109,12 +111,18 @@ class AlertsTest extends PlatformTestBase {
         extensions.unregisterAll(OWNER);
     }
 
-    /** The extension's function: the books of a shelf. */
-    private FunctionDefinition shelf() {
+    /** The extension's function: the books of a shelf. It reads its settings, as an extension does, which needs her user's scope. */
+    private FunctionDefinition shelf(Joi her) {
         ObjectNode schema = new ObjectMapper().createObjectNode().put("type", "object");
         schema.putObject("properties").putObject("shelf").put("type", "string");
         schema.putArray("required").add("shelf");
         return FunctionDefinition.dynamic(SHELF.function(), "Lists the books of a shelf", schema, (continuation, arguments) -> {
+            try {
+                context.settings(her);
+            } catch (Exception e) {
+                continuation.fail("No settings: " + e);
+                return;
+            }
             shelfCalls.add(String.valueOf(arguments.get("shelf")));
             continuation.complete("On the " + arguments.get("shelf") + " shelf: Dune, Solaris");
         });

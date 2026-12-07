@@ -33,6 +33,8 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -48,6 +50,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -438,7 +441,14 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
                     data.setError("The function " + alert.function() + " is not one of your functions now (denied meanwhile, its extension "
                             + "not loaded, or not set up)");
                 } else {
-                    String result = functions.call(alert.function(), alert.arguments() == null ? "{}" : alert.arguments().toString(), runner,
+                    // the function runs on another thread: in her user's scope too, as in a turn (an extension reads its settings there)
+                    RequestAttributes scope = RequestContextHolder.getRequestAttributes();
+                    Executor inScope = work -> runner.execute(() -> {
+                        try (InRequestScope _ = new InRequestScope(scope)) {
+                            work.run();
+                        }
+                    });
+                    String result = functions.call(alert.function(), alert.arguments() == null ? "{}" : alert.arguments().toString(), inScope,
                             () -> false).get(CALL_LIMIT.toSeconds(), TimeUnit.SECONDS);
                     data.setResult(StringUtils.defaultIfBlank(StringUtils.strip(result), "(nothing)"));
                 }

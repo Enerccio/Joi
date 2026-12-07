@@ -39,7 +39,8 @@ expression, the server calls one of her functions with the arguments she gave an
   clock a little early would fire twice); the work runs on a virtual thread (`joi-alert`) as her user (`ApiRequestAttributes` of the owner).
 - `fire`: reads her alerts again (gone: nothing), removes a one-time alert first (so it goes off once even when the call hangs) or stores
   the time on a repeating one as its `last` (never back to an earlier one), calls the
-  function by name in `alertFunctions` (not there: the error says so) with `CALL_LIMIT` (two minutes), renders `ALERT_EVENT`
+  function by name in `alertFunctions` (not there: the error says so) with `CALL_LIMIT` (two minutes), on a `joi-alert` thread that
+  carries the caller's request scope, as a turn's calls do (an extension's function reads its settings as her user), renders `ALERT_EVENT`
   (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due` when its time is more than a minute ago) and tells her: a
   connected node (`NodeService.tell`, cause `events_waited`), else a `QueuedEvent` of the kind `alert.went_off` (payload `alert`, `function`).
 - `start()`: a few seconds after the start (`joi.alerts.start-seconds`, 5; `-1` in the tests, which call it themselves) it times the alerts of
@@ -68,7 +69,7 @@ with a confirmation) and reads them again when shown.
 ## Tests
 
 `AlertTimeTest` (pure: the forms of `when`, what is refused, the JSON, `checkArguments` through `AlertServiceImplAccess`) and `AlertsTest`
-(a proxy extension offers `test_shelf`): she sets, lists and removes an alert in her turns with the fake model; refused for a function she
+(a proxy extension with a setting offers `test_shelf`, which reads its settings as an extension does): she sets, lists and removes an alert in her turns with the fake model; refused for a function she
 does not have, an alert function, wrong or missing arguments, past `MAX`; `alertFunctions` has the extension's function and `remember`,
 not `set_alert`; an alert goes off and leaves a queued event with the answer; denied meanwhile (the error); a reminder once (removed); the
 real timer two seconds ahead; a one-time alert missed while the server was down (late, `due`); a repeating one keeping `last` and making up

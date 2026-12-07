@@ -21,6 +21,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,7 +96,10 @@ public class JoiAnimationsPart implements JoiDialogPart {
         stanceRow.addClassName(JoiCssStyles.JOI_STANCE);
         VerticalLayout layout = new VerticalLayout(hint, stanceRow, empty, sleeping, fallingAsleep, wakingUp, idle, talking);
         layout.addClassName(JoiCssStyles.JOI_ANIMATIONS);
-        return layout;
+        // taller than a small dialog, which doesn't scroll
+        Scroller scroller = new Scroller(layout, Scroller.ScrollDirection.VERTICAL);
+        scroller.setSizeFull();
+        return scroller;
     }
 
     /** The user ends her stance: she is told, her nodes go back to idle and talking. */
