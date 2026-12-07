@@ -132,6 +132,7 @@ public class JoiTasksPart implements JoiDialogPart {
         layout.setSizeFull();
         layout.setPadding(false);
         layout.setFlexGrow(1, details);
+        layout.addClassName(JoiCssStyles.TASKS_PANEL);
         layout.addAttachListener(e -> watch(e.getUI()));
         layout.addDetachListener(e -> unwatch());
         return layout;

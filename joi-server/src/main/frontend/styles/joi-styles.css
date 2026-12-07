@@ -495,6 +495,18 @@
     overflow-wrap: anywhere;
 }
 
+/* the Tasks tab and the Profiles tab of her dialog: taller than a small dialog, which does not scroll */
+.tasks-panel,
+.joi-profiles {
+    overflow-y: auto;
+}
+
+/* what is taller than the tab scrolls instead of being squeezed (the task's details below keep their own rule) */
+.tasks-panel > *,
+.joi-profiles > * {
+    flex-shrink: 0;
+}
+
 .task-details {
     overflow: auto;
     flex: 1 1 40%;

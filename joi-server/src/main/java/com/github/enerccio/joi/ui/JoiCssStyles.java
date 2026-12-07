@@ -141,6 +141,8 @@ public final class JoiCssStyles {
     public static final String WEB_SOURCES = "web-sources";
     /** What a test of a source or a page found, or why it failed. */
     public static final String TEST_RESULT = "test-result";
+    /** The Tasks tab: scrolls when its settings and the grid are taller than the dialog. */
+    public static final String TASKS_PANEL = "tasks-panel";
     /** The Tasks tab: what the selected task asked, found and did, under the grid. */
     public static final String TASK_DETAILS = "task-details";
     /** A message of a task's transcript. */
