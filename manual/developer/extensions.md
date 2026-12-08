@@ -243,7 +243,8 @@ changes; it embeds nothing (the JDK's `HttpClient`, the server's Gson and Jackso
 - `nomd_diary(day?, allNutrients?)`: `GET days/<day>`: entries by meal group with entry and food ids (`[planned]` before a planned one), the
   count and energy of the planned entries (nomd's totals and budget include them as the plan, so the energy reads *eaten and planned*), the
   country of the day when not the user's, exercise, the budget, the totals (the main nutrients, all with `allNutrients`), the water against its
-  goal. A day is `today`, `yesterday`, `tomorrow` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as nomd's day may start
+  goal as nomd's water bar counts it (`NomdText.water`: `water.amount` drunk, plus the water in food, `water.food` or else the totals' `water`
+  nutrient, plus `water.estimated` when nomd sends it). A day is `today`, `yesterday`, `tomorrow` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as nomd's day may start
   after midnight).
 - `nomd_log(action, day?, mealGroup?, planned?, entries?, entry?, amount?, portion?, time?, water?)`: `add` (`POST days/<day>/entries` per
   entry, with `planned` when asked; nomd plans whatever is on a day after the user's today, and the answer says *Planned* by what came back;

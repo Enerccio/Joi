@@ -340,6 +340,13 @@ class NomdExtensionTest {
         assertEquals("Took 200 ml of water off on " + FakeNomd.TODAY + ". Water: 300 of 2300 ml.",
                 call("nomd_log", "{\"action\":\"water\",\"water\":-200}"));
         assertTrue(call("nomd_diary", "{}").contains("\nWater: 300 of 2300 ml."));
+        // the water in the food counts toward the goal too, as nomd's water bar shows it
+        nomd.foodWater.put(FakeNomd.TODAY, 850.0);
+        assertTrue(call("nomd_diary", "{}").contains("\nWater: 1150 of 2300 ml (300 ml drunk, 850 ml in food)."), call("nomd_diary", "{}"));
+        // and nomd's estimate for foods without a water value, when it sends one
+        assertEquals("Water: 1350 of 2300 ml (300 ml drunk, 850 ml in food, about 200 ml estimated in foods without a water value).",
+                NomdText.water(com.google.gson.JsonParser.parseString("{\"water\":{\"amount\":300,\"goal\":2300,\"food\":850,\"estimated\":200}}")
+                        .getAsJsonObject()));
         assertTrue(failure("nomd_log", "{\"action\":\"water\"}").contains("millilitres"));
     }
 

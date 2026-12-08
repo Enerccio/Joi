@@ -53,6 +53,8 @@ final class FakeNomd implements AutoCloseable {
     final Map<String, JsonObject> entries = new LinkedHashMap<>();
     /** The water drunk by day, millilitres. */
     final Map<String, Double> water = new LinkedHashMap<>();
+    /** The water in the food eaten by day (the totals' water nutrient), grams. */
+    final Map<String, Double> foodWater = new LinkedHashMap<>();
     private int ids;
 
     FakeNomd() throws IOException {
@@ -369,7 +371,8 @@ final class FakeNomd implements AutoCloseable {
                 + "\",\"name\":\"Walking\",\"minutes\":30,\"energy\":120}]" : "[]"));
         json.add("biometrics", new JsonArray());
         json.add("stacks", new JsonArray());
-        json.add("totals", JsonParser.parseString("[{\"code\":\"energy\",\"value\":" + eaten + "},{\"code\":\"vitamin_c\",\"value\":12}]"));
+        json.add("totals", JsonParser.parseString("[{\"code\":\"energy\",\"value\":" + eaten + "},{\"code\":\"vitamin_c\",\"value\":12}"
+                + (foodWater.containsKey(day) ? ",{\"code\":\"water\",\"value\":" + foodWater.get(day) + "}" : "") + "]"));
         json.add("budget", JsonParser.parseString("{\"eaten\":" + eaten + ",\"burned\":120,\"limit\":2000,\"exerciseAdds\":false,\"budget\":2000,"
                 + "\"left\":" + (2000 - eaten) + "}"));
         json.add("mealGroups", JsonParser.parseString(CATALOG).getAsJsonObject().get("mealGroups"));

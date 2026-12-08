@@ -181,10 +181,41 @@ final class NomdText {
         return out.toString();
     }
 
-    /** The water of a day against its goal: {@code Water: 1250 of 2300 ml}. */
+    /**
+     * The water of a day against its goal, as nomd's water bar counts it: what was drunk, the water in the food and drinks eaten (the
+     * {@code water} nutrient of the day's totals, grams as millilitres; {@code water.food} when nomd sends it) and nomd's estimate for
+     * foods without a water value ({@code water.estimated}, when sent): {@code Water: 2150 of 2300 ml (1250 ml drunk, 900 ml in food).}
+     */
     static String water(JsonObject day) {
         JsonObject water = object(day, "water");
-        return "Water: " + num(number(water, "amount")) + " of " + num(number(water, "goal")) + " ml.";
+        double drunk = Math.max(0, valueOr(number(water, "amount"), 0));
+        Double sent = number(water, "food");
+        double food = Math.max(0, sent != null ? sent : valueOr(total(day, "water"), 0));
+        double estimated = Math.max(0, valueOr(number(water, "estimated"), 0));
+        StringBuilder out = new StringBuilder("Water: ").append(num(drunk + food + estimated)).append(" of ").append(num(number(water, "goal")))
+                .append(" ml");
+        if (food + estimated > 0) {
+            out.append(" (").append(num(drunk)).append(" ml drunk, ").append(num(food)).append(" ml in food");
+            if (estimated > 0) {
+                out.append(", about ").append(num(estimated)).append(" ml estimated in foods without a water value");
+            }
+            out.append(')');
+        }
+        return out.append('.').toString();
+    }
+
+    /** A value of the day's totals by its nutrient code; null when not there. */
+    private static Double total(JsonObject day, String code) {
+        for (JsonElement element : array(day, "totals")) {
+            if (element.isJsonObject() && code.equals(text(element.getAsJsonObject(), "code"))) {
+                return number(element.getAsJsonObject(), "value");
+            }
+        }
+        return null;
+    }
+
+    private static double valueOr(Double value, double fallback) {
+        return value == null ? fallback : value;
     }
 
     /** Whether an entry is planned, not eaten yet. */

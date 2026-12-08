@@ -115,7 +115,7 @@ eaten.
 ## Water
 
 *"I drank half a litre of water"*: she adds 500 ml to the day's water in nomd (a negative amount takes some off). The day she reads shows
-the water against its goal.
+the water against its goal as nomd's diary counts it: what you drank and the water in what you ate.
 
 ## Photos
 
