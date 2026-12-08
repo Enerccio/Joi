@@ -5,6 +5,7 @@ order: 765
 covers:
   - joi-ios
   - tools/install_ios_device.sh
+  - tools/testflight_ios.sh
 verified: 45ec37b
 ---
 
@@ -203,11 +204,29 @@ with `-Dios.skipArchive=false -Dios.team=<team id>`; the version is `-Dios.marke
 `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which `project.yml` writes into the Info.plist; without them XcodeGen writes 1.0 (1)). Needs Xcode and XcodeGen (macOS only).
 The app declares `ITSAppUsesNonExemptEncryption: false` (HTTPS only), so App Store Connect asks nothing about encryption per build.
 
-TestFlight is not in the build yet. The builds (app record `io.github.enerccio.joi`, team UN7458WJ4G; the last one uploaded is the default
-`ios.buildNumber` in `joi-ios/pom.xml`, now 0.1.0 (2026120504)) are uploaded by hand from the archive: `xcodebuild -exportArchive -archivePath joi-ios/target/Joi.xcarchive -exportOptionsPlist <plist> -exportPath
-joi-ios/target/export -allowProvisioningUpdates`, the plist with `method` `app-store-connect`, `destination` `upload`, `teamID`, `signingStyle`
-`automatic`. Xcode signs it for distribution with Apple's cloud-managed certificate (no certificate in the Keychain). Each upload needs a higher
-build number (the date and a counter): raise `ios.buildNumber` in the POM with each upload.
+## TestFlight
+
+`tools/testflight_ios.sh` makes a build for App Store Connect: the renderer page and `xcodegen` as above, `xcodebuild archive` for
+`generic/platform=iOS` (Release) into `joi-ios/target/testflight`, then `xcodebuild -exportArchive` with `joi-ios/ExportOptions.plist`
+(`method` `app-store-connect`, `signingStyle` `automatic`). Without options it only exports a signed `Joi.ipa` into `target/testflight/export`:
+nothing leaves the Mac. `--upload` sends the build to App Store Connect (`destination` `upload`) and writes its number into `ios.buildNumber`
+of `joi-ios/pom.xml`, which is then committed; `--no-build --upload` sends the archive already built. App Store Connect processes it for some
+minutes, and then the internal testers of the app get it in TestFlight.
+
+- **Signing:** automatic, with `-allowProvisioningUpdates`. Xcode signs for distribution with Apple's cloud-managed certificate, so no
+  Apple Distribution certificate is in the Keychain. The team is the only one of Xcode's accounts, or `JOI_IOS_TEAM`; the
+  team id is set into the export options by the script, not kept in Git.
+- **Account:** the Apple ID signed in to Xcode (Settings → Accounts), or an App Store Connect API key given by `JOI_ASC_KEY_PATH`
+  (the `.p8`), `JOI_ASC_KEY_ID` and `JOI_ASC_ISSUER`, passed to both `xcodebuild` calls as `-authenticationKey*`. Cloud signing with a
+  key needs a key with the Admin role.
+- **Version:** `ios.marketingVersion` of the POM (or `JOI_IOS_VERSION`). The build number is the date and a counter, `YYYYMMDDnn`:
+  the first of today, or one more than the POM's `ios.buildNumber` (the last build uploaded) when that is already today's;
+  `--build-number n` sets it. App Store Connect refuses a number it already has.
+- **Export compliance:** `ITSAppUsesNonExemptEncryption` is `false` in `project.yml` (the app uses only the system's HTTPS), so
+  a build asks nothing about encryption.
+
+Once, in App Store Connect (the user, not a script): the app record with the bundle id `io.github.enerccio.joi` of team UN7458WJ4G,
+the agreements, and the internal testers' group in the app's TestFlight tab, with *automatic distribution* so that each new build reaches them.
 
 ## Tests
 

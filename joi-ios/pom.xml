@@ -16,7 +16,7 @@
       test                     `swift test` of the packages JoiClient and JoiApp (on the Mac)
       compile                  xcodebuild: the app for the Simulator, signed ad hoc (the Keychain needs the entitlements a signature carries) (target/DerivedData)
       package                  xcodebuild archive for a device, only with -Dios.skipArchive=false -Dios.team=<team id> (signing)
-    The .ipa (-exportArchive) and the upload to TestFlight are not here yet. The version is ios.marketingVersion (x.y.z, CI sets it
+    The .ipa (-exportArchive) and the upload to TestFlight are tools/testflight_ios.sh, which sets ios.buildNumber below. The version is ios.marketingVersion (x.y.z, CI sets it
     from the tag) and ios.buildNumber, not the POM's (a -SNAPSHOT is not a version of an app).
   -->
   <parent>
@@ -31,7 +31,7 @@
 
   <properties>
     <ios.marketingVersion>0.1.0</ios.marketingVersion>
-    <ios.buildNumber>2026120504</ios.buildNumber>  <!-- the last one uploaded to TestFlight: each upload takes a higher one (the date and a counter) -->
+    <ios.buildNumber>2026120801</ios.buildNumber>  <!-- the last one uploaded to TestFlight (written by tools/testflight_ios.sh --upload): each upload takes a higher one (the date and a counter) -->
     <ios.team></ios.team>
     <ios.skipArchive>true</ios.skipArchive>
     <ios.derivedData>${project.build.directory}/DerivedData</ios.derivedData>
