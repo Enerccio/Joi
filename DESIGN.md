@@ -2583,7 +2583,11 @@ Speech to text on the phone is Apple's recognizer (`SFSpeechRecognizer` / `Speec
 `joi-model-viewer.js`) in a `WKWebView`, driven by `evaluateJavaScript` and a script message handler instead of the
 server-sent events the node uses (**built**; the page and her files come through a `WKURLSchemeHandler`, so they have one origin and no `file://` limits); the `.joim` / `.joia` by hash into the app's caches folder, unpacked as `BodyFiles` does
 (in Swift, streamed, each section checked against its hash). The full model is shown; a phone that runs out of memory on a large one may need the lighter model. A native renderer (RealityKit / SceneKit) would mean doing the expressions, spring bones,
-toggles and VRMA again, so only AR may ask for it.
+toggles and VRMA again, so only AR may ask for it. Upright, she is above the chat, half of the screen (a quarter while the keyboard is up); lying down, she
+is on the left and the chat on the right. **Chat over her** (a switch in the menu over her body, kept on the phone) shows her on the
+whole upright screen with the chat as see-through bubbles over her lower half, fading out at the top, so the view of her does not move
+as the keyboard comes and goes; lying down it changes nothing. Her body is one web view in every layout: only its frame changes, so her
+model is not loaded again when the layout changes.
 
 **Staying connected:** a suspended app loses its socket. It reconnects with `hello.resumed` when it wakes. An app the
 system unloaded starts anew, and back within the user's window it is not greeted either (The node protocol → *A phone

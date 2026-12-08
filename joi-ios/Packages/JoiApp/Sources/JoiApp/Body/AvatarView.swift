@@ -55,6 +55,7 @@ public struct AvatarView: UIViewRepresentable {
         }
 
         func attach(_ web: WKWebView) {
+            bridge.sendOwner = ObjectIdentifier(web)
             bridge.send = { [weak web] message in
                 guard let web, let data = try? JSONEncoder().encode(message), let json = String(data: data, encoding: .utf8) else { return }
                 web.evaluateJavaScript("window.joiReceive && window.joiReceive(\(json))", completionHandler: nil)
@@ -62,7 +63,10 @@ public struct AvatarView: UIViewRepresentable {
         }
 
         func detach(_ web: WKWebView) {
-            bridge.send = nil
+            if bridge.sendOwner == ObjectIdentifier(web) {
+                bridge.send = nil
+                bridge.sendOwner = nil
+            }
             web.configuration.userContentController.removeScriptMessageHandler(forName: "joi")
         }
 

@@ -100,6 +100,7 @@ enum QRCode {
 }
 
 /// Her body above, the chat below (side by side when the phone lies down). The body takes half of the height, less while the keyboard is up.
+/// With *Chat over her* (portrait), her body fills the screen and stays still, and the chat is see-through bubbles over her lower half.
 struct ChatView: View {
     let chat: ChatModel
     let avatar: AvatarModel
@@ -108,22 +109,30 @@ struct ChatView: View {
     @State private var focused = false
     @State private var showingParts = false
     @State private var showingHandsFree = false
+    /// Portrait: her body full screen with the chat over it, kept on the phone.
+    @AppStorage("chatOverHer") private var chatOverHer = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { geometry in
-            if geometry.size.width > geometry.size.height {
-                HStack(spacing: 0) {
-                    AvatarPane(avatar: avatar).frame(width: geometry.size.width * 0.45).overlay(alignment: .topTrailing) { controls }
-                    ChatColumn(chat: chat, model: model, focused: $focused)
-                }
-            } else {
-                VStack(spacing: 0) {
-                    AvatarPane(avatar: avatar).frame(height: geometry.size.height * (focused ? 0.25 : 0.5)).overlay(alignment: .topTrailing) { controls }
-                    ChatColumn(chat: chat, model: model, focused: $focused)
-                }
-                .animation(.easeInOut(duration: 0.25), value: focused)
+            let width = geometry.size.width, height = geometry.size.height
+            let landscape = width > height
+            let overHer = chatOverHer && !landscape
+            // her body is the same view in every layout: only its frame changes, so her model is not loaded again
+            ZStack(alignment: .topLeading) {
+                AvatarPane(avatar: avatar)
+                    .frame(maxWidth: landscape ? width * 0.45 : overHer ? .infinity : width,
+                           maxHeight: landscape || overHer ? .infinity : height * (focused ? 0.25 : 0.5))
+                    // over her: the whole screen, and the keyboard comes over her (she keeps her size and place)
+                    .ignoresSafeArea(.all, edges: overHer ? .all : [])
+                ChatColumn(chat: chat, model: model, focused: $focused, overHer: overHer ? height * 0.45 : nil)
+                    .padding(.leading, landscape ? width * 0.45 : 0)
+                    .padding(.top, landscape || overHer ? 0 : height * (focused ? 0.25 : 0.5))
             }
+            .overlay(alignment: .topLeading) {
+                controls.frame(width: landscape ? width * 0.45 : width, alignment: .trailing)
+            }
+            .animation(.easeInOut(duration: 0.25), value: focused)
         }
         .sheet(isPresented: $showingParts) { PartsView(chat: chat, avatar: avatar) }
         .sheet(isPresented: $showingHandsFree) { HandsFreeView(chat: chat) }
@@ -151,6 +160,7 @@ struct ChatView: View {
                 if chat.voice != nil {
                     Button { showingHandsFree = true } label: { Label("Hands-free", systemImage: "ear") }
                 }
+                Toggle(isOn: $chatOverHer) { Label("Chat over her", systemImage: "text.bubble") }
                 Button("Sign out", role: .destructive) { model.signOut() }
             } label: { Image(systemName: "ellipsis.circle") }
         }
@@ -352,6 +362,8 @@ struct ChatColumn: View {
     let chat: ChatModel
     let model: AppModel
     @Binding var focused: Bool
+    /// Over her body (*Chat over her*): the height of the messages at the bottom, see-through; nil below her.
+    var overHer: CGFloat? = nil
     @State private var input = ""
 
     /// The images waiting to be sent: the chat's, so that the words said aloud take them too.
@@ -365,12 +377,26 @@ struct ChatColumn: View {
             if let question = chat.questions.first {
                 TaskQuestionCard(chat: chat, question: question)
             }
+            if overHer != nil {
+                // her face and her upper half stay clear
+                Spacer(minLength: 0)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(chat.messages) { MessageRow(message: $0).id($0.id) }
+                        ForEach(chat.messages) { MessageRow(message: $0, overHer: overHer != nil).id($0.id) }
                     }
                     .padding()
+                }
+                .frame(height: overHer)
+                .scrollContentBackground(.hidden)
+                // over her, the older messages fade out toward her middle
+                .mask {
+                    if overHer != nil {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        Rectangle()
+                    }
                 }
                 // stays at the end while her words grow, and when the keyboard comes
                 .defaultScrollAnchor(.bottom)
@@ -410,6 +436,7 @@ struct ChatColumn: View {
                     .disabled(!canSend)
             }
             .padding()
+            .background { if overHer != nil { Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .bottom) } }
         }
         // words heard but not sent (the connection was down) wait in the field
         .onChange(of: chat.voice?.leftover) {
@@ -517,15 +544,18 @@ struct StatusBanner: View {
 
 struct MessageRow: View {
     let message: ChatMessage
+    /// Over her body: see-through bubbles with light text, her body showing through them.
+    var overHer = false
 
     var body: some View {
         switch message.role {
         case .user:
-            bubble(userText, color: .accentColor.opacity(0.25), alignment: .trailing)
+            bubble(userText, color: overHer ? .accentColor.opacity(0.55) : .accentColor.opacity(0.25), alignment: .trailing)
         case .joi:
-            bubble(joiText, color: .gray.opacity(0.2), alignment: .leading)
+            bubble(joiText, color: overHer ? .black.opacity(0.45) : .gray.opacity(0.2), alignment: .leading)
         case .note:
-            Text(message.text).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            Text(message.text).font(.footnote).foregroundStyle(overHer ? AnyShapeStyle(Color.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                .frame(maxWidth: .infinity)
         case .error:
             Text(message.text).font(.footnote).foregroundStyle(.red).frame(maxWidth: .infinity)
         case .summaryBreak:
@@ -556,6 +586,7 @@ struct MessageRow: View {
 
     private func bubble(_ text: String, color: Color, alignment: HorizontalAlignment) -> some View {
         Text(text)
+            .foregroundStyle(overHer ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
             .textSelection(.enabled)
             .padding(10)
             .background(color, in: RoundedRectangle(cornerRadius: 14))

@@ -141,7 +141,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   and the rest again ("Drawing her" shows meanwhile). In the native mode the page shrinks her textures to 1024 pixels (`max-texture-size`, see [Bodies and models](bodies.md#the-viewer)): at 2048 a
   model can need more memory than the web view may have, and she was drawn as a black figure without her hair or clothes. The part with no WebKit is `RendererBridge`: it makes the
   messages from her animations (a clip of two steps is sent once; one that plays once has no step that loops), keeps the last model, toggles, play and offline messages for a page
-  that opens later, remembers the looping animation she was asked for before her body came, and ends an animation that does not loop by itself when the page does not tell within its
+  that opens later (SwiftUI can make a new `AvatarView` before it takes the old one down: `sendOwner` names the web view that sends, and only that one's `detach` clears `send`), remembers the looping animation she was asked for before her body came, and ends an animation that does not loop by itself when the page does not tell within its
   length and 3 s, as the node's `RendererServer` does. The full model is shown, not the lighter one for the Looking Glass; if a phone runs out of memory on a large one, that is the place to change.
 - **`AvatarDirector`**: what her body does as her turns come and go, the same logic as the node's `AvatarDirector` (idle, talking, her first waking up while the server writes
   her words, which are held back, gestures she chooses, falling asleep; her words wait for her voice when speech is on, so the chat does not run ahead of what she says). It
@@ -154,8 +154,11 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   (`CredentialStore.saveFailure`), not a 401 on the next call. A Simulator build with no signature at all has no entitlements, so the Keychain says `-34018`
   (`errSecMissingEntitlement`): the Simulator build is signed ad hoc (`CODE_SIGN_IDENTITY=-`), which is enough for the Keychain there.
 - **`Views`**: `RootView` is all the app shows. `ChatView` puts her body above the chat, half of the height (a quarter while the keyboard is up; side by side when the phone lies
-  down); the chat list stays at the end (`defaultScrollAnchor(.bottom)`). Over the body are two buttons: *Her look* (a sheet, `PartsView`, one picker per part she has, from
-  `AvatarModel.parts`) and a menu with *Sign out*. A change is `ChatModel.switchPart`: a `part` frame with an id, answered by `part_kept` (the body reloads), `part_refused`
+  down); the chat list stays at the end (`defaultScrollAnchor(.bottom)`). *Chat over her* (the menu's switch, `@AppStorage("chatOverHer")`, upright only) gives her the whole
+  screen (`ignoresSafeArea`) and lays `ChatColumn` over her (`overHer`: the list is 45 % of the height, faded at the top by a gradient mask, with no background of its own;
+  `MessageRow` draws see-through bubbles with white text; the input row is on a material). The layouts are one `ZStack` in which only frames and paddings change, so
+  `AvatarPane` keeps its identity and its web view. Over the body are two buttons: *Her look* (a sheet, `PartsView`, one picker per part she has, from
+  `AvatarModel.parts`) and a menu with *Hands-free*, *Chat over her* and *Sign out*. A change is `ChatModel.switchPart`: a `part` frame with an id, answered by `part_kept` (the body reloads), `part_refused`
   (her words are shown in the sheet: she may decide on it, so the answer can take a whole turn of hers) or `error`. The same sheet has her outfits (`AvatarModel.outfits`, the worn one marked; a picker above the parts, since 1.12): choosing one is `ChatModel.wearOutfit`, an
   `outfit` frame with an id that the server answers with the event `body` (the body is read again, which ends `wearingOutfit`) or an `error` (`outfitFailure`), and it
   sends `?node=` with the app's node id when it reads her body, so the body, parts and outfit are those of the profile the phone is in. The events of the server in the chat are friendly notes

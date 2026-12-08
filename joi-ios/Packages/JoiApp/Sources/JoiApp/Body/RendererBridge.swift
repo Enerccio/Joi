@@ -47,6 +47,8 @@ extension AnimationPlayer {
     public var onDrawn: (@MainActor (Bool) -> Void)?
     /// Sends a message to the page (nil while none is open).
     public var send: (@MainActor (JSONValue) -> Void)?
+    /// The web view `send` reaches: SwiftUI may make a new one before it lets the old one go, which then must not cut the new one off.
+    public var sendOwner: ObjectIdentifier?
     /// Her files, as the scheme handler of the view reads them (from any thread).
     public let files = BodyFilesBox()
 
