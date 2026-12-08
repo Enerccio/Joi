@@ -2610,8 +2610,7 @@ writes into the source tree or needs Xcode:
   (`exec:java` on `SwiftGenerator` at `process-test-classes`), runs the Java tests, then `swift test` on the package
   (`exec:exec`; the Command Line Tools are enough, with the Testing framework passed in `swift.test.flags`, or plain with Xcode). Built and tried: the 76 Swift tests pass.
 - `-Pios` (a module `joi-ios`, `pom` packaging, after `joi-protocol` in the reactor; **built**, with `-Pswift` for the protocol's package): `mvn -Pswift,ios verify -pl joi-ios -am`
-  generates, runs `swift test`, `xcodebuild test` on a Simulator, `xcodebuild archive`; `-exportArchive` for the `.ipa` and the
-  TestFlight upload are opt-in (they need signing). The version is Maven's (`tools/version_from_tag.sh`), passed as
+  generates, runs `swift test`, `xcodebuild test` on a Simulator, `xcodebuild archive`; signing is opt-in. The version is Maven's (`tools/version_from_tag.sh`), passed as
   `MARKETING_VERSION`; the signing team and the profile come from properties or the environment, never from the POM. The Xcode
   project stays the source of truth for the app's settings, and opens and builds in Xcode without Maven (the generated Swift
   is checked in). It needs Xcode, so macOS only; the profile says so when `xcodebuild` is missing. Plain `exec`; Ant is not
@@ -2619,6 +2618,10 @@ writes into the source tree or needs Xcode:
 - On the user's own phone (**built**): `tools/install_ios_device.sh` builds for the plugged-in iPhone with automatic signing,
   installs and launches it with `devicectl`. The team and the phone are found on the Mac (Xcode's accounts, the paired devices) or
   set by `JOI_IOS_TEAM` / `JOI_IOS_DEVICE`, so nothing personal is in Git.
+- Distribution is TestFlight (**built**): `tools/testflight_ios.sh` archives a Release build, exports it with automatic signing
+  (Apple's cloud-managed distribution certificate, nothing in the Keychain) and, with `--upload`, sends it to App Store Connect, where
+  the internal testers get it. The build number is the date and a counter (`YYYYMMDDnn`), the last one uploaded kept in the POM's
+  `ios.buildNumber`. The account is Xcode's or an App Store Connect API key from the environment. No App Store release yet.
 
 **Stages:**
 
@@ -2632,8 +2635,7 @@ writes into the source tree or needs Xcode:
 **To try in the first spike, on a real phone** (the Simulator has no Siri and no real audio session): whether the Vocal
 Shortcut works on the lock screen and what it needs to open the app; `AudioRecordingIntent`; the shortcut URL round
 trip and what the socket does meanwhile; whether `Resume` covers a tool result after a reconnect; the speed of the
-VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery. Distribution: an Apple Developer account
-(TestFlight or a long-lived install; a free one signs for 7 days).
+VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery.
 
 #### The Android app (built 2026-11-29)
 
