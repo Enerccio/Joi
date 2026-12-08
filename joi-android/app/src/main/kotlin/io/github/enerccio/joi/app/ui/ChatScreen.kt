@@ -1,5 +1,6 @@
 package io.github.enerccio.joi.app.ui
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -9,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +21,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hearing
@@ -61,6 +69,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,18 +80,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import io.github.enerccio.joi.app.android.AvatarWebView
 import io.github.enerccio.joi.app.body.AvatarModel
 import io.github.enerccio.joi.app.core.AppModel
@@ -95,18 +113,23 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 
-/** Her body above, the chat below (side by side when the phone lies down). The body takes half of the height, a quarter while the keyboard is up. */
+/**
+ * Her body above, the chat below (side by side when the phone lies down). The body takes half of the height, a quarter while the keyboard
+ * is up. *Chat over her* (upright only): her body fills the screen, under the system bars too, and the chat is see-through bubbles over her
+ * lower half, so the view of her does not move with the keyboard.
+ */
 @Composable
 fun ChatScreen(chat: ChatModel, avatar: AvatarModel, model: AppModel, askNotifications: () -> Unit) {
     var showingParts by remember { mutableStateOf(false) }
     var showingHandsFree by remember { mutableStateOf(false) }
     val keyboard = keyboardShown()
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+    val safe = WindowInsets.safeDrawing
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val controls = @Composable {
-            AvatarControls(avatar, chat, onParts = { showingParts = true }, onHandsFree = { showingHandsFree = true }, onSignOut = { model.signOut() })
+            AvatarControls(avatar, chat, model, onParts = { showingParts = true }, onHandsFree = { showingHandsFree = true }, onSignOut = { model.signOut() })
         }
         if (maxWidth > maxHeight) {
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(0.45f)) {
                     AvatarPane(avatar)
                     Box(Modifier.align(Alignment.TopEnd)) { controls() }
@@ -114,14 +137,25 @@ fun ChatScreen(chat: ChatModel, avatar: AvatarModel, model: AppModel, askNotific
                 ChatColumn(chat, Modifier.fillMaxHeight().weight(1f))
             }
         } else {
-            val height = maxHeight
+            // both upright layouts are one tree in which only sizes change, so her page is not loaded again when the switch changes
+            val overHer = model.chatOverHer
+            LightStatusBar(!overHer)
+            val density = LocalDensity.current
+            val full = maxHeight
+            val usable = full - with(density) { (safe.getTop(this) + safe.getBottom(this)).toDp() }
             val share by animateFloatAsState(if (keyboard) 0.25f else 0.5f, label = "body")
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(height * share)) {
+            val body = usable * share
+            val top = safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            Box(Modifier.fillMaxSize()) {
+                Box(if (overHer) Modifier.fillMaxSize() else Modifier.windowInsetsPadding(top).fillMaxWidth().height(body)) {
                     AvatarPane(avatar)
-                    Box(Modifier.align(Alignment.TopEnd)) { controls() }
+                    Box(Modifier.align(Alignment.TopEnd).then(if (overHer) Modifier.windowInsetsPadding(top) else Modifier)) { controls() }
                 }
-                ChatColumn(chat, Modifier.fillMaxWidth().weight(1f))
+                ChatColumn(
+                    chat,
+                    if (overHer) Modifier.fillMaxSize().windowInsetsPadding(top) else Modifier.fillMaxSize().windowInsetsPadding(safe).padding(top = body),
+                    overHer = if (overHer) full * 0.45f else null,
+                )
             }
         }
     }
@@ -129,9 +163,21 @@ fun ChatScreen(chat: ChatModel, avatar: AvatarModel, model: AppModel, askNotific
     if (showingHandsFree) HandsFreeSheet(chat, askNotifications) { showingHandsFree = false }
 }
 
+/** Whether the status bar's icons are dark (for a light background): over her body they are light. Back to the theme's when the screen goes. */
+@Composable
+private fun LightStatusBar(light: Boolean) {
+    val view = LocalView.current
+    val themed = !isSystemInDarkTheme()
+    DisposableEffect(view, light, themed) {
+        val window = (view.context as? Activity)?.window
+        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = light && themed }
+        onDispose { window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = themed } }
+    }
+}
+
 /** Over her body: what she wears (when she has parts to switch) and the menu. */
 @Composable
-private fun AvatarControls(avatar: AvatarModel, chat: ChatModel, onParts: () -> Unit, onHandsFree: () -> Unit, onSignOut: () -> Unit) {
+private fun AvatarControls(avatar: AvatarModel, chat: ChatModel, model: AppModel, onParts: () -> Unit, onHandsFree: () -> Unit, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val tint = Color.White.copy(alpha = 0.8f)
@@ -158,6 +204,11 @@ private fun AvatarControls(avatar: AvatarModel, chat: ChatModel, onParts: () -> 
                         onHandsFree()
                     })
                 }
+                DropdownMenuItem(text = { Text("Chat over her") }, leadingIcon = { Icon(Icons.Filled.ChatBubbleOutline, null) },
+                    trailingIcon = { Switch(checked = model.chatOverHer, onCheckedChange = null) }, onClick = {
+                        menu = false
+                        model.chatOverHer = !model.chatOverHer
+                    })
                 DropdownMenuItem(text = { Text("Sign out", color = MaterialTheme.colorScheme.error) }, onClick = {
                     menu = false
                     onSignOut()
@@ -366,8 +417,9 @@ private fun TaskQuestionCard(chat: ChatModel, question: TaskInfo) {
     }
 }
 
+/** The chat; [overHer] is the height of its list when it is laid over her body (see-through, faded at the top), null when it has its own place. */
 @Composable
-private fun ChatColumn(chat: ChatModel, modifier: Modifier) {
+private fun ChatColumn(chat: ChatModel, modifier: Modifier, overHer: Dp? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var input by rememberSaveable { mutableStateOf("") }
@@ -397,32 +449,43 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier) {
         if (words != null && input.isEmpty()) input = words
     }
 
-    Column(modifier) {
+    // over her, the list is at most [overHer] high and at the bottom; what is under it is on a surface that goes down under the system bar
+    Column(modifier, verticalArrangement = Arrangement.Bottom) {
         StatusBanner(chat.status) { scope.launch { chat.start() } }
         chat.questions.firstOrNull()?.let { TaskQuestionCard(chat, it) }
-        LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(chat.messages, key = { it.id }) { MessageRow(it) }
+        LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = if (overHer == null) Modifier.weight(1f).fillMaxWidth()
+            else Modifier.weight(1f, fill = false).heightIn(max = overHer).fillMaxWidth().fadeAtTop()) {
+            items(chat.messages, key = { it.id }) { MessageRow(it, overHer != null) }
         }
-        if (images.isNotEmpty()) PendingImages(chat)
-        if (voice != null) VoiceStrip(voice)
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (chat.canSeeImages) ImageAttachButton(context, chat)
-            if (voice != null) VoiceButton(voice, connected = chat.status == ChatModel.Status.Connected && !chat.sending)
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = { Text("Say something to ${chat.joiName}") },
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }),
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { send() }, enabled = !chat.sending && (input.isNotBlank() || images.isNotEmpty())) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+        Column(if (overHer == null) Modifier else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
+            if (images.isNotEmpty()) PendingImages(chat)
+            if (voice != null) VoiceStrip(voice)
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (chat.canSeeImages) ImageAttachButton(context, chat)
+                if (voice != null) VoiceButton(voice, connected = chat.status == ChatModel.Status.Connected && !chat.sending)
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = { Text("Say something to ${chat.joiName}") },
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { send() }),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { send() }, enabled = !chat.sending && (input.isNotBlank() || images.isNotEmpty())) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                }
             }
         }
     }
+}
+
+/** Fades what is drawn out toward the top, so the chat over her body does not end in a hard line. */
+private fun Modifier.fadeAtTop(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.2f to Color.Black), blendMode = BlendMode.DstIn)
 }
 
 /** Take a photo with the camera, or choose up to four from the photos: each is copied to a file of the cache (never held in memory). */
@@ -562,18 +625,22 @@ private fun StatusBanner(status: ChatModel.Status, retry: () -> Unit) {
     }
 }
 
+/** A message; [overHer]: drawn over her body, see-through with white words. */
 @Composable
-private fun MessageRow(message: ChatMessage) {
+private fun MessageRow(message: ChatMessage, overHer: Boolean = false) {
+    val words = if (overHer) Color.White else Color.Unspecified
     when (message.role) {
-        ChatMessage.Role.USER -> Bubble(userText(message), MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), end = true)
-        ChatMessage.Role.JOI -> Bubble(joiText(message), Color.Gray.copy(alpha = 0.2f), end = false)
-        ChatMessage.Role.NOTE -> Text(message.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        ChatMessage.Role.USER -> Bubble(userText(message), MaterialTheme.colorScheme.primary.copy(alpha = if (overHer) 0.55f else 0.25f), end = true, words)
+        ChatMessage.Role.JOI -> Bubble(joiText(message), if (overHer) Color.Black.copy(alpha = 0.45f) else Color.Gray.copy(alpha = 0.2f), end = false, words)
+        ChatMessage.Role.NOTE -> Text(message.text, style = MaterialTheme.typography.bodySmall,
+            color = if (overHer) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         ChatMessage.Role.ERROR -> Text(message.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         ChatMessage.Role.SUMMARY_BREAK -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             HorizontalDivider(Modifier.weight(1f))
-            Text(message.text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(message.text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp),
+                color = if (overHer) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(Modifier.weight(1f))
         }
     }
@@ -595,10 +662,10 @@ fun userText(message: ChatMessage): String {
 }
 
 @Composable
-private fun Bubble(text: String, color: Color, end: Boolean) {
+private fun Bubble(text: String, color: Color, end: Boolean, words: Color = Color.Unspecified) {
     Box(Modifier.fillMaxWidth(), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         SelectionContainer {
-            Text(text, modifier = Modifier.widthIn(max = 320.dp).background(color, RoundedCornerShape(14.dp)).padding(10.dp))
+            Text(text, color = words, modifier = Modifier.widthIn(max = 320.dp).background(color, RoundedCornerShape(14.dp)).padding(10.dp))
         }
     }
 }

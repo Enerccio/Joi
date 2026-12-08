@@ -102,7 +102,11 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
 - **`ui/`**: `Screens.kt` (the theme, setup, the pairing code with its QR code, drawn by zxing), `QrScanner.kt` (the setup's *Scan the server's code*: CameraX's
   preview and image analysis, zxing's `QRCodeReader` on the luminance plane; some camera apps, realme's, skip a `joi://` link. Declaring `CAMERA` makes Android
   refuse the camera app's `ACTION_IMAGE_CAPTURE` until it is granted, so *Take a photo* asks for it first) and `ChatScreen.kt` (her body above the chat, half of the height, a
-  quarter while the keyboard is up, side by side when the phone lies down; *Her look*, *Hands-free* and *Sign out* over her body; the task card; the microphone, the
+  quarter while the keyboard is up, side by side when the phone lies down; *Chat over her*, upright only: `AppModel.chatOverHer`, kept in the settings, gives her the whole
+  screen under the system bars and lays `ChatColumn` over her (`overHer`: the list at most 45 % of the height and at the bottom, faded at the top by `fadeAtTop`, see-through
+  bubbles with white words, the input on a surface down under the navigation bar, light status bar icons by `LightStatusBar`); both upright layouts are one tree in which only
+  sizes change, so her `AvatarWebView` is kept when the switch changes. The chat screen keeps clear of the system bars itself (`RootScreen` does not pad it);
+  *Her look*, *Hands-free*, *Chat over her* and *Sign out* over her body; the task card; the microphone, the
   strip of what is heard, the image button: *Take a photo* through the camera app (`TakePicture` into `cache/photos`, shared by the `FileProvider`) or *Choose from the
   photos* (the Photo Picker, no permission)).
 

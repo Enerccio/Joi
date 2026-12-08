@@ -2638,7 +2638,7 @@ VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery. Dist
 #### The Android app (built 2026-11-29)
 
 A **native Kotlin app**, `joi-android/`, the same app as the iOS one feature for feature: pairing, history, chat with her answer
-streaming and her voice, her body above the chat, photos, her tasks that wait, push-to-talk and a wake word. A Gradle project
+streaming and her voice, her body above the chat (or the chat over her, *Chat over her*), photos, her tasks that wait, push-to-talk and a wake word. A Gradle project
 (the Android Gradle plugin needs Gradle; Maven runs it) of three modules, in the reactor only with the root POM's profile
 `android` (`mvn -Pkotlin,android verify -pl joi-android -am`). CI is `android.yml`. Nothing in the server changes for it
 (`hello.kind` is `phone`, `node.app` is `joi-android`).

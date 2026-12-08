@@ -70,6 +70,8 @@ class AppModel(
         /** The server the credentials of the store were made by (they are sent to no other). */
         const val CREDENTIALS_SERVER = "joi.credentialsServer"
         const val NODE_ID = "joi.nodeId"
+        /** Whether the chat is laid over her body (upright only), kept on the phone. */
+        const val CHAT_OVER_HER = "joi.chatOverHer"
 
         /**
          * The node's short name from the device's (`Pixel 9` → `pixel-9`), as the protocol takes it (`^[a-z][a-z0-9_-]{0,31}$`):
@@ -140,6 +142,15 @@ class AppModel(
     var serverText by mutableStateOf(settings.getString(SERVER) ?: "")
     var error by mutableStateOf<String?>(null)
         private set
+
+    /** *Chat over her*: upright, her body fills the screen and the chat is see-through bubbles over her lower half. */
+    var chatOverHer: Boolean
+        get() = overHer
+        set(value) {
+            overHer = value
+            settings.putBoolean(CHAT_OVER_HER, value)
+        }
+    private var overHer by mutableStateOf(settings.getBoolean(CHAT_OVER_HER))
 
     private var client: JoiClient? = null
     private var job: Job? = null

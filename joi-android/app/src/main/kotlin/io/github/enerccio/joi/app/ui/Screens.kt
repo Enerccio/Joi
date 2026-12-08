@@ -72,7 +72,8 @@ fun JoiTheme(content: @Composable () -> Unit) {
 /** All the app shows: the phase of [AppModel]. */
 @Composable
 fun RootScreen(model: AppModel, charging: () -> Boolean, askNotifications: () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    // the chat keeps clear of the system bars itself: over her, her body goes under them
+    Box(if (model.phase is AppModel.Phase.Ready) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()) {
         when (val phase = model.phase) {
             AppModel.Phase.Setup -> SetupScreen(model)
             is AppModel.Phase.Working -> Column(

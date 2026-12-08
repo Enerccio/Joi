@@ -100,6 +100,15 @@ class AppModelTest {
         model.cancel()
     }
 
+    @Test fun chatOverHerIsKeptOnThePhone() = runTest {
+        val settings = MemorySettings()
+        val model = model(settings, MemoryCredentialStore(), NoNetwork())
+        assertFalse(model.chatOverHer)
+        model.chatOverHer = true
+        assertTrue(model.chatOverHer)
+        assertTrue(model(settings, MemoryCredentialStore(), NoNetwork()).chatOverHer)
+    }
+
     @Test fun theSameServerKeepsItsCredentials() = runTest {
         val settings = MemorySettings()
         settings.putString(AppModel.SERVER, "http://127.0.0.1:9")

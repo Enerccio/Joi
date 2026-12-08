@@ -35,6 +35,9 @@ A server on your home network without TLS works only at the emulator's or the ph
   message). They are made smaller on the phone before they are sent.
 - **Her look** (the hanger over her body, when her body has parts or outfits): her outfits and the parts you can switch. She may
   refuse, in her own words.
+- **Chat over her**: in the menu over her body. With the phone upright, she fills the whole screen and the chat is see-through bubbles
+  over her lower half, so she stays where she is when the keyboard comes up. With the phone lying down, she is beside the chat either way.
+  The phone remembers the choice.
 - **Privacy mode**: in the menu over her body. A lock shows over her body while it is on. See [Privacy mode](../privacy.md#privacy-mode).
 - **Her questions**: when a task of hers waits for your answer (a web search, a page to read), a card over the chat asks: **Approve**,
   **Deny**, or **Always approve** in its menu. See [Answering her questions](approvals.md).
