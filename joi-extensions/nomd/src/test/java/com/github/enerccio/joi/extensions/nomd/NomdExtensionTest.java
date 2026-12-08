@@ -577,6 +577,12 @@ class NomdExtensionTest {
                 + "- removed (it was planned): 40 g Rye bread at other — 100 kcal", told.getFirst().get(1));
         assertEquals("The user finished the day " + FakeNomd.TODAY + " in nomd: eaten 1850 kcal, budget 2100 kcal, 250 kcal left. Water: 1800 ml of 2300 ml.",
                 told.get(1).get(1));
+        // the whole water, as nomd's bar counts it, when nomd sends the water in food and its estimate
+        assertEquals("The user finished the day 2026-12-04 in nomd: eaten 1850 kcal. Water: 2150 ml of 2300 ml (1200 ml drunk, 800 ml in food, "
+                        + "about 150 ml estimated).",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.day.finished", "2026-12-04",
+                        "{\"eaten\":1850,\"macros\":[],\"water\":1200,\"waterFood\":800,\"waterEstimated\":150,\"waterGoal\":2300}"))
+                        .getAsJsonObject()));
         // short of water only: no macronutrients
         assertEquals("In nomd the user is short of their targets on 2026-12-04 so far: water 900 ml of 2300 ml.",
                 WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "targets.short", "2026-12-04",

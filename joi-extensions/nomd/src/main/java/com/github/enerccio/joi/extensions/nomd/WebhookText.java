@@ -75,7 +75,7 @@ final class WebhookText {
                     }
                 }
                 if (number(data, "water") != null) {
-                    parts.add("water " + NomdText.num(number(data, "water")) + " ml of " + NomdText.num(number(data, "waterGoal")) + " ml");
+                    parts.add("water " + water(data));
                 }
                 yield "In nomd the user is short of their targets on " + day + " so far: " + (parts.isEmpty() ? "?" : String.join(", ", parts)) + ".";
             }
@@ -193,11 +193,7 @@ final class WebhookText {
             out.append(" Macronutrients: ").append(String.join(", ", macros)).append('.');
         }
         if (number(data, "water") != null) {
-            out.append(" Water: ").append(NomdText.num(number(data, "water"))).append(" ml");
-            if (number(data, "waterGoal") != null) {
-                out.append(" of ").append(NomdText.num(number(data, "waterGoal"))).append(" ml");
-            }
-            out.append('.');
+            out.append(" Water: ").append(water(data)).append('.');
         }
         return out.toString();
     }
@@ -261,6 +257,29 @@ final class WebhookText {
                 out.append(" (").append(change > 0 ? "+" : "").append(NomdText.num(change)).append(')');
             }
             out.append('.');
+        }
+        return out.toString();
+    }
+
+    /**
+     * The day's water as nomd's water bar counts it: {@code water} drunk, {@code waterFood} in food and drinks and {@code waterEstimated}
+     * for foods without a water value (the last two from nomd that sends them), against {@code waterGoal}:
+     * {@code 2150 ml of 2300 ml (1250 ml drunk, 900 ml in food)}.
+     */
+    private static String water(JsonObject data) {
+        double drunk = Math.max(0, number(data, "water"));
+        double food = Math.max(0, number(data, "waterFood") == null ? 0 : number(data, "waterFood"));
+        double estimated = Math.max(0, number(data, "waterEstimated") == null ? 0 : number(data, "waterEstimated"));
+        StringBuilder out = new StringBuilder(NomdText.num(drunk + food + estimated)).append(" ml");
+        if (number(data, "waterGoal") != null) {
+            out.append(" of ").append(NomdText.num(number(data, "waterGoal"))).append(" ml");
+        }
+        if (food + estimated > 0) {
+            out.append(" (").append(NomdText.num(drunk)).append(" ml drunk, ").append(NomdText.num(food)).append(" ml in food");
+            if (estimated > 0) {
+                out.append(", about ").append(NomdText.num(estimated)).append(" ml estimated");
+            }
+            out.append(')');
         }
         return out.toString();
     }
