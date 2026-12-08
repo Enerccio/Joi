@@ -156,6 +156,16 @@ public final class NomdClient {
         return object(send("PUT", "entries/" + encode(id), change), "entry");
     }
 
+    /** Marks a planned entry eaten (at the time now when its day is today). */
+    public JsonObject markEaten(String id) throws NomdException {
+        return object(send("POST", "entries/" + encode(id) + "/eaten", new JsonObject()), "entry");
+    }
+
+    /** Changes a day ({@code DayChange}: its water, note, finishing it). */
+    public JsonObject changeDay(LocalDate day, JsonObject change) throws NomdException {
+        return object(send("PUT", "days/" + day, change), "day");
+    }
+
     /** Removes an entry. */
     public void removeEntry(String id) throws NomdException {
         send("DELETE", "entries/" + encode(id), null);

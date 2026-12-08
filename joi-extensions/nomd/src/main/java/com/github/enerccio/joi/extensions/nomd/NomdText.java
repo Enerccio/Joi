@@ -70,6 +70,11 @@ final class NomdText {
         detail(out, "Barcodes", join(array(food, "barcodes")));
         detail(out, "Values from", text(food, "provenance"));
         detail(out, "Notes", text(food, "notes"));
+        detail(out, "The user's description of it", text(food, "aiDescription"));
+        detail(out, "The user's own version of nomd's food", text(food, "basedOn"));
+        if (bool(food, "carbsWithoutFiber")) {
+            out.append("\nIts carbs are a label's without fiber and the fiber is unknown: the total carbs are higher by the fiber.");
+        }
         JsonArray ingredients = array(food, "ingredients");
         if (!ingredients.isEmpty()) {
             out.append("\nIngredients (").append(num(number(food, "rawWeight"))).append(" g raw");
@@ -116,6 +121,10 @@ final class NomdText {
         if (array(day, "entries").isEmpty()) {
             out.append("\nNothing logged.");
         }
+        String country = text(day, "country");
+        if (country != null) {
+            out.append("\nThe user spent the day in the country ").append(country).append(" (not where they live).");
+        }
         for (Map.Entry<String, List<JsonObject>> group : byGroup.entrySet()) {
             if (group.getValue().isEmpty()) {
                 continue;
@@ -139,8 +148,22 @@ final class NomdText {
                 out.append(", ").append(num(number(exercise, "energy"))).append(" kcal burned");
             }
         }
+        // planned entries count in nomd's totals and budget as the plan
+        int planned = 0;
+        double plannedEnergy = 0;
+        for (JsonElement element : array(day, "entries")) {
+            if (planned(element.getAsJsonObject())) {
+                planned++;
+                Double energy = number(element.getAsJsonObject(), "energy");
+                plannedEnergy += energy == null ? 0 : energy;
+            }
+        }
+        if (planned > 0) {
+            out.append("\nPlanned, not eaten yet: ").append(planned).append(planned == 1 ? " entry, " : " entries, ").append(num(plannedEnergy))
+                    .append(" kcal; the energy and the totals below include them as the plan.");
+        }
         JsonObject budget = object(day, "budget");
-        out.append("\nEnergy: ").append(num(number(budget, "eaten"))).append(" kcal eaten");
+        out.append("\nEnergy: ").append(num(number(budget, "eaten"))).append(planned > 0 ? " kcal eaten and planned" : " kcal eaten");
         Double burned = number(budget, "burned");
         if (burned != null && burned > 0) {
             out.append(", ").append(num(burned)).append(" burned");
@@ -150,15 +173,29 @@ final class NomdText {
             out.append(", budget ").append(num(limit)).append(", ").append(num(number(budget, "left"))).append(" left");
         }
         out.append(".\nTotals: ").append(nutrients(array(day, "totals"), catalog, !allNutrients));
+        if (day.has("water")) {
+            out.append('\n').append(water(day));
+        }
         detail(out, "The user's note", text(day, "note"));
         detail(out, "nomd's evaluation", text(day, "aiNote"));
         return out.toString();
     }
 
-    /** An entry of the diary: its id, the amount, the food, grams, energy and macronutrients, the time. */
+    /** The water of a day against its goal: {@code Water: 1250 of 2300 ml}. */
+    static String water(JsonObject day) {
+        JsonObject water = object(day, "water");
+        return "Water: " + num(number(water, "amount")) + " of " + num(number(water, "goal")) + " ml.";
+    }
+
+    /** Whether an entry is planned, not eaten yet. */
+    static boolean planned(JsonObject entry) {
+        return bool(entry, "planned");
+    }
+
+    /** An entry of the diary: planned or not, its id, the amount, the food, grams, energy and macronutrients, the time. */
     static String entryLine(JsonObject entry) {
         JsonObject food = object(entry, "food");
-        StringBuilder out = new StringBuilder();
+        StringBuilder out = new StringBuilder(planned(entry) ? "[planned] " : "");
         Double amount = number(entry, "amount");
         String unit = text(entry, "unitLabel");
         out.append(amount == null ? "" : num(amount) + (unit == null ? (bool(food, "perUnit") ? " " + StringUtils.defaultIfBlank(text(food, "unitName"), "units") : " g")

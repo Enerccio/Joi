@@ -74,6 +74,9 @@ final class WebhookText {
                         parts.add(NomdText.text(macro, "nutrient") + " " + grams(number(macro, "amount")) + " of " + grams(number(macro, "target")));
                     }
                 }
+                if (number(data, "water") != null) {
+                    parts.add("water " + NomdText.num(number(data, "water")) + " ml of " + NomdText.num(number(data, "waterGoal")) + " ml");
+                }
                 yield "In nomd the user is short of their targets on " + day + " so far: " + (parts.isEmpty() ? "?" : String.join(", ", parts)) + ".";
             }
             case NOTHING_LOGGED -> "Nothing is logged in nomd's diary on " + day + " yet.";
@@ -90,14 +93,14 @@ final class WebhookText {
         StringBuilder out = new StringBuilder();
         if (events.size() == 1) {
             JsonObject event = events.getFirst();
-            out.append("nomd's diary on ").append(days.getFirst()).append(", ").append(verb(NomdText.text(event, "type"))).append(": ")
+            out.append("nomd's diary on ").append(days.getFirst()).append(", ").append(verb(event)).append(": ")
                     .append(entryLine(object(event, "data"))).append('.');
             return out.toString();
         }
         out.append("nomd's diary changed (").append(events.size()).append(" entries");
         out.append(days.size() == 1 ? " on " + days.getFirst() : ", on " + String.join(", ", days)).append("):");
         for (JsonObject event : events) {
-            out.append("\n- ").append(verb(NomdText.text(event, "type"))).append(": ").append(entryLine(object(event, "data")));
+            out.append("\n- ").append(verb(event)).append(": ").append(entryLine(object(event, "data")));
             if (days.size() > 1) {
                 out.append(" (").append(StringUtils.defaultString(NomdText.text(event, "day"), "?")).append(')');
             }
@@ -105,11 +108,14 @@ final class WebhookText {
         return out.toString();
     }
 
-    private static String verb(String type) {
+    /** What happened to the entry; one added as planned is food the user means to eat. */
+    private static String verb(JsonObject event) {
+        String type = NomdText.text(event, "type");
+        boolean planned = NomdText.planned(object(event, "data"));
         return switch (StringUtils.defaultString(type)) {
-            case ADDED -> "logged";
-            case CHANGED -> "changed";
-            case DELETED -> "removed";
+            case ADDED -> planned ? "planned (not eaten yet)" : "logged";
+            case CHANGED -> planned ? "changed (still planned)" : "changed";
+            case DELETED -> planned ? "removed (it was planned)" : "removed";
             default -> type;
         };
     }
@@ -185,6 +191,13 @@ final class WebhookText {
         }
         if (!macros.isEmpty()) {
             out.append(" Macronutrients: ").append(String.join(", ", macros)).append('.');
+        }
+        if (number(data, "water") != null) {
+            out.append(" Water: ").append(NomdText.num(number(data, "water"))).append(" ml");
+            if (number(data, "waterGoal") != null) {
+                out.append(" of ").append(NomdText.num(number(data, "waterGoal"))).append(" ml");
+            }
+            out.append('.');
         }
         return out.toString();
     }

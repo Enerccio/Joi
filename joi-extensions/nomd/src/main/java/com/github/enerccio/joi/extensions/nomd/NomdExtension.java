@@ -37,7 +37,9 @@ import java.util.function.BiFunction;
  * nomd: she works with the user's nomd, the nutrition tracker, through its HTTP API, with a key the user makes there (the scope
  * {@code read}, and {@code write} for everything that changes). The functions of her turn: {@code nomd_foods} finds and reads foods and
  * recipes, {@code nomd_write_food} creates, changes and deletes foods, {@code nomd_write_recipe} creates and changes recipes,
- * {@code nomd_diary} reads a day of the diary, {@code nomd_log} logs, changes and removes what the user ate, and {@code nomd_analyze} sends
+ * {@code nomd_diary} reads a day of the diary, {@code nomd_log} logs, plans, changes and removes what the user ate (a planned entry is food
+ * they mean to eat: it counts in the day as the plan until it is marked eaten or the day is finished) and the water they drank, and
+ * {@code nomd_analyze} sends
  * photos the user sent her (and words) to nomd's model: a meal it proposes entries for (logged only through {@code nomd_log}), or labels
  * it creates foods from.
  * <p>
@@ -79,7 +81,7 @@ public class NomdExtension implements JoiExtension {
     static final ExtensionTool DIARY = new ExtensionTool("nomd_diary", "nomd: read the diary",
             "Reads a day of the user's food diary: what was eaten, exercise, totals and the energy budget", ToolPermission.ALLOW);
     static final ExtensionTool LOG = new ExtensionTool("nomd_log", "nomd: log food",
-            "Logs what the user ate in the diary, changes and removes entries; needs a key with write", ToolPermission.ALLOW);
+            "Logs and plans what the user eats and drinks in the diary, changes and removes entries; needs a key with write", ToolPermission.ALLOW);
     static final ExtensionTool ANALYZE = new ExtensionTool("nomd_analyze", "nomd: photos of meals and labels",
             "Sends photos the user sent her, and words, to nomd's model: a meal it proposes entries for, labels it creates foods from",
             ToolPermission.ALLOW);
@@ -386,13 +388,14 @@ public class NomdExtension implements JoiExtension {
         properties.putObject("allNutrients").put("type", "boolean").put("description",
                 "Every nutrient of the day's totals (vitamins, minerals...), not only energy and the main ones.");
         return function(DIARY, "Reads a day of the user's food diary in nomd, their nutrition tracker: what they ate by meal (each entry with "
-                + "its id, for " + LOG.function() + "), exercise, the energy budget and the day's totals.", schema, args -> {
+                + "its id, for " + LOG.function() + "; [planned] marks food they mean to eat and have not eaten yet, which the energy and "
+                + "totals include as the plan), exercise, water, the energy budget and the day's totals.", schema, args -> {
             NomdClient client = client(joi);
             return NomdText.day(client.day(day(client, string(args, "day"))), client.catalog(), Boolean.TRUE.equals(bool(args, "allNutrients")));
         });
     }
 
-    private static final String DAY = "The day: today, yesterday or YYYY-MM-DD; today (as nomd counts it) when left out.";
+    private static final String DAY = "The day: today, yesterday, tomorrow or YYYY-MM-DD; today (as nomd counts it) when left out.";
 
     // --- nomd_log --------------------------------------------------------------------------------------------------------
 
@@ -400,13 +403,17 @@ public class NomdExtension implements JoiExtension {
         ObjectNode schema = object();
         ObjectNode properties = schema.putObject("properties");
         enumOf(properties.putObject("action").put("type", "string").put("description",
-                "add: log the entries on the day; change: an entry (entry) in the fields you give; remove: an entry (entry)"),
-                "add", "change", "remove");
-        properties.putObject("day").put("type", "string").put("description", "For add: " + DAY);
+                "add: log the entries on the day (planned: plan them); change: an entry (entry) in the fields you give; eaten: a planned "
+                        + "entry (entry) is eaten now; remove: an entry (entry); water: millilitres the user drank on the day (water)"),
+                "add", "change", "eaten", "remove", "water");
+        properties.putObject("day").put("type", "string").put("description", "For add and water: " + DAY);
         properties.putObject("mealGroup").put("type", "string").put("description",
                 "The meal group's key (breakfast, lunch, dinner, snacks or the user's own, see " + DIARY.function() + "); for add, each "
                         + "entry's when it gives none.");
-        ObjectNode entry = properties.putObject("entries").put("type", "array").put("description", "For add: what was eaten.")
+        properties.putObject("planned").put("type", "boolean").put("description", "For add: the entries are planned, food the user means "
+                + "to eat and has not eaten yet (on a day after today they are planned anyway). For change: false, eaten (give the time it "
+                + "was eaten); true, planned again.");
+        ObjectNode entry = properties.putObject("entries").put("type", "array").put("description", "For add: what was eaten or is planned.")
                 .putObject("items").put("type", "object");
         ObjectNode entryProperties = entry.putObject("properties");
         entryProperties.putObject("food").put("type", "string").put("description", "The food's id (" + FOODS.function() + ").");
@@ -420,10 +427,14 @@ public class NomdExtension implements JoiExtension {
         properties.putObject("amount").put("type", "number").put("description", "For change: the new amount (in the portion given, else the entry's).");
         properties.putObject("portion").put("type", "string").put("description", "For change: the portion's key, @grams for grams.");
         properties.putObject("time").put("type", "string").put("description", "For change: HH:MM.");
+        properties.putObject("water").put("type", "number").put("description",
+                "For water: millilitres drunk, added to the day's (a negative amount takes some off).");
         schema.putArray("required").add("action");
-        return function(LOG, "Logs what the user ate in their food diary in nomd, their nutrition tracker, and changes or removes entries. "
-                + "Find the foods first (" + FOODS.function() + ", or " + ANALYZE.function() + " for a meal in words or photos). Log only "
-                + "what the user said they ate.", schema, args -> logAction(client(joi), args));
+        return function(LOG, "Logs what the user ate in their food diary in nomd, their nutrition tracker, plans what they mean to eat, marks "
+                + "planned food eaten, changes or removes entries, and adds the water they drank. Find the foods first (" + FOODS.function()
+                + ", or " + ANALYZE.function() + " for a meal in words or photos). Log as eaten only what the user said they ate; what they "
+                + "mean to eat later is planned. A planned entry counts in the day as the plan; when the user says they ate it, mark it "
+                + "eaten rather than logging it again.", schema, args -> logAction(client(joi), args));
     }
 
     static String logAction(NomdClient client, JsonObject args) throws NomdException {
@@ -434,6 +445,7 @@ public class NomdExtension implements JoiExtension {
                     throw new IllegalArgumentException("Give the entries to log");
                 }
                 LocalDate day = day(client, string(args, "day"));
+                boolean planned = Boolean.TRUE.equals(bool(args, "planned"));
                 List<JsonObject> inputs = new ArrayList<>();
                 for (JsonElement element : entries) {
                     JsonObject given = element.getAsJsonObject();
@@ -452,22 +464,30 @@ public class NomdExtension implements JoiExtension {
                     if (time != null) {
                         input.addProperty("time", time);
                     }
+                    if (planned) {
+                        input.addProperty("planned", true);
+                    }
                     inputs.add(input);
                 }
-                StringBuilder out = new StringBuilder("Logged on ").append(day).append(':');
+                StringBuilder lines = new StringBuilder();
                 int logged = 0;
+                int plannedOnes = 0;
                 for (JsonObject input : inputs) {
                     try {
-                        out.append("\n- ").append(NomdText.entryLine(client.addEntry(day, input)));
+                        JsonObject entry = client.addEntry(day, input);
+                        lines.append("\n- ").append(NomdText.entryLine(entry));
                         logged++;
+                        plannedOnes += NomdText.planned(entry) ? 1 : 0;
                     } catch (NomdException e) {
                         if (logged == 0) {
                             throw e;
                         }
-                        out.append("\n- NOT logged, food ").append(NomdText.text(input, "food")).append(": ").append(e.getMessage());
+                        lines.append("\n- NOT logged, food ").append(NomdText.text(input, "food")).append(": ").append(e.getMessage());
                     }
                 }
-                return out.toString();
+                // nomd plans what is logged on a day after the user's today, asked or not
+                String what = plannedOnes == 0 ? "Logged" : plannedOnes == logged ? "Planned (not eaten yet)" : "Logged (some planned)";
+                return what + " on " + day + ":" + lines;
             }
             case "change" -> {
                 String id = required(string(args, "entry"), "Give the id of the entry");
@@ -486,16 +506,36 @@ public class NomdExtension implements JoiExtension {
                 if (string(args, "mealGroup") != null) {
                     change.addProperty("mealGroup", string(args, "mealGroup"));
                 }
+                Boolean planned = bool(args, "planned");
+                if (planned != null) {
+                    change.addProperty("planned", planned);
+                }
                 if (change.isEmpty()) {
-                    throw new IllegalArgumentException("Give what to change: amount, portion, time or mealGroup");
+                    throw new IllegalArgumentException("Give what to change: amount, portion, time, mealGroup or planned");
                 }
                 return "Changed: " + NomdText.entryLine(client.changeEntry(id, change));
+            }
+            case "eaten" -> {
+                JsonObject entry = client.markEaten(required(string(args, "entry"), "Give the id of the planned entry"));
+                return (NomdText.planned(entry) ? "Still planned (its day has not come yet): " : "Marked eaten: ") + NomdText.entryLine(entry);
+            }
+            case "water" -> {
+                Double water = decimal(args, "water");
+                if (water == null || water == 0) {
+                    throw new IllegalArgumentException("Give the millilitres drunk in water");
+                }
+                LocalDate day = day(client, string(args, "day"));
+                JsonObject change = new JsonObject();
+                change.addProperty("waterAdd", water);
+                JsonObject changed = client.changeDay(day, change);
+                return (water > 0 ? "Added " + NomdText.num(water) + " ml of water" : "Took " + NomdText.num(-water) + " ml of water off")
+                        + " on " + day + ". " + NomdText.water(changed);
             }
             case "remove" -> {
                 client.removeEntry(required(string(args, "entry"), "Give the id of the entry"));
                 return "Removed the entry.";
             }
-            default -> throw new IllegalArgumentException("The action is add, change or remove");
+            default -> throw new IllegalArgumentException("The action is add, change, eaten, remove or water");
         }
     }
 
@@ -587,11 +627,12 @@ public class NomdExtension implements JoiExtension {
         return switch (day) {
             case "today" -> client.today();
             case "yesterday" -> client.today().minusDays(1);
+            case "tomorrow" -> client.today().plusDays(1);
             default -> {
                 try {
                     yield LocalDate.parse(day);
                 } catch (DateTimeParseException e) {
-                    throw new IllegalArgumentException("The day is today, yesterday or YYYY-MM-DD: " + words);
+                    throw new IllegalArgumentException("The day is today, yesterday, tomorrow or YYYY-MM-DD: " + words);
                 }
             }
         };

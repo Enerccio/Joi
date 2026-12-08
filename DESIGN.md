@@ -817,14 +817,16 @@ then fails and says where to set it up), with the same descriptions and schemas 
   - **`nomd_foods`**: search (the user's foods and nomd's databases), list the user's own, read one whole, by barcode, the catalog.
   - **`nomd_write_food`**, **`nomd_write_recipe`**: create, change, delete foods; create and change recipes (nomd computes their values).
     She never invents nutrient values (nomd's principle): values come from the user or a label.
-  - **`nomd_diary`** (a day: entries with ids, exercise, budget, totals) and **`nomd_log`** (add entries, change, remove). Today is nomd's.
+  - **`nomd_diary`** (a day: entries with ids, planned ones marked, exercise, water, budget, totals) and **`nomd_log`** (add entries or plan
+    them, mark a planned one eaten, change, remove, add water). Today is nomd's. A planned entry is food the user means to eat: nomd counts
+    it in the day as the plan until it is marked eaten or the day is finished; she tells it apart and marks it eaten rather than logging it again.
   - **`nomd_analyze`**: photos the user sent her (by their numbers in `list_chat_images`) and words go to nomd's model: a meal comes back
     as a proposal she shows and logs only when the user agrees; a label becomes a food. The JPEG is streamed into the request from the file.
   - Not built: exercise, measurements, targets, statistics, nomd's recipe assistant (each is a call of nomd's API already).
   - **nomd tells her (built): webhooks, not polling.** nomd POSTs signed events (its `openapi.yaml` → `webhooks`) to her address of the
     extension's hook (her dialog → Tasks → Extension settings), with the secret nomd shows once set as her webhook secret. Checked (HMAC-SHA256
     of timestamp and raw body, 5 minutes of skew), deduplicated by the event's id (in memory, bounded), answered at once; then told to her as
-    facts (`EXTENSION_EVENT`): entries logged, changed or removed (several in a row are one event, after 45 s of quiet), a day finished, the
+    facts (`EXTENSION_EVENT`): entries logged, planned, changed or removed (several in a row are one event, after 45 s of quiet), a day finished (with the water), the
     evaluation, over budget, short of targets, nothing logged, a measurement, the week's summary. Ping and unknown types tell nothing; the user
     picks the types she hears of. She does not hear of her own changes to the diary: nomd names the key of an API or MCP call in the event's
     `actor.key`, and she drops the `diary.entry.*` events carrying her own key's uuid (`GET /me`, asked once per address and key). Her functions do not change.

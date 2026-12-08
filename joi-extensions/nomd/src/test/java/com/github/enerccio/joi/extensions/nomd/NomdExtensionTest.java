@@ -205,6 +205,13 @@ class NomdExtensionTest {
         assertTrue(egg.contains("Values per 100 g (a nutrient not listed is unknown, not zero): Energy 143 kcal, Protein 12.6 g, Carbs 0.7 g, "
                 + "Fat 9.5 g, Vitamin C 0.04 mg"), egg);
 
+        // the user's description for the AI and their own version of a database's food
+        nomd.foods.get("f-egg").addProperty("aiDescription", "free-range, from the neighbour");
+        nomd.foods.get("f-egg").addProperty("basedOn", "usda:173904");
+        String described = call("nomd_foods", "{\"action\":\"read\",\"id\":\"f-egg\"}");
+        assertTrue(described.contains("\nThe user's description of it: free-range, from the neighbour\nThe user's own version of nomd's food: usda:173904"),
+                described);
+
         assertTrue(call("nomd_foods", "{\"action\":\"barcode\",\"barcode\":\"8590000000001\"}").contains("id f-egg"));
         assertTrue(call("nomd_foods", "{\"action\":\"catalog\"}").contains("vitamin_c — Vitamin C — mg"));
         assertTrue(failure("nomd_foods", "{\"action\":\"read\",\"id\":\"nope\"}").contains("nomd has no such thing (404): No such food"));
@@ -279,7 +286,7 @@ class NomdExtensionTest {
         assertTrue(day.contains("Totals: Energy 226 kcal") && !day.contains("Vitamin C"), day);
         assertTrue(call("nomd_diary", "{\"allNutrients\":true}").contains("Vitamin C 12 mg"));
         assertTrue(call("nomd_diary", "{\"day\":\"yesterday\"}").startsWith("The diary of 2026-12-03:\nNothing logged."));
-        assertTrue(failure("nomd_diary", "{\"day\":\"last friday\"}").contains("today, yesterday or YYYY-MM-DD"));
+        assertTrue(failure("nomd_diary", "{\"day\":\"last friday\"}").contains("today, yesterday, tomorrow or YYYY-MM-DD"));
 
         String changed = call("nomd_log", "{\"action\":\"change\",\"entry\":\"e-1\",\"amount\":3}");
         assertTrue(changed.startsWith("Changed: 3 × 1 large egg Egg (150 g)"), changed);
@@ -292,6 +299,48 @@ class NomdExtensionTest {
         String partly = call("nomd_log", "{\"action\":\"add\",\"day\":\"2026-12-01\",\"entries\":[{\"food\":\"f-egg\",\"amount\":50},{\"food\":\"nope\",\"amount\":1}]}");
         assertTrue(partly.startsWith("Logged on 2026-12-01:") && partly.contains("NOT logged, food nope"), partly);
         assertTrue(failure("nomd_log", "{\"action\":\"add\",\"entries\":[{\"food\":\"f-egg\",\"amount\":1,\"time\":\"noon\"}]}").contains("HH:MM"));
+    }
+
+    @Test
+    void shePlansFoodTellsItFromWhatWasEatenAndMarksItEaten() throws Exception {
+        configure(FakeNomd.KEY);
+        call("nomd_log", "{\"action\":\"add\",\"mealGroup\":\"breakfast\",\"entries\":[{\"food\":\"f-egg\",\"amount\":1,\"portion\":\"large\"}]}");
+        String planned = call("nomd_log", """
+                {"action":"add","planned":true,"mealGroup":"dinner","entries":[{"food":"f-bread","amount":2,"portion":"slice"}]}""");
+        assertTrue(planned.startsWith("Planned (not eaten yet) on " + FakeNomd.TODAY + ":\n- [planned] 2 × 1 slice Rye bread"), planned);
+        assertTrue(nomd.bodies.getLast().contains("\"planned\":true"), nomd.bodies.getLast());
+
+        // the day tells the plan from what was eaten; nomd's energy and totals include the plan
+        String day = call("nomd_diary", "{}");
+        assertTrue(day.contains("Breakfast (group breakfast):\n- 1 × 1 large egg Egg"), day);
+        assertTrue(day.contains("Dinner (group dinner):\n- [planned] 2 × 1 slice Rye bread (64 g)"), day);
+        assertTrue(day.contains("Planned, not eaten yet: 1 entry, 166 kcal; the energy and the totals below include them as the plan."), day);
+        assertTrue(day.contains("Energy: 237 kcal eaten and planned"), day);
+
+        // tomorrow is always planned, asked or not
+        String tomorrow = call("nomd_log", "{\"action\":\"add\",\"day\":\"tomorrow\",\"entries\":[{\"food\":\"f-egg\",\"amount\":2,\"portion\":\"large\"}]}");
+        assertTrue(tomorrow.startsWith("Planned (not eaten yet) on 2026-12-05:"), tomorrow);
+        assertTrue(call("nomd_log", "{\"action\":\"eaten\",\"entry\":\"e-3\"}").startsWith("Still planned (its day has not come yet): [planned]"));
+
+        // she ate the bread: marked eaten, not logged again
+        String eaten = call("nomd_log", "{\"action\":\"eaten\",\"entry\":\"e-2\"}");
+        assertTrue(eaten.startsWith("Marked eaten: 2 × 1 slice Rye bread") && eaten.contains("at 12:30"), eaten);
+        assertTrue(nomd.requests().contains("POST entries/e-2/eaten"), nomd.requests().toString());
+        assertFalse(call("nomd_diary", "{}").contains("Planned, not eaten yet"));
+        // and planned again, by a change
+        assertTrue(call("nomd_log", "{\"action\":\"change\",\"entry\":\"e-2\",\"planned\":true}").startsWith("Changed: [planned] "));
+        assertTrue(nomd.bodies.getLast().equals("PUT entries/e-2 {\"planned\":true}"), nomd.bodies.getLast());
+    }
+
+    @Test
+    void sheAddsTheWaterTheUserDrankAndReadsItWithTheDay() throws Exception {
+        configure(FakeNomd.KEY);
+        assertEquals("Added 500 ml of water on " + FakeNomd.TODAY + ". Water: 500 of 2300 ml.", call("nomd_log", "{\"action\":\"water\",\"water\":500}"));
+        assertEquals("PUT days/" + FakeNomd.TODAY + " {\"waterAdd\":500.0}", nomd.bodies.getLast());
+        assertEquals("Took 200 ml of water off on " + FakeNomd.TODAY + ". Water: 300 of 2300 ml.",
+                call("nomd_log", "{\"action\":\"water\",\"water\":-200}"));
+        assertTrue(call("nomd_diary", "{}").contains("\nWater: 300 of 2300 ml."));
+        assertTrue(failure("nomd_log", "{\"action\":\"water\"}").contains("millilitres"));
     }
 
     @Test
@@ -501,6 +550,30 @@ class NomdExtensionTest {
         deliver(FakeNomd.event("ev-6", "diary.entry.added", FakeNomd.TODAY, BREAD));
         extension.webhook().drain();
         assertEquals("nomd's diary on " + FakeNomd.TODAY + ", logged: 40 g Rye bread at other — 100 kcal.", told.getFirst().get(1));
+    }
+
+    @Test
+    void plannedEntriesAndTheWaterAreToldAsSuch() throws Exception {
+        configureWebhook(null);
+        String plannedBread = BREAD.replaceFirst("\\{", "{\"planned\":true,");
+        deliver(FakeNomd.event("ev-1", "diary.entry.added", FakeNomd.TODAY, plannedBread));
+        deliver(FakeNomd.event("ev-2", "diary.entry.changed", FakeNomd.TODAY, plannedBread));
+        deliver(FakeNomd.event("ev-3", "diary.entry.changed", FakeNomd.TODAY, BREAD));
+        deliver(FakeNomd.event("ev-4", "diary.entry.deleted", FakeNomd.TODAY, plannedBread));
+        deliver(FakeNomd.event("ev-5", "diary.day.finished", FakeNomd.TODAY, "{\"eaten\":1850,\"budget\":2100,\"left\":250,"
+                + "\"macros\":[],\"water\":1800,\"waterGoal\":2300}"));
+        extension.webhook().drain();
+        assertEquals("nomd's diary changed (4 entries on " + FakeNomd.TODAY + "):\n"
+                + "- planned (not eaten yet): 40 g Rye bread at other — 100 kcal\n"
+                + "- changed (still planned): 40 g Rye bread at other — 100 kcal\n"
+                + "- changed: 40 g Rye bread at other — 100 kcal\n"
+                + "- removed (it was planned): 40 g Rye bread at other — 100 kcal", told.getFirst().get(1));
+        assertEquals("The user finished the day " + FakeNomd.TODAY + " in nomd: eaten 1850 kcal, budget 2100 kcal, 250 kcal left. Water: 1800 ml of 2300 ml.",
+                told.get(1).get(1));
+        // short of water only: no macronutrients
+        assertEquals("In nomd the user is short of their targets on 2026-12-04 so far: water 900 ml of 2300 ml.",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "targets.short", "2026-12-04",
+                        "{\"macros\":[],\"water\":900,\"waterGoal\":2300}")).getAsJsonObject()));
     }
 
     @Test

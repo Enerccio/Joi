@@ -240,21 +240,28 @@ changes; it embeds nothing (the JDK's `HttpClient`, the server's Gson and Jackso
   values (nomd's own principle).
 - `nomd_write_recipe(action, id?, name?, category?, notes?, ingredients?, finalWeight?, servings?)`: `POST recipes` / `PUT recipes/<id>`;
   `servings` becomes a portion *1 serving* by count. The answer is the recipe whole as nomd computed it.
-- `nomd_diary(day?, allNutrients?)`: `GET days/<day>`: entries by meal group with entry and food ids, exercise, the budget, the totals (the main
-  nutrients, all with `allNutrients`). A day is `today`, `yesterday` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as
-  nomd's day may start after midnight).
-- `nomd_log(action, day?, mealGroup?, entries?, entry?, amount?, portion?, time?)`: `add` (`POST days/<day>/entries` per entry; when one fails
-  after another was logged the answer says which), `change` (`PUT entries/<id>`), `remove` (`DELETE entries/<id>`).
+- `nomd_diary(day?, allNutrients?)`: `GET days/<day>`: entries by meal group with entry and food ids (`[planned]` before a planned one), the
+  count and energy of the planned entries (nomd's totals and budget include them as the plan, so the energy reads *eaten and planned*), the
+  country of the day when not the user's, exercise, the budget, the totals (the main nutrients, all with `allNutrients`), the water against its
+  goal. A day is `today`, `yesterday`, `tomorrow` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as nomd's day may start
+  after midnight).
+- `nomd_log(action, day?, mealGroup?, planned?, entries?, entry?, amount?, portion?, time?, water?)`: `add` (`POST days/<day>/entries` per
+  entry, with `planned` when asked; nomd plans whatever is on a day after the user's today, and the answer says *Planned* by what came back;
+  when one fails after another was logged the answer says which), `change` (`PUT entries/<id>`; `planned: false` is eaten, `true` planned
+  again), `eaten` (`POST entries/<id>/eaten`: eaten at the time now; an entry of a later day stays planned and the answer says so),
+  `remove` (`DELETE entries/<id>`), `water` (`PUT days/<day>` with `waterAdd`, millilitres, negative to take off). Its description tells her to
+  mark a planned entry eaten rather than log it again.
 - `nomd_analyze(action, text?, images?, day?, mealGroup?)`: `meal` posts one user message with the words and photos to `assistant/log` (the
   answer's proposal is shown with food ids, amounts and portion keys; nothing is logged, she logs it with `nomd_log` once the user agrees);
   `label` posts to `assistant/foods`, which creates the foods. `images` are numbers of `ExtensionTurn.images()` (the label takes 1 when none
   is named), at most 4. `NomdClient.sendMessage` writes the body to a temporary file, the JPEGs streamed through `Base64.getEncoder().wrap`,
   and sends it with `BodyPublishers.ofFile`: a photo is never held whole in memory. Calls of `assistant/` wait 300 seconds, the others 60.
-- `NomdText` writes nomd's JSON as short lines; `NomdClient.exchange` makes every call and words the errors (401 a new key, 403 the scope
+- `NomdText` writes nomd's JSON as short lines (a food read whole also with the user's `aiDescription`, `basedOn` of the user's own version
+  of a database's food, and `carbsWithoutFiber`); `NomdClient.exchange` makes every call and words the errors (401 a new key, 403 the scope
   `write` or a database's food, 404, 409 nomd's model missing or blind).
 
-Not built: exercise, measurements (weight), targets, statistics, the recipe assistant and the day's evaluation of nomd's model; each is a
-call of nomd's API already.
+Not built: exercise, measurements (weight), targets, statistics, reviews, the recipe assistant and the day's evaluation of nomd's model; each
+is a call of nomd's API already.
 
 **nomd's webhooks.** nomd POSTs events to a user's webhooks (nomd's `openapi.yaml` → `webhooks`, the schemas `WebhookEvent`, `WebhookData` and
 the rest). The extension adds the hook `webhook` (`NomdWebhook`) and two settings: the secret `webhookSecret` (nomd shows it once) and the text
@@ -277,7 +284,8 @@ user's or the administrator's for what she leaves empty.
   minutes after the first at most (`ENTRIES_QUIET`, `ENTRIES_LONGEST`), then one event of the kind `diary_entries`. Any other event first tells
   the waiting entries, then itself, of the kind of its type with `_` (`diary_day_finished`, `budget_exceeded`...). `tell` runs in `asUserOf`; the
   payload is `{"events": [the envelopes]}`. `onJoiUnload` tells what waits (`drain`) and stops the thread.
-- `WebhookText` writes the texts: facts only (what was logged, the day's totals against the budget and the macros' targets, the evaluation
+- `WebhookText` writes the texts: facts only (what was logged or planned, an entry event with `planned` told as planned, not eaten; the
+  day's totals against the budget and the macros' targets, the water against its goal (`diary.day.finished`, `targets.short`), the evaluation
   (Markdown, 4 000 characters at most), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
   out left out. Her functions are the same with or without the webhook (the prompt cache).
 

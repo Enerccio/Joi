@@ -51,6 +51,8 @@ final class FakeNomd implements AutoCloseable {
     final Map<String, JsonObject> foods = new LinkedHashMap<>();
     /** The entries by id. */
     final Map<String, JsonObject> entries = new LinkedHashMap<>();
+    /** The water drunk by day, millilitres. */
+    final Map<String, Double> water = new LinkedHashMap<>();
     private int ids;
 
     FakeNomd() throws IOException {
@@ -173,6 +175,12 @@ final class FakeNomd implements AutoCloseable {
             recipe(recipe, given);
             foods.put(recipe.get("id").getAsString(), recipe);
             answer(exchange, 200, recipe.toString());
+        } else if (parts.length == 2 && parts[0].equals("days") && method.equals("PUT")) {
+            JsonObject given = JsonParser.parseString(body).getAsJsonObject();
+            if (given.has("waterAdd")) {
+                water.merge(parts[1], given.get("waterAdd").getAsDouble(), (a, b) -> Math.max(0, a + b));
+            }
+            answer(exchange, 200, day(parts[1]).toString());
         } else if (parts.length == 2 && parts[0].equals("days")) {
             answer(exchange, 200, day(parts[1]).toString());
         } else if (parts.length == 3 && parts[0].equals("days") && parts[2].equals("entries")) {
@@ -187,14 +195,37 @@ final class FakeNomd implements AutoCloseable {
             entry.addProperty("day", parts[1]);
             entry.add("food", food.deepCopy());
             entry(entry, given);
+            // nomd plans what is logged on a day after the user's today
+            if (given.has("planned") && given.get("planned").getAsBoolean() || parts[1].compareTo(TODAY) > 0) {
+                entry.addProperty("planned", true);
+            }
             entries.put(entry.get("id").getAsString(), entry);
+            answer(exchange, 200, entry.toString());
+        } else if (parts.length == 3 && parts[0].equals("entries") && parts[2].equals("eaten") && method.equals("POST")) {
+            JsonObject entry = entries.get(parts[1]);
+            if (entry == null) {
+                answer(exchange, 404, "{\"error\":\"No such entry\"}");
+                return;
+            }
+            if (entry.get("day").getAsString().compareTo(TODAY) <= 0) {
+                entry.remove("planned");
+                entry.addProperty("time", "12:30");
+            }
             answer(exchange, 200, entry.toString());
         } else if (parts.length == 2 && parts[0].equals("entries")) {
             JsonObject entry = entries.get(parts[1]);
             if (entry == null) {
                 answer(exchange, 404, "{\"error\":\"No such entry\"}");
             } else if (method.equals("PUT")) {
-                entry(entry, JsonParser.parseString(body).getAsJsonObject());
+                JsonObject given = JsonParser.parseString(body).getAsJsonObject();
+                entry(entry, given);
+                if (given.has("planned") && entry.get("day").getAsString().compareTo(TODAY) <= 0) {
+                    if (given.get("planned").getAsBoolean()) {
+                        entry.addProperty("planned", true);
+                    } else {
+                        entry.remove("planned");
+                    }
+                }
                 answer(exchange, 200, entry.toString());
             } else {
                 entries.remove(parts[1]);
@@ -342,6 +373,8 @@ final class FakeNomd implements AutoCloseable {
         json.add("budget", JsonParser.parseString("{\"eaten\":" + eaten + ",\"burned\":120,\"limit\":2000,\"exerciseAdds\":false,\"budget\":2000,"
                 + "\"left\":" + (2000 - eaten) + "}"));
         json.add("mealGroups", JsonParser.parseString(CATALOG).getAsJsonObject().get("mealGroups"));
+        json.add("water", JsonParser.parseString("{\"amount\":" + water.getOrDefault(day, 0.0) + ",\"goal\":2300,\"goalAutomatic\":true,"
+                + "\"goalSource\":\"weight\",\"glass\":250}"));
         return json;
     }
 

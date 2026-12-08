@@ -7,7 +7,7 @@ order: 904
 # nomd
 
 With this extension she works with your **nomd**, the nutrition tracker: she finds your foods and recipes and reads their values, creates
-foods and recipes, logs what you ate in your diary and tells you what is in a day, and she sends photos you send her (a meal, a nutrition
+foods and recipes, logs what you ate and plans what you mean to eat in your diary, adds the water you drank and tells you what is in a day, and she sends photos you send her (a meal, a nutrition
 label) to nomd's own model, which knows nomd's foods. Say *"I had two eggs and a slice of rye bread for breakfast"*, or send a photo of
 your lunch, or of a label, and she does the rest in nomd.
 
@@ -58,11 +58,11 @@ What nomd can send, and what she hears:
 
 | Event | She hears |
 |---|---|
-| `diary.entry.added`, `.changed`, `.deleted` | what was logged, changed or removed, with its amount, meal, time and values. Several in a row (a whole meal) come as one event, once nothing more came for 45 seconds |
-| `diary.day.finished` | the day's energy against the budget and the macronutrients against their targets |
+| `diary.entry.added`, `.changed`, `.deleted` | what was logged, planned, changed or removed, with its amount, meal, time and values; a planned entry is told as planned, not eaten. Several in a row (a whole meal) come as one event, once nothing more came for 45 seconds |
+| `diary.day.finished` | the day's energy against the budget, the macronutrients against their targets and the water against its goal |
 | `diary.evaluation.ready` | nomd's evaluation of the day |
 | `budget.exceeded` | that the energy budget was passed, by how much |
-| `targets.short` | which macronutrients are short of their targets so far (at the hour set in nomd) |
+| `targets.short` | which macronutrients, and the water, are short of their targets so far (at the hour set in nomd) |
 | `diary.nothing_logged` | that nothing is logged yet (at the hour set in nomd) |
 | `biometric.recorded` | a measurement (weight, body fat...); never a photo |
 | `summary.weekly` | the week's averages and the change of weight |
@@ -89,8 +89,8 @@ nomd's server. Joi shows the address it is opened at, or the API's public addres
 | `nomd_foods` | Searches foods (yours and nomd's food databases), lists your own foods, recipes or supplements, reads one whole (every nutrient, a recipe's ingredients), finds foods by barcode, and lists nomd's nutrient codes and meal groups. | Allow |
 | `nomd_write_food` | Creates a food or a supplement, changes one of yours, or deletes one of yours (a recipe too) into nomd's trash. Needs a key with write. | Allow |
 | `nomd_write_recipe` | Creates a recipe from foods of nomd and their amounts, or changes one (name, ingredients, cooked weight, servings). nomd computes its values. Needs write. | Allow |
-| `nomd_diary` | Reads a day of your diary: what you ate by meal, exercise, the energy budget and the day's totals (all nutrients when you ask). | Allow |
-| `nomd_log` | Logs what you ate on a day (today when she does not say, as nomd counts days), changes an entry (amount, portion, time, meal) or removes one. Needs write. | Allow |
+| `nomd_diary` | Reads a day of your diary: what you ate by meal (planned food marked as planned), exercise, water, the energy budget and the day's totals (all nutrients when you ask). | Allow |
+| `nomd_log` | Logs what you ate on a day (today when she does not say, as nomd counts days), plans what you mean to eat, marks planned food eaten, changes an entry (amount, portion, time, meal, planned) or removes one, and adds the water you drank. Needs write. | Allow |
 | `nomd_analyze` | Sends photos you sent her, and your words, to nomd's model: for a **meal** it proposes what to log, for a **label** it creates the food with the label's values. Needs write. | Allow |
 
 All of them run at once, in her reply. They are on the [permission](../tools/permissions.md) rows of the Tools tabs and her Tasks tab,
@@ -103,6 +103,19 @@ Tell her what you ate. She finds the foods in nomd and logs them, with the porti
 name (breakfast, lunch, dinner, snacks, or your own groups). When she is not sure of a food, she asks nomd's model instead: it reads
 your words, or a photo of the plate, and proposes entries. **A proposal logs nothing**: she tells you what nomd's model thinks, and logs
 it when you agree (or with the changes you ask for).
+
+## Planned food
+
+Food you mean to eat and have not eaten yet is **planned** in nomd: *"plan chicken and rice for dinner"*, or anything for tomorrow
+(everything on a day after today is planned). nomd counts it in the day as the plan, so the day's energy, budget and totals include it;
+she reads it as planned and tells it apart from what you ate. When you say you ate it, she **marks it eaten** (at the time now) rather than
+logging it again; she can also change it first (*"make it half the rice"*). Finishing the day in nomd makes everything still planned on it
+eaten.
+
+## Water
+
+*"I drank half a litre of water"*: she adds 500 ml to the day's water in nomd (a negative amount takes some off). The day she reads shows
+the water against its goal.
 
 ## Photos
 
