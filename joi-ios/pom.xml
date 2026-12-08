@@ -31,7 +31,7 @@
 
   <properties>
     <ios.marketingVersion>0.1.0</ios.marketingVersion>
-    <ios.buildNumber>2026120504</ios.buildNumber>  <!-- the last one uploaded to TestFlight (written by tools/testflight_ios.sh --upload): each upload takes a higher one (the date and a counter) -->
+    <ios.buildNumber>2026120801</ios.buildNumber>  <!-- the last one uploaded to TestFlight (written by tools/testflight_ios.sh --upload): each upload takes a higher one (the date and a counter) -->
     <ios.team></ios.team>
     <ios.skipArchive>true</ios.skipArchive>
     <ios.derivedData>${project.build.directory}/DerivedData</ios.derivedData>
