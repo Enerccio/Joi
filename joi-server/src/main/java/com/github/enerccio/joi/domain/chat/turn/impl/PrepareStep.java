@@ -70,6 +70,10 @@ public class PrepareStep extends TurnStepBase {
             String last = profileService.last(joi);
             // a private turn reads the private descriptions of her body where the user wrote them
             data.setBody(bodyService.prompt(joi, profile, last, local));
+            String state = bodyService.state(joi, profile, last, local);
+            if (state != null) {
+                controller.getProperties().put(TurnProperties.BODY_STATE, state);
+            }
             if (!com.github.enerccio.joi.domain.bodies.Profiles.idOf(profile).equals(last)) {
                 profileService.used(joi, profile);
             }

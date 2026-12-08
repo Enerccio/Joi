@@ -84,6 +84,11 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Transient
     private String bodyPrompt;
 
+    /** The state of her body now (outfit, look, parts, stance), added to the newest message only ({@code BodyTemplateData}). */
+    @ExtendedAttribute
+    @Transient
+    private String bodyState;
+
     /** What she is told when she first wakes up on a node ({@code NodeEventTemplateData}). */
     @ExtendedAttribute
     @Transient
@@ -475,6 +480,16 @@ public class Joi extends ExtendableEntity implements PersonaAttributes {
     @Override
     public void setBodyPrompt(String bodyPrompt) {
         this.bodyPrompt = bodyPrompt;
+    }
+
+    @Override
+    public String getBodyState() {
+        return bodyState;
+    }
+
+    @Override
+    public void setBodyState(String bodyState) {
+        this.bodyState = bodyState;
     }
 
     @Override

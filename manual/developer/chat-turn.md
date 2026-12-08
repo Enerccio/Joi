@@ -13,9 +13,10 @@ verified: 45ec37b
 A turn follows the design of Marginalia's story generation, simplified and without its UI.
 
 A turn is in a **profile** (`TurnInput.profile`, see [Bodies and models](bodies.md)): a node's turn gets the profile of its node, `ChatServiceImpl.chat` gives the one of her last turn to a turn
-from no node, and `PrepareStep` renders her body section for that profile (`BodyService.prompt(joi, profile, last)`, with `{{profile}}` and `{{profileFrom}}` when she moved) and remembers it. Her
+from no node, and `PrepareStep` renders her body section for that profile (`BodyService.prompt(joi, profile, last)`, with `{{profile}}`) and the state of her body
+(`BodyService.state`, with `{{profileFrom}}` when she moved; `TurnProperties.BODY_STATE`) and remembers it. Her
 body functions (`BodyTools`, `AnimationTools`) read the profile from the turn's input. A private turn gets the private versions of her body's
-descriptions and her private animations (`BodyService.prompt(..., secret)`; see [Privacy mode](privacy.md#a-turn)). It is in `domain/chat/turn`, run by `ChatServiceImpl`.
+descriptions and her private animations (`BodyService.prompt(..., secret)` and `state(..., secret)`; see [Privacy mode](privacy.md#a-turn)). It is in `domain/chat/turn`, run by `ChatServiceImpl`.
 
 ## The steps
 
@@ -141,6 +142,10 @@ seldom as it can:
 - When a message was said is **in the message**: a line from the template `MESSAGE_STAMP` (made by `MessageStamps`, put only in the prompt, never
   stored) comes before a message of the user or an event for the first message of the prompt, after a pause of 10 minutes or more, and when
   the day changes.
+- The state of her body (`BODY_STATE`: what she wears, the state of her parts, how she looks, her stance) comes **after the newest message**, in that
+  prompt only and never stored, so a part, an outfit or a stance changed leaves the system prompt and the history to the cache. Her body section in the
+  system prompt (`BODY_PROMPT`) has only what stays the same while she is in a body. `NodeServiceTest` (the stance) checks that the system prompt is the
+  same before and after and that no earlier message carries the state.
 - The memories that fit a message (`MemoryService.recalled`) come **after the message**, from `RECALLED_MEMORIES`.
 
 ## Images

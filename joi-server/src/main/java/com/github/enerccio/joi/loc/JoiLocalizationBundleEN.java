@@ -146,6 +146,7 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PART_REQUEST_EVENT, "Asked to change a part (the event when her personality lets her decide on it)");
         setValue(J_L.LABEL_LOOKING_GLASS_EXITED_EVENT, "Off the Looking Glass (the event when the user moves her back into the window)");
         setValue(J_L.LABEL_BODY_PROMPT, "Body section (the body she is in, put into {{#body}})");
+        setValue(J_L.LABEL_BODY_STATE, "Her body now (what she wears, how she looks, her stance: added to the newest message only, so a change does not make the model read her history again)");
         setValue(J_L.LABEL_PREVIEW_SYSTEM_PROMPT, "Preview the system prompt");
         setValue(J_L.LABEL_COMPARE_TEMPLATE, "Compare with the inherited text");
         setValue(J_L.LABEL_COMPARE_TEMPLATE_TITLE, "Compare: %s");
@@ -755,9 +756,10 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.DESC_TEMPLATE_DESCRIBED_PARTS, "The names of the parts described apart (described as the renders show them; their other states are described apart); empty when none.");
         setValue(J_L.DESC_TEMPLATE_APPEARANCE, "How she looks; empty when nobody has described it.");
         setValue(J_L.DESC_TEMPLATE_EXPRESSIONS, "The expressions her face can show (moods and custom ones); empty when none.");
+        setValue(J_L.DESC_TEMPLATE_PART_CHOICES, "The parts she can switch, each with the states it can be in, not the one it is in (\"eyes: bare or blindfold\", \"hat: shown or hidden\"): the same while her body is the same, for her system prompt; empty when none.");
         setValue(J_L.DESC_TEMPLATE_PARTS, "The parts she can switch (only the ones described apart): a toggle with its state in the words of the part (by default shown or hidden), a group with its state and the others (\"eyes: bare (or blindfold)\"); empty when none.");
         setValue(J_L.DESC_TEMPLATE_OUTFIT, "The outfit she wears now; empty when her body is not in the state of any of its outfits.");
-        setValue(J_L.DESC_TEMPLATE_OUTFITS, "The names of her other outfits in this body; empty when none.");
+        setValue(J_L.DESC_TEMPLATE_OUTFITS, "The names of all her outfits in this body (the one she wears too: outfit says which); empty when none.");
         setValue(J_L.DESC_TEMPLATE_OUTFIT_NAME, "The outfit's name.");
         setValue(J_L.DESC_TEMPLATE_OUTFIT_SHOWN, "The meshes of the model shown in the outfit; empty when not known.");
         setValue(J_L.DESC_TEMPLATE_OTHER_BODIES, "The names of her other bodies; empty when none.");

@@ -592,6 +592,14 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   - **The memories that fit a message come after it.** The ones whose keywords were said (`MemoryService.recalled`)
     are added to the current message from the template `RECALLED_MEMORIES`, in that prompt only: they change with
     every message, so they are not in the system prompt.
+  - **The state of her body is in the newest message (built).** Her system prompt's body section (`BODY_PROMPT`) says only
+    what stays the same while she is in a body: its name, the expressions, all her outfits, the parts she can switch with the
+    states they can take, her other bodies, what a stance is. What she wears, the state of her parts, how she looks in it, her
+    stance and her recent ones, and that she moved from another profile are `BODY_STATE` (`[Your body now: …]`, the same
+    `BodyTemplateData`), added after the newest message in that prompt only and never stored, as the recalled memories are.
+    A part switched, an outfit put on or a stance taken changes neither her system prompt nor her history: the next turn
+    reads only the last exchange again, not the whole history (on the local model, a part switch took a minute or more).
+    A new body, or the profile, still changes the system prompt; that is rare.
   - **The history starts where the summaries end (built).** Her summaries are in the system prompt (`{{#summaries}}`,
     `SummarizerService.prompt`) and the history is **every message no summary covers** (`findLatestExchangesSince`), with no
     count. A count made the history a sliding window: past it, every turn dropped the oldest message, so everything after the
@@ -746,7 +754,7 @@ dislikes, continuity through her memory.
   `{{#web}}` (the web, below), `{{#profile}}`, `{{#memories}}` (the recalled facts and episodes), `{{#conversations}}` (the other active ones),
   `{{#body}}`, `{{#node}}`; `{{char}}` is her name and `{{user}}` the user's. An empty section is left out. The memory's
   prompts are templates too: the conversation summary, the day summary and the facts to remember; so are the body
-  section that fills `{{#body}}` and the request for a body's self-image. **Every prompt sent to a model is such a template**, resolved along the same chain (hers,
+  section that fills `{{#body}}`, the state of her body added to the newest message (`BODY_STATE`) and the request for a body's self-image. **Every prompt sent to a model is such a template**, resolved along the same chain (hers,
   the user's, the default), so the user can change any of them. A template that sets a text different from the one it
   inherits (the user's from the default; hers from the user's, else the default) has its (i) in red; the (i)'s
   **Compare** opens the two side by side with the words that change, and Save there writes the edited text into the
@@ -1651,10 +1659,10 @@ UI — nothing is deleted):
       Outfits are the same idea for the whole body (see *Outfits* below).
     - Later: which expressions fit which mood.
   - **Her prompt** (`{{#body}}`, the body section: a template on the chain like every prompt, `BodyTemplateData`) says
-    the body she is in, how she looks, the expressions she can show (moods and
-    custom ones), the parts she can switch (only the parts described apart) with the names the user gave and the
-    state they are in (a group's other states too), and
-    her other bodies. Her tools to change them (`toggle_part`, `look_at_yourself`) come with the tool loop.
+    the body she is in, the expressions she can show (moods and custom ones), her outfits, the parts she can switch (only
+    the parts described apart) with the names the user gave and the states they can take, and her other bodies. How she
+    looks, what she wears and the state of each part are in the newest message (`BODY_STATE`, see *The prompt cache*), so
+    a switch does not change her system prompt. Her tools to change them (`toggle_part`, `look_at_yourself`) come with the tool loop.
 - **Importing a body** is a guided step in the UI. Next to the model file the user gives what they have: their own
   description, screenshots (the creator's store page, in-world photos, their own renders), notes on what each toggle /
   outfit is. A multimodal LLM interprets all of it together with snapshots the renderer takes (front, three-quarter,

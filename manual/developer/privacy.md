@@ -81,7 +81,7 @@ call `describe(..., privately = true)`, which uses only the private describer an
 Her workspace: `WorkspaceTools` and `CallToolsStep` open it with `JoiWorkspaceService.Access.of(turn model, PRIVATE)`, so only a
 private turn sees the private files and what she writes in it is marked (see [Server tools](tools.md#private-files)).
 
-Her body: `PrepareStep` passes the same flag to `BodyService.prompt(joi, profile, from, secret)`, and `BodyTools` reads
+Her body: `PrepareStep` passes the same flag to `BodyService.prompt(joi, profile, from, secret)` and `BodyService.state`, and `BodyTools` reads
 `TurnProperties.privateTurn` in `COLLECT_TOOLS` and passes it to `changePart`, `wearOutfit`, `switchBody` and `bodyInfos`. With it, the
 private versions of the descriptions are read where the user wrote them (`Model.appearance(secret)`, `DescribedPart.sentence(model,
 state, secret)`, `Appearance.of(model, state, secret)`, `Body.privateDescription`); a blank one falls back to the public text. The
@@ -89,7 +89,7 @@ overloads without the flag, the API and every queued event (`doSwitch` with `fal
 the same: `Outfit.description(secret)` in `appearance`, `bodyInfos` and `list_outfits`.
 
 A private animation (`AnimationPack.privateOnly`, `offered(secret)`) is a filter: `AnimationTools` drops it from `play_animation` and
-`set_stance` outside a private turn, and `BodyService.prompt` from the stance and the ledger (`packName(uuid, secret)`). `PrivacyServiceImpl.set`
+`set_stance` outside a private turn, and `BodyService.state` from the stance and the ledger (`packName(uuid, secret)`). `PrivacyServiceImpl.set`
 ends a private stance when the mode goes off.
 
 Not checked in a private turn: the search sources and page readers of the web tools, and speech, run where they always do (see

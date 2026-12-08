@@ -164,8 +164,9 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
     List<QueuedEvent> modelDescribed(Model model) throws Exception;
 
     /**
-     * The section of her prompt about her body ({@code {{#body}}}, a template): its name, how she looks, the expressions
-     * and the parts she can show or hide (named by the user), and her other bodies. Null when she is in none.
+     * The section of her system prompt about her body ({@code {{#body}}}, a template): what stays the same while she is in it, its
+     * name, the expressions, her outfits, the parts she can switch with the states they can take, and her other bodies. What she wears,
+     * how she looks and her stance are {@link #state}. Null when she is in none.
      */
     String prompt(Joi joi) throws Exception;
 
@@ -178,6 +179,15 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
 
     /** As above for a turn, private or not (see {@link #appearance(Body, String, boolean)}). */
     String prompt(Joi joi, String profile, String from, boolean secret) throws Exception;
+
+    /**
+     * The state of her body now ({@code BODY_STATE}, a template), for the newest message only: the outfit she wears, the state of her
+     * parts, how she looks in it, her stance and her recent ones; that she moved from another profile. Null when she is in no body.
+     */
+    String state(Joi joi) throws Exception;
+
+    /** As above for a turn in the profile, private or not, as {@link #prompt(Joi, String, String, boolean)}. */
+    String state(Joi joi, String profile, String from, boolean secret) throws Exception;
 
     /**
      * The animations the body plays, by name: all of the user's when none were chosen ({@code BodyAnimations}), else

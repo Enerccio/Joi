@@ -189,7 +189,9 @@ class BodyDialogTest extends PlatformTestBase {
     void herPromptDescribesTheBodySheIsIn() throws Exception {
         assertThat(bodyService.prompt(joi)).isNull();
         Body bare = bodyService.create(joi, "Bare");
-        assertThat(bodyService.prompt(joi)).isEqualTo("You are in your body \"Bare\". Nobody has described how you look in it yet.");
+        assertThat(bodyService.prompt(joi)).isEqualTo("You are in your body \"Bare\". What you wear and how you look in it now, and your "
+                + "stance, are told with the newest message, in [Your body now: ...].");
+        assertThat(bodyService.state(joi)).isEqualTo("[Your body now: \nNobody has described how you look in it yet.]");
         bodyService.deleteBody(bare);
         Model ryuu = vrm("Ryuu");
         ryuu = modelService.find(ryuu.getId());
@@ -205,11 +207,14 @@ class BodyDialogTest extends PlatformTestBase {
         bodyService.create(joi, "Armor");
 
         assertThat(bodyService.prompt(joi)).isEqualTo("""
-                You are in your body "Street".
-                Silver hair, a black jacket & a "halo" that's gold.
+                You are in your body "Street". What you wear and how you look in it now, and your stance, are told with the newest message, \
+                in [Your body now: ...].
                 Expressions your face can show: happy.
-                Parts you can switch: golden halo (shown).
+                Parts you can switch: golden halo: shown or hidden.
                 Your other bodies: Armor.""");
+        assertThat(bodyService.state(joi)).isEqualTo("""
+                [Your body now: Your parts: golden halo (shown).
+                Silver hair, a black jacket & a "halo" that's gold.]""");
     }
 
     @Test
@@ -238,8 +243,10 @@ class BodyDialogTest extends PlatformTestBase {
         ComponentUtil.fireEvent(select, new AbstractField.ComponentValueChangeEvent<>(select, select, "shown", true));
         assertThat(dialog.getDescription().getValue()).isEqualTo("Silver hair, a black jacket. Nothing floats above you now.");
         assertThat(bodyService.find(street.getId()).partStateMap()).containsEntry("key:Headgear/Hide Halo", "hidden");
-        assertThat(bodyService.prompt(joi)).contains("Parts you can switch: golden halo (hidden).")
-                .contains("Nothing floats above you now.");
+        // the system prompt stays as it was; the newest message says how she is now
+        assertThat(bodyService.prompt(joi)).contains("Parts you can switch: golden halo: shown or hidden.")
+                .doesNotContain("Nothing floats above you now.");
+        assertThat(bodyService.state(joi)).contains("Your parts: golden halo (hidden).").contains("Nothing floats above you now.");
         assertThat(queuedEventService.findWaiting(joi)).extracting(QueuedEvent::getKind, QueuedEvent::getText)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(JoiEvents.PART_SWITCHED,
                         "A part of you was switched: golden halo, now hidden. Nothing floats above you now."));

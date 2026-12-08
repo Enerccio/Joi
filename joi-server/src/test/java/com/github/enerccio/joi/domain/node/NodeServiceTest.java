@@ -1319,6 +1319,13 @@ class NodeServiceTest extends PlatformTestBase {
         node.next("done");
         assertThat(llm.getCompletionRequests().get(3).getPromptText()).contains("You hold the stance \"Dance\" now (since ")
                 .contains("because: Peter asked me to dance");
+        // the stance is in the newest message only: her system prompt is the one of the turn before she took it (the prompt cache keeps
+        // it and her history), and no earlier message carries the state of her body
+        var before = llm.getCompletionRequests().get(0).getMessages();
+        var after = llm.getCompletionRequests().get(3).getMessages();
+        assertThat(after.getFirst().content()).isEqualTo(before.getFirst().content()).doesNotContain("Dance");
+        assertThat(after.getLast().content()).contains("[Your body now").contains("You hold the stance \"Dance\" now");
+        assertThat(after.subList(1, after.size() - 1)).noneSatisfy(message -> assertThat(message.content()).contains("[Your body now"));
 
         // the stance wins: a gesture is refused and no animation frame is sent
         node.frame("say", "t3b", "{\"text\": \"Wave at me.\", \"speak\": false}");
@@ -1345,7 +1352,7 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(llm.getCompletionRequests().get(7).getLastMessage().content()).contains("Your stance Dance ended");
         assertThat(queuedEventService.findWaiting(joi)).isEmpty();
         // the ledger keeps it with its reasons, and her body section says she holds none
-        assertThat(bodyService.prompt(joiService.find(joi.getId()), null, null)).contains("You hold no stance now")
+        assertThat(bodyService.state(joiService.find(joi.getId()), null, null, false)).contains("You hold no stance now")
                 .contains("Your recent stances, the last first, all ended: \"Dance\" (")
                 .contains("taken because: Peter asked me to dance; ended because: Peter said I can stop)");
 
@@ -1738,7 +1745,7 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("list_outfits").contains("set_outfit")
                 .contains("list_bodies").contains("switch_body").contains("Sailor").contains("Spare");
         assertThat(llm.getCompletionRequests().getFirst().getPromptText())
-                .contains("You wear the outfit \"Casual\".").contains("Your other outfits: Sailor.").contains("Your other bodies: Spare.")
+                .contains("you wear the outfit \"Casual\".").contains("Your outfits: Casual, Sailor.").contains("Your other bodies: Spare.")
                 .contains("set_outfit puts on an outfit");
 
         node.frame("say", "t2", "{\"text\": \"What can you wear?\", \"speak\": false}");

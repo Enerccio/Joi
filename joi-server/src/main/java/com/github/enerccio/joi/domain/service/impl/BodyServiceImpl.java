@@ -659,6 +659,26 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Override
     @CommonTxReadOnly
     public String prompt(Joi joi, String profile, String from, boolean secret) throws Exception {
+        BodyTemplateData data = data(joi, profile, from, secret);
+        return data == null ? null : personaService.render(joiService.find(joi.getId()), JoiPromptField.BODY_PROMPT, data).strip();
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String state(Joi joi) throws Exception {
+        return state(joi, null, null, false);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public String state(Joi joi, String profile, String from, boolean secret) throws Exception {
+        BodyTemplateData data = data(joi, profile, from, secret);
+        return data == null ? null : StringUtils.defaultIfBlank(
+                personaService.render(joiService.find(joi.getId()), JoiPromptField.BODY_STATE, data).strip(), null);
+    }
+
+    /** What both templates of her body read; null when she is in none. */
+    private BodyTemplateData data(Joi joi, String profile, String from, boolean secret) throws Exception {
         List<Body> bodies = getRepository().findByJoi(joi);
         Body active = active(joi, profile);
         if (active == null) {
@@ -666,6 +686,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         List<String> expressions = new ArrayList<>();
         List<String> parts = new ArrayList<>();
+        List<String> choices = new ArrayList<>();
         Model model = active.getModel() == null ? null : modelService.find(active.getModel().getId());
         ModelCapabilities capabilities = model == null ? null : ModelCapabilities.fromJson(model.getCapabilities());
         if (capabilities != null) {
@@ -677,6 +698,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
             // only the parts described apart can be switched; each in the state the body is in
             Map<String, String> states = states(active, profile);
             for (DescribedPart part : DescribedPart.of(model, capabilities)) {
+                choices.add(part.name() + ": " + String.join(" or ", part.states().stream().map(DescribedPart.State::name).toList()));
                 DescribedPart.State in = BodyState.stateOf(model, part, states);
                 if (part.group()) {
                     List<String> others = part.states().stream().filter(s -> s != in).map(DescribedPart.State::name).toList();
@@ -688,8 +710,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         List<String> others = bodies.stream().filter(body -> !body.getId().equals(active.getId())).map(this::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
         Outfit wearing = model == null ? null : currentOutfit(active, model, profile);
-        List<String> outfits = active.outfitList().stream().filter(outfit -> wearing == null || !outfit.id().equals(wearing.id()))
-                .map(Outfit::name).toList();
+        List<String> outfits = active.outfitList().stream().map(Outfit::name).toList();
         BodyTemplateData data = new BodyTemplateData();
         data.setOutfit(wearing == null ? null : wearing.name());
         data.setOutfits(outfits.isEmpty() ? null : String.join(", ", outfits));
@@ -702,6 +723,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         data.setAppearance(StringUtils.defaultIfBlank(StringUtils.strip(appearance(active, profile, secret)), null));
         data.setExpressions(expressions.isEmpty() ? null : String.join(", ", expressions));
         data.setParts(parts.isEmpty() ? null : String.join(", ", parts));
+        data.setPartChoices(choices.isEmpty() ? null : String.join(", ", choices));
         data.setOtherBodies(others.isEmpty() ? null : String.join(", ", others));
         Joi stored = joiService.find(joi.getId());
         // her stance, when this body plays it (a node shows another body's animation as no stance)
@@ -721,7 +743,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         Map<String, String> stanceNames = new java.util.HashMap<>();
         data.setRecentStances(stored.stanceLedger().describe(uuid -> stanceNames.computeIfAbsent(uuid, id -> packName(id, secret)), zone));
-        return personaService.render(stored, JoiPromptField.BODY_PROMPT, data).strip();
+        return data;
     }
 
     private static JsonArray names(List<String> names) {

@@ -436,20 +436,37 @@ Answer with the description only, no JSON and no preface: what she wears and how
         return text.toString();
     }
 
-    /** The section of her system prompt about the body she is in ({@code BodyTemplateData}, the master's {@code {{#body}}}). */
+    /**
+     * The section of her system prompt about the body she is in ({@code BodyTemplateData}, the master's {@code {{#body}}}): what stays the
+     * same while she is in it. What she wears, how she looks and her stance are {@link #bodyState()}, in the newest message.
+     */
     public String bodyPrompt() {
         return """
-{{#if profileFrom}}You were in "{{profileFrom}}" until now; you are in "{{profile}}" now, and here you look as follows. \
-{{else}}{{#profile}}You are in "{{.}}" now. {{/profile}}{{/if}}You are in your body "{{bodyName}}".{{#outfit}} You wear the outfit "{{.}}".{{/outfit}}{{#if appearance}}
-{{appearance}}{{else}} Nobody has described how you look in it yet.{{/if}}{{#expressions}}
-Expressions your face can show: {{.}}.{{/expressions}}{{#if outfits}}
-{{#if outfit}}Your other outfits{{else}}Your outfits{{/if}}: {{outfits}}.{{/if}}{{#parts}}
-Parts you can switch: {{.}}.{{/parts}}{{#otherBodies}}
-Your other bodies: {{.}}.{{/otherBodies}}{{#if stance}}
-You hold the stance "{{stance}}" now{{#if stanceSince}} (since {{stanceSince}}{{#if stanceReason}}, because: {{stanceReason}}{{/if}}){{/if}}: it loops through your replies until you end it with end_stance (when you decide to stop or are asked to) or take another with set_stance. While you hold it, play_animation does not play.{{else}}{{#if animated}}
-You hold no stance now: you stand and talk as usual.{{/if}}{{/if}}{{#if recentStances}}
-Your recent stances, the last first, all ended: {{recentStances}}.{{/if}}
+{{#profile}}You are in "{{.}}" now. {{/profile}}You are in your body "{{bodyName}}". What you wear and how you look in it now, and \
+your stance, are told with the newest message, in [Your body now: ...].{{#expressions}}
+Expressions your face can show: {{.}}.{{/expressions}}{{#outfits}}
+Your outfits: {{.}}.{{/outfits}}{{#partChoices}}
+Parts you can switch: {{.}}.{{/partChoices}}{{#otherBodies}}
+Your other bodies: {{.}}.{{/otherBodies}}{{#if animated}}
+A stance (set_stance) loops through your replies until you end it with end_stance (when you decide to stop or are asked to) or take \
+another with set_stance; while you hold one, play_animation does not play.{{/if}}
 """;
+    }
+
+    /**
+     * The state of her body now ({@code BodyTemplateData}), added to the newest message only and never stored: a part, an outfit or a
+     * stance changed leaves her system prompt and her history as they were, so the model's prompt cache keeps them.
+     */
+    public String bodyState() {
+        return """
+[Your body now{{#if profileFrom}} (you were in "{{profileFrom}}" until now; you are in "{{profile}}" now){{/if}}: \
+{{#outfit}}you wear the outfit "{{.}}". {{/outfit}}{{#parts}}Your parts: {{.}}.{{/parts}}{{#if appearance}}
+{{appearance}}{{else}}
+Nobody has described how you look in it yet.{{/if}}{{#if stance}}
+You hold the stance "{{stance}}" now{{#if stanceSince}} (since {{stanceSince}}{{#if stanceReason}}, because: {{stanceReason}}{{/if}}){{/if}}.\
+{{else}}{{#if animated}}
+You hold no stance now: you stand and talk as usual.{{/if}}{{/if}}{{#if recentStances}}
+Your recent stances, the last first, all ended: {{recentStances}}.{{/if}}]""";
     }
 
     /**

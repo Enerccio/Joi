@@ -231,7 +231,8 @@ class BodyOutfitsTest extends PlatformTestBase {
         assertThat(bodyService.currentOutfit(body)).isNull();
         // hidden is the default of the hat: switching to it removes the part's entry, not the outfit's hold on it
         assertThat(body.partStateMap()).doesNotContainKey("mesh:Hat").doesNotContainKey("@mesh:Hat");
-        assertThat(bodyService.prompt(joi)).contains("Your outfits: Sailor.").doesNotContain("You wear the outfit");
+        assertThat(bodyService.prompt(joi)).contains("Your outfits: Sailor.");
+        assertThat(bodyService.state(joi)).doesNotContain("you wear the outfit");
     }
 
     @Test
@@ -244,7 +245,8 @@ class BodyOutfitsTest extends PlatformTestBase {
         model = modelService.save(model);
         Body body = bodyOf(model, "Cherie");
         // the words are in her prompt, in the options of her function and in what she is told of a switch
-        assertThat(bodyService.prompt(joi)).contains("hat (taken off)").doesNotContain("hidden").doesNotContain("shown");
+        assertThat(bodyService.prompt(joi)).contains("hat: worn or taken off").doesNotContain("hidden").doesNotContain("shown");
+        assertThat(bodyService.state(joi)).contains("hat (taken off)").doesNotContain("hidden").doesNotContain("shown");
         assertThat(bodyService.partOptions(body)).singleElement().satisfies(option -> assertThat(option.states()).containsExactly("worn", "taken off"));
         assertThat(bodyService.changePart(body, "hat", "worn")).contains("now worn");
         assertThat(bodyService.changePart(bodyService.find(body.getId()), "hat", "worn")).contains("already worn");
@@ -340,13 +342,19 @@ class BodyOutfitsTest extends PlatformTestBase {
         Body body = bodyOf(wardrobe(), "Cherie");
         bodyService.addOutfit(body, "Casual", "A pink hoodie.", null);
         Outfit sailor = bodyService.addOutfit(body, "Sailor", "A sailor suit.", shown(false, true, true));
-        assertThat(bodyService.prompt(joi)).isEqualTo("""
-                You are in your body "Cherie". You wear the outfit "Casual".
-                Pink hair, green eyes. A pink hoodie.
+        String prompt = bodyService.prompt(joi);
+        assertThat(prompt).isEqualTo("""
+                You are in your body "Cherie". What you wear and how you look in it now, and your stance, are told with the newest message, \
+                in [Your body now: ...].
                 Expressions your face can show: happy.
-                Your other outfits: Sailor.""");
+                Your outfits: Casual, Sailor.""");
+        assertThat(bodyService.state(joi)).isEqualTo("""
+                [Your body now: you wear the outfit "Casual".\s
+                Pink hair, green eyes. A pink hoodie.]""");
+        // another outfit: her system prompt is the same, only the newest message changes
         bodyService.wear(body, sailor.id());
-        assertThat(bodyService.prompt(joi)).contains("You wear the outfit \"Sailor\".").contains("Your other outfits: Casual.");
+        assertThat(bodyService.prompt(joi)).isEqualTo(prompt);
+        assertThat(bodyService.state(joi)).contains("you wear the outfit \"Sailor\".");
     }
 
     @Test

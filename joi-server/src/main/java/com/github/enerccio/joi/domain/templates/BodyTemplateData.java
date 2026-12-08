@@ -3,8 +3,10 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of the section of her system prompt about the body she is in ({@code JoiPromptField.BODY_PROMPT}, put into
- * the master template's {@code {{#body}}}).
+ * The data of her body: the section of her system prompt about the body she is in ({@code JoiPromptField.BODY_PROMPT}, put into
+ * the master template's {@code {{#body}}}), and the state it is in now ({@code JoiPromptField.BODY_STATE}), added to the newest
+ * message only. The section uses what stays the same while she is in the body, so a part, an outfit or a stance changed does not
+ * change her system prompt (the model's prompt cache keeps her history); the state says what she wears, how she looks and her stance.
  */
 public class BodyTemplateData extends JoiTemplateData {
 
@@ -24,11 +26,15 @@ public class BodyTemplateData extends JoiTemplateData {
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_PARTS)
     private String parts;
 
+    /** The parts she can switch, each with the states it can be in (not the one it is in); empty when none. */
+    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_PART_CHOICES)
+    private String partChoices;
+
     /** The outfit she wears now (the one the body's toggles are in the state of); empty when none. */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_OUTFIT)
     private String outfit;
 
-    /** The names of her outfits in this body, except the one she wears, comma separated; empty when none. */
+    /** The names of all her outfits in this body, comma separated; empty when none. */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_OUTFITS)
     private String outfits;
 
@@ -150,6 +156,14 @@ public class BodyTemplateData extends JoiTemplateData {
 
     public void setParts(String parts) {
         this.parts = parts;
+    }
+
+    public String getPartChoices() {
+        return partChoices;
+    }
+
+    public void setPartChoices(String partChoices) {
+        this.partChoices = partChoices;
     }
 
     public String getOutfit() {

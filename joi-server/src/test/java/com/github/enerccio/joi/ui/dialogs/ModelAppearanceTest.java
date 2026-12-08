@@ -263,7 +263,8 @@ class ModelAppearanceTest extends PlatformTestBase {
         used.setAutoDescribe(List.of());
         List<QueuedEvent> events = queuedEventService.findWaiting(joi);
         assertThat(events).extracting(QueuedEvent::getKind).contains(JoiEvents.BODY_DESCRIBED);
-        assertThat(bodyService.prompt(joi)).contains("golden halo (shown)").doesNotContain("A golden halo glows above your head.");
+        assertThat(bodyService.prompt(joi)).contains("golden halo: shown or hidden").doesNotContain("A golden halo glows above your head.");
+        assertThat(bodyService.state(joi)).contains("golden halo (shown)").doesNotContain("A golden halo glows above your head.");
     }
 
     @Test
@@ -291,8 +292,8 @@ class ModelAppearanceTest extends PlatformTestBase {
         assertThat(bodyService.description(street)).isEqualTo("Her street look.");
         assertThat(bodyService.bodyInfos(joi, null, true).getFirst().description()).isEqualTo("Her street look, scar and all.");
         assertThat(bodyService.bodyInfos(joi, null).getFirst().description()).isEqualTo("Her street look.");
-        assertThat(bodyService.prompt(joi, null, null, true)).contains("tattoo");
-        assertThat(bodyService.prompt(joi)).contains("You have long silver hair.").doesNotContain("tattoo");
+        assertThat(bodyService.state(joi, null, null, true)).contains("tattoo");
+        assertThat(bodyService.state(joi)).contains("You have long silver hair.").doesNotContain("tattoo");
 
         // her own switch in a private turn is told privately; the user's switch is an event, never private
         ChatMessage message = new ChatMessage();
@@ -397,7 +398,8 @@ class ModelAppearanceTest extends PlatformTestBase {
         Body body = bodyService.create(joi, "Street");
         body.setModel(used);
         bodyService.save(body);
-        assertThat(bodyService.prompt(joi)).contains("Parts you can switch: headgear: crowned (or plain).");
+        assertThat(bodyService.prompt(joi)).contains("Parts you can switch: headgear: plain or crowned.");
+        assertThat(bodyService.state(joi)).contains("Your parts: headgear: crowned (or plain).");
     }
 
     @Test

@@ -52,6 +52,10 @@ public interface PersonaAttributes {
 
     void setBodyPrompt(String bodyPrompt);
 
+    String getBodyState();
+
+    void setBodyState(String bodyState);
+
     String getFirstBootEvent();
 
     void setFirstBootEvent(String firstBootEvent);

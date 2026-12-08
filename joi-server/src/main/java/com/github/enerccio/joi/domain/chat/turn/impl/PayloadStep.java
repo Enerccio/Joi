@@ -139,6 +139,11 @@ public class PayloadStep extends TurnStepBase {
             }
             controller.getProperties().put(TurnProperties.IMAGE_NOTES, notes);
         }
+        // the state of her body now: in this prompt only, so a change of it leaves the system prompt and the history to the cache
+        Object state = controller.getProperties().get(TurnProperties.BODY_STATE);
+        if (state instanceof String body && StringUtils.isNotBlank(body)) {
+            text.append('\n').append(body);
+        }
         String recalled = memoryService.recalled(joi, said, RECALLED, local);
         if (recalled != null) {
             RecalledMemoriesTemplateData data = new RecalledMemoriesTemplateData();

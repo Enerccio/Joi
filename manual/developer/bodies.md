@@ -54,8 +54,11 @@ profile's active body, a deleted body or a model's change goes to all).
 
 Which profile a turn is in: a node's turn gets `TurnInput.profile` from `NodeService.profileOf(session)` (its `hello.nodeId`);
 `ChatServiceImpl.chat` fills a turn that comes from no node with the profile of the last one. `PrepareStep` gives
-`BodyService.prompt(joi, profile, last)`, where `last` is the profile of her previous turn, and remembers the new one; the body prompt's
-`{{profile}}` and `{{profileFrom}}` (only when there is more than one profile) are how she is told where she is and that she moved.
+`BodyService.prompt(joi, profile, last)` and `BodyService.state(...)`, where `last` is the profile of her previous turn, and remembers the new one;
+`{{profile}}` in the body section and `{{profileFrom}}` in the state (only when there is more than one profile) are how she is told where she is and
+that she moved. The body section (`BODY_PROMPT`) has what stays the same in a body (`{{partChoices}}`: each part with the states it can take,
+`{{outfits}}`: all of them); the state (`BODY_STATE`, `[Your body now: …]`, added to the newest message only) has `{{outfit}}`, `{{parts}}` with
+their states now, `{{appearance}}` and the stance. Both render the same `BodyTemplateData` (`BodyServiceImpl.data`).
 Her functions (`BodyTools`, `AnimationTools`) take the profile from the turn's input. Events about her body (`body.part_switched`,
 `body.outfit_changed`, `body.switched`) are queued only when the change is in the profile she was in last; a change elsewhere is
 told when she moves there, by the note in the prompt.

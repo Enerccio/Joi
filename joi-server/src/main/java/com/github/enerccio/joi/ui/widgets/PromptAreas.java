@@ -63,6 +63,7 @@ public final class PromptAreas {
             case PRIVACY_LEFT -> J_L.LABEL_PRIVACY_LEFT;
             case FACTS_PROMPT -> J_L.LABEL_FACTS_PROMPT;
             case BODY_PROMPT -> J_L.LABEL_BODY_PROMPT;
+            case BODY_STATE -> J_L.LABEL_BODY_STATE;
             case SELF_IMAGE_PROMPT -> J_L.LABEL_SELF_IMAGE_PROMPT;
             case PART_IMAGE_PROMPT -> J_L.LABEL_PART_IMAGE_PROMPT;
             case OUTFIT_IMAGE_PROMPT -> J_L.LABEL_OUTFIT_IMAGE_PROMPT;

@@ -63,6 +63,8 @@ public enum JoiPromptField {
             JoiDefaults::factsPrompt),
     BODY_PROMPT("bodyPrompt", BodyTemplateData.class, PersonaAttributes::getBodyPrompt, PersonaAttributes::setBodyPrompt,
             JoiDefaults::bodyPrompt),
+    BODY_STATE("bodyState", BodyTemplateData.class, PersonaAttributes::getBodyState, PersonaAttributes::setBodyState,
+            JoiDefaults::bodyState),
     SELF_IMAGE_PROMPT("selfImagePrompt", SelfImageTemplateData.class, PersonaAttributes::getSelfImagePrompt,
             PersonaAttributes::setSelfImagePrompt, JoiDefaults::selfImagePrompt),
     PART_IMAGE_PROMPT("partImagePrompt", PartImageTemplateData.class, PersonaAttributes::getPartImagePrompt,

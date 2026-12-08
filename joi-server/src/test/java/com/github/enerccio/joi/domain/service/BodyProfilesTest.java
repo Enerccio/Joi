@@ -183,8 +183,10 @@ class BodyProfilesTest extends PlatformTestBase {
         bodyService.wear(body, work, sailor.id());
         String home = bodyService.prompt(joi, null, null);
         assertThat(home).contains("You are in \"Default\" now.").doesNotContain("until now");
-        String atWork = bodyService.prompt(joi, work, Profiles.DEFAULT);
-        assertThat(atWork).contains("You were in \"Default\" until now; you are in \"Work\" now").contains("A sailor suit.");
+        String atWork = bodyService.state(joi, work, Profiles.DEFAULT, false);
+        assertThat(atWork).contains("you were in \"Default\" until now; you are in \"Work\" now").contains("A sailor suit.");
+        // the move is told once, in the newest message: her system prompt in Work is the same before and after it
+        assertThat(bodyService.prompt(joi, work, Profiles.DEFAULT)).isEqualTo(bodyService.prompt(joi, work, work)).doesNotContain("until now");
         assertThat(bodyService.prompt(joi, work, work)).contains("You are in \"Work\" now.").doesNotContain("until now");
     }
 
