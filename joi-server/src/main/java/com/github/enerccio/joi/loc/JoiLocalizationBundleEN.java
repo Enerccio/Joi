@@ -131,6 +131,8 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.HELP_EXTENSION_SETTINGS_APP, "For everybody: a user's own settings take the place of these, one by one.");
         setValue(J_L.HELP_EXTENSION_SETTINGS_USER, "For your assistants. What you leave empty is the administrator's.");
         setValue(J_L.HELP_EXTENSION_SETTINGS_JOI, "For her alone. What you leave empty is yours (User Settings → Tools), else the administrator's.");
+        setValue(J_L.HELP_EXTENSION_SETTING_FROM_USER, "Not set here: yours from User Settings → Tools is used.");
+        setValue(J_L.HELP_EXTENSION_SETTING_FROM_APP, "Not set here: the administrator's is used.");
         setValue(J_L.HELP_EXTENSION_HOOK, "Her address for the other application: paste it there (it must be able to reach this server).");
         setValue(J_L.LABEL_EXTENSION_SETTINGS, "Extension settings");
         setValue(J_L.MSG_EXTENSION_NOT_LOADED, "The extension is not loaded any more");

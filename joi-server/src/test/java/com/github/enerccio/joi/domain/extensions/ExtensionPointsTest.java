@@ -240,6 +240,22 @@ class ExtensionPointsTest extends PlatformTestBase {
         assertThat(((com.vaadin.flow.component.textfield.PasswordField) panel.getField(OWNER, "key")).getAutocomplete())
                 .isEqualTo(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
 
+        // her place sets nothing: it shows what is in force and where it comes from, the secret only as saved elsewhere
+        ExtensionSettingsPanel hers = new ExtensionSettingsPanel(ToolScope.JOI);
+        hers.create();
+        hers.load(joi);
+        assertThat(hers.getField(OWNER, "url").getValue()).isEmpty();
+        assertThat(hers.getField(OWNER, "url").getPlaceholder()).isEqualTo("http://mine.example");
+        assertThat(hers.getField(OWNER, "url").getHelperText()).contains("User Settings");
+        assertThat(hers.getField(OWNER, "key").getValue()).isEmpty();
+        assertThat(hers.getField(OWNER, "key").getPlaceholder()).isNullOrEmpty();
+        assertThat(hers.getField(OWNER, "key").getHelperText()).contains("User Settings");
+        // set in her place: hers, saved
+        hers.getField(OWNER, "key").setValue("her-key");
+        hers.save(OWNER);
+        assertThat(hers.getField(OWNER, "key").getHelperText()).doesNotContain("User Settings").isNotBlank();
+        assertThat(hers.getField(OWNER, "url").getHelperText()).contains("User Settings");
+
         ToolPermissionsPanel permissions = new ToolPermissionsPanel(ToolScope.USER);
         permissions.create();
         permissions.load(null);

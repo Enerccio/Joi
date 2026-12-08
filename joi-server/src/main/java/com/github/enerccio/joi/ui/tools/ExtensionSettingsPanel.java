@@ -7,6 +7,7 @@ import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.extensions.ExtensionHook;
+import com.github.enerccio.joi.extensions.ExtensionConfig;
 import com.github.enerccio.joi.extensions.ExtensionSetting;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
 import com.github.enerccio.joi.loc.J_L;
@@ -179,13 +180,25 @@ public class ExtensionSettingsPanel {
             try {
                 ExtensionSettings settings = settingsService.declared(entry.getKey());
                 Place place = settingsService.place(scope, joi(), entry.getKey());
+                // what is in force where this place sets nothing: the places after it (the user's, the administrator's)
+                ExtensionConfig inForce = scope == ToolScope.APP ? ExtensionConfig.empty() : settingsService.resolve(joi(), entry.getKey());
                 for (Map.Entry<String, TextFieldBase<?, String>> field : entry.getValue().entrySet()) {
-                    ExtensionSetting setting = settings == null ? null : settings.field(field.getKey());
-                    if (setting != null && setting.secret()) {
-                        field.getValue().clear();
-                        field.getValue().setHelperText(place.secrets().contains(field.getKey()) ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
+                    String key = field.getKey();
+                    TextFieldBase<?, String> input = field.getValue();
+                    ExtensionSetting setting = settings == null ? null : settings.field(key);
+                    boolean secret = setting != null && setting.secret();
+                    boolean here = secret ? place.secrets().contains(key) : place.values().containsKey(key);
+                    ToolScope from = here ? null : inForce.from().get(key);
+                    String elsewhere = from == ToolScope.USER ? loc.getValue(J_L.HELP_EXTENSION_SETTING_FROM_USER)
+                            : from == ToolScope.APP ? loc.getValue(J_L.HELP_EXTENSION_SETTING_FROM_APP) : null;
+                    if (secret) {
+                        input.clear();
+                        input.setHelperText(here ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : elsewhere);
                     } else {
-                        field.getValue().setValue(place.values().getOrDefault(field.getKey(), ""));
+                        input.setValue(place.values().getOrDefault(key, ""));
+                        // the value in force, greyed out, as her About tab shows the user's settings
+                        input.setPlaceholder(elsewhere == null ? null : inForce.value(key));
+                        input.setHelperText(elsewhere);
                     }
                 }
             } catch (Exception e) {

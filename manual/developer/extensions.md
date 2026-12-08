@@ -135,6 +135,9 @@ keeps it, blank removes it; `clear` empties the place. The checks are a tool's: 
 `ExtensionSettingsPanel` (in `ToolsPanel`, Administration → Tools and User Settings → Tools) shows a section per extension that was loaded when the
 page was made. Her dialog's Tasks tab (`JoiTasksPart`, *Extension settings*, shown when an extension asks for settings) has one of `ToolScope.JOI`,
 `load(joi)`: it writes her own place, and under each section the addresses of the extension's hooks for her (read only, selected on focus).
+A field not set in the panel's place shows what is in force from the places after it (`resolve`, its `from`): a text field the value
+as its placeholder, every field the helper `HELP_EXTENSION_SETTING_FROM_USER` / `_APP`; a secret only that one is there, never its value.
+Secret fields have `autocomplete="new-password"`: the browser fills a saved password into a field marked `off`, and Save would store it.
 
 ### Hooks (webhooks)
 
