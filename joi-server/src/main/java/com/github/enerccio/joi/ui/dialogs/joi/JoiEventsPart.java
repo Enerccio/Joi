@@ -35,8 +35,8 @@ import java.util.List;
  * The Events tab: her alerts ({@link AlertService}: when, the next time, her note, the function; a card's delete button removes one), then
  * her upcoming events, the {@link QueuedEvent}s that wait to be told to her at the next connection of a
  * node, in the order she is told them (the oldest first). Each card is one event: its kind, its text and when it
- * happened. A card's delete button deletes the event, so she is never told it. The lists are read again when the tab is
- * shown.
+ * happened. A card's delete button deletes the event, so she is never told it, and takes only its card away (the list
+ * keeps its place where the user scrolled to). The lists are read again when the tab is shown.
  */
 @Configurable
 public class JoiEventsPart implements JoiDialogPart {
@@ -130,7 +130,7 @@ public class JoiEventsPart implements JoiDialogPart {
         text.addClassName(JoiCssStyles.CHAT_MARKDOWN);
         Span time = new Span(event.getOccurredAt() == null ? "" : format.format(event.getOccurredAt()));
         time.addClassName(JoiCssStyles.CHAT_META);
-        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_EVENT), () -> delete(event)));
+        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_EVENT), () -> delete(event, card)));
         delete.setThemeName("error tertiary small");
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
@@ -150,7 +150,7 @@ public class JoiEventsPart implements JoiDialogPart {
         Span note = new Span(StringUtils.defaultString(alert.note()));
         Span call = new Span(StringUtils.defaultIfBlank(alert.call(), loc.getValue(J_L.LABEL_ALERT_REMINDER)));
         call.addClassName(JoiCssStyles.CHAT_META);
-        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_ALERT), () -> deleteAlert(alert)));
+        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_ALERT), () -> deleteAlert(alert, card)));
         delete.setThemeName("error tertiary small");
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
@@ -160,19 +160,25 @@ public class JoiEventsPart implements JoiDialogPart {
         return card;
     }
 
-    private void deleteAlert(Alert alert) {
+    /** Removes the alert and its card only: the others stay, and so does where the list was scrolled to. */
+    private void deleteAlert(Alert alert, Component card) {
         try {
             alertService.remove(joi, alert.id());
-            reload();
+            alertsShown.remove(alert);
+            alerts.remove(card);
+            noAlerts.setVisible(alertsShown.isEmpty());
         } catch (Exception e) {
             UIUtils.internalServerError(loc, e);
         }
     }
 
-    private void delete(QueuedEvent event) {
+    /** Deletes the event and takes its card away only: the others stay, and so does where the list was scrolled to. */
+    private void delete(QueuedEvent event, Component card) {
         try {
             queuedEventService.deleteUpcoming(joi, event.getUuid());
-            reload();
+            shown.remove(event);
+            list.remove(card);
+            empty.setVisible(shown.isEmpty());
         } catch (Exception e) {
             UIUtils.internalServerError(loc, e);
         }
@@ -192,7 +198,7 @@ public class JoiEventsPart implements JoiDialogPart {
 
     /** Deletes the alert as its card's button does once confirmed. */
     void deleteAlertForTest(Alert alert) {
-        deleteAlert(alert);
+        deleteAlert(alert, alerts.getChildren().skip(alertsShown.indexOf(alert)).findFirst().orElseThrow());
     }
 
     /** The cards of the events. */
@@ -202,6 +208,6 @@ public class JoiEventsPart implements JoiDialogPart {
 
     /** Deletes the event as its card's button does once confirmed. */
     void deleteForTest(QueuedEvent event) {
-        delete(event);
+        delete(event, list.getChildren().skip(shown.indexOf(event)).findFirst().orElseThrow());
     }
 }

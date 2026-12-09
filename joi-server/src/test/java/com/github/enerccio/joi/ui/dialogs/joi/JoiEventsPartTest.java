@@ -72,8 +72,11 @@ class JoiEventsPartTest extends PlatformTestBase {
         assertThat(part.getShown()).extracting(QueuedEvent::getKind).containsExactly("outfit.added", "model.added");
         assertThat(part.getList().getChildren().count()).isEqualTo(2);
 
+        // only the deleted card goes: the other is the same component (the list is not rebuilt, so it keeps where it was scrolled to)
+        var kept = part.getList().getChildren().toList().get(1);
         part.deleteForTest(part.getShown().getFirst());
         assertThat(part.getShown()).extracting(QueuedEvent::getKind).containsExactly("model.added");
+        assertThat(part.getList().getChildren().toList()).containsExactly(kept);
         assertThat(queuedEventService.findWaiting(joi)).extracting(QueuedEvent::getKind).containsExactly("model.added");
         assertThat(queuedEventService.deleteUpcoming(joi, first.getUuid())).isFalse();
 
