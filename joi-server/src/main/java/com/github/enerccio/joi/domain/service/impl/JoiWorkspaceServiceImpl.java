@@ -1,5 +1,8 @@
 package com.github.enerccio.joi.domain.service.impl;
 
+import com.github.enerccio.joi.domain.documents.PdfDocuments;
+import com.github.enerccio.joi.domain.service.WebToolSettingsService;
+import com.github.enerccio.joi.domain.web.PageConfig;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.domain.service.JoiService;
@@ -40,6 +43,8 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
 
     /** The folder of the workspaces in the data folder. */
     public static final String FOLDER = "joi-workspaces";
+    /** The folder of the texts of her documents (PDFs), one folder per assistant, in the data folder. */
+    public static final String DOCUMENTS = "joi-documents";
 
     /** The file functions that need the results of commands, which an assistant has none of. */
     private static final Set<String> NOT_OFFERED = Set.of("list_command_results", "save_command_result");
@@ -55,6 +60,9 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
 
     @Autowired
     private InferenceServices inferenceServices;
+
+    @Autowired
+    private WebToolSettingsService webToolSettings;
 
     /** One lock for each workspace: her turn and her tasks change the same files. */
     private final ConcurrentMap<String, Lock> locks = new ConcurrentHashMap<>();
@@ -87,8 +95,11 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
         Joi stored = stored(joi);
         Path folder = configuration.getDataFolder().toPath().resolve(FOLDER).resolve(stored.getUuid());
         PrivateFiles privateFiles = marks(stored);
+        // her PDFs read as text, kept in a cache outside the workspace; how much of the text is kept is an option of the page reader
+        PdfDocuments documents = new PdfDocuments(configuration.getDataFolder().toPath().resolve(DOCUMENTS).resolve(stored.getUuid()),
+                () -> documentMaxChars(stored));
         VirtualFileSystem files = VirtualFileSystem.ofWorkspace(folder, limits(), locks.computeIfAbsent(stored.getUuid(), uuid -> new ReentrantLock()))
-                .listening(privateFiles.listener(access == Access.PRIVATE_TURN));
+                .listening(privateFiles.listener(access == Access.PRIVATE_TURN)).listening(documents.listener()).withDocuments(documents);
         // the view asks for each path and each folder above it
         return access == Access.PUBLIC ? files.hiding(privateFiles::isMarked) : files;
     }
@@ -174,5 +185,14 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
     @CommonTxReadOnly
     public List<VirtualPath> privatePaths(Joi joi) throws Exception {
         return marks(stored(joi)).marks();
+    }
+
+    /** How much of a document's text is kept: the option of the page reader in force for her, the default when it can't be read. */
+    private long documentMaxChars(Joi joi) {
+        try {
+            return webToolSettings.pages(joi).config().documentMaxChars();
+        } catch (Exception e) {
+            return PageConfig.DOCUMENT_MAX_CHARS;
+        }
     }
 }

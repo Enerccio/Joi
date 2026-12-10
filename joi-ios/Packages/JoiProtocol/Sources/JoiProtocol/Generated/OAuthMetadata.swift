@@ -4,20 +4,30 @@
 
 import Foundation
 
-/// GET /.well-known/oauth-authorization-server (RFC 8414).
+/// GET /.well-known/oauth-authorization-server (RFC 8414). The endpoints of the authorization code grant and the lists that go with them are null on a server that does not offer it.
 public struct OAuthMetadata: Codable, Hashable, Sendable {
     public var issuer: String
     public var deviceAuthorizationEndpoint: String
     public var tokenEndpoint: String
     public var grantTypesSupported: [String]
     public var tokenEndpointAuthMethodsSupported: [String]
+    public var authorizationEndpoint: String?
+    public var registrationEndpoint: String?
+    public var responseTypesSupported: [String]?
+    public var codeChallengeMethodsSupported: [String]?
+    public var scopesSupported: [String]?
 
-    public init(issuer: String, deviceAuthorizationEndpoint: String, tokenEndpoint: String, grantTypesSupported: [String], tokenEndpointAuthMethodsSupported: [String]) {
+    public init(issuer: String, deviceAuthorizationEndpoint: String, tokenEndpoint: String, grantTypesSupported: [String], tokenEndpointAuthMethodsSupported: [String], authorizationEndpoint: String? = nil, registrationEndpoint: String? = nil, responseTypesSupported: [String]? = nil, codeChallengeMethodsSupported: [String]? = nil, scopesSupported: [String]? = nil) {
         self.issuer = issuer
         self.deviceAuthorizationEndpoint = deviceAuthorizationEndpoint
         self.tokenEndpoint = tokenEndpoint
         self.grantTypesSupported = grantTypesSupported
         self.tokenEndpointAuthMethodsSupported = tokenEndpointAuthMethodsSupported
+        self.authorizationEndpoint = authorizationEndpoint
+        self.registrationEndpoint = registrationEndpoint
+        self.responseTypesSupported = responseTypesSupported
+        self.codeChallengeMethodsSupported = codeChallengeMethodsSupported
+        self.scopesSupported = scopesSupported
     }
 
     enum CodingKeys: String, CodingKey {
@@ -26,5 +36,10 @@ public struct OAuthMetadata: Codable, Hashable, Sendable {
         case tokenEndpoint = "token_endpoint"
         case grantTypesSupported = "grant_types_supported"
         case tokenEndpointAuthMethodsSupported = "token_endpoint_auth_methods_supported"
+        case authorizationEndpoint = "authorization_endpoint"
+        case registrationEndpoint = "registration_endpoint"
+        case responseTypesSupported = "response_types_supported"
+        case codeChallengeMethodsSupported = "code_challenge_methods_supported"
+        case scopesSupported = "scopes_supported"
     }
 }

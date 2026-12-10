@@ -1,5 +1,6 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
+import JoiClient
 import JoiProtocol
 
 /// The app's only view: the Xcode project's `App` shows it.
@@ -322,6 +323,42 @@ struct TaskQuestionCard: View {
     }
 }
 
+/// A file she offers: its name, size and her note; Download, then Save or share (the system's sheet: Save to Files, AirDrop...), or Dismiss.
+struct FileOfferCard: View {
+    let chat: ChatModel
+    let offer: FileOffer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(JoiClient.safeName(offer.name), systemImage: "doc").font(.headline).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Text(ByteCountFormatter.string(fromByteCount: Int64(offer.size), countStyle: .file)).font(.footnote).foregroundStyle(.secondary)
+            }
+            if let note = offer.note, !note.isEmpty {
+                Text(note).font(.callout)
+            }
+            if let note = chat.offerNote {
+                Text(note).font(.footnote).foregroundStyle(.red)
+            }
+            HStack {
+                if let file = chat.downloadedOffers[offer.offer] {
+                    ShareLink(item: file) { Label("Save or share", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("Download") { Task { await chat.download(offer) } }.buttonStyle(.borderedProminent)
+                        .disabled(chat.downloadingOffer != nil)
+                }
+                Button("Dismiss", role: .cancel) { chat.dismiss(offer) }.buttonStyle(.bordered)
+                Spacer()
+                if chat.downloadingOffer == offer.offer { ProgressView() }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial)
+    }
+}
+
 /// Her body, or what is going on while it is not there.
 struct AvatarPane: View {
     let avatar: AvatarModel
@@ -376,6 +413,9 @@ struct ChatColumn: View {
             StatusBanner(status: chat.status) { Task { await chat.start() } }
             if let question = chat.questions.first {
                 TaskQuestionCard(chat: chat, question: question)
+            }
+            if let offer = chat.fileOffers.last {
+                FileOfferCard(chat: chat, offer: offer)
             }
             if overHer != nil {
                 // her face and her upper half stay clear

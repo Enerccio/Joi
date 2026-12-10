@@ -12,11 +12,18 @@ import io.github.enerccio.joi.app.voice.VoiceInput
 import io.github.enerccio.joi.app.voice.WakeWordController
 import io.github.enerccio.joi.client.NodeConnection
 import io.github.enerccio.joi.client.ServerError
+import io.github.enerccio.joi.client.safeName
 import io.github.enerccio.joi.protocol.ApiError
 import io.github.enerccio.joi.protocol.AudioChunk
 import io.github.enerccio.joi.protocol.ChatEntry
 import io.github.enerccio.joi.protocol.ChatReply
+import io.github.enerccio.joi.protocol.FileOffer
 import io.github.enerccio.joi.protocol.Frame
+import io.github.enerccio.joi.protocol.JoiJson
+import io.github.enerccio.joi.protocol.ToolCall
+import io.github.enerccio.joi.protocol.ToolDefinition
+import io.github.enerccio.joi.protocol.ToolResult
+import io.github.enerccio.joi.protocol.ToolTier
 import io.github.enerccio.joi.protocol.JoiAnimations
 import io.github.enerccio.joi.protocol.NodeFrameData
 import io.github.enerccio.joi.protocol.OutfitSwitch
@@ -32,6 +39,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 import java.util.UUID
 
@@ -102,6 +111,13 @@ class ChatModel(
         private set
     /** Her tasks that wait for the user's answer, the oldest first (the server's `task` frames, since 1.7). */
     val questions = mutableStateListOf<TaskInfo>()
+    /** The files she offered (her `offer_file`, the node tool of the same name), newest last, until the user saves or dismisses them. */
+    val fileOffers = mutableStateListOf<FileOffer>()
+    /** The offer being downloaded. */
+    var downloadingOffer by mutableStateOf<String?>(null)
+        private set
+    /** Why the last download or save failed. */
+    var offerNote by mutableStateOf<String?>(null)
     /** The task being answered now (its id), null when none. */
     var answering by mutableStateOf<String?>(null)
         private set
@@ -156,6 +172,25 @@ class ChatModel(
     val wake: WakeWordController? = voice?.let { WakeWordController(joiName, it, settings, onWakeListening) }
 
     companion object {
+        /** The node tool the app offers her: the server calls it when she offers a file of her workspace (protocol 1.22). */
+        val FILE_OFFER_TOOL = ToolDefinition(
+            "offer_file", "Shows the user a file of your workspace they can save on this device. Do not call it: use your function offer_file, which calls it.",
+            buildJsonObject { put("type", "object") }, ToolTier.ALLOW,
+        )
+
+        /** A size for people: 512 B, 2.4 MB. */
+        fun sizeText(bytes: Long): String {
+            if (bytes < 1024) return "$bytes B"
+            val units = listOf("KB", "MB", "GB", "TB")
+            var value = bytes.toDouble()
+            var unit = -1
+            while (value >= 1024 && unit < units.size - 1) {
+                value /= 1024
+                unit++
+            }
+            return String.format(java.util.Locale.ROOT, if (value < 10) "%.1f %s" else "%.0f %s", value, units[unit])
+        }
+
         /** What goes with one message at most (`ChatRequest.MAX_IMAGES`). */
         const val MAX_IMAGES = 4
 
@@ -621,5 +656,42 @@ class ChatModel(
         val turn = runningTurn ?: return
         finish(turn)
         messages.add(ChatMessage(ChatMessage.Role.NOTE, note))
+    }
+
+    // ---------------------------------------------------------------- files she offers
+
+    /** A call of a tool of this node: an offer of a file is shown and answered at once; anything else is not a tool here. */
+    fun handleTool(call: ToolCall): ToolResult {
+        if (call.tool != FILE_OFFER_TOOL.name) return ToolResult(call.callId, false, "This node has no tool ${call.tool}", "unknown_tool")
+        val offer = runCatching { JoiJson.decodeFromJsonElement(FileOffer.serializer(), call.arguments) }.getOrNull()
+        if (offer == null || !offer.path.startsWith("/api/")) {
+            return ToolResult(call.callId, false, "Not an offer of a file: use the function offer_file.", "bad_arguments")
+        }
+        fileOffers.removeAll { it.offer == offer.offer }
+        fileOffers.add(offer)
+        return ToolResult(call.callId, true, "Shown to the user (${safeName(offer.name)}, ${sizeText(offer.size)}): they save it where they want, or dismiss it.")
+    }
+
+    /** Downloads an offer into [folder] (the app's cache), for the user to save; null when it failed ([offerNote] says why). */
+    suspend fun download(offer: FileOffer, folder: File): File? {
+        if (downloadingOffer != null) return null
+        downloadingOffer = offer.offer
+        offerNote = null
+        return try {
+            history.offeredFile(offer, folder)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            offerNote = describe(e)
+            null
+        } finally {
+            downloadingOffer = null
+        }
+    }
+
+    /** The user is done with an offer (saved it or does not want it). */
+    fun dismiss(offer: FileOffer) {
+        fileOffers.removeAll { it.offer == offer.offer }
+        offerNote = null
     }
 }

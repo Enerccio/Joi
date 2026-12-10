@@ -164,6 +164,39 @@ public actor JoiClient {
         return target
     }
 
+    /// A file she offered (`FileOffer`, since 1.22), downloaded with the app's credentials into a folder of its own under `folder`, by
+    /// its name (no folders): the app then lets the user save or share it. The download goes to a file, never memory.
+    public func offeredFile(_ offer: FileOffer, into folder: URL) async throws -> URL {
+        guard offer.path.hasPrefix(JoiProtocolInfo.api + "/jois/"), !offer.path.contains("..") else {
+            throw ServerError(status: 0, code: "bad_url", message: "Not an address of an offer: \(offer.path)")
+        }
+        let fm = FileManager.default
+        let used = try await authorization()
+        var (temp, response) = try await fetch(offer.path, authorization: used)
+        if response.statusCode == 401, try await refreshAfter(used) {
+            try? fm.removeItem(at: temp)
+            (temp, response) = try await fetch(offer.path, authorization: store.load().authorization)
+        }
+        defer { try? fm.removeItem(at: temp) }
+        guard response.statusCode == 200 else {
+            throw apiError((try? Data(contentsOf: temp, options: .mappedIfSafe).prefix(4096)).map { Data($0) } ?? Data(), response)
+        }
+        let dir = folder.appendingPathComponent(offer.offer.filter { $0.isLetter || $0.isNumber }, isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = dir.appendingPathComponent(Self.safeName(offer.name))
+        try? fm.removeItem(at: target)
+        try fm.moveItem(at: temp, to: target)
+        return target
+    }
+
+    /// A file's name to keep: no folders or control characters, no leading dots, never empty.
+    public static func safeName(_ name: String) -> String {
+        var clean = String(name.map { $0.isNewline || "/\\:".contains($0) || ($0.asciiValue.map { $0 < 32 } ?? false) ? "_" : $0 })
+            .trimmingCharacters(in: .whitespaces)
+        while clean.hasPrefix(".") { clean.removeFirst() }
+        return clean.isEmpty ? "file" : String(clean.suffix(200))
+    }
+
     private func fetch(_ path: String, authorization: String?) async throws -> (URL, HTTPURLResponse) {
         var request = URLRequest(url: url(path), timeoutInterval: 120)
         if let authorization { request.setValue(authorization, forHTTPHeaderField: "Authorization") }

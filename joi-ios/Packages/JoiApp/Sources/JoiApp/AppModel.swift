@@ -189,7 +189,7 @@ public final class AppModel {
         let avatar = AvatarModel(page: Self.rendererPage)
         let hello = Hello(protocol: JoiProtocolInfo.nodeVersion, nodeId: nodeId, name: Self.nodeName(Self.deviceName), kind: "phone", software: "joi-ios 0.1",
                           joi: joi.id, parts: [.tools, .audioIn, .audioOut])
-        let link = NodeConnection(url: await client.nodeSocket, hello: hello, manifest: Manifest(version: 1, os: "ios", tools: []),
+        let link = NodeConnection(url: await client.nodeSocket, hello: hello, manifest: Manifest(version: 1, os: "ios", tools: [ChatModel.fileOfferTool]),
                                   authorizer: { try await client.authorization() })
         let speech = Self.makeSpeech()
         if let player = speech as? SpeechPlayer {
@@ -222,6 +222,10 @@ public final class AppModel {
             }
         }
         model.onPartKept = { [weak avatar] in avatar?.load(from: client, joi: joi.id) }
+        // her offers of files are shown on the chat; the tool answers at once
+        await link.setToolHandler { [weak model] call in
+            await model?.handleTool(call) ?? ToolResult(callId: call.callId, ok: false, content: "The chat is closed.", error: "unavailable")
+        }
         avatar.load(from: client, joi: joi.id)
         Task { await model.start() }
         return (model, avatar)

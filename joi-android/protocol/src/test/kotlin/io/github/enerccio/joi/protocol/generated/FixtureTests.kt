@@ -162,6 +162,20 @@ class FixtureTests {
         roundTrip(ImageUpload.serializer(), json)
     }
 
+    @Test fun fileOffer1() {
+        val json = """
+{"offer":"f3a9","name":"study.pdf","size":2400000,"mimeType":"application/pdf","path":"/api/v1/jois/2f0c/offers/f3a9","expiresAt":"2026-12-11T09:00:00Z","note":"The paper you asked for"}
+"""
+        roundTrip(FileOffer.serializer(), json)
+    }
+
+    @Test fun fileOffer2() {
+        val json = """
+{"offer":"f3aa","name":"notes","size":12,"mimeType":null,"path":"/api/v1/jois/2f0c/offers/f3aa","expiresAt":"2026-12-11T09:00:00Z","note":null}
+"""
+        roundTrip(FileOffer.serializer(), json)
+    }
+
     @Test fun bodyInfo1() {
         val json = """
 {"id":"b1","name":"Street","model":{"id":"m1","name":"Ryuu","joim":{"url":"http://h/api/v1/models/m1/joim","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":120000000,"writtenAt":"2026-11-19T12:00:00Z","current":true}},"lookingGlassModel":null,"parts":[{"id":"group:eyes","name":"eyes","state":"bare","stateName":"bare","default":true,"states":[{"id":"bare","name":"bare","default":true,"toggles":[{"mesh":"Band","key":null,"hides":false,"shown":false,"parent":null}]}]},{"id":"t1","name":"halo","state":null,"stateName":null,"default":false,"states":null}],"toggles":[{"mesh":"Band","key":null,"hides":false,"shown":true,"parent":null},{"mesh":"Body","key":"Hide Halo","hides":true,"shown":true,"parent":null}],"appearance":"Silver hair.","animations":{"all":false,"animations":[{"id":"a1","name":"Wave","description":null,"loop":true}],"joia":{"url":"http://h/api/v1/bodies/b1/joia","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","size":5000,"writtenAt":"2026-11-19T12:00:00Z","current":false}},"outfits":null}
@@ -276,14 +290,14 @@ class FixtureTests {
 
     @Test fun oAuthMetadata1() {
         val json = """
-{"issuer":"http://h","device_authorization_endpoint":"http://h/oauth/device_authorization","token_endpoint":"http://h/oauth/token","grant_types_supported":["urn:ietf:params:oauth:grant-type:device_code","refresh_token"],"token_endpoint_auth_methods_supported":["none"]}
+{"issuer":"http://h","device_authorization_endpoint":"http://h/oauth/device_authorization","token_endpoint":"http://h/oauth/token","grant_types_supported":["urn:ietf:params:oauth:grant-type:device_code","refresh_token"],"token_endpoint_auth_methods_supported":["none"],"authorization_endpoint":null,"registration_endpoint":null,"response_types_supported":null,"code_challenge_methods_supported":null,"scopes_supported":null}
 """
         roundTrip(OAuthMetadata.serializer(), json)
     }
 
     @Test fun hello1() {
         val json = """
-{"protocol":"1.21","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
+{"protocol":"1.22","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}
 """
         roundTrip(Hello.serializer(), json)
     }
@@ -598,7 +612,7 @@ class FixtureTests {
 
     @Test fun frame1() {
         val json = """
-{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.21","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
+{"type":"hello","id":null,"ref":null,"data":{"protocol":"1.22","nodeId":"6f1d-4c2a","name":"desk","kind":"desktop","software":"joi-node 0.1.0","joi":"2f0c","parts":["tools","audio-out","approvals"],"token":null,"resumed":null,"resume":null}}
 """
         roundTrip(Frame.serializer(), json)
         typedFrame(json)

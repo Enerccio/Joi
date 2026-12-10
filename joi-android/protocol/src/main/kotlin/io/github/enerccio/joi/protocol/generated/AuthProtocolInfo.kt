@@ -6,14 +6,20 @@ package io.github.enerccio.joi.protocol
 
 /** The version and the paths of the login of clients (the platform's). */
 public object AuthProtocolInfo {
-    public const val VERSION: String = "1.0"
+    public const val VERSION: String = "1.1"
     public const val OAUTH: String = "/oauth"
     public const val DEVICE_AUTHORIZATION: String = "/oauth/device_authorization"
     public const val TOKEN: String = "/oauth/token"
     public const val LOCAL: String = "/oauth/local"
     public const val OAUTH_METADATA: String = "/.well-known/oauth-authorization-server"
+    public const val PROTECTED_RESOURCE_METADATA: String = "/.well-known/oauth-protected-resource"
+    public const val AUTHORIZE: String = "/oauth/authorize"
+    public const val REGISTER: String = "/oauth/register"
     public const val DEVICE_CODE_GRANT: String = "urn:ietf:params:oauth:grant-type:device_code"
+    public const val AUTHORIZATION_CODE_GRANT: String = "authorization_code"
     public const val REFRESH_TOKEN_GRANT: String = "refresh_token"
+    public const val PASSWORD_GRANT: String = "password"
     public const val VERIFICATION_PARAMETER: String = "device"
+    public const val AUTHORIZATION_PARAMETER: String = "authorize"
     public const val PAIRING_OFFER: String = "pairing_offer"
 }

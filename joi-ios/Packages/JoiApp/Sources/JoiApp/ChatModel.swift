@@ -70,6 +70,14 @@ public final class ChatModel: AvatarOutput {
     /// Her tasks that wait for the user's answer, the oldest first (the server's `task` frames, since 1.7): the tools the user did not approve
     /// ahead of time. A task that is answered, here or elsewhere, is taken back by the frame that follows.
     public private(set) var questions: [TaskInfo] = []
+    /// The files she offered (her `offer_file`, the node tool of the same name), newest last, until the user saves or dismisses them.
+    public private(set) var fileOffers: [FileOffer] = []
+    /// An offer downloaded: the file on this device, for the user to save or share.
+    public private(set) var downloadedOffers: [String: URL] = [:]
+    /// The offer being downloaded.
+    public private(set) var downloadingOffer: String?
+    /// Why the last download failed.
+    public private(set) var offerNote: String?
     /// The task being answered now (its id), nil when none.
     public private(set) var answering: String?
     /// Why the last answer was not taken, nil when it was.
@@ -629,5 +637,50 @@ public final class ChatModel: AvatarOutput {
         if let error = error as? ChannelClosed { return error.reason.isEmpty ? "closed (\(error.code))" : error.reason }
         if error is NodeConnectionError { return "no connection" }
         return error.localizedDescription
+    }
+
+    // MARK: files she offers
+
+    /// The node tool the app offers her: the server calls it when she offers a file of her workspace (protocol 1.22).
+    public static let fileOfferTool = ToolDefinition(name: "offer_file",
+        description: "Shows the user a file of your workspace they can save on this device. Do not call it: use your function offer_file, which calls it.",
+        parameters: ["type": .string("object")], tier: .allow)
+
+    /// A call of a tool of this node: an offer of a file is shown and answered at once; anything else is not a tool here.
+    public func handleTool(_ call: ToolCall) -> ToolResult {
+        guard call.tool == Self.fileOfferTool.name else {
+            return ToolResult(callId: call.callId, ok: false, content: "This node has no tool \(call.tool)", error: "unknown_tool")
+        }
+        guard let bytes = try? JoiJSON.makeEncoder().encode(JSONValue.object(call.arguments)),
+              let offer = try? JoiJSON.makeDecoder().decode(FileOffer.self, from: bytes),
+              offer.path.hasPrefix("/api/") else {
+            return ToolResult(callId: call.callId, ok: false, content: "Not an offer of a file: use the function offer_file.", error: "bad_arguments")
+        }
+        fileOffers.removeAll { $0.offer == offer.offer }
+        fileOffers.append(offer)
+        return ToolResult(callId: call.callId, ok: true, content: "Shown to the user (\(JoiClient.safeName(offer.name)), "
+                          + ByteCountFormatter.string(fromByteCount: Int64(offer.size), countStyle: .file) + "): they save it where they want, or dismiss it.")
+    }
+
+    /// Downloads an offer into the app's caches, so that the user can save or share it.
+    public func download(_ offer: FileOffer, into folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("offers")) async {
+        guard downloadingOffer == nil else { return }
+        downloadingOffer = offer.offer
+        offerNote = nil
+        defer { downloadingOffer = nil }
+        do {
+            downloadedOffers[offer.offer] = try await history.offeredFile(offer, into: folder)
+        } catch {
+            offerNote = Self.describe(error)
+        }
+    }
+
+    /// The user is done with an offer (saved it or does not want it): it goes, with its downloaded copy.
+    public func dismiss(_ offer: FileOffer) {
+        fileOffers.removeAll { $0.offer == offer.offer }
+        if let file = downloadedOffers.removeValue(forKey: offer.offer) {
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        }
+        offerNote = nil
     }
 }

@@ -150,8 +150,8 @@ public class WebTools implements InitializingBean, DisposableBean {
                 + "in the background after this reply and its answer comes back to you later as an event, so say you are looking into it "
                 + "and do not guess the answer meanwhile. Use it for what changes or what you do not know (news, prices, schedules, "
                 + "documentation), not for what you can answer yourself. If the user wants the result as a file (a script, a list, a "
-                + "text to paste), say so in the question: it is then written to your workspace and you can offer it to the user's "
-                + "clipboard. It may need the user's approval first.", schema,
+                + "text to paste) or wants a file downloaded (a PDF, a table), say so in the question: it is then written to your "
+                + "workspace and you can offer it to the user. It may need the user's approval first.", schema,
                 (continuation, arguments) -> start(joi, ServerTool.WEB_SEARCH, text(arguments, "question"), null, continuation));
     }
 
@@ -159,12 +159,14 @@ public class WebTools implements InitializingBean, DisposableBean {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
-        properties.putObject("url").put("type", "string").put("description", "The address of the page, as the user gave it.");
+        properties.putObject("url").put("type", "string").put("description", "The address of the page or file, as the user gave it.");
         properties.putObject("question").put("type", "string").put("description",
-                "What to find in the page or how to sum it up; the gist of it when left out.");
+                "What to find in the page or how to sum it up; the gist of it when left out. Say so when the file is to be kept "
+                        + "in your workspace.");
         schema.putArray("required").add("url");
-        return FunctionDefinition.dynamic(ServerTool.FETCH_PAGE.function(), "Reads a web page the user gave you (an address) and tells what "
-                + "is in it. A stronger model does it in the background after this reply and its answer comes back to you later as an "
+        return FunctionDefinition.dynamic(ServerTool.FETCH_PAGE.function(), "Reads a web page or a document the user gave you (an address: "
+                + "a page, a PDF, a file) and tells what is in it; a long document is downloaded into your workspace and read whole. A "
+                + "stronger model does it in the background after this reply and its answer comes back to you later as an "
                 + "event: say you are reading it and do not guess what it says. It may need the user's approval first.", schema,
                 (continuation, arguments) -> start(joi, ServerTool.FETCH_PAGE, text(arguments, "question"), text(arguments, "url"), continuation));
     }

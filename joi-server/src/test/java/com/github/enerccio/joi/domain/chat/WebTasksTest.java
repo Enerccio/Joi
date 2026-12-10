@@ -480,6 +480,82 @@ class WebTasksTest extends PlatformTestBase {
         }
     }
 
+    private void pagesAllowingLocal(PageConfig config) throws Exception {
+        loginAdmin();
+        settings.savePages(ToolScope.APP, null, new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true), Map.of());
+        loginAs(me);
+        settings.savePages(ToolScope.USER, null, config, Map.of());
+    }
+
+    @Test
+    void aPdfAtALinkIsReadAsTextAndATaskDownloadsItAndSearchesIt() throws Exception {
+        byte[] pdf = FakeWebSupport.pdf("Agenda of the board", "The meeting is at noon.");
+        try (FakeWebSupport.Web web = FakeWebSupport.startFile("application/pdf", pdf, "attachment; filename=\"board.pdf\"")) {
+            pagesAllowingLocal(new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true));
+            permission(ServerTool.FETCH_PAGE, ToolPermission.ALLOW);
+            String page = web.url() + "/get?id=7";
+            llm.enqueue(MockLLMResponse.toolCall("fetch_page", "{\"url\":\"" + page + "\",\"question\":\"When is the meeting? Keep the file.\"}"),
+                    MockLLMResponse.text("Reading it."),
+                    MockLLMResponse.toolCall("read_page", "{\"url\":\"" + page + "\"}"),
+                    MockLLMResponse.toolCall("download_file", "{\"url\":\"" + page + "\"}"),
+                    MockLLMResponse.toolCall("grep_files", "{\"pattern\":\"noon\",\"path\":\"/downloads\"}"),
+                    MockLLMResponse.text("At noon; kept as /downloads/board.pdf."));
+            chat("Read this: " + page);
+            JoiTask done = await(JoiTaskStatus.DONE);
+            var requests = llm.getCompletionRequests();
+            assertThat(requests.get(2).getRawBody()).contains("download_file");
+            // the page reader gives the PDF's text, page by page
+            assertThat(requests.get(3).getLastMessage().content()).contains("A PDF document").contains("--- page 2 of 2 ---")
+                    .contains("The meeting is at noon.");
+            // downloaded into her workspace under the server's name, read as text by the file functions
+            assertThat(requests.get(4).getLastMessage().content()).contains("/downloads/board.pdf").contains("read_file and grep_files");
+            assertThat(requests.get(5).getLastMessage().content()).contains("/downloads/board.pdf").contains("The meeting is at noon.");
+            var files = workspaceService.open(joi);
+            try (var in = files.open(files.parse("/downloads/board.pdf"))) {
+                assertThat(in.readAllBytes()).isEqualTo(pdf);
+            }
+            assertThat(files.readText(files.parse("/downloads/board.pdf"))).contains("--- page 1 of 2 ---").contains("Agenda of the board");
+            // the task's result says where the file is
+            assertThat(done.getResult()).contains("/downloads/board.pdf");
+        }
+    }
+
+    @Test
+    void theFilterAndTheLargestDownloadOfTheOptionsHold() throws Exception {
+        byte[] pdf = FakeWebSupport.pdf("A paper");
+        try (FakeWebSupport.Web web = FakeWebSupport.startFile("application/pdf", pdf, null)) {
+            // only tables may be downloaded
+            pagesAllowingLocal(new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true, 0, "csv, tsv", 0));
+            permission(ServerTool.FETCH_PAGE, ToolPermission.ALLOW);
+            String page = web.url() + "/paper.pdf";
+            llm.enqueue(MockLLMResponse.toolCall("fetch_page", "{\"url\":\"" + page + "\"}"), MockLLMResponse.text("Reading it."),
+                    MockLLMResponse.toolCall("download_file", "{\"url\":\"" + page + "\"}"),
+                    MockLLMResponse.toolCall("download_file", "{\"url\":\"" + page + "\",\"path\":\"/paper.csv\"}"),
+                    MockLLMResponse.text("Not kept."));
+            chat("Keep this: " + page);
+            await(JoiTaskStatus.DONE);
+            var requests = llm.getCompletionRequests();
+            assertThat(requests.get(3).getLastMessage().content()).contains("not downloaded").contains("csv, tsv");
+            // a name the filter lets in is kept (the filter is of names: the user or the model names what it is)
+            assertThat(requests.get(4).getLastMessage().content()).contains("Downloaded");
+        }
+        byte[] big = new byte[1024 * 1024 + 10];
+        try (FakeWebSupport.Web web = FakeWebSupport.startFile("text/csv", big, null)) {
+            pagesAllowingLocal(new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true, 1, "csv", 0));
+            loginAdmin();
+            appSettings.save(new JoiAppSettings(true).withWorkspaceLimits(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(
+                    1024 * 1024, 10L * 1024 * 1024, 100)));
+            loginAs(me);
+            String page = web.url() + "/big.csv";
+            llm.enqueue(MockLLMResponse.toolCall("fetch_page", "{\"url\":\"" + page + "\"}"), MockLLMResponse.text("Reading it."),
+                    MockLLMResponse.toolCall("download_file", "{\"url\":\"" + page + "\"}"), MockLLMResponse.text("Too big."));
+            int before = llm.getCompletionRequests().size();
+            chat("Keep this: " + page);
+            await(() -> tasks.tasks(joi).stream().filter(t -> t.getStatus() == JoiTaskStatus.DONE).count() == 2 ? true : null, "the second task");
+            assertThat(llm.getCompletionRequests().get(before + 3).getLastMessage().content()).contains("more than the limit of 1048576 bytes");
+        }
+    }
+
     @Test
     void inPrivacyModeATaskRunsOnTheDeepReasoningModelChosenForPrivacyMode() throws Exception {
         try (FakeWebSupport.Web web = FakeWebSupport.start(FakeWebSupport.html("<html><head><title>Notes</title></head><body><main><p>The meeting is at noon.</p></main></body></html>"))) {

@@ -125,6 +125,12 @@ public class JoiApi implements DisposableBean {
     private JoiaService joiaService;
 
     @Autowired
+    private com.github.enerccio.joi.domain.node.FileOffers fileOffers;
+
+    @Autowired
+    private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
+
+    @Autowired
     private ResourceService resourceService;
 
     @Autowired
@@ -288,6 +294,8 @@ public class JoiApi implements DisposableBean {
             json(sink, 200, taskInfo(task(joi(path.get(1)), path.get(3)), true));
         } else if (post && path.size() == 5 && path.getFirst().equals("jois") && path.get(2).equals("tasks")) {
             json(sink, 200, taskCall(call, task(joi(path.get(1)), path.get(3)), path.get(4)));
+        } else if (get && path.size() == 4 && path.getFirst().equals("jois") && path.get(2).equals("offers")) {
+            offeredFile(joi(path.get(1)), path.get(3), sink);
         } else if (get && path.size() == 3 && path.getFirst().equals("models") && path.get(2).equals("joim")) {
             joim(call, path.get(1), sink);
         } else if (get && path.size() == 3 && path.getFirst().equals("bodies") && path.get(2).equals("joia")) {
@@ -558,6 +566,37 @@ public class JoiApi implements DisposableBean {
             throw new ApiException(404, "not_found", "The body has no .joia: it is written when its dialog is exited, when it has animations");
         }
         file(call, sink, file, hash, JoiaFile.CONTENT_TYPE, JoiaFile.fileName(body.getName()));
+    }
+
+    /**
+     * A file she offered ({@code offer_file}): read from her workspace as she saw it when she offered it (her private files only when it
+     * was offered in a private turn), copied to a temporary file and streamed from it.
+     */
+    private void offeredFile(Joi joi, String id, ApiSink sink) throws Exception {
+        com.github.enerccio.joi.domain.node.FileOffers.Offer offer = fileOffers.find(joi.getUuid(), id, java.time.Instant.now());
+        if (offer == null) {
+            throw new ApiException(404, "not_found", "No such offer, or it expired: ask her to offer the file again");
+        }
+        var files = workspaceService.open(joi, offer.privateTurn() ? com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access.ALL
+                : com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access.PUBLIC);
+        var file = files.parse(offer.path());
+        var entry = files.stat(file);
+        if (entry == null || entry.directory()) {
+            throw new ApiException(404, "not_found", "The file " + offer.path() + " is gone from her workspace");
+        }
+        java.nio.file.Path temp = Files.createTempFile("joi-offer-", ".tmp");
+        try {
+            try (InputStream in = files.open(file)) {
+                Files.copy(in, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            String name = file.getName();
+            String ascii = name.replaceAll("[^\\x20-\\x7e]|\"", "_");
+            String type = StringUtils.defaultIfBlank(java.net.URLConnection.guessContentTypeFromName(name), "application/octet-stream");
+            sink.file(200, type, temp.toFile(), Map.of("Cache-Control", "private, no-store", "Content-Disposition",
+                    "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20")));
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     /** The file with its hash as the ETag; 304 when the client has it already. */

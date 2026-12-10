@@ -465,6 +465,59 @@ public class ServerClient {
         }
     }
 
+    /**
+     * A file she offered ({@code FileOffer.path}, protocol 1.22), streamed into the target through a temporary file next to it, which
+     * replaces the target once it is whole.
+     *
+     * @param progress the bytes so far, as they come (may be null)
+     */
+    public void offeredFile(com.github.enerccio.joi.protocol.node.FileOffer offer, Path target, LongConsumer progress) throws IOException, InterruptedException {
+        String path = offer.path();
+        if (path == null || !path.startsWith(JoiProtocol.API + "/jois/") || path.contains("..")) {
+            throw new IOException("Not an address of an offer: " + path);
+        }
+        String authorization = authorization();
+        int status;
+        InputStream content;
+        if (unix != null) {
+            UnixHttp.Stream stream = unix.open("GET", path, authorization == null ? Map.of() : Map.of("Authorization", authorization), null);
+            status = stream.status();
+            content = stream.body();
+        } else {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).GET();
+            if (authorization != null) {
+                request.header("Authorization", authorization);
+            }
+            HttpResponse<InputStream> response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            status = response.statusCode();
+            content = response.body();
+        }
+        if (status != 200) {
+            try (InputStream body = content) {
+                answer(new Answer(status, new String(body.readAllBytes(), StandardCharsets.UTF_8)), Void.class);
+            }
+        }
+        Path folder = target.toAbsolutePath().getParent();
+        Files.createDirectories(folder);
+        Path temp = Files.createTempFile(folder, ".joi-offer", ".part");
+        try {
+            try (InputStream in = content; OutputStream out = Files.newOutputStream(temp)) {
+                byte[] buffer = new byte[64 * 1024];
+                long total = 0;
+                for (int read; (read = in.read(buffer)) >= 0; ) {
+                    out.write(buffer, 0, read);
+                    total += read;
+                    if (progress != null) {
+                        progress.accept(total);
+                    }
+                }
+            }
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
     // OAuth device grant (RFC 8628)
     // ----------------------------------------------------------------------------------------------------------------

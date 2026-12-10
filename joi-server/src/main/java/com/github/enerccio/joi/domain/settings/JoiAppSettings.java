@@ -14,9 +14,26 @@ import com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits;
  * @param workspaceMaxFiles       the most files in one workspace (folders are free); zero or less: the default
  * @param workspaceMaxImageBytes  the largest image file; zero or less: the default
  * @param workspaceMaxArchiveBytes the largest zip file; zero or less: the default
+ * @param fileOfferHours          how long a file she offers to the user ({@code offer_file}) can be downloaded, in hours; zero
+ *                                or less: {@link #FILE_OFFER_HOURS}
  */
 public record JoiAppSettings(boolean usersMayUseLocalServers, long workspaceMaxFileBytes, long workspaceMaxTotalBytes,
-                             int workspaceMaxFiles, long workspaceMaxImageBytes, long workspaceMaxArchiveBytes) {
+                             int workspaceMaxFiles, long workspaceMaxImageBytes, long workspaceMaxArchiveBytes, int fileOfferHours) {
+
+    /** How long an offered file can be downloaded when the administrator did not say, in hours. */
+    public static final int FILE_OFFER_HOURS = 24;
+
+    /** The settings with the default time of a file offer. */
+    public JoiAppSettings(boolean usersMayUseLocalServers, long workspaceMaxFileBytes, long workspaceMaxTotalBytes, int workspaceMaxFiles,
+                          long workspaceMaxImageBytes, long workspaceMaxArchiveBytes) {
+        this(usersMayUseLocalServers, workspaceMaxFileBytes, workspaceMaxTotalBytes, workspaceMaxFiles, workspaceMaxImageBytes,
+                workspaceMaxArchiveBytes, 0);
+    }
+
+    /** How long an offered file can be downloaded, in hours: what is set, else the default. */
+    public int fileOfferHoursOrDefault() {
+        return fileOfferHours > 0 ? fileOfferHours : FILE_OFFER_HOURS;
+    }
 
     public static final String KEY = "joi_app";
 
@@ -31,7 +48,7 @@ public record JoiAppSettings(boolean usersMayUseLocalServers, long workspaceMaxF
     /** The same settings with other limits of a workspace. */
     public JoiAppSettings withWorkspaceLimits(WorkspaceLimits limits) {
         return new JoiAppSettings(usersMayUseLocalServers, limits.maxFileBytes(), limits.maxTotalBytes(), limits.maxFiles(),
-                limits.maxImageBytes(), limits.maxArchiveBytes());
+                limits.maxImageBytes(), limits.maxArchiveBytes(), fileOfferHours);
     }
 
     /** What the workspace of one assistant may hold: what is set, the platform's default for what is not. */

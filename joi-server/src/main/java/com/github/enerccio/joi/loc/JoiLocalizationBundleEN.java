@@ -886,6 +886,14 @@ public class JoiLocalizationBundleEN extends TextBundleBase<J_L> {
         setValue(J_L.LABEL_PAGE_PROXY, "Proxy for direct reads (http://host:port)");
         setValue(J_L.LABEL_PAGE_MAX_CHARS, "Characters of a page given to the model");
         setValue(J_L.LABEL_PAGE_ALLOW_PRIVATE, "Direct reads may reach addresses of the server's own network");
+        setValue(J_L.LABEL_FILE_OFFER_HOURS, "Hours an offered file can be downloaded");
+        setValue(J_L.HELP_FILE_OFFER_HOURS, "When she offers a file of her workspace to the user's device, the device may download it for this long.");
+        setValue(J_L.LABEL_PAGE_DOWNLOAD_MAX_MB, "Largest download (MB)");
+        setValue(J_L.HELP_PAGE_DOWNLOAD_MAX_MB, "The largest file a task downloads into her workspace, and the largest PDF read at a link. The workspace's limits (Administration → App settings) hold too.");
+        setValue(J_L.LABEL_PAGE_DOWNLOAD_TYPES, "File types a task may download");
+        setValue(J_L.HELP_PAGE_DOWNLOAD_TYPES, "Extensions separated by commas, for example pdf, csv, zip; * for any.");
+        setValue(J_L.LABEL_PAGE_DOCUMENT_MAX_CHARS, "Characters of a document's text kept");
+        setValue(J_L.HELP_PAGE_DOCUMENT_MAX_CHARS, "How much of a PDF's text is made when she or a task reads it; what read_file and grep_files see of it.");
         setValue(J_L.HELP_PAGE_ALLOW_PRIVATE, "Off: a page she is led to cannot send the server to localhost or the local network. Users can turn it on for themselves only when the administrator's options have it on.");
         setValue(J_L.LABEL_TEST_PAGE, "Test a page");
         setValue(J_L.LABEL_TEST_PAGE_URL, "Address of a page");

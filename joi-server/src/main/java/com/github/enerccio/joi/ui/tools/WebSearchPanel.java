@@ -89,6 +89,9 @@ public class WebSearchPanel {
     private PasswordField pageProxyAuth;
     private IntegerField pageTimeout;
     private IntegerField pageMaxChars;
+    private IntegerField pageDownloadMaxMb;
+    private TextField pageDownloadTypes;
+    private IntegerField pageDocumentMaxChars;
     private Checkbox pageAllowPrivate;
     /** Whether the administrator allows the server's own network; below the administrator the box is shown only then. */
     private boolean privateAllowed;
@@ -159,7 +162,14 @@ public class WebSearchPanel {
         pageMaxChars = number(J_L.LABEL_PAGE_MAX_CHARS, 1000, 200_000);
         pageAllowPrivate = new Checkbox(loc.getValue(J_L.LABEL_PAGE_ALLOW_PRIVATE));
         pageAllowPrivate.setHelperText(loc.getValue(J_L.HELP_PAGE_ALLOW_PRIVATE));
-        pages.add(pageType, pageUrl, pageToken, pageLocal, pageProxy, pageProxyAuth, pageTimeout, pageMaxChars, pageAllowPrivate);
+        pageDownloadMaxMb = number(J_L.LABEL_PAGE_DOWNLOAD_MAX_MB, 1, 4096);
+        pageDownloadMaxMb.setHelperText(loc.getValue(J_L.HELP_PAGE_DOWNLOAD_MAX_MB));
+        pageDownloadTypes = new TextField(loc.getValue(J_L.LABEL_PAGE_DOWNLOAD_TYPES));
+        pageDownloadTypes.setHelperText(loc.getValue(J_L.HELP_PAGE_DOWNLOAD_TYPES));
+        pageDocumentMaxChars = number(J_L.LABEL_PAGE_DOCUMENT_MAX_CHARS, 10_000, 50_000_000);
+        pageDocumentMaxChars.setHelperText(loc.getValue(J_L.HELP_PAGE_DOCUMENT_MAX_CHARS));
+        pages.add(pageType, pageUrl, pageToken, pageLocal, pageProxy, pageProxyAuth, pageTimeout, pageMaxChars, pageAllowPrivate,
+                pageDownloadMaxMb, pageDownloadTypes, pageDocumentMaxChars);
 
         testUrl = new TextField(loc.getValue(J_L.LABEL_TEST_PAGE_URL));
         testUrl.setWidth("28rem");
@@ -257,6 +267,9 @@ public class WebSearchPanel {
         pageTimeout.setValue(page.timeoutSeconds());
         pageMaxChars.setValue(page.maxChars());
         pageAllowPrivate.setValue(page.allowPrivate());
+        pageDownloadMaxMb.setValue(page.downloadMaxMb());
+        pageDownloadTypes.setValue(page.downloadTypes());
+        pageDocumentMaxChars.setValue(page.documentMaxChars());
         pageTypeChanged();
         boolean own = search.from() != null || pages.from() != null;
         inherited.setVisible(scope == ToolScope.USER && !own);
@@ -319,7 +332,8 @@ public class WebSearchPanel {
 
     private PageConfig draftPages() {
         return new PageConfig(pageType.getValue(), StringUtils.trimToNull(pageUrl.getValue()), pageLocal.getValue(),
-                StringUtils.trimToNull(pageProxy.getValue()), value(pageTimeout), value(pageMaxChars), pageAllowPrivate.getValue());
+                StringUtils.trimToNull(pageProxy.getValue()), value(pageTimeout), value(pageMaxChars), pageAllowPrivate.getValue(),
+                value(pageDownloadMaxMb), StringUtils.trimToNull(pageDownloadTypes.getValue()), value(pageDocumentMaxChars));
     }
 
     private static int value(IntegerField field) {

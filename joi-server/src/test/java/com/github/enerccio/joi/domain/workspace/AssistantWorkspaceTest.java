@@ -33,6 +33,8 @@ class AssistantWorkspaceTest extends PlatformTestBase {
     private JoiAppSettingsService appSettings;
     @Autowired
     private JoiService joiService;
+    @Autowired
+    private com.github.enerccio.llm.commons.Configuration configuration;
 
     private Joi mira;
     private UI ui;
@@ -233,5 +235,56 @@ class AssistantWorkspaceTest extends PlatformTestBase {
     @Test
     void onlyWhatIsThereIsMarked() {
         assertThatThrownBy(() -> workspaceService.setPrivate(mira, path("/nothing.md"), true)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void herPdfsAreReadAsTextOnceAndTheTextGoesWithTheFile() throws Exception {
+        Joi joi = joiService.create("Pia");
+        var files = workspaceService.open(joi);
+        java.nio.file.Path source = java.nio.file.Files.write(java.nio.file.Files.createTempFile("doc", ".pdf"),
+                com.github.enerccio.joi.domain.web.FakeWebSupport.pdf("First page", "The dragon sleeps"));
+        files.writeFile(files.parse("/docs/tale.pdf"), source, 1_000_000);
+        java.nio.file.Files.delete(source);
+
+        String text = files.readText(files.parse("/docs/tale.pdf"));
+        assertThat(text).startsWith("--- page 1 of 2 ---").contains("The dragon sleeps");
+        java.nio.file.Path cache = configuration.getDataFolder().toPath().resolve("joi-documents").resolve(joi.getUuid()).resolve("docs").resolve("tale.pdf");
+        java.nio.file.Path kept;
+        try (var list = java.nio.file.Files.list(cache)) {
+            kept = list.filter(p -> p.toString().endsWith(".txt")).findFirst().orElseThrow();
+        }
+        java.nio.file.attribute.FileTime made = java.nio.file.Files.getLastModifiedTime(kept);
+        Thread.sleep(20);
+        // read again: the kept text, not converted again
+        assertThat(workspaceService.open(joi).readText(files.parse("/docs/tale.pdf"))).isEqualTo(text);
+        assertThat(java.nio.file.Files.getLastModifiedTime(kept)).isEqualTo(made);
+        // her file functions read and search it
+        var tools = new com.github.enerccio.llm.commons.domain.service.agent.AgentFileToolsImpl(workspaceService.open(joi));
+        String[] found = new String[1];
+        tools.grepFiles(new com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation<>() {
+            @Override
+            public void complete(String result) {
+                found[0] = result;
+            }
+
+            @Override
+            public void fail(String message) {
+                found[0] = "FAILED " + message;
+            }
+
+            @Override
+            public void fail(Throwable error) {
+                found[0] = "FAILED " + error;
+            }
+
+            @Override
+            public boolean isCancelled() {
+                return false;
+            }
+        }, "dragon", "/", false, false, null);
+        assertThat(found[0]).contains("/docs/tale.pdf").contains("The dragon sleeps");
+        // the file deleted: its text too
+        files.delete(files.parse("/docs/tale.pdf"), false);
+        assertThat(cache).doesNotExist();
     }
 }

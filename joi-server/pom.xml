@@ -45,6 +45,20 @@
       <artifactId>joi-protocol</artifactId>
     </dependency>
 
+    <!-- the text of PDFs: a document in her workspace or at a link, converted page by page into a file (Apache 2.0) -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>3.0.8</version>
+      <exclusions>
+        <!-- Spring's spring-jcl gives the same API, as the platform does for its other libraries -->
+        <exclusion>
+          <groupId>commons-logging</groupId>
+          <artifactId>commons-logging</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
     <!-- the QR code of the screen that pairs a phone (Pair a phone); Apache 2.0, no dependencies -->
     <dependency>
       <groupId>com.google.zxing</groupId>

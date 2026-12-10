@@ -167,6 +167,11 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   the question back, the connection's loss clears them: the server sends them again when it is back) and shown by `TaskQuestionCard` over the chat, the oldest with how many more wait: *Approve*, *Deny*,
   and in its menu *Always approve <tool>*. `ChatModel.answer` calls `approveTask` / `denyTask` of `HistorySource` (`JoiClient`'s); a 409 (answered elsewhere) just takes the question back, any other
   error stays under the card. Not yet: a notification for a task that waits while the app is closed (the app has to be open: see *Staying connected* in `DESIGN.md`).
+- **Files she offers (1.22).** The manifest has one tool, `ChatModel.fileOfferTool` (`offer_file`); `AppModel` sets the connection's
+  `toolHandler` to `ChatModel.handleTool`, which decodes the `FileOffer`, keeps it in `fileOffers` and answers at once (anything else is
+  `unknown_tool`, an address that is not the API's `bad_arguments`). `FileOfferCard` over the chat shows the newest: *Download*
+  (`ChatModel.download` → `HistorySource.offeredFile` → `JoiClient.offeredFile`, streamed into a folder of its own under the temporary
+  folder, by `JoiClient.safeName`), then a `ShareLink` (*Save or share*), and *Dismiss*, which deletes the copy.
 
 ## The Xcode project
 

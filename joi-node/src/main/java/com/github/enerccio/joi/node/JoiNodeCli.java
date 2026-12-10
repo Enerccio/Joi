@@ -53,6 +53,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * the tools approved ahead of time, {@code /auto on <tool>} and {@code /auto off <tool>} approve one or take it back;
  * {@code /clipboard off|ask|allow} sets whether she may put text on the clipboard ({@link ClipboardOffers}; with {@code ask} each
  * offer is shown and asked about, {@code /yes} or {@code /no}),
+ * {@code /offers on|off} sets whether she may offer files of her workspace here ({@link FileOffers}), {@code /save [path]} saves the
+ * last one she offered (into the Downloads folder by its name when no path is given),
  * {@code /notify off|ask|allow} sets whether she gets the notification tool ({@link Notifications}), {@code /notify test}
  * shows one; the harness ({@link Harness}, the files and the shell of this machine): {@code /files on|off}, {@code /images allow|folders|ask|off}, {@code /shell ask|off},
  * {@code /roots}, {@code /roots add <path>} and {@code /roots remove <path>}, and a call it asks about is answered with {@code /yes},
@@ -123,6 +125,12 @@ public final class JoiNodeCli {
         ClipboardOffers clipboardOffers = new ClipboardOffers(settings, new DesktopClipboard(),
                 (title, text, seconds) -> askYesNo(out, asking, "she offers you this for your clipboard (" + title + "):\n"
                         + ClipboardOffers.preview(text, 1500) + "\n", seconds));
+        AtomicReference<com.github.enerccio.joi.protocol.node.FileOffer> lastOffer = new AtomicReference<>();
+        FileOffers fileOffers = new FileOffers(settings, offer -> {
+            lastOffer.set(offer);
+            out.println("[she offers you the file " + FileOffers.safeName(offer.name()) + " (" + FileOffers.size(offer.size()) + ")"
+                    + (offer.note() == null ? "" : ": " + offer.note()) + "; /save [path] saves it]");
+        });
         AtomicReference<CompletableFuture<NodeTools.Scope>> harnessAsking = new AtomicReference<>();
         // the browser companion: the extension reaches this node through its native host and this socket
         BrowserLink browserLink = new BrowserLink(settings.dir());
@@ -135,7 +143,7 @@ public final class JoiNodeCli {
         // view_image: a picture goes to the server through the chat's upload, for this assistant
         String joiId = chosen.id();
         harness.imageUploader(file -> client.uploadImage(joiId, file).id());
-        List<NodeTool> tools = new ArrayList<>(List.of(notifications, clipboardOffers));
+        List<NodeTool> tools = new ArrayList<>(List.of(notifications, clipboardOffers, fileOffers));
         tools.addAll(harness.tools());
         NodeTools nodeTools = new NodeTools(tools).privacyFrom(settings);
         NodeSocket socket = new NodeSocket(new NodeSocket.Listener() {
@@ -322,6 +330,38 @@ public final class JoiNodeCli {
                     try {
                         clipboardOffers.setMode(ClipboardOffers.Mode.of(line.substring(11)));
                         out.println("[clipboard offers: " + clipboardOffers.mode().setting() + "]");
+                    } catch (IOException e) {
+                        out.println("[not kept: " + e.getMessage() + "]");
+                    }
+                }
+                case String save when save.equals("/save") || save.startsWith("/save ") -> {
+                    com.github.enerccio.joi.protocol.node.FileOffer offer = lastOffer.get();
+                    if (offer == null) {
+                        out.println("[she has offered no file]");
+                    } else {
+                        String given = save.substring(5).strip();
+                        java.nio.file.Path target = given.isEmpty()
+                                ? java.nio.file.Path.of(System.getProperty("user.home"), "Downloads", FileOffers.safeName(offer.name()))
+                                : java.nio.file.Path.of(given.replaceFirst("^~", System.getProperty("user.home")));
+                        if (java.nio.file.Files.isDirectory(target)) {
+                            target = target.resolve(FileOffers.safeName(offer.name()));
+                        }
+                        java.nio.file.Path to = target;
+                        Thread.ofVirtual().start(() -> {
+                            try {
+                                client.offeredFile(offer, to, null);
+                                out.println("[saved " + to + "]");
+                            } catch (Exception e) {
+                                out.println("[not saved: " + e.getMessage() + "]");
+                            }
+                        });
+                    }
+                }
+                case "/offers" -> out.println("[file offers: " + (fileOffers.on() ? "on" : "off") + "; /offers on or off]");
+                case "/offers on", "/offers off" -> {
+                    try {
+                        fileOffers.setOn(line.endsWith("on"));
+                        out.println("[file offers: " + (fileOffers.on() ? "on" : "off") + "]");
                     } catch (IOException e) {
                         out.println("[not kept: " + e.getMessage() + "]");
                     }

@@ -34,7 +34,7 @@ class SchemaContractTest {
             ToolDefinition.class, Say.class, Stop.class, Display.class, ToolUse.class, ToolCall.class, ToolProgress.class, ToolResult.class,
             ToolCancel.class, Approval.class, ServerEvent.class, TurnStart.class, ChatEntry.class, ChatHistory.class,
             ChatLog.class, TaskStep.class, TaskInfo.class, TaskList.class, TaskDenial.class, TaskApproval.class, AutoApproval.class, AutoApprovalList.class, ImageUpload.class,
-            ExtensionInfo.class, ExtensionList.class, UpdateStatus.class);
+            FileOffer.class, ExtensionInfo.class, ExtensionList.class, UpdateStatus.class);
 
     /** The enums with a schema of their own: the values are the schema's enum. */
     static final List<Class<? extends Enum<?>>> ENUMS = List.of(NodePart.class, ToolTier.class,

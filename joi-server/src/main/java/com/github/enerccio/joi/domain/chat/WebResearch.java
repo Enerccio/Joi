@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService.Pages;
@@ -32,6 +33,7 @@ public final class WebResearch {
 
     public static final String SEARCH = "search";
     public static final String READ_PAGE = "read_page";
+    public static final String DOWNLOAD = "download_file";
     /** How many calls of the file functions a task may make on top of its searches and pages. */
     static final int MAX_FILE_CALLS = 8;
     /** How many times a task may ask to look at an image of the workspace (the rounds of the loop grow by that). */
@@ -55,6 +57,7 @@ public final class WebResearch {
     private final AtomicInteger searches = new AtomicInteger();
     private final AtomicInteger read = new AtomicInteger();
     private FunctionSet fileTools;
+    private VirtualFileSystem workspace;
     private FunctionSet imageTools;
     private Callable<LLMChatMessage> shownImages;
 
@@ -83,6 +86,15 @@ public final class WebResearch {
     /** Gives the task the file functions of the assistant's workspace: what it writes there stays for her. */
     public WebResearch withFiles(FunctionSet fileTools) {
         this.fileTools = fileTools;
+        return this;
+    }
+
+    /**
+     * Gives the task {@code download_file}: a file at a link (a PDF, a table) downloaded into the workspace, within the filter and the
+     * largest download of the page options. Counts as a page read.
+     */
+    public WebResearch withDownloads(VirtualFileSystem workspace) {
+        this.workspace = workspace;
         return this;
     }
 
@@ -161,6 +173,33 @@ public final class WebResearch {
                 continuation.fail(e.getMessage());
             }
         }));
+        if (workspace != null) {
+            ObjectNode download = jackson.createObjectNode();
+            download.put("type", "object");
+            ObjectNode properties = download.putObject("properties");
+            properties.putObject("url").put("type", "string").put("description", "The address of the file.");
+            properties.putObject("path").put("type", "string").put("description",
+                    "Where to keep it in the workspace, for example /papers/study.pdf; /downloads/<its name> when left out.");
+            download.putArray("required").add("url");
+            definitions.add(FunctionDefinition.dynamic(DOWNLOAD, "Downloads a file (a PDF, a table, a data file) into the workspace, where it "
+                    + "stays for the assistant. A PDF is then read with read_file and searched with grep_files as text. Use it when the file "
+                    + "itself is wanted or a document is too long to read as a page.", download, (continuation, arguments) -> {
+                String url = text(arguments, "url");
+                if (url == null) {
+                    continuation.fail("Give the address of the file");
+                    return;
+                }
+                if (read.incrementAndGet() > search.config().maxPages()) {
+                    continuation.fail("The limit of " + search.config().maxPages() + " pages and files is reached. Answer with what you have.");
+                    return;
+                }
+                try {
+                    continuation.complete(lookup.download(url, text(arguments, "path"), workspace));
+                } catch (WebException e) {
+                    continuation.fail(e.getMessage());
+                }
+            }));
+        }
         FunctionSet own = FunctionSet.bind(definitions, this);
         FunctionSet all = fileTools == null ? own : own.and(fileTools);
         return imageTools == null ? all : all.and(imageTools);

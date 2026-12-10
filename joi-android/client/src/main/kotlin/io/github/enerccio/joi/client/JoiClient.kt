@@ -1,6 +1,7 @@
 package io.github.enerccio.joi.client
 
 import io.github.enerccio.joi.client.body.FileHash
+import io.github.enerccio.joi.protocol.FileOffer
 import io.github.enerccio.joi.protocol.ApiError
 import io.github.enerccio.joi.protocol.AuthProtocolInfo
 import io.github.enerccio.joi.protocol.BodyInfo
@@ -166,6 +167,37 @@ public class JoiClient(
             if (FileHash.sha256(temp) != hash) {
                 throw ServerError(0, "bad_hash", "The file of ${file.url} is not what the server said")
             }
+            target.delete()
+            if (!temp.renameTo(target)) throw ServerError(0, "io", "Could not keep ${target.name}")
+            return target
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /**
+     * A file she offered ([FileOffer], since 1.22), downloaded with the app's credentials into a folder of its own under [folder], by its
+     * name (no folders): the app then lets the user save it where they choose. The download goes to a file, never memory.
+     */
+    public suspend fun offeredFile(offer: FileOffer, folder: File): File {
+        if (!offer.path.startsWith(JoiProtocolInfo.API + "/jois/") || offer.path.contains("..")) {
+            throw ServerError(0, "bad_url", "Not an address of an offer: ${offer.path}")
+        }
+        folder.mkdirs()
+        val temp = tempFile(folder, ".part")
+        try {
+            val used = authorization()
+            var status = fetch(offer.path, used, temp)
+            if (status == 401 && refreshAfter(used)) {
+                status = fetch(offer.path, store.load().authorization, temp)
+            }
+            if (status != 200) {
+                val start = temp.inputStream().use { it.readNBytes(4096) }
+                throw apiError(HttpResponse(status, start))
+            }
+            val dir = File(folder, offer.offer.filter { it.isLetterOrDigit() }.ifEmpty { "offer" })
+            dir.mkdirs()
+            val target = File(dir, safeName(offer.name))
             target.delete()
             if (!temp.renameTo(target)) throw ServerError(0, "io", "Could not keep ${target.name}")
             return target
@@ -362,4 +394,10 @@ public class JoiClient(
 
         fun escapeForm(part: String): String = percent(part) { it.isLetterOrDigit() || it in UNRESERVED }
     }
+}
+
+/** A file's name to keep: no folders or control characters, no leading dots, never empty. */
+public fun safeName(name: String): String {
+    val clean = name.map { if (it.isISOControl() || it in "/\\:") '_' else it }.joinToString("").trim().trimStart('.')
+    return if (clean.isEmpty()) "file" else clean.takeLast(200)
 }

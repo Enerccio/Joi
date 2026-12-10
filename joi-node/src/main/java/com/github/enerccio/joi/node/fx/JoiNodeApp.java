@@ -84,6 +84,8 @@ public class JoiNodeApp extends Application {
     private final RadioMenuItem clipAsk = new RadioMenuItem("Show me each offer, I decide");
     private final RadioMenuItem clipAllow = new RadioMenuItem("Allow (she copies without asking)");
     private final Menu clipMenu = new Menu("Clipboard offers", null, clipOff, clipAsk, clipAllow);
+    /** Whether she may offer files of her workspace here ({@link FileOffers}): each offer is shown, the user saves it or not. */
+    private final javafx.scene.control.CheckMenuItem filesItem = new javafx.scene.control.CheckMenuItem("Files she offers");
     private final Menu notifyMenu = new Menu("Notifications", null, notifyOff, notifyAsk, notifyAllow, new SeparatorMenuItem(), notifyTest);
     {
         ToggleGroup group = new ToggleGroup();
@@ -96,6 +98,7 @@ public class JoiNodeApp extends Application {
         clipAsk.setToggleGroup(clipGroup);
         clipAllow.setToggleGroup(clipGroup);
         clipMenu.setDisable(true);
+        filesItem.setDisable(true);
     }
     /** The browser companion's settings: it works once she is loaded. */
     private final MenuItem browserItem = new MenuItem("Browser…") {
@@ -279,7 +282,7 @@ public class JoiNodeApp extends Application {
         MenuItem copy = editItem("Copy", KeyCode.C, TextInputControl::copy);
         MenuItem paste = editItem("Paste", KeyCode.V, TextInputControl::paste);
         MenuItem all = editItem("Select All", KeyCode.A, TextInputControl::selectAll);
-        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, approvals, notifyMenu, clipMenu, harnessItem, browserItem, privateToolsMenu));
+        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, approvals, notifyMenu, clipMenu, filesItem, harnessItem, browserItem, privateToolsMenu));
         bar.setUseSystemMenuBar(true);
         return bar;
     }
@@ -735,6 +738,47 @@ public class JoiNodeApp extends Application {
         }
     }
 
+    /**
+     * A file she offers: its name, size and her note, with Save (a file chooser, then the download in the background, told in the chat)
+     * and Dismiss. The window does not block the chat.
+     */
+    private void showFileOffer(ServerClient from, com.github.enerccio.joi.protocol.node.FileOffer offer, ChatPane chat) {
+        String name = com.github.enerccio.joi.node.FileOffers.safeName(offer.name());
+        ButtonType save = new ButtonType("Save…", ButtonBar.ButtonData.YES);
+        ButtonType dismiss = new ButtonType("Dismiss", ButtonBar.ButtonData.NO);
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, offer.note() == null ? null : offer.note(), save, dismiss);
+        alert.initOwner(stage);
+        alert.initModality(javafx.stage.Modality.NONE);
+        alert.setTitle("She offers you a file");
+        alert.setHeaderText(name + " (" + com.github.enerccio.joi.node.FileOffers.size(offer.size()) + ")");
+        alert.resultProperty().addListener((o, before, result) -> {
+            if (result != save) {
+                return;
+            }
+            javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+            chooser.setTitle("Save " + name);
+            chooser.setInitialFileName(name);
+            java.io.File downloads = new java.io.File(System.getProperty("user.home"), "Downloads");
+            if (downloads.isDirectory()) {
+                chooser.setInitialDirectory(downloads);
+            }
+            java.io.File target = chooser.showSaveDialog(stage);
+            if (target == null) {
+                return;
+            }
+            chat.note("Saving " + name + " to " + target + "…");
+            Thread.ofVirtual().name("joi-offer").start(() -> {
+                try {
+                    from.offeredFile(offer, target.toPath(), null);
+                    Platform.runLater(() -> chat.note("Saved " + target + "."));
+                } catch (Exception ex) {
+                    Platform.runLater(() -> chat.note(name + " was not saved: " + ex.getMessage()));
+                }
+            });
+        });
+        alert.show();
+    }
+
     /** The system clipboard, set on the JavaFX thread. */
     private static void copyToClipboard(String text) throws IOException {
         java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
@@ -812,7 +856,19 @@ public class JoiNodeApp extends Application {
         ServerClient uploads = client;
         String joiId = loaded.summary().id();
         harness.imageUploader(file -> uploads.uploadImage(joiId, file).id());
-        java.util.List<com.github.enerccio.joi.node.NodeTool> tools = new java.util.ArrayList<>(java.util.List.of(notifications, clipboardOffers));
+        ServerClient offersFrom = client;
+        com.github.enerccio.joi.node.FileOffers fileOffers = new com.github.enerccio.joi.node.FileOffers(settings,
+                offer -> Platform.runLater(() -> showFileOffer(offersFrom, offer, chat)));
+        filesItem.setSelected(fileOffers.on());
+        filesItem.setOnAction(e -> {
+            try {
+                fileOffers.setOn(filesItem.isSelected());
+            } catch (IOException ex) {
+                chat.note("The choice was not kept: " + ex.getMessage());
+            }
+        });
+        filesItem.setDisable(false);
+        java.util.List<com.github.enerccio.joi.node.NodeTool> tools = new java.util.ArrayList<>(java.util.List.of(notifications, clipboardOffers, fileOffers));
         tools.addAll(harness.tools());
         try {
             nodeTools = new NodeTools(tools).privacyFrom(settings);

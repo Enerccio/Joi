@@ -41,6 +41,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -575,6 +576,87 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(requests.getFirst().getRawBody()).contains("list_files").contains("offer_file_to_clipboard");
         assertThat(requests.getFirst().getRawBody()).doesNotContain("echo");
         assertThat(requests.get(1).getLastMessage().content()).startsWith("Copied to the user's clipboard");
+    }
+
+    @Autowired
+    private com.github.enerccio.joi.api.JoiApi joiApi;
+
+    @Test
+    void sheOffersAFileOfAnyKindToADeviceThatDownloadsItWithItsOwnCredentials() throws Exception {
+        byte[] pdf = com.github.enerccio.joi.domain.web.FakeWebSupport.pdf("The paper");
+        var files = workspaceService.open(joi);
+        java.nio.file.Path source = java.nio.file.Files.write(java.nio.file.Files.createTempFile("paper", ".pdf"), pdf);
+        files.writeFile(files.parse("/downloads/paper.pdf"), source, 1_000_000);
+        java.nio.file.Files.delete(source);
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "phone", joi.getUuid(), "1.22");
+        node.next("welcome");
+        node.frame("manifest", null, "{\"version\": 1, \"os\": \"ios\", \"tools\": [{\"name\": \"offer_file\", \"description\": \"Offers a file\","
+                + " \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\"}]}");
+        llm.enqueue(MockLLMResponse.toolCall("offer_file", "{\"path\":\"/downloads/paper.pdf\",\"note\":\"The paper\"}"),
+                MockLLMResponse.text("I offered it to your phone."));
+
+        node.frame("say", "t1", "{\"text\": \"Send me the paper\", \"speak\": false}");
+        JsonObject data = node.next("tool_call").getAsJsonObject("data");
+        assertThat(data.get("tool").getAsString()).isEqualTo("offer_file");
+        JsonObject offer = data.getAsJsonObject("arguments");
+        valid("FileOffer", offer);
+        assertThat(offer.get("name").getAsString()).isEqualTo("paper.pdf");
+        assertThat(offer.get("size").getAsLong()).isEqualTo(pdf.length);
+        assertThat(offer.get("mimeType").getAsString()).isEqualTo("application/pdf");
+        assertThat(offer.get("note").getAsString()).isEqualTo("The paper");
+        String path = offer.get("path").getAsString();
+        assertThat(path).isEqualTo("/api/v1/jois/" + joi.getUuid() + "/offers/" + offer.get("offer").getAsString());
+        node.frame("tool_result", null, "{\"callId\": \"" + data.get("callId").getAsString() + "\", \"ok\": true, \"content\": \"Shown to the user.\"}");
+        node.next("done");
+        // the bytes never were in her turn
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).isEqualTo("Shown to the user.");
+
+        // the node downloads it with its own token
+        byte[][] got = new byte[1][];
+        Map<String, String>[] headers = new Map[1];
+        int[] status = new int[1];
+        com.github.enerccio.joi.api.ApiSink sink = new com.github.enerccio.joi.api.ApiSink() {
+            @Override
+            public void respond(int code, String contentType, byte[] body, Map<String, String> h) {
+                status[0] = code;
+                got[0] = body;
+            }
+
+            @Override
+            public void file(int code, String contentType, java.io.File file, Map<String, String> h) throws java.io.IOException {
+                status[0] = code;
+                got[0] = java.nio.file.Files.readAllBytes(file.toPath());
+                headers[0] = h;
+            }
+
+            @Override
+            public EventStream events() {
+                throw new UnsupportedOperationException();
+            }
+        };
+        joiApi.handle(new com.github.enerccio.joi.api.ApiCall("GET", path, Map.of(), Map.of("authorization", "Bearer " + token), new byte[0],
+                "http://joi.test"), sink);
+        assertThat(status[0]).isEqualTo(200);
+        assertThat(got[0]).isEqualTo(pdf);
+        assertThat(headers[0].get("Content-Disposition")).contains("paper.pdf");
+        // another offer id, or another assistant's path, is not found
+        joiApi.handle(new com.github.enerccio.joi.api.ApiCall("GET", "/api/v1/jois/" + joi.getUuid() + "/offers/nope", Map.of(),
+                Map.of("authorization", "Bearer " + token), new byte[0], "http://joi.test"), sink);
+        assertThat(status[0]).isEqualTo(404);
+    }
+
+    @Test
+    void anOfferNeedsADeviceThatTakesFiles() throws Exception {
+        writeFile("/notes.md", "notes");
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.2");
+        node.next("welcome");
+        node.manifest(1);
+        llm.enqueue(MockLLMResponse.toolCall("offer_file", "{\"path\":\"/notes.md\"}"), MockLLMResponse.text("Your device cannot take files."));
+        node.frame("say", "t1", "{\"text\": \"Send me my notes\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).contains("No device of the user that can save a file");
     }
 
     @Test

@@ -722,3 +722,54 @@ final class FakeTasks: HistorySource, @unchecked Sendable {
         #expect(chat.questions.isEmpty)
     }
 }
+
+/// A source whose offered files are written into the folder asked for.
+struct FakeFiles: HistorySource {
+    func history(_ joi: String, limit: Int, before: String?) async throws -> ChatHistory { ChatHistory(messages: [], more: false) }
+
+    func offeredFile(_ offer: FileOffer, into folder: URL) async throws -> URL {
+        if offer.offer == "gone" { throw ServerError(status: 404, code: "not_found", message: "No such offer") }
+        let dir = folder.appendingPathComponent(offer.offer)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent(JoiClient.safeName(offer.name))
+        try Data("pdf".utf8).write(to: file)
+        return file
+    }
+}
+
+@MainActor @Suite struct FileOfferTests {
+    private func call(_ offer: String, path: String = "/api/v1/jois/j1/offers/abc") -> ToolCall {
+        ToolCall(callId: "c1", tool: "offer_file", arguments: ["offer": .string(offer), "name": .string("../study.pdf"), "size": .int(2_500_000),
+                                                                "mimeType": .string("application/pdf"), "path": .string(path),
+                                                                "expiresAt": .string("2026-12-11T10:00:00Z"), "note": .string("The study")],
+                 timeoutSeconds: 60)
+    }
+
+    @Test func anOfferIsShownAnsweredAtOnceDownloadedOnlyWhenAskedAndGoesWhenDismissed() async throws {
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeFiles(), link: FakeLink())
+        let result = chat.handleTool(call("abc"))
+        #expect(result.ok)
+        #expect(result.content.contains("_study.pdf"))
+        #expect(chat.fileOffers.map(\.note) == ["The study"])
+        #expect(chat.downloadedOffers.isEmpty)
+        // the same offer again is shown once; another address is refused, and other tools are not here
+        _ = chat.handleTool(call("abc"))
+        #expect(chat.fileOffers.count == 1)
+        #expect(chat.handleTool(call("x", path: "https://elsewhere.example/x")).error == "bad_arguments")
+        #expect(chat.handleTool(ToolCall(callId: "c2", tool: "reboot", arguments: [:], timeoutSeconds: 60)).error == "unknown_tool")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("offers-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let offer = try #require(chat.fileOffers.first)
+        await chat.download(offer, into: folder)
+        let file = try #require(chat.downloadedOffers["abc"])
+        #expect(file.lastPathComponent == "_study.pdf")
+        chat.dismiss(offer)
+        #expect(chat.fileOffers.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        _ = chat.handleTool(call("gone"))
+        await chat.download(try #require(chat.fileOffers.first), into: folder)
+        #expect(chat.offerNote?.contains("No such offer") == true)
+    }
+}

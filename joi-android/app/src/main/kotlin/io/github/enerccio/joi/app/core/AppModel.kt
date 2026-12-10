@@ -24,7 +24,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -289,7 +291,7 @@ class AppModel(
             protocol = JoiProtocolInfo.NODE_VERSION, nodeId = nodeId, name = nodeName(platform.deviceName), kind = "phone", software = "joi-android 0.1",
             joi = joi.id, parts = listOf(NodePart.TOOLS, NodePart.AUDIO_IN, NodePart.AUDIO_OUT),
         )
-        val connection = NodeConnection(client.nodeSocket, hello, Manifest(version = 1, os = "android", tools = emptyList()), authorizer = { client.authorization() })
+        val connection = NodeConnection(client.nodeSocket, hello, Manifest(version = 1, os = "android", tools = listOf(ChatModel.FILE_OFFER_TOOL)), authorizer = { client.authorization() })
         val speech = platform.makeSpeech(avatar.bridge)
         val model = ChatModel(
             scope, joi.id, joi.name, ClientHistory(client), ConnectionLink(connection), speech, avatar.bridge, info?.animations,
@@ -313,6 +315,8 @@ class AppModel(
             }
         }
         model.onPartKept = { avatar.load(bodies, joi.id) }
+        // her offers of files are shown on the chat; the tool answers at once
+        connection.setToolHandler { call -> withContext(Dispatchers.Main) { model.handleTool(call) } }
         avatar.load(bodies, joi.id)
         scope.launch { model.start() }
         return Phase.Ready(model, avatar)

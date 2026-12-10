@@ -131,6 +131,85 @@ public final class WebHttp {
         throw new WebException("Too many redirects from " + uri.getHost());
     }
 
+    /** A file downloaded: where it came from at last, its type and its name as the server gave them, and its size. */
+    public record Download(URI uri, String contentType, String fileName, long size) {
+    }
+
+    /**
+     * A GET whose body goes into a file, streamed, never into memory; redirects are followed (up to 5) while {@code allowed}
+     * accepts where they lead.
+     *
+     * @param maxBytes the most that is taken: a larger body is refused, as is a {@code Content-Length} over it
+     */
+    public Download download(URI uri, Map<String, String> headers, Consumer<URI> allowed, java.nio.file.Path target, long maxBytes)
+            throws WebException {
+        URI current = uri;
+        for (int hop = 0; hop <= REDIRECTS; hop++) {
+            if (allowed != null) {
+                allowed.accept(current);
+            }
+            HttpRequest request = request(current, headers).GET().build();
+            HttpResponse<InputStream> answer = exchange(request);
+            int status = answer.statusCode();
+            String location = answer.headers().firstValue("Location").orElse(null);
+            String type = answer.headers().firstValue("Content-Type").orElse("");
+            try (InputStream in = answer.body()) {
+                if (status / 100 == 3 && location != null) {
+                    current = current.resolve(location);
+                    continue;
+                }
+                if (status / 100 != 2) {
+                    throw new WebException(current.getHost() + " answered " + status + errorText(read(in, charset(type))), status, null);
+                }
+                long length = answer.headers().firstValueAsLong("Content-Length").orElse(-1);
+                if (length > maxBytes) {
+                    throw new WebException("The file is " + length + " bytes, more than the limit of " + maxBytes + " bytes");
+                }
+                long size = 0;
+                try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(target)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = in.read(buffer)) > 0) {
+                        size += count;
+                        if (size > maxBytes) {
+                            throw new WebException("The file is more than the limit of " + maxBytes + " bytes");
+                        }
+                        out.write(buffer, 0, count);
+                    }
+                }
+                return new Download(current, type, fileName(answer.headers().firstValue("Content-Disposition").orElse(null), current), size);
+            } catch (IOException e) {
+                throw new WebException("Could not read the answer of " + current.getHost() + ": " + e.getMessage(), e);
+            }
+        }
+        throw new WebException("Too many redirects from " + uri.getHost());
+    }
+
+    /** The name of the file: {@code filename=} of the Content-Disposition, else the last name of the address' path. */
+    static String fileName(String disposition, URI uri) {
+        if (disposition != null) {
+            java.util.regex.Matcher star = java.util.regex.Pattern.compile("filename\\*=(?:UTF-8'')?([^;]+)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                    .matcher(disposition);
+            if (star.find()) {
+                return clean(java.net.URLDecoder.decode(star.group(1).strip().replace("\"", ""), StandardCharsets.UTF_8));
+            }
+            java.util.regex.Matcher plain = java.util.regex.Pattern.compile("filename=\"?([^\";]+)\"?", java.util.regex.Pattern.CASE_INSENSITIVE)
+                    .matcher(disposition);
+            if (plain.find()) {
+                return clean(plain.group(1));
+            }
+        }
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        return clean(path.substring(path.lastIndexOf('/') + 1));
+    }
+
+    /** A name without folders or characters a file name can't have; null for none. */
+    private static String clean(String name) {
+        String last = StringUtils.substringAfterLast("/" + StringUtils.defaultString(name).replace('\\', '/'), "/");
+        String cleaned = last.replaceAll("[\\p{Cntrl}:*?\"<>|]", "_").strip();
+        return cleaned.isEmpty() || cleaned.equals(".") || cleaned.equals("..") ? null : StringUtils.abbreviate(cleaned, 120);
+    }
+
     /** A POST of JSON. */
     public Response postJson(URI uri, String json, Map<String, String> headers) throws WebException {
         Map<String, String> all = new LinkedHashMap<>(headers == null ? Map.of() : headers);
@@ -164,23 +243,7 @@ public final class WebHttp {
     }
 
     private Sent send(HttpRequest request, boolean redirects) throws WebException {
-        HttpResponse<InputStream> answer;
-        try {
-            answer = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new WebException("Stopped while waiting for " + request.uri().getHost(), e);
-        } catch (IOException | RuntimeException e) {
-            // the public-only client refuses an address of the server's network from send itself
-            OutboundAddressGuard.RefusedAddressException refusal = OutboundAddressGuard.refusal(e);
-            if (refusal != null) {
-                throw new WebException(refused(refusal), e);
-            }
-            if (e instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new WebException("Could not reach " + request.uri().getHost() + ": " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()), e);
-        }
+        HttpResponse<InputStream> answer = exchange(request);
         String type = answer.headers().firstValue("Content-Type").orElse("");
         String body;
         try (InputStream in = answer.body()) {
@@ -197,6 +260,26 @@ public final class WebHttp {
             throw new WebException(request.uri().getHost() + " answered " + status + errorText(body), status, null);
         }
         return new Sent(new Response(status, body, request.uri(), type), null);
+    }
+
+    /** Sends the request; the answer with its body still to read. */
+    private HttpResponse<InputStream> exchange(HttpRequest request) throws WebException {
+        try {
+            return client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new WebException("Stopped while waiting for " + request.uri().getHost(), e);
+        } catch (IOException | RuntimeException e) {
+            // the public-only client refuses an address of the server's network from send itself
+            OutboundAddressGuard.RefusedAddressException refusal = OutboundAddressGuard.refusal(e);
+            if (refusal != null) {
+                throw new WebException(refused(refusal), e);
+            }
+            if (e instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new WebException("Could not reach " + request.uri().getHost() + ": " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()), e);
+        }
     }
 
     private static String read(InputStream in, Charset charset) throws IOException {

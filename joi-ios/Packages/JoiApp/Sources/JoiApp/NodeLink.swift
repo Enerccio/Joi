@@ -22,6 +22,8 @@ public protocol HistorySource: Sendable {
     func approveTask(_ joi: String, _ task: String, always: Bool) async throws -> TaskInfo
     /// Does not allow a task of hers that waits.
     func denyTask(_ joi: String, _ task: String, reason: String?) async throws -> TaskInfo
+    /// A file she offered, downloaded into a folder under `folder` (since 1.22).
+    func offeredFile(_ offer: FileOffer, into folder: URL) async throws -> URL
 }
 
 extension HistorySource {
@@ -37,6 +39,11 @@ extension HistorySource {
 
     public func denyTask(_ joi: String, _ task: String, reason: String?) async throws -> TaskInfo {
         throw ServerError(status: 0, code: "no_tasks", message: "This source has no tasks.")
+    }
+
+    // for a source that has no files (a fake)
+    public func offeredFile(_ offer: FileOffer, into folder: URL) async throws -> URL {
+        throw ServerError(status: 0, code: "no_files", message: "This source has no files.")
     }
 }
 

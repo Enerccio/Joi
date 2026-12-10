@@ -8,7 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * GET /.well-known/oauth-authorization-server (RFC 8414).
+ * GET /.well-known/oauth-authorization-server (RFC 8414). The endpoints of the authorization code grant and the lists that go with them are null on a server that does not offer it.
  */
 @Serializable
 public data class OAuthMetadata(
@@ -17,4 +17,9 @@ public data class OAuthMetadata(
     @SerialName("token_endpoint") val tokenEndpoint: String,
     @SerialName("grant_types_supported") val grantTypesSupported: List<String>,
     @SerialName("token_endpoint_auth_methods_supported") val tokenEndpointAuthMethodsSupported: List<String>,
+    @SerialName("authorization_endpoint") val authorizationEndpoint: String? = null,
+    @SerialName("registration_endpoint") val registrationEndpoint: String? = null,
+    @SerialName("response_types_supported") val responseTypesSupported: List<String>? = null,
+    @SerialName("code_challenge_methods_supported") val codeChallengeMethodsSupported: List<String>? = null,
+    @SerialName("scopes_supported") val scopesSupported: List<String>? = null,
 )

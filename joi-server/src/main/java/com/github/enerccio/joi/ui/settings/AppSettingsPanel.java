@@ -36,6 +36,7 @@ public class AppSettingsPanel {
     private IntegerField maxFiles;
     private IntegerField maxImageKb;
     private IntegerField maxArchiveKb;
+    private IntegerField fileOfferHours;
 
     public Component create() throws Exception {
         Span help = new Span(loc.getValue(J_L.HELP_APP_SETTINGS));
@@ -52,13 +53,15 @@ public class AppSettingsPanel {
         maxFiles = limit(J_L.LABEL_WORKSPACE_MAX_FILES);
         maxImageKb = limit(J_L.LABEL_WORKSPACE_MAX_IMAGE);
         maxArchiveKb = limit(J_L.LABEL_WORKSPACE_MAX_ARCHIVE);
+        fileOfferHours = limit(J_L.LABEL_FILE_OFFER_HOURS);
+        fileOfferHours.setHelperText(loc.getValue(J_L.HELP_FILE_OFFER_HOURS));
 
         Button save = new Button(loc.getValue(L.LABEL_SAVE), Solid.SAVE.create(), e -> save());
         save.setThemeName("primary");
 
         refresh();
         VerticalLayout layout = new VerticalLayout(help, usersMayUseLocalServers, workspaceTitle, workspaceHelp, maxFileKb, maxTotalKb,
-                maxFiles, maxImageKb, maxArchiveKb, save);
+                maxFiles, maxImageKb, maxArchiveKb, fileOfferHours, save);
         layout.setWidthFull();
         return layout;
     }
@@ -82,6 +85,7 @@ public class AppSettingsPanel {
             maxFiles.setValue(limits.maxFiles());
             maxImageKb.setValue(kilobytes(limits.maxImageBytes()));
             maxArchiveKb.setValue(kilobytes(limits.maxArchiveBytes()));
+            fileOfferHours.setValue(stored.fileOfferHoursOrDefault());
         }
     }
 
@@ -97,7 +101,8 @@ public class AppSettingsPanel {
     public void save() {
         try {
             appSettingsService.save(new JoiAppSettings(usersMayUseLocalServers.getValue(), bytes(maxFileKb), bytes(maxTotalKb),
-                    maxFiles.getValue() == null ? 0 : maxFiles.getValue(), bytes(maxImageKb), bytes(maxArchiveKb)));
+                    maxFiles.getValue() == null ? 0 : maxFiles.getValue(), bytes(maxImageKb), bytes(maxArchiveKb),
+                    fileOfferHours.getValue() == null ? 0 : fileOfferHours.getValue()));
             refresh();
             Notification.success(loc.getValue(J_L.MSG_SETTINGS_SAVED));
         } catch (Exception e) {

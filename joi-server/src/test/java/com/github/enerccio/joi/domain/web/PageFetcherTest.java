@@ -48,9 +48,14 @@ class PageFetcherTest {
         try (FakeWeb web = new FakeWeb(FakeWeb.Reply.status(200, "text/plain", "just  text\n\n\n\nmore"))) {
             assertThat(new PageFetcher(direct(0, true), null, null, null).fetch(web.url())).isEqualTo("just  text\n\nmore");
         }
+        try (FakeWeb web = new FakeWeb(FakeWeb.Reply.status(200, "application/zip", "PK"))) {
+            assertThatThrownBy(() -> new PageFetcher(direct(0, true), null, null, null).fetch(web.url()))
+                    .isInstanceOf(WebException.class).hasMessageContaining("application/zip").hasMessageContaining("download");
+        }
+        // a PDF is read as its text; one that is broken says so
         try (FakeWeb web = new FakeWeb(FakeWeb.Reply.status(200, "application/pdf", "%PDF"))) {
             assertThatThrownBy(() -> new PageFetcher(direct(0, true), null, null, null).fetch(web.url()))
-                    .isInstanceOf(WebException.class).hasMessageContaining("application/pdf");
+                    .isInstanceOf(WebException.class).hasMessageContaining("not a PDF");
         }
         try (FakeWeb web = new FakeWeb(FakeWeb.Reply.html("<html><body><script>x</script></body></html>"))) {
             assertThatThrownBy(() -> new PageFetcher(direct(0, true), null, null, null).fetch(web.url()))

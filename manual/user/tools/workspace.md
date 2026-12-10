@@ -23,6 +23,18 @@ needs a node where you switched on [clipboard offers](../node/clipboard.md): wit
 reads the file and sends its text to that node, where you see it and decide (or, if you chose *Allow* there, where it is copied at
 once). If you have several such nodes she names the one she means (else the one you are talking through).
 
+To give you a **file of any kind** (a PDF, a table, an image) she offers it on your computer or phone (`offer_file`): you see its name
+and size and save it where you want. See [Files she offers](../node/files.md).
+
+## PDFs and other files
+
+Her workspace holds files of any kind: what her tasks download, what you upload in the Files tab. She **reads a PDF as text**:
+`read_file` gives its text page by page ("--- page 2 of 14 ---") and `grep_files` searches it, as if it were a text file. The
+server converts it once and keeps the text, so reading or searching it again is quick; when the file changes, it is converted again.
+A very long PDF is read up to its first 2 000 000 characters (the administrator can change it in the page options, *Text of a
+document*), with a note where it is cut. A scanned PDF has no text to read: she is told so. She can't edit a PDF with the replace
+functions; she writes what she needs into a text file instead.
+
 ## Images
 
 When you send her an image in the chat, she can **save it into her workspace** (`save_chat_image`): the one in your message, or an earlier one. So you can send a picture, and in a later message ask her to keep it. She can list the images you sent
@@ -36,6 +48,10 @@ function. Her tasks can do the same when the model that runs them takes images.
 When you ask for something as a file ("find how to install X and write me the install script"), she passes that on to the task that
 does the search. The stronger model that runs it can save the file in her workspace, and tells her in its answer which ones: she is
 told the paths at the end of the result, so she can say "the script is ready". A file of the same path is replaced.
+
+A task can also **download a file** from the web into her workspace (`/downloads/...`): a PDF to read whole, a table, a picture. Send
+her a link and say what you want ("read this paper and keep it", "download that CSV"): the link goes to the task as it is. What may be
+downloaded, and how large, are the [page options](web-search.md#reading-pages).
 
 ## The Files tab
 
@@ -66,6 +82,7 @@ You see them all in the Files tab.
 **Administration → App settings → Workspace of an assistant** holds the limits, the same for every assistant: the largest file, the
 whole workspace, the number of files, the largest image and the largest archive (a zip she unpacks). A field left empty uses the
 default (1 MB a file, 20 MB, 500 files, 5 MB, 10 MB). A write that would pass a limit is refused with the reason, and she or the task
-tries something smaller.
+tries something smaller. A download is held to the largest file too: raise it if her tasks should keep large PDFs.
+**File offers last** (hours, 24) is how long a file she offered can be downloaded.
 
 Files of an assistant that was deleted for good are not removed from the server's disk.

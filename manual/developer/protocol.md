@@ -85,6 +85,11 @@ back, and without a private chat model it gets `error` `conflict` with the frame
 no): the user marked it private on the node. `NodeServiceImpl` offers it only in a private turn (privacy mode on, `TurnProperties.privateTurn`). A
 node older than 1.20 sends none. See [Server tools → Private tools](tools.md#private-tools).
 
+**A file for the user (1.22).** The well-known node tool `offer_file` takes a `FileOffer` (`protocol/node/FileOffer`, `FileOffer.TOOL`):
+the server calls it for her function `offer_file` and the node answers at once. The node downloads `FileOffer.path`
+(`GET /api/v1/jois/{id}/offers/{offer}`, `JoiApi.offeredFile`) with its own credentials when the user saves the file; the server
+copies the workspace file to a temporary file and streams it with `Content-Disposition`. An unknown or expired offer is 404 `not_found`.
+
 **Kept tool results (1.18).** A tool of the manifest may have `keepResult` (`ToolDefinition.keepResult`, `isKeepResult()`; leave it out for
 no). `NodeServiceImpl` marks its function (`<node>__<tool>`) as kept while the tools of a turn are collected (`TurnProperties.keep`), so her
 calls of it that worked and what they answered stay in her history (see Chat turn). The reference node keeps `read_file` and `read_page`.

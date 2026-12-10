@@ -8,6 +8,7 @@ import io.github.enerccio.joi.client.ServerError
 import io.github.enerccio.joi.client.WelcomeTimeout
 import io.github.enerccio.joi.protocol.AudioChunk
 import io.github.enerccio.joi.protocol.ChatHistory
+import io.github.enerccio.joi.protocol.FileOffer
 import io.github.enerccio.joi.protocol.Frame
 import io.github.enerccio.joi.protocol.ImageUpload
 import io.github.enerccio.joi.protocol.TaskInfo
@@ -41,6 +42,8 @@ interface HistorySource {
     suspend fun approveTask(joi: String, task: String, always: Boolean): TaskInfo = throw ServerError(0, "no_tasks", "This source has no tasks.")
     /** Does not allow a task of hers that waits. */
     suspend fun denyTask(joi: String, task: String, reason: String?): TaskInfo = throw ServerError(0, "no_tasks", "This source has no tasks.")
+    /** A file she offered, downloaded into a folder under [folder] (since 1.22). */
+    suspend fun offeredFile(offer: FileOffer, folder: File): File = throw ServerError(0, "no_files", "This source has no files.")
 }
 
 class ClientHistory(private val client: JoiClient) : HistorySource {
@@ -48,6 +51,7 @@ class ClientHistory(private val client: JoiClient) : HistorySource {
     override suspend fun uploadImage(joi: String, file: File) = client.uploadImage(joi, file)
     override suspend fun approveTask(joi: String, task: String, always: Boolean) = client.approveTask(joi, task, always)
     override suspend fun denyTask(joi: String, task: String, reason: String?) = client.denyTask(joi, task, reason)
+    override suspend fun offeredFile(offer: FileOffer, folder: File) = client.offeredFile(offer, folder)
 }
 
 /** Plays her voice. */

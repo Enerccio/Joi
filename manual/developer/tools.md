@@ -5,6 +5,7 @@ order: 740
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools
   - joi-server/src/main/java/com/github/enerccio/joi/domain/web
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/documents
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/JoiWorkspaceServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/JoiWorkspaceService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivateFiles.java
@@ -90,11 +91,21 @@ The task's result comes back as one event (`task.finished`, `task.failed`, `task
 
 ## Web search and pages
 
-`WebTaskService` and `WebResearch` run the task: the model gets the question and two internal functions, `search` and `read_page`, and loops (at most 10
+`WebTaskService` and `WebResearch` run the task: the model gets the question and the internal functions `search`, `read_page` and `download_file` (with the workspace, `withDownloads`), and loops (at most 10
 rounds; the loop itself is `TaskLoop`, which an extension's task uses too). `WebSearchClient` calls the sources (`DDGS`, `SEARXNG`, `GOOGLE`, `BRAVE`, `TAVILY`, `PERPLEXITY`) in order; each answers a list of
 `SearchHit`. `PageFetcher` reads a page: `DIRECT` (a plain GET stripped with jsoup), `CRAWL4AI` (`POST /crawl`) or `CRAWL4AI_PROXY` (the user's wrapper:
 `POST {url}` with `{"url": url}`, answer `{"content": markdown}`). `WebSearchConfig` and `PageConfig` are the `config` of the two tools.
 
+- **PDFs and downloads.** `PageFetcher.direct` streams the answer to a temporary file; a PDF (by type or its `%PDF-` start) becomes text
+  through `documents/PdfText` (PDFBox with a temp-file cache, one page at a time into a file, cut at `maxChars`), any other type that is
+  not text is refused. `PageFetcher.download` and `WebHttp.download` stream a file (redirects, `Content-Length` and the running size
+  checked against `PageConfig.downloadMaxBytes()`, the name from `Content-Disposition` or the address); `WebLookup.download` checks the
+  name against `PageConfig.downloads` (`downloadTypes`) and copies it into her workspace with `VirtualFileSystem.writeFile`. `download_file`
+  counts against `maxPages`. `PageConfig` has `downloadMaxMb`, `downloadTypes` and `documentMaxChars` (edited in `WebSearchPanel`).
+- **Documents in her workspace.** `JoiWorkspaceServiceImpl.open` gives the workspace a `documents/PdfDocuments` (the platform's
+  `VirtualFileSystem.DocumentReader`): `read_file` and `grep_files` read a `.pdf` as its text. The text is converted once, into
+  `<data>/joi-documents/<assistant>/<path>/<size>-<modified>-<limit>.txt` (one conversion of a path at a time), and dropped by the
+  workspace's listener when the file is written, moved, copied or deleted.
 - One `HttpClient` per source, from the common proxy (HTTP(S) only: the JDK client has no SOCKS) or the source's own.
 - A status that is not 2xx is a failure of that source with its status and a trimmed message.
 - In local-only mode only the sources and readers marked `local` run; nothing is guessed from the URL.
@@ -159,7 +170,8 @@ Files tab share it). `open(joi)` checks the owner with `JoiService.findForUser`,
 Every view but the user's is opened with an `Access` (see [Private files](#private-files)). `fileTools(joi, access)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
 `save_command_result` (Joi has no command runner). `imageTools(joi, access, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, access, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).
 
-`WorkspaceTools` is hers: in `COLLECT_TOOLS` it adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)` and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
+`WorkspaceTools` is hers: in `COLLECT_TOOLS` it adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)`, `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
+node tool `offer_file` with a `FileOffer`, see [Nodes](nodes.md)) and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
 the node's `offer_to_clipboard` (`NodeService.callTool`) with the text, so the text does not pass through her turn. All are offered in every turn (a tool that
 comes and goes moves the server's cache of the prompt, see `chat-turn.md`); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
 `ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `ToolEffects` counts

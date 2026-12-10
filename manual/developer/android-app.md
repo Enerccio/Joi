@@ -45,7 +45,7 @@ By hand: `JoiJson` (unknown keys ignored, nulls and defaults left out), `Instant
 The client of a server: the same as the iOS app's `JoiClient` package, call for call, and it follows the reference node's `ServerClient`. It has no Android in it.
 
 - **`JoiClient`**: `info`, `me`, `jois`, `joi`, `history`, `body` (with `?node=`, so the body is that of the phone's profile), `chat`, `uploadImage` (streamed
-  from the file), `tasks`, `approveTask`, `denyTask`, `download(file, cache)`, and the device grant (`startDeviceGrant(offer)`, `pollDeviceGrant`, `waitForApproval`). An
+  from the file), `tasks`, `approveTask`, `denyTask`, `download(file, cache)`, `offeredFile(offer, folder)` (a file she offered, 1.22, named by `safeName`), and the device grant (`startDeviceGrant(offer)`, `pollDeviceGrant`, `waitForApproval`). An
   access token about to end is made again before a call, and after a 401 once; **one refresh at a time** (a `Mutex` and the refresh in progress shared); a refused refresh
   clears the credentials. The network is behind `HttpTransport` (`OkHttpTransport`), so the tests have no network.
 - **`Credentials`** / **`CredentialStore`**: `MemoryCredentialStore` here; the app's is `KeystoreCredentialStore`.
@@ -68,7 +68,9 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
   made them (`joi.credentialsServer`) and are sent to no other. The node id is a UUID in the settings; the hello's name is the device's (`AppModel.nodeName(Build.MODEL)`: `Pixel 9` → `pixel-9`, `phone` when nothing is left), `kind: phone`, with the parts
   `tools`, `audio-in`, `audio-out`.
 - **`core/ChatModel`**: her history (500 messages, the line after the last summarized one), the user's words and images, her answer as it comes (her words wait for her
-  voice), the parts and outfits (`switchPart`, `wearOutfit`), her tasks that wait (`questions`, `answer`), the connection's status, the server's events. Images: at most
+  voice), the parts and outfits (`switchPart`, `wearOutfit`), her tasks that wait (`questions`, `answer`), the files she offers (`handleTool` answers the node tool `offer_file`, the only one in
+  the manifest, `ChatModel.FILE_OFFER_TOOL`; `fileOffers`, `download`, `dismiss`; `ChatScreen`'s `FileOfferCard` saves through
+  `ActivityResultContracts.CreateDocument`, downloading into the cache and copying to the chosen place), the connection's status, the server's events. Images: at most
   four, each made ready by `ImagePreparing` (`AndroidImagePreparer`: decoded at a power of two, scaled to 1568 pixels (`ImageSizes`), turned upright by its EXIF,
   written as JPEG), uploaded, and the copy deleted. The images that wait are the chat's, not the screen's: `pendingImages` (`attach` adds one while fewer
   than four wait, `detach` takes one away and deletes it), and `sendWithPending` sends the words with them, for the Send button and for push-to-talk and the

@@ -65,6 +65,9 @@ public final class ProtocolSamples {
         out.add(new JoiInfo("2f0c", "Joi", "Peter", null, "cheerful", "Hey Joi", null, null, null, null));
         out.add(new JoiInfo("2f0c", "Joi", "Peter", null, null, "Hey Joi", null, "Gemma", null, null, true));
         out.add(new ImageUpload("i1", "image/jpeg", 183_000, 1568, 1176));
+        out.add(new FileOffer("f3a9", "study.pdf", 2_400_000, "application/pdf", "/api/v1/jois/2f0c/offers/f3a9", "2026-12-11T09:00:00Z",
+                "The paper you asked for"));
+        out.add(new FileOffer("f3aa", "notes", 12, null, "/api/v1/jois/2f0c/offers/f3aa", "2026-12-11T09:00:00Z", null));
         Download joim = new Download("http://h/api/v1/models/m1/joim", "a".repeat(64), 120_000_000, "2026-11-19T12:00:00Z", true);
         out.add(new BodyInfo("b1", "Street", new BodyModel("m1", "Ryuu", joim), null,
                 List.of(new BodyPart("group:eyes", "eyes", "bare", "bare", true, List.of(new BodyPartState("bare", "bare", true,

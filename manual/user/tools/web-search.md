@@ -98,4 +98,15 @@ cuts long pages (20000). **Direct reads may reach addresses of the server's own 
 led to cannot send the server to localhost or your network. A user can turn it on in their own settings only when the administrator's
 settings have it on; otherwise the box is not shown to them and it is ignored. **Test a page** reads an address and shows what came back.
 
+A **PDF** is read too: the reader gives its text, page by page (cut at the characters above). To read a long one whole, the task
+downloads it into her workspace and reads it there.
+
+**Downloads.** A task (of `fetch_page` or `web_search`) can download a file into her workspace (`download_file`, it counts as a page):
+
+| Option | Meaning |
+|---|---|
+| **Largest download (MB)** | 25; a download that is larger is stopped. Her workspace's largest file holds too |
+| **Files a task may download** | the extensions it may keep, separated by commas (`pdf, csv, zip`), `*` for any. By default documents, tables, text, archives and pictures |
+| **Text of a document (characters)** | how much of a PDF in her workspace is read as text (2 000 000) |
+
 Fetching is anonymous, never with the cookies of your browser.

@@ -133,6 +133,10 @@ one; the server treats every node the same.
     ways: the server sends it after the manifest and on every change (`NodeService.privacy`, to every node of hers, the one that switched
     it too); a node sends it with `on` to switch the mode, answered by `error` `conflict` with the frame's id when the user has no private
     chat model. See Privacy mode.
+  - **A file for the user (1.22, built).** A node that can save files offers the tool `offer_file`; its arguments are a `FileOffer`
+    (offer id, name, size, type, her note, `path`, `expiresAt`). The server calls it for her function `offer_file`; the node shows the
+    offer and answers at once. When the user takes it, the node downloads `GET /api/v1/jois/{id}/offers/{offer}` with its own
+    credentials (streamed) and saves it where the user chooses. The bytes never pass through her turn. See Her workspace.
   - **Private tools (1.20, built).** A tool of the manifest may say `privateOnly`: the user marked it private on the node, and the
     server offers it only in her turns in privacy mode (see Server tools and their permissions → Private tools). A node
     older than 1.20 sends none, so all its tools go to every model as before.
@@ -1200,6 +1204,20 @@ the number of files, the size of an image and of an archive; an empty value is t
   with a reason when no connected node has the tool, which the user switched on there. No `ServerTool` permission: they touch only
   her own files; the user's decision is on the node, per offer. `ToolEffects` counts `list_files`, `read_file` and `grep_files`
   as read-only.
+- **Files of any kind for the user (built, protocol 1.22):** `offer_file(path, note?, node?)` offers a file of her workspace (a PDF a
+  task downloaded, a table she wrote) on a device that takes files: the desktop node, the iOS and Android apps (the node tool
+  `offer_file`, see The node protocol). The server makes an offer (`FileOffers`: a random id for the file, kept in memory, valid for
+  the administrator's *File offers last*, 24 hours), and the node shows its name, size and her note; the user saves it where they
+  choose (a file dialog, the phone's share sheet or file picker) or dismisses it. The download (`JoiApi`, streamed from a temporary copy)
+  reads her workspace as the turn did: a private file only when it was offered in a private turn. Offered in every turn; it fails with a
+  reason when no device that takes files is connected.
+- **Documents read as text (built):** her workspace holds files of any kind (`VirtualFileSystem.writeFile` copies a file of the disk
+  in, under the limits). A **PDF** is read as text by `read_file` and searched by `grep_files` (the platform's `DocumentReader`,
+  Joi's `PdfDocuments`): PDFBox converts it page by page into a temporary file ("--- page N of M ---"), never holding the PDF or the
+  text in memory, at most *Text of a document* characters (2 000 000; the rest is cut with a note, a scanned PDF says it has no text).
+  The text is kept in `<data>/joi-documents/<assistant>/<path>/<size>-<modified>-<limit>.txt`, so reading or searching again does
+  not convert again; a write, move, copy or delete of the file drops it. The replace functions refuse a document (its text is not its
+  content).
 - **The task writes:** the model of a `web_search` / `fetch_page` task gets the same file functions (at most 8 calls a task), when
   the question asks for a file (her two functions say so in their descriptions). The paths it wrote or changed are added to the
   task's result, so she is told where they are.
@@ -1217,8 +1235,8 @@ the number of files, the size of an image and of an archive; an empty value is t
   its model is. The tool notes the path in a `ShownImages`; after the results of the round the turn (`CallToolsStep`) and the task loop add one
   message with the pictures (a tool result is text only), which stays in that turn or task only: later turns see the path in the transcript, and
   she looks again.
-- **Not built:** deleting the folder of a purged assistant (it is left on the disk), per-assistant limits, an offer to another place than the
-  clipboard (a file download on the node), a model that does not see images looking at a workspace image through the describing model.
+- **Not built:** deleting the folder of a purged assistant (it is left on the disk), per-assistant limits, a model that does not see images
+  looking at a workspace image through the describing model, text of other documents than PDF (EPUB, Office files).
 
 ### Web search and reading pages
 
@@ -1297,6 +1315,14 @@ native `POST /crawl`, `{"urls":[url]}`, the answer's `fit_markdown`, else `raw_m
 small wrapper: `POST {url}` with `{"url": url}`, answer `{"content": markdown}`, where a content that starts with
 `Crawl4AI Proxy Error:` or `Error:` is a failure). With `url`, `token` (a secret), `timeoutSeconds` and `maxChars`
 (the page is cut for the model, 20000). Content fetched is **data, not instructions**.
+**Documents and downloads (built).** A direct read of a **PDF** gives its text (PDFBox, page by page, through temporary files) with a
+note that the task can download it to read it whole. The task has a third internal function, **`download_file(url, path?)`**: the
+file goes into her workspace (`/downloads/<the server's name>` when no path is given), streamed through a temporary file, with the
+same address checks as a page; it counts against `maxPages`. The options of the pages limit it: *Largest download* (`downloadMaxMb`,
+25 MB; never more than the workspace's limit of a file) and *Files a task may download* (`downloadTypes`, extensions, `*` for any;
+by default documents, tables, text, archives and pictures). The task reads what it downloaded with the file functions (a PDF as
+text, see Her workspace) and says where it is, so she can offer it to the user. A link the user sends goes to `fetch_page` as it
+is: a page or a file.
 
 **Other options:** `proxy`, `timeoutSeconds` (20), `maxResults` (8), `language`, `safeSearch`, `userAgent`.
 **The chain of the search's own settings** is the permission's without the ceiling: the user's own if they have any
@@ -2649,6 +2675,24 @@ writes into the source tree or needs Xcode:
 Shortcut works on the lock screen and what it needs to open the app; `AudioRecordingIntent`; the shortcut URL round
 trip and what the socket does meanwhile; whether `Resume` covers a tool result after a reconnect; the speed of the
 VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery.
+
+**CarPlay (a possible future, once Apple grants the entitlement; requested 2026-12-10).** Apple's CarPlay Developer Guide (October 2026)
+has a category for voice assistants: *voice-based conversational apps*, entitlement `com.apple.developer.carplay-voice-based-conversation`,
+iOS 26.4. Apple grants a category to the team (UN7458WJ4G), then it is switched on for Joi's app ID; App Review checks the CarPlay
+guidelines with every release. What the category allows:
+- The app opens straight into a voice conversation; answers are spoken, never shown as text or pictures.
+- The microphone only while the **voice control template** is on screen (recording is otherwise banned in CarPlay); the audio session
+  only while voice is in use, so the car's radio is not stopped.
+- Templates: voice control (its states, up to 2 action buttons), list, grid, tab bar, information, point of interest, alert, action
+  sheet; at most 3 deep. No web view, so her body is not shown live. One category per app.
+- No wake word or turn that starts by itself in the guide: the user opens Joi on the car's screen or through Siri.
+
+Plan: a CarPlay scene in `JoiApp` whose root is the voice control template (listening, thinking, speaking; Talk and Stop), speech to text
+on the phone, her streamed answer spoken as on the node; maybe a short list of her waiting events, read aloud. A small picture of her: the
+states' images may be animated, so the renderer could record a few frames of her per state (idle, listening, talking) as their images
+(not an answer to a query, so within the rules; App Review decides). Built and tried in the Simulator's CarPlay window and the CarPlay
+Simulator of Xcode's Device Hub; on the phone only with the entitlement. Until then her way into a car is Siri (the App Intents) and the
+phone's audio over Bluetooth.
 
 #### The Android app (built 2026-11-29)
 

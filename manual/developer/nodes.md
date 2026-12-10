@@ -123,6 +123,7 @@ then, not only the parts', as an outfit sets toggles that are in no part. The re
 | `NodeTools`, `NodeTool` | the tools the user switches on: the manifest with the ones that are on (a new, higher version when a choice changes), the routing of a call by its name, the `approval` frames of a call that asks |
 | `Notifications` | the tool `notify`: off, ask or allow |
 | `ClipboardOffers`, `DesktopClipboard` | the tool `offer_to_clipboard`: off, ask or allow; the clipboard of the terminal node |
+| `FileOffers` | the tool `offer_file` (1.22): on unless the user turned it off (`node.json` `files`); shows the offer and answers at once; `ServerClient.offeredFile` downloads it (streamed into a temporary file beside the target) when the user saves it: the JavaFX window `showFileOffer` with a `FileChooser`, `/save [path]` in the terminal |
 | `harness/` | the harness: `Policy` (`policy.json`), `PathGuard` (real paths, roots, denied paths), `Audit` (`audit.jsonl`), `Harness` (the flow of a call), `FileTools` (`read_file`, `list_files`, `write_file`, `view_image`), `ShellTool` (`run_command`); see *The harness* below |
 | `browser/` | the browser companion's plumbing: `BrowserLink` (the node's socket `browser.sock`), `NativeHost` (Firefox's native messaging host), `BrowserHost` (Connect Firefox: the launcher and the host's manifest); the tools are `harness/BrowserTools`. See *The browser companion* below |
 | `TaskQuestions` | the tasks that wait for the user's answer |
@@ -162,7 +163,8 @@ change sends the manifest again. The server (`NodeServiceImpl`, at `COLLECT_TOOL
 (privacy mode off), so she does not know it there. The JavaFX node has **Joi → Private tools** (a check per tool, `NodeTools.names()`), the terminal node
 `/tools`, `/tools private <tool>` and `/tools public <tool>`.
 
-The server can call a node's tool itself, not only through her function `<node>__<tool>`: `NodeService.sessionsWithTool` lists the nodes that offer it (the one with a turn running first) and `NodeService.callTool` runs it, with the turn id and the same timeout and cancellation. `offer_file_to_clipboard` (see [Server tools](tools.md)) is built on that.
+The server can call a node's tool itself, not only through her function `<node>__<tool>`: `NodeService.sessionsWithTool` lists the nodes that offer it (the one with a turn running first) and `NodeService.callTool` runs it, with the turn id and the same timeout and cancellation. `offer_file_to_clipboard` and `offer_file` (see [Server tools](tools.md)) are built on that. `FileOffers` (`domain/node`) holds her offers of
+files in memory: a random id → the assistant, the path, whether the turn was private, until when (`JoiAppSettings.fileOfferHours`).
 
 ## The harness
 

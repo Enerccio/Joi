@@ -622,6 +622,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         // a task sees her private files only on a private model in privacy mode (privacy mode does not keep a task on a private model yet)
         JoiWorkspaceService.Access access = JoiWorkspaceService.Access.of(ai, joi.isPrivacyMode());
         research.withFiles(workspaceService.fileTools(joi, access));
+        research.withDownloads(workspaceService.open(joi, access));
         research.withKept(kept(joi, search));
         if (ai.isMultimodal()) {
             // a model that does not see images is not offered view_image

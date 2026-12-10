@@ -1,5 +1,8 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.node.FileOffers;
+import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
+import com.github.enerccio.joi.protocol.node.FileOffer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
@@ -49,6 +52,10 @@ import java.util.stream.Collectors;
  * asked about). All of it is offered in every turn, with or without a file or a node that has the clipboard tool: the model renders the
  * functions before the history, so one that comes and goes makes the server's cache of the prompt start over. They only touch her own
  * files, so they need no permission of the chain ({@code ServerTool}).
+ * <p>
+ * {@code offer_file} offers a file of any kind (a PDF a task downloaded, a table she wrote) to the user on a node that can save files (its
+ * tool {@code offer_file}, protocol 1.22): the server makes an offer ({@link FileOffers}) and calls the node with its name, size and the
+ * address the node downloads it from with its own credentials when the user takes it. The file never passes through her.
  */
 public class WorkspaceTools implements InitializingBean, DisposableBean {
 
@@ -57,6 +64,8 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
     public static final String OFFER = "offer_file_to_clipboard";
     /** The tool of a node that puts text on the user's clipboard, when the user agrees ({@code joi-node}: {@code ClipboardOffers}). */
     public static final String NODE_TOOL = "offer_to_clipboard";
+    /** Her function that offers a file to the user's device, and the node tool it calls ({@link FileOffer#TOOL}). */
+    public static final String OFFER_FILE = "offer_file";
     public static final String LIST_IMAGES = "list_chat_images";
     public static final String SAVE_IMAGE = "save_chat_image";
     /** The function of the platform that shows her an image of her workspace; offered when her chat model sees images. */
@@ -78,6 +87,10 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
     private ChatImageService chatImageService;
     @Autowired
     private ChatMessageService chatMessageService;
+    @Autowired
+    private FileOffers fileOffers;
+    @Autowired
+    private JoiAppSettingsService appSettingsService;
 
     private final ObjectMapper jackson = new ObjectMapper();
     private Registration registration;
@@ -91,7 +104,8 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                 // only a private turn sees her private files (outside one her reply is public); in it what she writes is private
                 Access access = Access.of(event.getAi(), Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE)));
                 FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi, access))
-                        .and(FunctionSet.bind(List.of(offer(joi, access), listImages(joi, access, now), saveImage(joi, access, now)), this));
+                        .and(FunctionSet.bind(List.of(offer(joi, access), offerFile(joi, access), listImages(joi, access, now),
+                        saveImage(joi, access, now)), this));
                 if (event.getAi() != null && event.getAi().isMultimodal()) {
                     // a model that does not see images is not offered the function, the model is known: the pictures come in a message after
                     // the results of the round (CallToolsStep)
@@ -128,6 +142,58 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
                 + "somewhere (a script, a command, a text). It does not show them the text in the chat. For a short text of your own, use "
                 + "the clipboard tool of the node directly.", schema,
                 (continuation, arguments) -> offer(joi, access, text(arguments, "path"), text(arguments, "node"), continuation));
+    }
+
+    private FunctionDefinition offerFile(Joi joi, Access access) {
+        ObjectNode schema = jackson.createObjectNode();
+        schema.put("type", "object");
+        ObjectNode properties = schema.putObject("properties");
+        properties.putObject("path").put("type", "string").put("description", "The path of the file in your workspace, for example /downloads/study.pdf.");
+        properties.putObject("note").put("type", "string").put("description", "What the file is, in a few words, shown with the offer.");
+        properties.putObject("node").put("type", "string").put("description",
+                "The name of the device to offer it on; the one you are talking through when left out.");
+        schema.putArray("required").add("path");
+        return FunctionDefinition.dynamic(OFFER_FILE, "Offers a file of your workspace (of any kind: a PDF, a table, an image, a text) to the user "
+                + "on their device (a phone, a computer): they see its name and size and save it where they want, or dismiss it. Use it when "
+                + "they ask for a file or want to keep one. The file does not pass through you and is not shown in the chat; say what you "
+                + "offered.", schema, (continuation, arguments) -> offerFile(joi, access, text(arguments, "path"), text(arguments, "note"),
+                text(arguments, "node"), continuation));
+    }
+
+    private void offerFile(Joi joi, Access access, String path, String note, String node, FunctionContinuation<Object> continuation) {
+        if (path == null) {
+            continuation.fail("Give the path of the file");
+            return;
+        }
+        try {
+            List<NodeSession> sessions = nodeService.sessionsWithTool(joi, FileOffer.TOOL);
+            NodeSession session = node == null ? sessions.stream().findFirst().orElse(null)
+                    : sessions.stream().filter(s -> node.equalsIgnoreCase(s.name())).findFirst().orElse(null);
+            if (session == null) {
+                continuation.fail(node == null ? "No device of the user that can save a file is connected now."
+                        : "The device " + node + " cannot take a file: " + (sessions.isEmpty() ? "none can now"
+                        : "these can: " + sessions.stream().map(NodeSession::name).collect(Collectors.joining(", "))));
+                return;
+            }
+            VirtualFileSystem files = workspaceService.open(joi, access);
+            var file = files.parse(path);
+            var entry = files.stat(file);
+            if (entry == null || entry.directory()) {
+                continuation.fail((entry == null ? "There is no file " + file : file + " is a folder") + ". Look at your files with list_files");
+                return;
+            }
+            int hours = appSettingsService.get().fileOfferHoursOrDefault();
+            FileOffers.Offer offer = fileOffers.offer(joi.getUuid(), file.toString(), access == Access.PRIVATE_TURN, hours, java.time.Instant.now());
+            FileOffer arguments = new FileOffer(offer.id(), file.getName(), entry.size(), java.net.URLConnection.guessContentTypeFromName(file.getName()),
+                    "/api/v1/jois/" + joi.getUuid() + "/offers/" + offer.id(), offer.expires().toString(), note);
+            nodeService.callTool(session, FileOffer.TOOL, com.google.gson.JsonParser.parseString(new com.google.gson.Gson().toJson(arguments))
+                    .getAsJsonObject(), continuation);
+        } catch (VirtualFileException e) {
+            continuation.fail(e.getMessage());
+        } catch (Exception e) {
+            log.warn("The offer of the file {} failed: {}", path, e.getMessage(), e);
+            continuation.fail("It failed: " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
+        }
     }
 
     /**

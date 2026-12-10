@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Joi API
-  version: "1.21"
+  version: "1.22"
   description: |
     The HTTP API of a Joi server for nodes and other clients: the assistants of the user, chat with one of them,
     answered in text and speech, and the body she is in with the files to show it (`.joim`, `.joia`). The message shapes are the JSON Schemas in `schemas/` (the source of truth); the Java
@@ -154,6 +154,29 @@ paths:
               schema: { $ref: "schemas/ApiError.schema.json" }
         "502":
           description: "`model_failed`: the model did not answer"
+          content:
+            application/json:
+              schema: { $ref: "schemas/ApiError.schema.json" }
+  /api/v1/jois/{id}/offers/{offer}:
+    get:
+      summary: A file of her workspace she offered to the user (since 1.22)
+      description: |
+        The file of an offer: she called `offer_file` and the server called the node tool `offer_file` with a `FileOffer`,
+        whose `path` is this address. The node downloads it with its own credentials when the user takes it (READ). It is
+        streamed, its name in `Content-Disposition`. It can be downloaded, as often as needed, until `FileOffer.expiresAt`
+        (the administrator's setting). The file is read when it is downloaded: if she changed it meanwhile, the new content.
+      parameters:
+        - { $ref: "#/components/parameters/JoiId" }
+        - name: offer
+          in: path
+          required: true
+          description: The id of the offer (FileOffer.offer)
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/File" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: "`not_found`: no such offer of hers, it expired, or the file is gone"
           content:
             application/json:
               schema: { $ref: "schemas/ApiError.schema.json" }

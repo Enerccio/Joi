@@ -375,5 +375,7 @@
     <!-- the workspace of an assistant (her own files; her tasks write there too) and her functions to it: the platform's file functions, offer one to the clipboard of a node -->
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiWorkspaceServiceImpl" />
     <bean class="com.github.enerccio.joi.domain.chat.WorkspaceTools" />
+    <!-- the files she offered to the user's devices (offer_file), downloaded by the node until they expire -->
+    <bean class="com.github.enerccio.joi.domain.node.FileOffers" />
 
 </beans>

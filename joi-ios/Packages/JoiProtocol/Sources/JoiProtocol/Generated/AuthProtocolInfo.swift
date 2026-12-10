@@ -4,14 +4,20 @@
 
 /// The version and the paths of the login of clients (the platform's).
 public enum AuthProtocolInfo {
-    public static let version = "1.0"
+    public static let version = "1.1"
     public static let oauth = "/oauth"
     public static let deviceAuthorization = "/oauth/device_authorization"
     public static let token = "/oauth/token"
     public static let local = "/oauth/local"
     public static let oauthMetadata = "/.well-known/oauth-authorization-server"
+    public static let protectedResourceMetadata = "/.well-known/oauth-protected-resource"
+    public static let authorize = "/oauth/authorize"
+    public static let register = "/oauth/register"
     public static let deviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code"
+    public static let authorizationCodeGrant = "authorization_code"
     public static let refreshTokenGrant = "refresh_token"
+    public static let passwordGrant = "password"
     public static let verificationParameter = "device"
+    public static let authorizationParameter = "authorize"
     public static let pairingOffer = "pairing_offer"
 }

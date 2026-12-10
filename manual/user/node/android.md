@@ -41,6 +41,8 @@ A server on your home network without TLS works only at the emulator's or the ph
 - **Privacy mode**: in the menu over her body. A lock shows over her body while it is on. See [Privacy mode](../privacy.md#privacy-mode).
 - **Her questions**: when a task of hers waits for your answer (a web search, a page to read), a card over the chat asks: **Approve**,
   **Deny**, or **Always approve** in its menu. See [Answering her questions](approvals.md).
+- **Files she offers**: when she gives you a file (a PDF, a table), a card shows its name and size: **Save…** puts it where you choose.
+  See [Files she offers](files.md).
 
 Her body is drawn on the phone: the first time the app downloads it (it says how large), then it keeps it until her body changes.
 

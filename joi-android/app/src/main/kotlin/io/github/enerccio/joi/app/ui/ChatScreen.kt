@@ -417,6 +417,50 @@ private fun TaskQuestionCard(chat: ChatModel, question: TaskInfo) {
     }
 }
 
+/**
+ * A file she offers: its name, size and her note; Save… asks where (the system's file picker), then downloads it there; or Dismiss.
+ */
+@Composable
+private fun FileOfferCard(chat: ChatModel, offer: io.github.enerccio.joi.protocol.FileOffer) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(offer.mimeType ?: "application/octet-stream")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val folder = java.io.File(context.cacheDir, "offers")
+            val file = chat.download(offer, folder) ?: return@launch
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                        ?: throw java.io.IOException("The place chosen took nothing")
+                }
+                chat.dismiss(offer)
+            } catch (e: Exception) {
+                chat.offerNote = "Not saved: ${e.message}"
+            } finally {
+                file.parentFile?.deleteRecursively()
+            }
+        }
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(io.github.enerccio.joi.client.safeName(offer.name), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f))
+                Text(ChatModel.sizeText(offer.size), style = MaterialTheme.typography.bodySmall)
+            }
+            offer.note?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            chat.offerNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { save.launch(io.github.enerccio.joi.client.safeName(offer.name)) }, enabled = chat.downloadingOffer == null) { Text("Save…") }
+                OutlinedButton(onClick = { chat.dismiss(offer) }) { Text("Dismiss") }
+                Spacer(Modifier.weight(1f))
+                if (chat.downloadingOffer == offer.offer) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
 /** The chat; [overHer] is the height of its list when it is laid over her body (see-through, faded at the top), null when it has its own place. */
 @Composable
 private fun ChatColumn(chat: ChatModel, modifier: Modifier, overHer: Dp? = null) {
@@ -453,6 +497,7 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier, overHer: Dp? = null)
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
         StatusBanner(chat.status) { scope.launch { chat.start() } }
         chat.questions.firstOrNull()?.let { TaskQuestionCard(chat, it) }
+        chat.fileOffers.lastOrNull()?.let { FileOfferCard(chat, it) }
         LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = if (overHer == null) Modifier.weight(1f).fillMaxWidth()
             else Modifier.weight(1f, fill = false).heightIn(max = overHer).fillMaxWidth().fadeAtTop()) {
