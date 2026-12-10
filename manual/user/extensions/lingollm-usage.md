@@ -61,6 +61,49 @@ note. The time is the Joi server's clock; "that day" is LingoLLM's day. When Lin
 Alerts set by an older version of this extension (it kept them itself) become her own alerts when the extension is loaded, with the
 same times and notes.
 
+## LingoLLM tells her
+
+So far she reads LingoLLM when she is asked or at the time of an alert. LingoLLM can also **tell her** what you do as you do it: a study
+session, a lesson finished, a test, a translation graded, the reviews waiting in the morning, a streak at risk in the evening. LingoLLM sends
+each event to Joi (a *webhook*) and she hears of it as of her other events: what happened, for her to bring up or not.
+
+1. **In Joi**, open her dialog → **Tasks** → **Extension settings** → **LingoLLM**. **LingoLLM's webhook address** is her address: copy it
+   (it is hers alone; each assistant has her own).
+2. **In LingoLLM**, open **Settings → Webhooks** and add a webhook: paste the address, pick the events, save. LingoLLM shows a **secret** once:
+   copy it.
+3. **Back in Joi**, in the same section, paste it into **Webhook secret** and click **Save**.
+4. In LingoLLM, send the test. LingoLLM shows the delivery as delivered (Joi answers it and tells her nothing).
+
+The webhook needs only the secret: it works without the address and key above, though she then cannot look anything up herself.
+
+| Field | |
+|---|---|
+| **Webhook secret** | The secret LingoLLM showed. Calls not signed with it are refused. Stored protected, never shown again. |
+| **Webhook events she hears of** | Which events become events for her, separated by commas, for example `lesson.finished, streak.at_risk`; `summary.*` for all that start so. Empty: all of them. |
+
+What LingoLLM can send, and what she hears:
+
+| Event | She hears |
+|---|---|
+| `study.answered` | your study session: per language, how many answers and how many right, the words you got wrong, and how many items started, went up or down a level or were burned. LingoLLM sends one per card; she hears them as one event once no answer came for 3 minutes (at most 30 minutes after the first) |
+| `lesson.finished` | the lesson, its items and how many exercises were right |
+| `test.finished` | the test's score, the questions right, and the level a grade test gives |
+| `translation.graded` | the score of a translation exercise, how its sentences were judged and LingoLLM's summary |
+| `practice.synced` | that WaniKani or Bunpro was synchronized: the answers there and the items whose level moved |
+| `reviews.due` | the reviews and new items waiting per language (at the hour set in LingoLLM, 9 by default) |
+| `streak.at_risk` | which languages have a streak and nothing done today (at the hour set in LingoLLM, 20 by default) |
+| `summary.weekly` | last week per language: days active, lessons, answers and how many right, the streak |
+| `ping` | nothing: it is LingoLLM's test |
+
+Each event she gets is a fact, not an order. With her node connected she hears it at once; otherwise it waits in her **Events** tab for the
+next time one connects.
+
+!!!info What LingoLLM needs
+In LingoLLM, webhooks need the permission for notifications (**NOTIFICATIONS**); an administrator of LingoLLM gives it. When Joi runs on the
+same machine as LingoLLM or in the same network (an address like `localhost`, `192.168.…`, a container's name), LingoLLM also has to allow
+local addresses for you (**notificationsAllowLocal**). And LingoLLM must reach Joi: the address must work from LingoLLM's server.
+!!!
+
 ## Notes
 
 Ask her, for example: *"Write a note in my German profile about the dative prepositions"*, or *"Add* seit *to that note"*. She writes it

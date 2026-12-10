@@ -817,6 +817,9 @@ address and the key in User Settings → Tools, as for Marginalia). Functions of
   - **`lingollm_write_note(action, profile, id?, title?, category?, text?, forLessonPlanner?)`**: writes a note, changes the fields she gives
     (the text replaced whole), or deletes one into LingoLLM's trash. The only function that writes into LingoLLM; a key without `WRITE` gets a
     403 she is told plainly, and the user may Deny the tool alone.
+  - **LingoLLM's webhooks**: LingoLLM tells her what the user does (its Settings → Webhooks, her address of the hook `webhook`, the secret in
+    her settings). A study session's answers (`study.answered`, one per card) come as one event once none came for 3 minutes; lessons, tests,
+    translations, WaniKani / Bunpro synchronizations, the reviews due, a streak at risk and the week each come as one. Facts, never orders.
 
 **nomd (built): a plugin.** She works with the user's nomd, the nutrition tracker, through an extension (`joi-extensions/nomd`) that talks to
 nomd's HTTP API (the one its phone apps use; nomd needed no change) with a key of scope `read`, and `write` for changes (address and key in User

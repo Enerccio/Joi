@@ -222,6 +222,24 @@ nothing of Spring.
   it) and `delete` (`DELETE`, LingoLLM's trash; the note is read first for its title). The category is checked against `GRAMMAR`, `WORDS`,
   `OTHER` before LingoLLM is called. `LingoClient.send` makes every call; a 403 of a write says the key needs `WRITE`.
 
+**LingoLLM's webhooks.** LingoLLM POSTs events to a user's webhooks (LingoLLM's developer manual → Webhooks; the platform's
+`WebhookSender` signs and retries them). The extension adds the hook `webhook` (`LingoWebhook`) and two settings: the secret `webhookSecret`
+(LingoLLM shows it once) and the text `webhookEvents` (the types she hears of, commas or spaces, `summary.*` for a prefix; all when empty).
+The webhook needs only its secret: no address or key, and her functions do not change with it.
+
+- `LingoWebhook.handle`: 405 for anything but POST, 403 without a secret, 401 when `X-Lingollm-Signature` is not
+  `sha256=<hex HMAC-SHA256(secret, X-Lingollm-Timestamp + "." + raw body)>` or the timestamp is more than 5 minutes off, 400 for a body that is
+  not an event with an id and a type. An id seen before (the newest 5000, per assistant) is answered 200 and dropped, as are `ping`, a type it
+  does not know, an envelope of another `version` and a type she is not set to hear of. The others go to one thread (`lingollm-webhook`).
+- `study.answered` comes once per card. The answers wait until none came for 3 minutes (`ANSWERS_QUIET`, at most 30 minutes from the first,
+  `ANSWERS_LONGEST`) and are told as one event of kind `studied`, the study session; any other event tells the waiting answers first, and the
+  unload tells them too. The other types are told one by one, kind = the type with `_` (`lesson_finished`, `summary_weekly`...).
+- `WebhookText` writes the texts, facts only. A session: per profile, the answers and how many right, where they were given when not all in
+  the Study tab, the items answered wrong (10 named), and the SRS moves counted from `levelBefore` / `levelAfter` (`LEVELS`, LingoLLM's order):
+  started, up, down, burned. A lesson: its title, kind, items and exercises right; a test: score, questions, the level of a grade test; a
+  translation: score, the sentences' verdicts, LingoLLM's summary (1500 characters); a synchronization; the reviews due and new items per
+  profile; the streaks at risk; the week per profile. A profile is its name and its language, or the language alone.
+
 ## nomd
 
 `joi-extensions/nomd` (`com.github.enerccio.joi.extensions.nomd`, symbolic name `nomd`; user side in [nomd](../user/extensions/nomd.md)). It talks to
@@ -303,7 +321,9 @@ data on an assistant, `assistantsWithData`, `asUserOf` and `tell` queuing an eve
 assistant, 500 without detail for one that throws, gone after an unload; a name taken or bad refused; her dialog's panel showing her address
 (the user's none) and keeping her own settings before the user's. `lingollm-usage` has
 `LingoUsageExtensionTest` against `FakeLingo` (the JSON of LingoLLM's manual): the functions, the notes (write, list by category, read, change and clear the text, delete, a missing title, a wrong category, an
-unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once. `nomd` has `NomdExtensionTest` against `FakeNomd` (an in-memory nomd with its JSON): the same definitions in every turn, set up or not and with or without images; foods searched, listed, read, by barcode; foods and recipes written (a read-only key refused, a database's food refused); a day logged, read, changed; photos sent by number and compared byte for byte with what nomd decoded; and the webhook: `FakeNomd.delivery` signs an envelope as nomd's
+unknown note; a key of `READ` only reads them and is refused a write), and the alerts of an older version moved to hers once; `LingoWebhookTest`
+signs its calls with the platform's own `WebhookSender.sign`: no secret, another secret, a stale timestamp and a GET refused; an id sent again
+told once; ping and an unknown type tell nothing; answers in a row told as one session before a lesson; only the chosen types; the texts of each type. `nomd` has `NomdExtensionTest` against `FakeNomd` (an in-memory nomd with its JSON): the same definitions in every turn, set up or not and with or without images; foods searched, listed, read, by barcode; foods and recipes written (a read-only key refused, a database's food refused); a day logged, read, changed; photos sent by number and compared byte for byte with what nomd decoded; and the webhook: `FakeNomd.delivery` signs an envelope as nomd's
 `WebhookSender` does, the hook refuses another secret, a changed body, a timestamp 10 minutes off either way, no signature, a GET and a missing
 secret; an id sent again is told once; ping, an unknown type and an unknown field tell nothing; entries in a row become one event, told before a
 day finished; only the chosen types are told; the texts of each type.

@@ -57,6 +57,7 @@ class LingoUsageExtensionTest {
                     case "declareSettings" -> settings.add((ExtensionSettings) args[0]) ? null : null;
                     case "declareTool" -> tools.add((ExtensionTool) args[0]) ? null : null;
                     case "offerTools" -> providers.add((ToolProvider) args[0]) ? null : null;
+                    case "addHook" -> null;
                     case "data" -> data.deepCopy();
                     case "saveData" -> {
                         data = args[1] == null ? new JsonObject() : ((JsonObject) args[1]).deepCopy();

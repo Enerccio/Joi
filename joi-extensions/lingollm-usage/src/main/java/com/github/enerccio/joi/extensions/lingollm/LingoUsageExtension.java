@@ -17,6 +17,8 @@ import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.osgi.framework.Bundle;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,19 +30,33 @@ import java.util.function.BiFunction;
  * {@code lingollm_profiles} lists the language profiles, {@code lingollm_usage} gives what was done, day by day,
  * {@code lingollm_notes} lists and reads the notes of a profile, and {@code lingollm_write_note} writes, changes and deletes them: the
  * only function that writes into LingoLLM. A daily check is her own alert ({@code set_alert} with {@code lingollm_usage}); the alerts
- * this extension kept itself before are moved over to hers when it is loaded ({@link #moveAlerts}).
+ * this extension kept itself before are moved over to hers when it is loaded ({@link #moveAlerts}). LingoLLM's outgoing webhooks come
+ * to her address of the hook {@link LingoWebhook}, checked with the webhook secret of her settings, and are told to her as events
+ * ({@link WebhookText}); her functions do not change with them.
  */
 public class LingoUsageExtension implements JoiExtension {
 
     static final String URL = "url";
     static final String API_KEY = "apiKey";
+    static final String WEBHOOK_SECRET = "webhookSecret";
+    static final String WEBHOOK_EVENTS = "webhookEvents";
+
+    /** How long the answers of cards wait for the next before they are told to her as one study session, and how long at most. */
+    static final Duration ANSWERS_QUIET = Duration.ofMinutes(3);
+    static final Duration ANSWERS_LONGEST = Duration.ofMinutes(30);
 
     static final ExtensionSettings SETTINGS = new ExtensionSettings("LingoLLM",
             "Where your LingoLLM is and the key she sees your learning with: make it in LingoLLM → Settings → API keys, with the scope READ, "
-                    + "and WRITE too if she may write your notes.",
+                    + "and WRITE too if she may write your notes. For LingoLLM to tell her what you study, add a webhook in LingoLLM → "
+                    + "Settings → Webhooks with her address (her dialog → Tasks → Extension settings) and paste the secret LingoLLM shows here.",
             List.of(ExtensionSetting.text(URL, "LingoLLM's address", "The address you open LingoLLM at, e.g. https://lingo.example.org"),
                     ExtensionSetting.secret(API_KEY, "API key", "The key made in LingoLLM → Settings → API keys: READ, and WRITE if she "
-                            + "may write your notes")));
+                            + "may write your notes"),
+                    ExtensionSetting.secret(WEBHOOK_SECRET, "Webhook secret",
+                            "The secret LingoLLM shows once when you add her webhook address (LingoLLM → Settings → Webhooks)"),
+                    ExtensionSetting.text(WEBHOOK_EVENTS, "Webhook events she hears of",
+                            "LingoLLM's events that become events for her, separated by commas, e.g. lesson.finished, streak.at_risk, "
+                                    + "summary.*; all when empty: " + String.join(", ", WebhookText.TYPES))));
 
     static final ExtensionTool PROFILES = new ExtensionTool("lingollm_profiles", "LingoLLM: list the language profiles",
             "Lists the languages the user learns in LingoLLM, with their levels", ToolPermission.ALLOW);
@@ -55,6 +71,7 @@ public class LingoUsageExtension implements JoiExtension {
     /** Makes the client of the settings; the tests give their own. */
     private final BiFunction<String, String, LingoClient> clients;
     private volatile JoiExtensionContext context;
+    private volatile LingoWebhook webhook;
 
     public LingoUsageExtension() {
         this(LingoClient::new);
@@ -75,11 +92,24 @@ public class LingoUsageExtension implements JoiExtension {
         context.offerTools(joi -> configured(context.settings(joi))
                 ? List.of(profiles(joi), usage(joi), notes(joi), writeNote(joi)) : List.of());
         moveAlerts();
+        // LingoLLM's webhooks: what the user studies told to her (each assistant has her own address, with her own secret)
+        webhook = new LingoWebhook(context, Clock.systemUTC(), ANSWERS_QUIET, ANSWERS_LONGEST);
+        context.addHook(webhook);
         context.log().info("LingoLLM's usage is offered to the assistants whose user set LingoLLM's address and key");
     }
 
     @Override
     public void onJoiUnload(Bundle bundle, JoiExtensionContext context) {
+        LingoWebhook own = webhook;
+        webhook = null;
+        if (own != null) {
+            own.close();
+        }
+    }
+
+    /** The webhook, for tests. */
+    LingoWebhook webhook() {
+        return webhook;
     }
 
     /**
