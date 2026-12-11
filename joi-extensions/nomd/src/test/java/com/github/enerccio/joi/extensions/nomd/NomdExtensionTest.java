@@ -613,6 +613,11 @@ class NomdExtensionTest {
         assertEquals("nomd wrote its evaluation of the day 2026-12-04:\nA **good** day.",
                 WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.evaluation.ready", "2026-12-04",
                         "{\"text\":\"A **good** day.\"}")).getAsJsonObject()));
+        // a day not finished yet is told as one: what is logged so far
+        assertEquals("nomd wrote its evaluation of the day 2026-12-04 so far (the day is not finished: more may be eaten):\nLow on protein.",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.evaluation.unfinished", "2026-12-04",
+                        "{\"text\":\"Low on protein.\"}")).getAsJsonObject()));
+        assertEquals("diary_evaluation_unfinished", WebhookText.kind("diary.evaluation.unfinished"));
         assertEquals("nomd recorded weight 72.4 kg, measured 2026-12-04T07:10:00Z (manual).",
                 WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "biometric.recorded", "2026-12-04",
                         "{\"id\":\"b1\",\"metric\":\"weight\",\"value\":72.4,\"unit\":\"kg\",\"measuredAt\":\"2026-12-04T07:10:00Z\","

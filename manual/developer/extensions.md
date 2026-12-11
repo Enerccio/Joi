@@ -305,7 +305,7 @@ user's or the administrator's for what she leaves empty.
   payload is `{"events": [the envelopes]}`. `onJoiUnload` tells what waits (`drain`) and stops the thread.
 - `WebhookText` writes the texts: facts only (what was logged or planned, an entry event with `planned` told as planned, not eaten; the
   day's totals against the budget and the macros' targets, the water against its goal (`diary.day.finished`, `targets.short`: `water` drunk, plus `waterFood` and `waterEstimated` when nomd sends them, as its water bar counts it), the evaluation
-  (Markdown, 4 000 characters at most), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
+  (Markdown, 4 000 characters at most; `diary.evaluation.ready` of a finished day, `diary.evaluation.unfinished` of a day still open, told as so far), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
   out left out. Her functions are the same with or without the webhook (the prompt cache).
 
 ## Tests

@@ -22,7 +22,10 @@ final class WebhookText {
     static final String CHANGED = "diary.entry.changed";
     static final String DELETED = "diary.entry.deleted";
     static final String DAY_FINISHED = "diary.day.finished";
+    /** nomd's evaluation of a finished day. */
     static final String EVALUATION = "diary.evaluation.ready";
+    /** nomd's evaluation of a day not finished yet: what is logged so far. */
+    static final String EVALUATION_UNFINISHED = "diary.evaluation.unfinished";
     static final String BUDGET_EXCEEDED = "budget.exceeded";
     static final String TARGETS_SHORT = "targets.short";
     static final String NOTHING_LOGGED = "diary.nothing_logged";
@@ -31,7 +34,7 @@ final class WebhookText {
     static final String PING = "ping";
 
     /** The types that become events, in nomd's order (ping never does). */
-    static final List<String> TYPES = List.of(ADDED, CHANGED, DELETED, DAY_FINISHED, EVALUATION, BUDGET_EXCEEDED, TARGETS_SHORT,
+    static final List<String> TYPES = List.of(ADDED, CHANGED, DELETED, DAY_FINISHED, EVALUATION, EVALUATION_UNFINISHED, BUDGET_EXCEEDED, TARGETS_SHORT,
             NOTHING_LOGGED, BIOMETRIC, WEEKLY);
 
     /** How much of nomd's evaluation of a day goes into her event. */
@@ -60,9 +63,10 @@ final class WebhookText {
         }
         return switch (type) {
             case DAY_FINISHED -> dayFinished(day, data);
-            case EVALUATION -> {
+            case EVALUATION, EVALUATION_UNFINISHED -> {
                 String text = StringUtils.abbreviate(StringUtils.defaultString(NomdText.text(data, "text")).strip(), MAX_EVALUATION);
-                yield "nomd wrote its evaluation of the day " + day + (text.isEmpty() ? "." : ":\n" + text);
+                String which = EVALUATION.equals(type) ? "the day " + day : "the day " + day + " so far (the day is not finished: more may be eaten)";
+                yield "nomd wrote its evaluation of " + which + (text.isEmpty() ? "." : ":\n" + text);
             }
             case BUDGET_EXCEEDED -> "The user went over the energy budget in nomd on " + day + ": eaten " + kcal(number(data, "eaten"))
                     + " of a budget of " + kcal(number(data, "budget")) + ".";

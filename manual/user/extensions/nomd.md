@@ -60,7 +60,8 @@ What nomd can send, and what she hears:
 |---|---|
 | `diary.entry.added`, `.changed`, `.deleted` | what was logged, planned, changed or removed, with its amount, meal, time and values; a planned entry is told as planned, not eaten. Several in a row (a whole meal) come as one event, once nothing more came for 45 seconds |
 | `diary.day.finished` | the day's energy against the budget, the macronutrients against their targets and the water against its goal (what you drank and the water in what you ate) |
-| `diary.evaluation.ready` | nomd's evaluation of the day |
+| `diary.evaluation.ready` | nomd's evaluation of a finished day |
+| `diary.evaluation.unfinished` | nomd's evaluation of a day not finished yet, told as what is logged so far |
 | `budget.exceeded` | that the energy budget was passed, by how much |
 | `targets.short` | which macronutrients, and the water, are short of their targets so far (at the hour set in nomd) |
 | `diary.nothing_logged` | that nothing is logged yet (at the hour set in nomd) |
