@@ -27,6 +27,8 @@ final class WebhookText {
     /** nomd's evaluation of a day not finished yet: what is logged so far. */
     static final String EVALUATION_UNFINISHED = "diary.evaluation.unfinished";
     static final String BUDGET_EXCEEDED = "budget.exceeded";
+    /** A cheat meal set or taken back on the day, or what the day repays of one changed. */
+    static final String CHEAT_CHANGED = "diary.cheat.changed";
     static final String TARGETS_SHORT = "targets.short";
     static final String NOTHING_LOGGED = "diary.nothing_logged";
     static final String BIOMETRIC = "biometric.recorded";
@@ -34,7 +36,7 @@ final class WebhookText {
     static final String PING = "ping";
 
     /** The types that become events, in nomd's order (ping never does). */
-    static final List<String> TYPES = List.of(ADDED, CHANGED, DELETED, DAY_FINISHED, EVALUATION, EVALUATION_UNFINISHED, BUDGET_EXCEEDED, TARGETS_SHORT,
+    static final List<String> TYPES = List.of(ADDED, CHANGED, DELETED, DAY_FINISHED, EVALUATION, EVALUATION_UNFINISHED, CHEAT_CHANGED, BUDGET_EXCEEDED, TARGETS_SHORT,
             NOTHING_LOGGED, BIOMETRIC, WEEKLY);
 
     /** How much of nomd's evaluation of a day goes into her event. */
@@ -68,8 +70,19 @@ final class WebhookText {
                 String which = EVALUATION.equals(type) ? "the day " + day : "the day " + day + " so far (the day is not finished: more may be eaten)";
                 yield "nomd wrote its evaluation of " + which + (text.isEmpty() ? "." : ":\n" + text);
             }
-            case BUDGET_EXCEEDED -> "The user went over the energy budget in nomd on " + day + ": eaten " + kcal(number(data, "eaten"))
-                    + " of a budget of " + kcal(number(data, "budget")) + ".";
+            case BUDGET_EXCEEDED -> {
+                JsonObject cheat = object(data, "cheat");
+                String text = "The user went over the energy budget in nomd on " + day + ": eaten " + kcal(number(data, "eaten"))
+                        + " of a budget of " + kcal(number(data, "budget")) + ".";
+                String said = NomdText.cheat(cheat, day);
+                yield said == null ? text : text + " " + said;
+            }
+            case CHEAT_CHANGED -> {
+                JsonObject cheat = object(data, "cheat");
+                String said = NomdText.cheat(cheat, day);
+                yield said != null ? "nomd's cheat meal changed on " + day + ". " + said
+                        : "In nomd, no cheat meal concerns the day " + day + " any more: its budget is not lowered by one.";
+            }
             case TARGETS_SHORT -> {
                 List<String> parts = new ArrayList<>();
                 for (JsonElement element : array(data, "macros")) {
@@ -97,7 +110,8 @@ final class WebhookText {
         StringBuilder out = new StringBuilder();
         if (events.size() == 1) {
             JsonObject event = events.getFirst();
-            out.append("nomd's diary on ").append(days.getFirst()).append(", ").append(verb(event)).append(": ")
+            out.append("nomd's diary on ").append(days.getFirst()).append(cheatMeal(event) ? " (the user's cheat meal day)" : "").append(", ")
+                    .append(verb(event)).append(": ")
                     .append(entryLine(object(event, "data"))).append('.');
             return out.toString();
         }
@@ -105,11 +119,20 @@ final class WebhookText {
         out.append(days.size() == 1 ? " on " + days.getFirst() : ", on " + String.join(", ", days)).append("):");
         for (JsonObject event : events) {
             out.append("\n- ").append(verb(event)).append(": ").append(entryLine(object(event, "data")));
+            if (cheatMeal(event)) {
+                out.append(" [cheat meal day]");
+            }
             if (days.size() > 1) {
                 out.append(" (").append(StringUtils.defaultString(NomdText.text(event, "day"), "?")).append(')');
             }
         }
         return out.toString();
+    }
+
+    /** Whether the entry is on the user's cheat meal day (going over the budget is intended there). */
+    private static boolean cheatMeal(JsonObject event) {
+        JsonObject data = object(event, "data");
+        return data != null && data.has("cheatMeal") && data.get("cheatMeal").isJsonPrimitive() && data.get("cheatMeal").getAsBoolean();
     }
 
     /** What happened to the entry; one added as planned is food the user means to eat. */
@@ -199,6 +222,10 @@ final class WebhookText {
         if (number(data, "water") != null) {
             out.append(" Water: ").append(water(data)).append('.');
         }
+        String cheat = NomdText.cheat(object(data, "cheat"), day);
+        if (cheat != null) {
+            out.append(' ').append(cheat);
+        }
         return out.toString();
     }
 
@@ -261,6 +288,15 @@ final class WebhookText {
                 out.append(" (").append(change > 0 ? "+" : "").append(NomdText.num(change)).append(')');
             }
             out.append('.');
+        }
+        List<String> cheats = new ArrayList<>();
+        for (JsonElement element : array(data, "cheatMeals")) {
+            if (element.isJsonPrimitive()) {
+                cheats.add(element.getAsString());
+            }
+        }
+        if (!cheats.isEmpty()) {
+            out.append(" Cheat meal days: ").append(String.join(", ", cheats)).append('.');
         }
         return out.toString();
     }

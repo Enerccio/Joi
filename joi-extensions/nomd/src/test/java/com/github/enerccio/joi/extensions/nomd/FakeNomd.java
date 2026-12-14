@@ -55,6 +55,8 @@ final class FakeNomd implements AutoCloseable {
     final Map<String, Double> water = new LinkedHashMap<>();
     /** The water in the food eaten by day (the totals' water nutrient), grams. */
     final Map<String, Double> foodWater = new LinkedHashMap<>();
+    /** The cheat meal that concerns a day ({@code DayCheat}), as nomd would give it; set by the tests or by PUT cheat. */
+    final Map<String, JsonObject> cheats = new LinkedHashMap<>();
     private int ids;
 
     FakeNomd() throws IOException {
@@ -181,6 +183,22 @@ final class FakeNomd implements AutoCloseable {
             JsonObject given = JsonParser.parseString(body).getAsJsonObject();
             if (given.has("waterAdd")) {
                 water.merge(parts[1], given.get("waterAdd").getAsDouble(), (a, b) -> Math.max(0, a + b));
+            }
+            if (given.has("cheat")) {
+                if (given.get("cheat").getAsBoolean()) {
+                    cheats.put(parts[1], JsonParser.parseString("{\"on\":true,\"day\":\"" + parts[1] + "\",\"over\":0,\"perDay\":0,"
+                            + "\"deficit\":0,\"repay\":0,\"remaining\":0}").getAsJsonObject());
+                } else {
+                    cheats.remove(parts[1]);
+                }
+            }
+            if (given.has("cheatRepay")) {
+                JsonObject cheat = cheats.get(parts[1]);
+                if (cheat == null || cheat.get("on").getAsBoolean()) {
+                    answer(exchange, 409, "{\"error\":\"No cheat meal before this day to repay\"}");
+                    return;
+                }
+                cheat.addProperty("repay", given.get("cheatRepay").getAsDouble());
             }
             answer(exchange, 200, day(parts[1]).toString());
         } else if (parts.length == 2 && parts[0].equals("days")) {
@@ -376,6 +394,9 @@ final class FakeNomd implements AutoCloseable {
         json.add("budget", JsonParser.parseString("{\"eaten\":" + eaten + ",\"burned\":120,\"limit\":2000,\"exerciseAdds\":false,\"budget\":2000,"
                 + "\"left\":" + (2000 - eaten) + "}"));
         json.add("mealGroups", JsonParser.parseString(CATALOG).getAsJsonObject().get("mealGroups"));
+        if (cheats.containsKey(day)) {
+            json.add("cheat", cheats.get(day));
+        }
         json.add("water", JsonParser.parseString("{\"amount\":" + water.getOrDefault(day, 0.0) + ",\"goal\":2300,\"goalAutomatic\":true,"
                 + "\"goalSource\":\"weight\",\"glass\":250}"));
         return json;

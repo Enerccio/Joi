@@ -172,7 +172,12 @@ final class NomdText {
         if (limit != null) {
             out.append(", budget ").append(num(limit)).append(", ").append(num(number(budget, "left"))).append(" left");
         }
-        out.append(".\nTotals: ").append(nutrients(array(day, "totals"), catalog, !allNutrients));
+        out.append('.');
+        String cheat = cheat(object(day, "cheat"), text(day, "day"));
+        if (cheat != null) {
+            out.append('\n').append(cheat);
+        }
+        out.append("\nTotals: ").append(nutrients(array(day, "totals"), catalog, !allNutrients));
         if (day.has("water")) {
             out.append('\n').append(water(day));
         }
@@ -382,6 +387,47 @@ final class NomdText {
     }
 
     /** A number with three significant digits at most, no trailing zeros; {@code ?} for none. */
+    /**
+     * nomd's cheat meal as it concerns a day ({@code DayCheat}): the day's own (going over its budget is intended, the 7 days after it
+     * pay it off), or the one before it that lowers its budget; null when none concerns it.
+     */
+    static String cheat(JsonObject cheat, String day) {
+        if (cheat == null) {
+            return null;
+        }
+        String blockedBy = text(cheat, "blockedBy");
+        String of = text(cheat, "day");
+        Double over = number(cheat, "over");
+        Double deficit = number(cheat, "deficit");
+        Double repay = number(cheat, "repay");
+        Double remaining = number(cheat, "remaining");
+        String until = text(cheat, "until");
+        StringBuilder out = new StringBuilder();
+        if (bool(cheat, "on")) {
+            out.append("Cheat meal: ").append(day == null ? "this day" : day).append(" is the user's cheat meal day, so going over its budget is "
+                    + "intended; what it eats over the budget");
+            out.append(over != null && over > 0 ? " (" + num((double) Math.round(over)) + " kcal so far)" : "");
+            out.append(" is taken off the budgets of the 7 days after it").append(until == null ? "" : ", until " + until).append('.');
+        } else if (of != null) {
+            out.append("Cheat meal of ").append(of);
+            out.append(over != null ? " (" + num((double) Math.round(over)) + " kcal over its budget)" : "").append(": ");
+            if (deficit != null && deficit > 0) {
+                out.append("it takes ").append(num((double) Math.round(deficit))).append(" kcal off this day's budget");
+                if (repay != null && repay > 0) {
+                    out.append(", ").append(num((double) Math.round(repay))).append(" of them repaid early by the user");
+                }
+                out.append(" (its budget is already lowered by it); ");
+            }
+            out.append(remaining == null || remaining <= 0 ? "it is paid off." : num((double) Math.round(remaining)) + " kcal are left to pay"
+                    + (until == null ? "." : ", until " + until + "."));
+        }
+        if (blockedBy != null) {
+            out.append(out.isEmpty() ? "" : " ").append("No cheat meal can be set on this day: the one of ").append(blockedBy)
+                    .append(" is in the way (only one at a time, until it is paid off).");
+        }
+        return out.isEmpty() ? null : out.toString();
+    }
+
     static String num(Double value) {
         if (value == null) {
             return "?";

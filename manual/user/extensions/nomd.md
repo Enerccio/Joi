@@ -61,12 +61,13 @@ What nomd can send, and what she hears:
 | `diary.entry.added`, `.changed`, `.deleted` | what was logged, planned, changed or removed, with its amount, meal, time and values; a planned entry is told as planned, not eaten. Several in a row (a whole meal) come as one event, once nothing more came for 45 seconds |
 | `diary.day.finished` | the day's energy against the budget, the macronutrients against their targets and the water against its goal (what you drank and the water in what you ate) |
 | `diary.evaluation.ready` | nomd's evaluation of a finished day |
+| `diary.cheat.changed` | a cheat meal set or taken back, or a repayment changed: the debt, what it takes off the day, what is left |
 | `diary.evaluation.unfinished` | nomd's evaluation of a day not finished yet, told as what is logged so far |
-| `budget.exceeded` | that the energy budget was passed, by how much |
+| `budget.exceeded` | that the energy budget was passed, by how much; on a cheat meal day, that it was intended |
 | `targets.short` | which macronutrients, and the water, are short of their targets so far (at the hour set in nomd) |
 | `diary.nothing_logged` | that nothing is logged yet (at the hour set in nomd) |
 | `biometric.recorded` | a measurement (weight, body fat...); never a photo |
-| `summary.weekly` | the week's averages and the change of weight |
+| `summary.weekly` | the week's averages, the change of weight and the week's cheat meal days |
 | `ping` | nothing: it is nomd's **Send test** |
 
 She does not hear of what she logged herself: when she logs, changes or removes an entry with her functions, nomd names her key in its
@@ -91,7 +92,7 @@ nomd's server. Joi shows the address it is opened at, or the API's public addres
 | `nomd_write_food` | Creates a food or a supplement, changes one of yours, or deletes one of yours (a recipe too) into nomd's trash. Needs a key with write. | Allow |
 | `nomd_write_recipe` | Creates a recipe from foods of nomd and their amounts, or changes one (name, ingredients, cooked weight, servings). nomd computes its values. Needs write. | Allow |
 | `nomd_diary` | Reads a day of your diary: what you ate by meal (planned food marked as planned), exercise, water, the energy budget and the day's totals (all nutrients when you ask). | Allow |
-| `nomd_log` | Logs what you ate on a day (today when she does not say, as nomd counts days), plans what you mean to eat, marks planned food eaten, changes an entry (amount, portion, time, meal, planned) or removes one, and adds the water you drank. Needs write. | Allow |
+| `nomd_log` | Logs what you ate on a day (today when she does not say, as nomd counts days), plans what you mean to eat, marks planned food eaten, changes an entry (amount, portion, time, meal, planned) or removes one, adds the water you drank, and sets a cheat meal or repays one early. Needs write. | Allow |
 | `nomd_analyze` | Sends photos you sent her, and your words, to nomd's model: for a **meal** it proposes what to log, for a **label** it creates the food with the label's values. Needs write. | Allow |
 
 All of them run at once, in her reply. They are on the [permission](../tools/permissions.md) rows of the Tools tabs and her Tasks tab,
@@ -117,6 +118,15 @@ eaten.
 
 *"I drank half a litre of water"*: she adds 500 ml to the day's water in nomd (a negative amount takes some off). The day she reads shows
 the water against its goal as nomd's diary counts it: what you drank and the water in what you ate.
+
+## Cheat meals
+
+A day in nomd can be a **cheat meal**: you mean to eat more than its budget, and what it eats over is taken off the budgets of the 7 days
+after it. Ask her (*"today is a cheat meal"*, *"it isn't one after all"*) and she sets it or takes it back; *"take 300 more off today to pay
+it off sooner"* repays early on a day after it. nomd allows only one at a time: when another is in the way, she tells you which.
+
+She knows of it when she reads a day: on the cheat meal day, going over the budget is intended, so she does not scold you for it; on the
+days after, she sees the budget lowered, by how much, and what is left to pay.
 
 ## Photos
 

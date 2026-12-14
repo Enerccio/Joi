@@ -263,12 +263,16 @@ changes; it embeds nothing (the JDK's `HttpClient`, the server's Gson and Jackso
   country of the day when not the user's, exercise, the budget, the totals (the main nutrients, all with `allNutrients`), the water against its
   goal as nomd's water bar counts it (`NomdText.water`: `water.amount` drunk, plus the water in food, `water.food` or else the totals' `water`
   nutrient, plus `water.estimated` when nomd sends it). A day is `today`, `yesterday`, `tomorrow` or a date; today is nomd's (`NomdClient.today`: the `today` of a day, as nomd's day may start
-  after midnight).
-- `nomd_log(action, day?, mealGroup?, planned?, entries?, entry?, amount?, portion?, time?, water?)`: `add` (`POST days/<day>/entries` per
+  after midnight). The day's `cheat` (`DayCheat`) is told by `NomdText.cheat`: its own cheat meal (going over is intended, `over` so far, the
+  7 days after pay it, `until`), or the one before that lowers it (`deficit`, `repay`, `remaining`; `budget.budget` is already lowered), and
+  `blockedBy`.
+- `nomd_log(action, day?, mealGroup?, planned?, entries?, entry?, amount?, portion?, time?, water?, cheat?, repay?)`: `add` (`POST days/<day>/entries` per
   entry, with `planned` when asked; nomd plans whatever is on a day after the user's today, and the answer says *Planned* by what came back;
   when one fails after another was logged the answer says which), `change` (`PUT entries/<id>`; `planned: false` is eaten, `true` planned
   again), `eaten` (`POST entries/<id>/eaten`: eaten at the time now; an entry of a later day stays planned and the answer says so),
-  `remove` (`DELETE entries/<id>`), `water` (`PUT days/<day>` with `waterAdd`, millilitres, negative to take off). Its description tells her to
+  `remove` (`DELETE entries/<id>`), `water` (`PUT days/<day>` with `waterAdd`, millilitres, negative to take off), `cheat` (`PUT days/<day>` with `cheat`), `repay`
+  (`PUT days/<day>` with `cheatRepay`, kcal, 0 clears it); nomd's 409 (another cheat meal in the way, nothing to repay, a finished day) is
+  told to her as it is. Its description tells her to set a cheat meal or repay only when the user asks, and to
   mark a planned entry eaten rather than log it again.
 - `nomd_analyze(action, text?, images?, day?, mealGroup?)`: `meal` posts one user message with the words and photos to `assistant/log` (the
   answer's proposal is shown with food ids, amounts and portion keys; nothing is logged, she logs it with `nomd_log` once the user agrees);
@@ -305,7 +309,9 @@ user's or the administrator's for what she leaves empty.
   payload is `{"events": [the envelopes]}`. `onJoiUnload` tells what waits (`drain`) and stops the thread.
 - `WebhookText` writes the texts: facts only (what was logged or planned, an entry event with `planned` told as planned, not eaten; the
   day's totals against the budget and the macros' targets, the water against its goal (`diary.day.finished`, `targets.short`: `water` drunk, plus `waterFood` and `waterEstimated` when nomd sends them, as its water bar counts it), the evaluation
-  (Markdown, 4 000 characters at most; `diary.evaluation.ready` of a finished day, `diary.evaluation.unfinished` of a day still open, told as so far), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
+  (Markdown, 4 000 characters at most; `diary.evaluation.ready` of a finished day, `diary.evaluation.unfinished` of a day still open, told as so far), the cheat meal (`diary.cheat.changed`, `NomdText.cheat`; the
+  `cheat` of `diary.day.finished` and `budget.exceeded`, where going over on the cheat day is told as intended; `cheatMeal` of an entry,
+  `cheatMeals` of the week), the measurement, the week's averages and weight), kcal and grams as nomd sends them, a value nomd left
   out left out. Her functions are the same with or without the webhook (the prompt cache).
 
 ## Tests

@@ -81,7 +81,7 @@ public class NomdExtension implements JoiExtension {
     static final ExtensionTool DIARY = new ExtensionTool("nomd_diary", "nomd: read the diary",
             "Reads a day of the user's food diary: what was eaten, exercise, totals and the energy budget", ToolPermission.ALLOW);
     static final ExtensionTool LOG = new ExtensionTool("nomd_log", "nomd: log food",
-            "Logs and plans what the user eats and drinks in the diary, changes and removes entries; needs a key with write", ToolPermission.ALLOW);
+            "Logs and plans what the user eats and drinks in the diary, changes and removes entries, sets cheat meals; needs a key with write", ToolPermission.ALLOW);
     static final ExtensionTool ANALYZE = new ExtensionTool("nomd_analyze", "nomd: photos of meals and labels",
             "Sends photos the user sent her, and words, to nomd's model: a meal it proposes entries for, labels it creates foods from",
             ToolPermission.ALLOW);
@@ -404,9 +404,14 @@ public class NomdExtension implements JoiExtension {
         ObjectNode properties = schema.putObject("properties");
         enumOf(properties.putObject("action").put("type", "string").put("description",
                 "add: log the entries on the day (planned: plan them); change: an entry (entry) in the fields you give; eaten: a planned "
-                        + "entry (entry) is eaten now; remove: an entry (entry); water: millilitres the user drank on the day (water)"),
-                "add", "change", "eaten", "remove", "water");
-        properties.putObject("day").put("type", "string").put("description", "For add and water: " + DAY);
+                        + "entry (entry) is eaten now; remove: an entry (entry); water: millilitres the user drank on the day (water); cheat: "
+                        + "the day is the user's cheat meal (cheat true) or not any more (false); repay: kcal the user repays early on a day "
+                        + "after a cheat meal (repay, 0 takes it back)"),
+                "add", "change", "eaten", "remove", "water", "cheat", "repay");
+        properties.putObject("day").put("type", "string").put("description", "For add, water, cheat and repay: " + DAY);
+        properties.putObject("cheat").put("type", "boolean").put("description", "For cheat: true makes the day a cheat meal, false takes it back.");
+        properties.putObject("repay").put("type", "number").put("description",
+                "For repay: kcal taken off the day's budget on top of its share of the cheat meal's debt; 0 clears it.");
         properties.putObject("mealGroup").put("type", "string").put("description",
                 "The meal group's key (breakfast, lunch, dinner, snacks or the user's own, see " + DIARY.function() + "); for add, each "
                         + "entry's when it gives none.");
@@ -434,7 +439,9 @@ public class NomdExtension implements JoiExtension {
                 + "planned food eaten, changes or removes entries, and adds the water they drank. Find the foods first (" + FOODS.function()
                 + ", or " + ANALYZE.function() + " for a meal in words or photos). Log as eaten only what the user said they ate; what they "
                 + "mean to eat later is planned. A planned entry counts in the day as the plan; when the user says they ate it, mark it "
-                + "eaten rather than logging it again.", schema, args -> logAction(client(joi), args));
+                + "eaten rather than logging it again. A cheat meal is a day the user means to eat over the budget: what it eats over "
+                + "is taken off the budgets of the 7 days after it (only one at a time); set it or repay early only when the user asks.",
+                schema, args -> logAction(client(joi), args));
     }
 
     static String logAction(NomdClient client, JsonObject args) throws NomdException {
@@ -535,7 +542,32 @@ public class NomdExtension implements JoiExtension {
                 client.removeEntry(required(string(args, "entry"), "Give the id of the entry"));
                 return "Removed the entry.";
             }
-            default -> throw new IllegalArgumentException("The action is add, change, eaten, remove or water");
+            case "cheat" -> {
+                Boolean cheat = bool(args, "cheat");
+                if (cheat == null) {
+                    throw new IllegalArgumentException("Give cheat: true to make the day a cheat meal, false to take it back");
+                }
+                LocalDate day = day(client, string(args, "day"));
+                JsonObject change = new JsonObject();
+                change.addProperty("cheat", cheat);
+                JsonObject changed = client.changeDay(day, change);
+                String said = NomdText.cheat(NomdText.object(changed, "cheat"), day.toString());
+                return (cheat ? day + " is a cheat meal day now." : day + " is not a cheat meal day any more.") + (said == null ? "" : " " + said);
+            }
+            case "repay" -> {
+                Double repay = decimal(args, "repay");
+                if (repay == null || repay < 0) {
+                    throw new IllegalArgumentException("Give the kcal to repay early in repay (0 takes the repayment back)");
+                }
+                LocalDate day = day(client, string(args, "day"));
+                JsonObject change = new JsonObject();
+                change.addProperty("cheatRepay", repay);
+                JsonObject changed = client.changeDay(day, change);
+                String said = NomdText.cheat(NomdText.object(changed, "cheat"), day.toString());
+                return (repay > 0 ? "Repaying " + NomdText.num(repay) + " kcal early on " + day + "." : "No early repayment on " + day + " any more.")
+                        + (said == null ? "" : " " + said);
+            }
+            default -> throw new IllegalArgumentException("The action is add, change, eaten, remove, water, cheat or repay");
         }
     }
 

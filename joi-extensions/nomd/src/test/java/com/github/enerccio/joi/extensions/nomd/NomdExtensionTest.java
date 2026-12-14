@@ -333,6 +333,30 @@ class NomdExtensionTest {
     }
 
     @Test
+    void sheSetsACheatMealRepaysEarlyAndReadsTheLoweredBudget() throws Exception {
+        configure(FakeNomd.KEY);
+        String set = call("nomd_log", "{\"action\":\"cheat\",\"cheat\":true}");
+        assertEquals("PUT days/" + FakeNomd.TODAY + " {\"cheat\":true}", nomd.bodies.getLast());
+        assertTrue(set.startsWith(FakeNomd.TODAY + " is a cheat meal day now. Cheat meal: " + FakeNomd.TODAY
+                + " is the user's cheat meal day, so going over its budget is intended"), set);
+        assertTrue(call("nomd_diary", "{}").contains("\nCheat meal: "), call("nomd_diary", "{}"));
+        // a repayment on the cheat day itself is refused by nomd, and she is told why
+        assertTrue(failure("nomd_log", "{\"action\":\"repay\",\"repay\":200}").contains("No cheat meal before this day to repay"));
+        assertTrue(call("nomd_log", "{\"action\":\"cheat\",\"cheat\":false}").startsWith(FakeNomd.TODAY + " is not a cheat meal day any more."));
+
+        // a day after one: its budget lowered, and an early repayment
+        nomd.cheats.put("2026-12-05", com.google.gson.JsonParser.parseString("{\"on\":false,\"day\":\"2026-12-04\",\"over\":700,\"perDay\":100,"
+                + "\"until\":\"2026-12-11\",\"deficit\":100,\"repay\":0,\"remaining\":600}").getAsJsonObject());
+        String after = call("nomd_diary", "{\"day\":\"2026-12-05\"}");
+        assertTrue(after.contains("\nCheat meal of 2026-12-04 (700 kcal over its budget): it takes 100 kcal off this day's budget (its budget "
+                + "is already lowered by it); 600 kcal are left to pay, until 2026-12-11."), after);
+        String repaid = call("nomd_log", "{\"action\":\"repay\",\"day\":\"2026-12-05\",\"repay\":250}");
+        assertEquals("PUT days/2026-12-05 {\"cheatRepay\":250.0}", nomd.bodies.getLast());
+        assertTrue(repaid.startsWith("Repaying 250 kcal early on 2026-12-05."), repaid);
+        assertTrue(failure("nomd_log", "{\"action\":\"cheat\"}").contains("Give cheat"));
+    }
+
+    @Test
     void sheAddsTheWaterTheUserDrankAndReadsItWithTheDay() throws Exception {
         configure(FakeNomd.KEY);
         assertEquals("Added 500 ml of water on " + FakeNomd.TODAY + ". Water: 500 of 2300 ml.", call("nomd_log", "{\"action\":\"water\",\"water\":500}"));
@@ -613,6 +637,23 @@ class NomdExtensionTest {
         assertEquals("nomd wrote its evaluation of the day 2026-12-04:\nA **good** day.",
                 WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.evaluation.ready", "2026-12-04",
                         "{\"text\":\"A **good** day.\"}")).getAsJsonObject()));
+        // on a cheat meal day going over is intended, and she is told so; a lowered day says by how much
+        String over = WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "budget.exceeded", "2026-12-04",
+                "{\"eaten\":2900,\"budget\":2000,\"cheat\":{\"on\":true,\"day\":\"2026-12-04\",\"over\":900}}")).getAsJsonObject());
+        assertTrue(over.startsWith("The user went over the energy budget in nomd on 2026-12-04: eaten 2900 kcal of a budget of 2000 kcal. "
+                + "Cheat meal: 2026-12-04 is the user's cheat meal day, so going over its budget is intended"), over);
+        String changed = WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.cheat.changed", "2026-12-06",
+                "{\"cheat\":{\"on\":false,\"day\":\"2026-12-04\",\"over\":900,\"deficit\":0,\"remaining\":0}}")).getAsJsonObject());
+        assertEquals("nomd's cheat meal changed on 2026-12-06. Cheat meal of 2026-12-04 (900 kcal over its budget): it is paid off.", changed);
+        assertEquals("In nomd, no cheat meal concerns the day 2026-12-06 any more: its budget is not lowered by one.",
+                WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.cheat.changed", "2026-12-06",
+                        "{\"cheat\":{\"on\":false}}")).getAsJsonObject()));
+        String week = WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "summary.weekly", "2026-12-07",
+                "{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\",\"cheatMeals\":[\"2026-12-04\"]}")).getAsJsonObject());
+        assertTrue(week.endsWith(" Cheat meal days: 2026-12-04."), week);
+        String entry = WebhookText.entries(List.of(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.entry.added", "2026-12-04",
+                "{\"cheatMeal\":true,\"grams\":300,\"food\":{\"name\":\"Pizza\"},\"energy\":800}")).getAsJsonObject()));
+        assertTrue(entry.startsWith("nomd's diary on 2026-12-04 (the user's cheat meal day), logged: 300 g Pizza"), entry);
         // a day not finished yet is told as one: what is logged so far
         assertEquals("nomd wrote its evaluation of the day 2026-12-04 so far (the day is not finished: more may be eaten):\nLow on protein.",
                 WebhookText.text(com.google.gson.JsonParser.parseString(FakeNomd.event("x", "diary.evaluation.unfinished", "2026-12-04",
