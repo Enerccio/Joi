@@ -66,11 +66,14 @@ filled. Compiling with plain `javac` leaves them `null`.
 
 ## The image
 
-The `Dockerfile` in the root builds the server, nothing else (the node runs on the user's machines). Maven reads the POM of every module the root POM lists, so the builder
-stage copies the POMs of `joi-sherpa` and `joi-node` (their sources are not copied: they are not built) and `.git`, for the commit that Administration shows. A new module of the
-reactor needs its `COPY joi-<module>/pom.xml` there, or the image fails with *Child module ... does not exist*. The platform's protocol module
-(`llm-vaadin-commons/protocol`) is copied whole and installed before the platform's dependencies are fetched, as the platform depends on it. A Maven stage builds the platform from
-the submodule, `joi-protocol` and `joi-server` into the WAR with the production frontend bundle (`-Pproduction -pl joi-server -am`), and a Jetty 12
+The `Dockerfile` in the root builds the server, nothing else (the node runs on the user's machines). Its first stage, `poms`, copies the
+root POM and the module folders the root POM lists (the platform and its protocol, `joi-protocol`, `joi-sherpa`, `joi-server`, `joi-node`,
+`joi-extensions` and the submodule `llm-vaadin-commons-extensions`) and deletes everything in them but the POMs. The builder copies that
+tree and runs `mvn dependency:go-offline` over the root reactor (without `joi-sherpa` and `joi-node`, which are not built there) before it
+copies any source, so the libraries are downloaded again only when a POM changes; a source change starts at the build itself. A new
+module of the reactor needs its folder in the `poms` stage, or the image fails with *Child module ... does not exist*. The builder copies
+the sources and `.git` (for the commit that Administration shows) and runs one build of the root reactor, `mvn install -Pproduction -pl
+joi-server -am`: the parent POM, the platform's protocol, the platform, `joi-protocol` and `joi-server`. The WAR has the production frontend bundle; a Jetty 12
 stage runs it, started by `docker-entrypoint.sh` (it hands the data folder to the `jetty` user, then drops root). The data folder is `JOI_DATA`
 (`/var/joi/data`, the volume of `docker-compose.yml`), the health check is `/health`. The image has ffmpeg and headless Blender 5.2.1 with the VRM add-on (the official x86-64 build, checked against its sha256, in
 `/opt/blender`, the add-on in `BLENDER_USER_RESOURCES` (the name Blender reads; the build checks, as `jetty`, that Blender uses that folder and loads the add-on); on another architecture it is left out with a warning, since blender.org has no ARM Linux build;
@@ -92,7 +95,8 @@ The extensions that come with Joi are the model providers (`anthropic`, `google-
 submodule `llm-vaadin-commons-extensions/` (OSGi bundles built against the platform only, version 2.0.0 of their own; `joi-extensions/pom.xml` lists
 them as modules), and `marginalia-books`, `lingollm-usage` and `nomd` in `joi-extensions/`, extensions of Joi built against the server's classes JAR, so `mvn install -DskipTests -pl joi-server` comes first
 (see [Extensions](extensions.md)). They are in the reactor but not in the server's image: build them with Maven, or in Docker (needs the Dockerfile's
-`extensions` stage, the platform comes from the server's build):
+`extensions` stage, the platform comes from the server's build; one Maven run builds all of them, tests not compiled, never with `-T`:
+it saves no time and the AspectJ weaving of a thread per CPU runs out of heap):
 
 ```bash
 mvn package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd   # target/<name>-<version>.jar

@@ -1,44 +1,49 @@
-# Stages: builder (the platform from the llm-vaadin-commons submodule, the protocol and the server, built into the WAR with the
-# production frontend bundle), extensions-build and extensions (the extensions that come with Joi, as JARs) and runtime (the image, the default target, so it must stay the last stage). The node is
-# not part of the image: it runs on the user's machines. Build from the repository root, with the submodule checked out
-# (git clone --recurse-submodules, or git submodule update --init).
+# Stages: poms (the POMs alone, for the cache of the libraries), builder (the platform from the llm-vaadin-commons submodule, the
+# protocol and the server, built into the WAR with the production frontend bundle), extensions-build and extensions (the extensions that
+# come with Joi, as JARs) and runtime (the image, the default target, so it must stay the last stage). The node is not part of the image:
+# it runs on the user's machines. Build from the repository root, with the submodules checked out (git clone --recurse-submodules, or
+# git submodule update --init).
+
+# Only the POMs of the reactor (the root POM, the platform and its protocol, the protocol, the server, the extensions, and joi-sherpa and
+# joi-node, which the root POM lists but nothing here builds), in their folders: the builder downloads the libraries before it copies
+# any source, so that layer is rebuilt only when a POM changes. A COPY can't keep the folders of a wildcard without BuildKit, hence a
+# stage of its own; its result is the same files as long as the POMs are the same, so the COPY --from below stays cached.
+FROM alpine:3 AS poms
+
+COPY pom.xml /build/pom.xml
+COPY llm-vaadin-commons /build/llm-vaadin-commons
+COPY llm-vaadin-commons-extensions /build/llm-vaadin-commons-extensions
+COPY joi-protocol /build/joi-protocol
+COPY joi-sherpa /build/joi-sherpa
+COPY joi-server /build/joi-server
+COPY joi-node /build/joi-node
+COPY joi-extensions /build/joi-extensions
+RUN find /build -mindepth 2 -type f ! -name pom.xml -delete \
+    && find /build -mindepth 1 -depth -type d -empty -delete
+
 FROM maven:3.9-eclipse-temurin-25 AS builder
 
 WORKDIR /build
 
-# Cache dependencies. The POMs of the reactor come first (the root POM lists joi-sherpa and joi-node, so their POMs must be there too,
-# their sources are not: neither is built here). The root POM is installed (the platform has no parent POM), the platform's protocol
-# (the login of clients, small, a dependency of the platform) whole, then the platform's dependencies are fetched; what only the server needs (the build plugins, Vaadin's) is downloaded by the build below
-COPY pom.xml ./pom.xml
-COPY llm-vaadin-commons/pom.xml ./llm-vaadin-commons/pom.xml
-COPY llm-vaadin-commons/protocol ./llm-vaadin-commons/protocol
-COPY joi-protocol/pom.xml ./joi-protocol/pom.xml
-COPY joi-sherpa/pom.xml ./joi-sherpa/pom.xml
-COPY joi-server/pom.xml ./joi-server/pom.xml
-COPY joi-node/pom.xml ./joi-node/pom.xml
-COPY joi-extensions/pom.xml ./joi-extensions/pom.xml
-COPY llm-vaadin-commons-extensions/pom.xml ./llm-vaadin-commons-extensions/pom.xml
-COPY llm-vaadin-commons-extensions/anthropic/pom.xml ./llm-vaadin-commons-extensions/anthropic/pom.xml
-COPY llm-vaadin-commons-extensions/google-genai/pom.xml ./llm-vaadin-commons-extensions/google-genai/pom.xml
-COPY llm-vaadin-commons-extensions/grok/pom.xml ./llm-vaadin-commons-extensions/grok/pom.xml
-COPY llm-vaadin-commons-extensions/prompt-history/pom.xml ./llm-vaadin-commons-extensions/prompt-history/pom.xml
-COPY joi-extensions/marginalia-books/pom.xml ./joi-extensions/marginalia-books/pom.xml
-COPY joi-extensions/lingollm-usage/pom.xml ./joi-extensions/lingollm-usage/pom.xml
-COPY joi-extensions/nomd/pom.xml ./joi-extensions/nomd/pom.xml
-RUN mvn install -N -B -f pom.xml \
-    && mvn install -B -DskipTests -f llm-vaadin-commons/protocol/pom.xml \
-    && mvn dependency:go-offline -B -f llm-vaadin-commons/pom.xml
+# Cache dependencies: everything the root reactor needs (the libraries and Maven plugins of the platform, the protocol, the server and
+# the extensions), its own modules left out; joi-sherpa and joi-node are not built here, so their libraries are not fetched. What
+# go-offline can't see (what a Maven plugin loads while it runs, Node.js and the npm packages of the frontend) is downloaded by the
+# builds below. An empty llm-vaadin-commons means the submodule was not checked out.
+COPY --from=poms /build /build
+RUN mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node'
 
-# The sources, then the WAR (the platform and the protocol are built first, -am). Tests are skipped; run them outside.
-# install, not just package: the platform's JAR and the parent POM go into the local Maven repository, where the extensions
-# find them (the extensions stage below starts from this stage); the WAR's copy there is deleted again. The frontend tooling
-# (node_modules, Node.js in ~/.vaadin, the npm cache) is deleted in the same step, so it never gets into a layer.
+# The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the protocol and
+# the server (-am). Tests are skipped; run them outside. install, not just package: the platform's JAR and the server's classes JAR go
+# into the local Maven repository, where the extensions find them (the extensions stage below starts from this stage); the WAR's copy
+# there is deleted again. The frontend tooling (node_modules, Node.js in ~/.vaadin, the npm cache) is deleted in the same step, so it
+# never gets into a layer.
+COPY llm-vaadin-commons/protocol/src ./llm-vaadin-commons/protocol/src
 COPY llm-vaadin-commons/src ./llm-vaadin-commons/src
 COPY joi-protocol/src ./joi-protocol/src
 COPY joi-server/src ./joi-server/src
 # the commit the build is made from (git.properties, shown by Administration -> Update); the builder stage only, never in the image
 COPY .git ./.git
-RUN mvn install -B -DskipTests -Pproduction -pl joi-server -am \
+RUN mvn install -B -DskipTests -Pproduction -f /build/pom.xml -pl joi-server -am \
     && mkdir /war && cp joi-server/target/joi-server-*.war /war/ROOT.war \
     && find "$HOME/.m2/repository/io/github/enerccio/joi-server" -name '*.war' -delete \
     && rm -rf joi-server/node_modules "$HOME/.vaadin" "$HOME/.npm" "$HOME/.cache"
@@ -56,8 +61,10 @@ COPY llm-vaadin-commons-extensions/prompt-history/src ./llm-vaadin-commons-exten
 COPY joi-extensions/marginalia-books/src ./joi-extensions/marginalia-books/src
 COPY joi-extensions/lingollm-usage/src ./joi-extensions/lingollm-usage/src
 COPY joi-extensions/nomd/src ./joi-extensions/nomd/src
+# One Maven run for all of them. The tests are not compiled (nothing uses a test JAR of these). Not in parallel (-T): it saves no time,
+# and the AspectJ weaving of a thread per CPU runs out of heap.
 RUN mkdir /jars \
-    && mvn package -B -DskipTests -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd \
+    && mvn package -B -Dmaven.test.skip=true -f /build/pom.xml -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd \
     && cp llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar /jars/
 
 # The extension JARs; the command copies them into the mounted folder /output, replacing the ones from an earlier build
