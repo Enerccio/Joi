@@ -21,7 +21,7 @@ COPY joi-extensions /build/joi-extensions
 RUN find /build -mindepth 2 -type f ! -name pom.xml -delete \
     && find /build -mindepth 1 -depth -type d -empty -delete
 
-FROM maven:3.9-eclipse-temurin-25 AS builder
+FROM maven:3.10.0-eclipse-temurin-27 AS builder
 
 WORKDIR /build
 
