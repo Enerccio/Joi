@@ -36,6 +36,9 @@ extension Dictating {
 /// carries text, never audio). The recording ends at a pause (1.2 s by default), when the user taps again (it is sent at once) or cancels (nothing is
 /// sent). Talking over her stops her, as the Stop of the other nodes does. Nothing begins after 8 s of silence, and no talk takes more than 60 s.
 ///
+/// **Held before sending** (`sendDelay`, the user's setting, 3 s in the app): the words heard wait that long before they go (`holding`), so a
+/// misheard sentence can be stopped: *Edit* puts it into the text field (`edited`), *Send* sends it at once, *Cancel* drops it. 0 sends at once.
+///
 /// **The wake word** (`arm`): the microphone stays open and the recognizer's text is searched for "Hey <her name>" (`WakeWord`). What follows it
 /// in the same breath is the message ("Hey Joi, what time is it"); the name alone waits 5 s for the words. The recognition is made again every
 /// 40 s (a session of the recognizer does not go on for ever), and after an end or a failure after 1 s, 2 s, 4 s... up to 30 s. It stands still
@@ -51,6 +54,8 @@ public final class VoiceInput {
         case listening
         /// The recognizer finishes, then the words are sent.
         case finishing
+        /// The words heard wait `sendDelay` before they are sent (until `holdingUntil`): the user may edit, send or cancel them.
+        case holding
     }
 
     public private(set) var state: State = .idle
@@ -60,6 +65,12 @@ public final class VoiceInput {
     public private(set) var note: String?
     /// Words that were heard but not sent (the connection was down): for the user to keep in the text field.
     public private(set) var leftover: String?
+    /// Words the user stopped to edit (`edit`): for the text field to take (`takeEdited`).
+    public private(set) var edited: String?
+    /// When held words go (`holding`).
+    public private(set) var holdingUntil: Date?
+    /// How long the words heard wait before they are sent; zero sends them at once.
+    public var sendDelay: Duration
     /// Whether the wake word is wanted (`arm`).
     public var armed: Bool { !phrases.isEmpty }
 
@@ -92,8 +103,9 @@ public final class VoiceInput {
     public init(dictation: Dictating, send: @escaping @MainActor (String) async -> Bool, beforeListening: @escaping @MainActor () -> Void = {},
                 pause: Duration = .milliseconds(1200), waitForSpeech: Duration = .seconds(8), longest: Duration = .seconds(60),
                 finishWait: Duration = .seconds(5), wakeWait: Duration = .seconds(5), recycleAfter: Duration = .seconds(40),
-                restartDelay: Duration = .milliseconds(200), backoffStep: Duration = .seconds(1)) {
+                restartDelay: Duration = .milliseconds(200), backoffStep: Duration = .seconds(1), sendDelay: Duration = .zero) {
         self.dictation = dictation
+        self.sendDelay = sendDelay
         self.send = send
         self.beforeListening = beforeListening
         self.pause = pause
@@ -195,6 +207,7 @@ public final class VoiceInput {
         switch state {
         case .idle, .waiting: start()
         case .listening: finish()
+        case .holding: sendNow()
         case .starting, .finishing: break
         }
     }
@@ -227,8 +240,38 @@ public final class VoiceInput {
         dictation.cancel()
         state = .idle
         heard = ""
+        holdingUntil = nil
         woken = false
         if rearm { resumeWaiting(after: restartDelay) }
+    }
+
+    /// The held words go now.
+    public func sendNow() {
+        guard state == .holding else { return }
+        let words = heard
+        session += 1
+        stopTimers()
+        Task { await sendHeld(words) }
+    }
+
+    /// The held words are not sent: they go to the text field, to be corrected there (the recognizer misheard).
+    public func edit() {
+        guard state == .holding else { return }
+        let words = heard
+        session += 1
+        stopTimers()
+        state = .idle
+        heard = ""
+        holdingUntil = nil
+        woken = false
+        edited = words
+        resumeWaiting(after: restartDelay)
+    }
+
+    /// The text field takes the words the user stopped to edit.
+    public func takeEdited() -> String? {
+        defer { edited = nil }
+        return edited
     }
 
     /// The text field takes the words that were not sent.
@@ -367,7 +410,26 @@ public final class VoiceInput {
             resumeWaiting(after: restartDelay)
             return
         }
+        heard = words
+        if sendDelay > .zero {
+            // held: the user sees what was heard and may stop it before it goes
+            state = .holding
+            holdingUntil = Date().addingTimeInterval(sendDelay.seconds)
+            let held = session
+            quiet = after(sendDelay, held) { [weak self] in
+                guard let self, self.state == .holding else { return }
+                self.session += 1
+                self.stopTimers()
+                Task { await self.sendHeld(words) }
+            }
+            return
+        }
+        await sendHeld(words)
+    }
+
+    private func sendHeld(_ words: String) async {
         state = .finishing
+        holdingUntil = nil
         heard = words
         if await send(words) == false { leftover = words }
         state = .idle

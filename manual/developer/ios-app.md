@@ -101,7 +101,12 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   both are called from other queues, and a closure made in a main actor method is checked to run on the main actor (a crash). `Relay` keeps the last text, so an error at the end (*no speech
   detected*, 1110) still gives what was heard, or an empty `final`. `project.yml` has `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`, and the hello declares the part
   `audio-in`. `swift test` covers `VoiceInput` (`VoiceInputTests`, with a fake `Dictating`) and its place in `ChatModel`; the recognizer and the microphone need a phone (the Simulator has a
-  microphone and no on-device model for some languages). Not built: a language setting, the clip saved with the message.
+  microphone and no on-device model for some languages). **Held before sending:** with `sendDelay` above zero, the words heard go to `State.holding`
+  (`holdingUntil` for the ring of `VoiceStrip`) instead of being sent; a timer sends them, `sendNow()` (the strip's paper plane, the
+  microphone button, which shows one) sends them at once, `edit()` gives them to `edited` (the text field takes them, `takeEdited()`, after
+  what it has, focused) and `cancel()` drops them. The wait is the user's setting, `ChatModel.voiceSendDelay` (`UserDefaults`
+  `joi.voice.sendDelay`, 3 s by default, 0 to 15, a `Stepper` in `HandsFreeView`), given to `VoiceInput` when it is made and when it
+  changes. Not built: a language setting, the clip saved with the message.
 - **The wake word** (`WakeWord.swift`, the waiting mode of `VoiceInput`, `WakeWordController.swift`). `arm(phrases:hints:)` keeps the microphone open (`State.waiting`) and searches the
   recognizer's text for "hey / hi / ok / okay <her name>" (`WakeWord.remainder(in:phrases:)`: whole words, lowercase and without accents, the first match wins; the name without a greeting is not a wake
   word, the recognizer hears "Joi" too often). A match starts a talk (`wake`: she stops speaking, `.listening`), and the rest of the text is the message: `spoken(_:)` cuts the phrase from every
@@ -111,7 +116,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   note says why. `suspend(true)` closes it while her voice plays (`ChatModel.state(.talking)`), `retryNow()` is called when the app comes in front (`ChatView`'s `scenePhase`), the button during waiting
   takes the talk over (`toggle`), and a talk that ends (sent, cancelled, nothing heard) goes back to waiting. `WakeWordController` holds what the user chose (`UserDefaults`:
   `joi.wakeWord.enabled`, `joi.wakeWord.onlyWhileCharging`; off by default) and arms or disarms the voice: only while the phone charges when so chosen (`UIDevice` battery state, watched);
-  `ChatModel.wake` is it, shown by `HandsFreeView` (the menu over her body, *Hands-free*). `AppleDictation` gives the recognizer her name (`contextualStrings`) and opens the audio session with
+  `ChatModel.wake` is it, shown by `HandsFreeView` (the menu over her body, *Voice and hands-free*). `AppleDictation` gives the recognizer her name (`contextualStrings`) and opens the audio session with
   `mixWithOthers`; `project.yml` has the background mode `audio`. The matching and the state machine are tested (`WakeWordTests`, `VoiceInputTests` with the fake `Dictating`); what the real recognizer
   and the microphone do over hours, in the background, in a call or with music is **not tried** and needs a phone.
 - **The App Intent** (`App/JoiIntents.swift`, in the app's target, since the system reads the intents of the app and not of a package). `TalkIntent` (*Talk to Joi*, `openAppWhenRun`) calls
@@ -159,7 +164,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   screen (`ignoresSafeArea`) and lays `ChatColumn` over her (`overHer`: the list is 45 % of the height, faded at the top by a gradient mask, with no background of its own;
   `MessageRow` draws see-through bubbles with white text; the input row is on a material). The layouts are one `ZStack` in which only frames and paddings change, so
   `AvatarPane` keeps its identity and its web view. Over the body are two buttons: *Her look* (a sheet, `PartsView`, one picker per part she has, from
-  `AvatarModel.parts`) and a menu with *Hands-free*, *Chat over her* and *Sign out*. A change is `ChatModel.switchPart`: a `part` frame with an id, answered by `part_kept` (the body reloads), `part_refused`
+  `AvatarModel.parts`) and a menu with *Voice and hands-free*, *Chat over her* and *Sign out*. A change is `ChatModel.switchPart`: a `part` frame with an id, answered by `part_kept` (the body reloads), `part_refused`
   (her words are shown in the sheet: she may decide on it, so the answer can take a whole turn of hers) or `error`. The same sheet has her outfits (`AvatarModel.outfits`, the worn one marked; a picker above the parts, since 1.12): choosing one is `ChatModel.wearOutfit`, an
   `outfit` frame with an id that the server answers with the event `body` (the body is read again, which ends `wearingOutfit`) or an `error` (`outfitFailure`), and it
   sends `?node=` with the app's node id when it reads her body, so the body, parts and outfit are those of the profile the phone is in. The events of the server in the chat are friendly notes

@@ -159,7 +159,7 @@ struct ChatView: View {
                     Label(chat.privacyOn ? "Leave privacy mode" : "Privacy mode", systemImage: chat.privacyOn ? "lock.open" : "lock")
                 }
                 if chat.voice != nil {
-                    Button { showingHandsFree = true } label: { Label("Hands-free", systemImage: "ear") }
+                    Button { showingHandsFree = true } label: { Label("Voice and hands-free", systemImage: "ear") }
                 }
                 Toggle(isOn: $chatOverHer) { Label("Chat over her", systemImage: "text.bubble") }
                 Button("Sign out", role: .destructive) { model.signOut() }
@@ -191,6 +191,16 @@ struct HandsFreeView: View {
                         Text("The microphone stays open (the orange dot is on) and the recognizer works on the phone, so the battery pays for it. What you say after \(wake.phrase) goes to \(chat.joiName) as words; nothing is recorded. It listens while the app is open or in the background, and stops while she talks.")
                     }
                 }
+                Section {
+                    Stepper(value: Binding(get: { chat.voiceSendDelay }, set: { chat.setVoiceSendDelay($0) }),
+                            in: 0...ChatModel.maxVoiceSendDelay, step: 1) {
+                        Text(chat.voiceSendDelay == 0 ? "Send at once" : "Wait \(Int(chat.voiceSendDelay)) s before sending")
+                    }
+                } header: {
+                    Text("What you said")
+                } footer: {
+                    Text("What the phone heard waits this long before it goes to \(chat.joiName): tap Edit to correct it in the text field, Send to send it now, or ✕ to drop it.")
+                }
                 Section("With Siri") {
                     Text("Say “Hey Siri, \(chat.joiName)”. Siri opens the app and it listens.")
                 }
@@ -201,7 +211,7 @@ struct HandsFreeView: View {
                     Text("Settings → Action Button → Shortcut → *Talk to Joi*. Back Tap (Settings → Accessibility → Touch → Back Tap) and the Control Center can run it too.")
                 }
             }
-            .navigationTitle("Hands-free")
+            .navigationTitle("Voice and hands-free")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -482,6 +492,13 @@ struct ChatColumn: View {
         .onChange(of: chat.voice?.leftover) {
             if let words = chat.voice?.takeLeftover(), input.isEmpty { input = words }
         }
+        // words held before sending that the user stopped to correct: after what the field has, with the keyboard up
+        .onChange(of: chat.voice?.edited) {
+            if let words = chat.voice?.takeEdited() {
+                input = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? words : input + " " + words
+                focused = true
+            }
+        }
     }
 
     private var canSend: Bool {
@@ -507,11 +524,11 @@ struct VoiceButton: View {
 
     var body: some View {
         Button { voice.toggle() } label: {
-            Image(systemName: voice.state == .listening ? "mic.fill" : "mic")
+            Image(systemName: voice.state == .holding ? "paperplane.fill" : voice.state == .listening ? "mic.fill" : "mic")
                 .foregroundStyle(voice.state == .listening ? Color.red : Color.accentColor)
         }
-        .disabled(voice.state == .idle || voice.state == .waiting ? !connected : voice.state != .listening)
-        .accessibilityLabel(voice.state == .listening ? "Send what you said" : "Talk")
+        .disabled(voice.state == .idle || voice.state == .waiting ? !connected : voice.state != .listening && voice.state != .holding)
+        .accessibilityLabel(voice.state == .holding ? "Send it now" : voice.state == .listening ? "Send what you said" : "Talk")
     }
 }
 
@@ -536,10 +553,22 @@ struct VoiceStrip: View {
                 case .finishing:
                     ProgressView()
                     Text(voice.heard.isEmpty ? "Finishing…" : voice.heard).foregroundStyle(.secondary).lineLimit(3)
+                case .holding:
+                    if let until = voice.holdingUntil, until > Date() {
+                        ProgressView(timerInterval: Date()...until, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                            .progressViewStyle(.circular).frame(width: 22, height: 22)
+                    }
+                    Text(voice.heard).lineLimit(3)
                 case .idle, .waiting:
                     EmptyView()
                 }
                 Spacer()
+                if voice.state == .holding {
+                    // the phone misheard: the words go to the text field, to be corrected and sent from there
+                    Button("Edit") { voice.edit() }.buttonStyle(.bordered).accessibilityHint("Puts the words into the text field")
+                    Button { voice.sendNow() } label: { Image(systemName: "paperplane.fill") }
+                        .accessibilityLabel("Send it now")
+                }
                 if voice.state != .finishing {
                     Button { voice.cancel() } label: { Image(systemName: "xmark.circle.fill") }
                         .foregroundStyle(.secondary)

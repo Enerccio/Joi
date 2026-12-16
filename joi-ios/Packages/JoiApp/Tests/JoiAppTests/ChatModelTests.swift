@@ -86,6 +86,26 @@ struct FakeHistory: HistorySource {
     let link = FakeLink()
     let speech = FakeSpeech()
 
+    /// Settings of a phone whose spoken words go at once (the app's default holds them 3 s).
+    static func sendAtOnce() -> UserDefaults {
+        let defaults = UserDefaults(suiteName: "joi-test-\(UUID().uuidString)")!
+        defaults.set(0.0, forKey: ChatModel.voiceSendDelayKey)
+        return defaults
+    }
+
+    @Test func spokenWordsWaitThreeSecondsByDefaultAndTheSettingIsKept() {
+        let defaults = UserDefaults(suiteName: "joi-test-\(UUID().uuidString)")!
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, dictation: FakeDictation(), wakeDefaults: defaults)
+        #expect(chat.voiceSendDelay == 3)
+        #expect(chat.voice?.sendDelay == .seconds(3))
+        chat.setVoiceSendDelay(5)
+        #expect(chat.voice?.sendDelay == .seconds(5))
+        let again = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, dictation: FakeDictation(), wakeDefaults: defaults)
+        #expect(again.voiceSendDelay == 5)
+        again.setVoiceSendDelay(99)
+        #expect(again.voiceSendDelay == ChatModel.maxVoiceSendDelay)
+    }
+
     private func model(history: FakeHistory = FakeHistory(), withSpeech: Bool = true) -> ChatModel {
         ChatModel(joiID: "j1", joiName: "Joi", history: history, link: link, speech: withSpeech ? speech : nil)
     }
@@ -97,7 +117,7 @@ struct FakeHistory: HistorySource {
     @Test func whatTheUserSaysAloudStopsHerAndGoesAsTypedWords() async throws {
         let dictation = FakeDictation()
         dictation.finalOnEnd = "good morning"
-        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, speech: speech, dictation: dictation)
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, speech: speech, dictation: dictation, wakeDefaults: Self.sendAtOnce())
         await chat.start()
         let voice = try #require(chat.voice)
         voice.start()
@@ -261,7 +281,7 @@ struct FakeHistory: HistorySource {
     @Test func wordsSaidAloudTakeTheImagesThatWait() async throws {
         let dictation = FakeDictation()
         dictation.finalOnEnd = "what is this"
-        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, speech: speech, dictation: dictation)
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: FakeHistory(), link: link, speech: speech, dictation: dictation, wakeDefaults: Self.sendAtOnce())
         chat.setCanSeeImages(true)
         await chat.start()
         let file = try photo()

@@ -137,9 +137,36 @@ public final class ChatModel: AvatarOutput {
         voice = dictation.map { dictation in
             // the words go with the images that wait, as Send's do
             VoiceInput(dictation: dictation, send: { [weak self] in await self?.sendWithPending($0) ?? false },
-                       beforeListening: { [weak self] in self?.stopSpeaking() })
+                       beforeListening: { [weak self] in self?.stopSpeaking() },
+                       sendDelay: .milliseconds(Int(Self.voiceSendDelay(wakeDefaults) * 1000)))
         }
         wake = voice.map { WakeWordController(name: joiName, voice: $0, defaults: wakeDefaults) }
+        voiceDefaults = wakeDefaults
+        voiceSendDelay = Self.voiceSendDelay(wakeDefaults)
+    }
+
+    /// The setting of how long spoken words wait before they go (`VoiceInput.sendDelay`), seconds.
+    static let voiceSendDelayKey = "joi.voice.sendDelay"
+    /// The default wait: long enough to read what was heard and stop it.
+    public static let defaultVoiceSendDelay: Double = 3
+    /// The longest wait the setting offers.
+    public static let maxVoiceSendDelay: Double = 15
+
+    @ObservationIgnored private var voiceDefaults: UserDefaults = .standard
+
+    /// How long spoken words wait before they go, seconds (0: at once); the user's setting, kept on the phone.
+    public private(set) var voiceSendDelay: Double = ChatModel.defaultVoiceSendDelay
+
+    public func setVoiceSendDelay(_ seconds: Double) {
+        let value = min(Self.maxVoiceSendDelay, max(0, seconds))
+        voiceSendDelay = value
+        voiceDefaults.set(value, forKey: Self.voiceSendDelayKey)
+        voice?.sendDelay = .milliseconds(Int(value * 1000))
+    }
+
+    private static func voiceSendDelay(_ defaults: UserDefaults) -> Double {
+        guard defaults.object(forKey: voiceSendDelayKey) != nil else { return defaultVoiceSendDelay }
+        return min(maxVoiceSendDelay, max(0, defaults.double(forKey: voiceSendDelayKey)))
     }
 
     /// The server's answer to a part the user put in another state.

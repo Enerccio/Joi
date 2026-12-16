@@ -78,6 +78,59 @@ import JoiProtocol
         #expect(dictation.ended == 1)
     }
 
+    func heldVoice(_ delay: Duration) -> VoiceInput {
+        VoiceInput(dictation: dictation, send: { [unowned self] in sent.append($0); return accepts }, beforeListening: { [unowned self] in stopped += 1 },
+                   pause: .milliseconds(60), sendDelay: delay)
+    }
+
+    /// Talks and waits until the words are held.
+    func talk(_ voice: VoiceInput, _ words: String) async throws {
+        dictation.finalOnEnd = words
+        voice.start()
+        try await until { voice.state == .listening }
+        dictation.hear(words)
+        try await until { voice.state == .holding }
+    }
+
+    @Test func heardWordsWaitAndThenGo() async throws {
+        let voice = heldVoice(.milliseconds(300))
+        try await talk(voice, "turn on the lights")
+        #expect(voice.state == .holding)
+        #expect(voice.heard == "turn on the lights")
+        #expect(voice.holdingUntil != nil)
+        #expect(sent.isEmpty)
+        try await until { !sent.isEmpty }
+        #expect(sent == ["turn on the lights"])
+        #expect(voice.state == .idle)
+        #expect(voice.holdingUntil == nil)
+    }
+
+    @Test func editStopsTheWordsAndGivesThemToTheField() async throws {
+        let voice = heldVoice(.seconds(30))
+        try await talk(voice, "turn on the lice")
+        voice.edit()
+        #expect(voice.state == .idle)
+        #expect(voice.takeEdited() == "turn on the lice")
+        #expect(voice.takeEdited() == nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sent.isEmpty)
+    }
+
+    @Test func heldWordsAreSentNowByTheButtonOrDropped() async throws {
+        let voice = heldVoice(.seconds(30))
+        try await talk(voice, "hello")
+        voice.toggle() // the button sends them now
+        try await until { !sent.isEmpty }
+        #expect(sent == ["hello"])
+
+        try await talk(voice, "never mind")
+        voice.cancel()
+        #expect(voice.state == .idle)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sent == ["hello"])
+        #expect(voice.edited == nil)
+    }
+
     @Test func tappingAgainSendsAtOnce() async throws {
         let voice = voice(pause: .seconds(30))
         dictation.finalOnEnd = "hello there"
