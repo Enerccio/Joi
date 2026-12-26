@@ -366,3 +366,4 @@ that is). Older rows name the commit itself.
 | | `5b6584b` | `claude-opus-5-6` |
 | | `40f5c9c` | `claude-opus-5-6` |
 | | `1f8a57c` | `claude-opus-5-6` |
+| | `5f7dc78` | `claude-opus-5-6` |
