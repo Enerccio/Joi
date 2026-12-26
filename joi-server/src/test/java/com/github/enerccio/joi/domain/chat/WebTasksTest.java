@@ -30,7 +30,7 @@ import com.github.enerccio.llm.commons.domain.security.model.User;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.google.gson.JsonObject;
-import com.github.enerccio.joi.domain.settings.AssistantAppSettings;
+import com.github.enerccio.joi.domain.settings.WorkspaceSettings;
 import com.github.enerccio.joi.domain.settings.JoiAppSettings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,7 +102,7 @@ class WebTasksTest extends PlatformTestBase {
     void tearDown() throws Exception {
         loginAdmin();
         appSettings.save(JoiAppSettings.DEFAULT);
-        appSettings.savePart(AssistantAppSettings.DEFAULT);
+        appSettings.savePart(WorkspaceSettings.DEFAULT);
         for (ToolMetadata left : metadataService.findAll(ToolScope.APP, null)) {
             metadataService.delete(left, true);
         }
@@ -278,7 +278,7 @@ class WebTasksTest extends PlatformTestBase {
             searchIn(config(0, searxng("home", web.url())));
             permission(ServerTool.WEB_SEARCH, ToolPermission.ALLOW);
             loginAdmin();
-            appSettings.savePart(AssistantAppSettings.DEFAULT.withWorkspaceLimits(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(1024, 4096, 1)));
+            appSettings.savePart(WorkspaceSettings.of(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(1024, 4096, 1)));
             loginAs(me);
             llm.enqueue(MockLLMResponse.toolCall("web_search", "{\"question\":\"two files\"}"), MockLLMResponse.text("Working."),
                     MockLLMResponse.toolCall("write_file", "{\"path\":\"/a.txt\",\"content\":\"one\"}"),
@@ -545,7 +545,7 @@ class WebTasksTest extends PlatformTestBase {
         try (FakeWebSupport.Web web = FakeWebSupport.startFile("text/csv", big, null)) {
             pagesAllowingLocal(new PageConfig(PageSourceType.DIRECT, null, false, null, 5, 0, true, 1, "csv", 0));
             loginAdmin();
-            appSettings.savePart(AssistantAppSettings.DEFAULT.withWorkspaceLimits(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(
+            appSettings.savePart(WorkspaceSettings.of(new com.github.enerccio.llm.commons.domain.service.agent.WorkspaceLimits(
                     1024 * 1024, 10L * 1024 * 1024, 100)));
             loginAs(me);
             String page = web.url() + "/big.csv";

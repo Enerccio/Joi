@@ -343,18 +343,21 @@ and a conversation is enough for a roleplay chat app. So the server is two modul
 
 - **Core** (`joi-core`, a JAR in a repository of its own, that Joi and other applications pin as a submodule,
   like the platform; its version is its own): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
-  prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin
-  UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
+  prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, her workspace
+  of files, the Vaadin UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
   providers).
 - **Assistant** (`joi-server`, the WAR): what makes her a personal assistant. Nodes and the node WebSocket, her
-  alerts, web search and reading pages, her tasks, her workspace, the events told to her, Joi's own extension API and
+  alerts, web search and reading pages, her tasks, the offers of her files to a node, the events told to her, Joi's own extension API and
   its extensions, the server tools and their permissions, and the application shell (the initializer, the servlet,
   `Main`, the database, the routes).
 
 Rules of the split:
 
 - **Core never refers to the assistant.** The assistant plugs into extension points of the core, which collects them
-  by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `EventSink` (something happened that
+  by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `WorkspaceFunctions` (more functions for the
+  files of her workspace; built, `FileOfferFunctions`), `DocumentLimit` (how much of a PDF she reads; built, the option of the
+  page reader), `FeaturesProvider` (features an application leaves out; Joi has all), `ConversationContext` (what an
+  application knows of a conversation; see below), `EventSink` (something happened that
   she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, a body
   that changed, mood, stance, privacy; built, `CharacterStages` tells every one of them, the nodes are Joi's; with none,
   `play_animation` and `set_expression` answer that nobody saw it),
@@ -364,15 +367,20 @@ Rules of the split:
   `AssistantPromptField`), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in her
   dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
   `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `SettingsFieldsContributor` (fields among the core's in App
-  settings and in User Settings; built, the workspace limits and the time a phone may be away), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
+  settings and in User Settings; built, how long a file offer lasts and the time a phone may be away), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
   API, after the authentication and without one; built, `AssistantApi`). The compiler enforces the rule: `joi-core` is
   built without `joi-server`.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle (`A_L` beside
   `J_L`) and its own style constants and sheet (`AssistantCssStyles`, `assistant-styles.css`, which the application's shell loads after the core's),
   its own built-in texts (`AssistantDefaults`) and event kinds (`AssistantEvents`); built.
 - **One stored object of settings, two parts:** the administrator's settings of the installation (`joi_app`) are the
-  core's `JoiAppSettings` and the assistant's `AssistantAppSettings`; each half reads and writes only its own values.
-  Built.
+  core's `JoiAppSettings` and `WorkspaceSettings` (the limits of the workspaces) and the assistant's `AssistantAppSettings`;
+  each reads and writes only its own values. Built.
+- **Several conversations (built in the core, not used by Joi):** a character of another application can have several
+  (`Conversation`), each with its own history and summaries, with memories and files apart by scope. An assistant of Joi has
+  one, which needs no row: the conversation of her messages and summaries is null. The core also lets an application send
+  files with a message, stop a reply and keep what was shown, and take messages back with their memories, summaries and files;
+  Joi has no UI or API call for these.
 - **Both modules use the packages `com.github.enerccio.joi.*`**, and a package can have classes in both: extensions link to the
   names. An extension sees the classes of both by boot delegation, and compiles against `joi-core` and `joi-server`'s `-classes` JAR.
 - **The core has its own protocol module,** `joi-core/protocol` (`joi-core-protocol`, with the core's version), as the
@@ -647,8 +655,8 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   its result, the reply before it is stored, the text she speaks. They can stop it through its cancellation token.
   Observers (`addEventObserver`) only watch, synchronously; the pieces of the reply are for observers only.
   `AFTER_CLEANUP` comes for every turn, with its outcome.
-- **Who offers her functions (built):** every bean that is a `TurnToolProvider`: her body, animations, mood, expressions, memories
-  and privacy mode in the core; the nodes, her workspace, the extensions, alerts and the web in the assistant. The turn finds them by
+- **Who offers her functions (built):** every bean that is a `TurnToolProvider`: her body, animations, mood, expressions, memories,
+  privacy mode and her workspace in the core; the nodes, the extensions, alerts and the web in the assistant. The turn finds them by
   type and names none. Each has a fixed `order()`, since the order of the functions is part of the prompt the model's cache
   keeps: 100 the nodes, 200 the workspace, 300 the extensions, 400 their tasks, 500 body, 600 animations, 700 mood, 800
   expressions, 900 memories, 1000 alerts, 1100 privacy, 1200 web tasks, 1300 the web in her turn, 1400 web results. Two with one number
@@ -1264,12 +1272,12 @@ privacy mode on a private model (`WebTaskServiceImpl`), checked again when it en
 and nothing of its result is kept or told. A **node's** tools are marked on the node, where the user decides about them: the
 manifest says `privateOnly` (protocol 1.20) and `NodeService` leaves such a tool out of every turn that is not private.
 
-### Her workspace (built: `JoiWorkspaceService`, `WorkspaceTools`)
+### Her workspace (built: `JoiWorkspaceService`, `WorkspaceTools`, in the core)
 
 Each assistant has her **own workspace** on the server, `<data>/joi-workspaces/<uuid>`: a virtual file system (VFS) of the
 platform (`VirtualFileSystem.ofWorkspace`, with folders; paths are virtual, `/notes/plot.md`), the same one Marginalia gives its
 agents. She keeps it between her turns, and her tasks write into the same one. The **administrator sets the limits** in
-Administration → App settings (`AssistantAppSettings`, stored as app-setting attributes): the size of a file, of the whole workspace,
+Administration → App settings (`WorkspaceSettings`, stored as app-setting attributes): the size of a file, of the whole workspace,
 the number of files, the size of an image and of an archive; an empty value is the platform's default (`WorkspaceLimits.DEFAULT`:
 1 MB, 20 MB, 500 files, 5 MB, 10 MB). The limits are global, not per assistant, and hold for every function and for the tasks.
 
@@ -1290,7 +1298,7 @@ the number of files, the size of an image and of an archive; an empty value is t
   reason when no device that takes files is connected.
 - **Documents read as text (built):** her workspace holds files of any kind (`VirtualFileSystem.writeFile` copies a file of the disk
   in, under the limits). A **PDF** is read as text by `read_file` and searched by `grep_files` (the platform's `DocumentReader`,
-  Joi's `PdfDocuments`): PDFBox converts it page by page into a temporary file ("--- page N of M ---"), never holding the PDF or the
+  the core's `PdfDocuments`): PDFBox converts it page by page into a temporary file ("--- page N of M ---"), never holding the PDF or the
   text in memory, at most *Text of a document* characters (2 000 000; the rest is cut with a note, a scanned PDF says it has no text).
   The text is kept in `<data>/joi-documents/<assistant>/<path>/<size>-<modified>-<limit>.txt`, so reading or searching again does
   not convert again; a write, move, copy or delete of the file drops it. The replace functions refuse a document (its text is not its
@@ -1301,6 +1309,8 @@ the number of files, the size of an image and of an archive; an empty value is t
 - **The user sees them:** the Joi dialog's **Files** tab (`JoiFilesPart`, the platform's `WorkspaceBrowser`): browse the folders,
   read a text, download, upload a text file, an image or a zip, make a folder, delete, clear, and mark a file or folder private with
   the lock of its row.
+- **The files of a turn (built):** what she wrote or changed in a turn is kept with its message (`ChatMessage.madeFilePaths`),
+  for an application that shows it; Joi's UI does not yet.
 - **Private files (built):** only a private turn (privacy mode on) sees the private files and folders; see Privacy mode → Files.
 - **Ownership:** `JoiWorkspaceService` opens a workspace only for a Joi of the logged-in user (`findForUser`); one lock per
   assistant keeps her functions, her tasks and the user's edits from running into each other.

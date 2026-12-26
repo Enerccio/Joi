@@ -183,12 +183,6 @@ public class AssistantLocalizationBundleEN extends TextBundleBase<A_L> {
         setValue(A_L.LABEL_TEST_PAGE_URL, "Address of a page");
         setValue(A_L.LABEL_TASKS, "Tasks");
         setValue(A_L.HELP_TASKS, "What she started with her tools (web search, reading a page). A task that waits runs only after you approve it.");
-        setValue(A_L.HELP_WORKSPACE_LIMITS, "Each assistant has a workspace of her own: files she keeps between her turns, which her tasks write into too. These limits are the same for every assistant (a size is in kilobytes). A value of 0 is the default.");
-        setValue(A_L.HELP_FILES_TAB, "Her workspace: the files she and her tasks keep. You can look at them, download, upload and delete them; she sees what you put here. "
-                + "The lock marks a file or folder private: she sees it only in privacy mode, and what she writes in privacy mode is private.");
-        setValue(A_L.LABEL_FILE_MAKE_PRIVATE, "Every model sees it. Click to make it private");
-        setValue(A_L.LABEL_FILE_MAKE_PUBLIC, "Private: she sees it only in privacy mode. Click to show it to every model");
-        setValue(A_L.LABEL_FILE_PRIVATE_FOLDER, "Private through its folder");
         setValue(A_L.MSG_NO_TASKS, "No tasks yet.");
         setValue(A_L.LABEL_EVENTS_TAB, "Events");
         setValue(A_L.HELP_EVENTS_TAB, "What happened while she could not hear it (no node was connected). She is told these at the next connection, in this order. Delete one and she is never told it.");
@@ -236,11 +230,5 @@ public class AssistantLocalizationBundleEN extends TextBundleBase<A_L> {
         setValue(A_L.LABEL_TASK_TOOL, "Tool");
         setValue(A_L.LABEL_TASK_DURATION, "Took");
         setValue(A_L.LABEL_TASK_TOKENS, "tokens");
-        setValue(A_L.LABEL_WORKSPACE_LIMITS, "Workspace of an assistant");
-        setValue(A_L.LABEL_WORKSPACE_MAX_FILE, "Largest text file (KB)");
-        setValue(A_L.LABEL_WORKSPACE_MAX_TOTAL, "All the files together (KB)");
-        setValue(A_L.LABEL_WORKSPACE_MAX_FILES, "Number of files");
-        setValue(A_L.LABEL_WORKSPACE_MAX_IMAGE, "Largest image (KB)");
-        setValue(A_L.LABEL_WORKSPACE_MAX_ARCHIVE, "Largest zip file (KB)");
     }
 }

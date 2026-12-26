@@ -30,7 +30,7 @@ After the login `ui/workspace/JoiWorkspace` shows tabs of `WorkspacePart`s, with
 `ui/workspace/parts`: `JoisPart`, `BodiesPart`, `AnimationsPart` (Clips), `AnimationPacksPart` (Animations; both list a folder at a time
 through `ui/animations/LibraryFolders`, Marginalia's folder row and actions for the library: the path above the table, the folders as
 the first `FolderRow`s, New folder, rename, move, delete with the choice of the content, Move to a folder), `AIPart` (Models),
-`TrashPart`, `UserSettingsPart` and `AdminPart` (tabs: users, GPUs, app settings (`ui/settings/AppSettingsPanel`: `JoiAppSettings`, local servers, and the assistant's `AssistantAppSettings`, the workspace limits and how long a file offer lasts; see [The settings of the installation](#the-settings-of-the-installation)), API access, tools, extensions (`ui/extensions/ExtensionsPanel`), update (the platform's `UpdatePanel` and `UpdateService`: the application asks by writing `data/update/request`, the watcher `tools/update-watcher/watch.sh` runs `rebuild.sh` and writes `status.properties`; the commit of the build is `git.properties` from the git-commit-id plugin of `joi-server/pom.xml`), jobs (the platform's
+`TrashPart`, `UserSettingsPart` and `AdminPart` (tabs: users, GPUs, app settings (`ui/settings/AppSettingsPanel`: `JoiAppSettings`, local servers; `WorkspaceSettings`, the workspace limits; and the assistant's `AssistantAppSettings`, how long a file offer lasts; see [The settings of the installation](#the-settings-of-the-installation)), API access, tools, extensions (`ui/extensions/ExtensionsPanel`), update (the platform's `UpdatePanel` and `UpdateService`: the application asks by writing `data/update/request`, the watcher `tools/update-watcher/watch.sh` runs `rebuild.sh` and writes `status.properties`; the commit of the build is `git.properties` from the git-commit-id plugin of `joi-server/pom.xml`), jobs (the platform's
 `JobsPanel`), database backups, cleanup, resource files). The tabs the loaded extensions add come after the settings (`ExtensionTabs`, `ExtensionTab`, see
 [Extensions](extensions.md)). `/jobs` is `ui/main/JoiJobsView` with `ui/jobs/AssistantsRunsGrid` (see [Jobs](jobs.md)).
 
@@ -54,7 +54,7 @@ The core names no tab of the assistant. Four interfaces in `ui/tabs` add them, a
 | `JoiDialogContributor` | her dialog: a `JoiDialogPart`, made for the dialog that opens | `ui/main/AssistantTabs`: Profiles, Tasks, Events, Files |
 | `WorkspaceContributor` | the workspace: a `WorkspacePart` under a key of the stored state, with an icon and a caption; asked again for every workspace | `ui/workspace/ExtensionTabs`: the tabs of the extensions |
 | `SettingsTabContributor` | the administration or User Settings (`TabPlace`): a `Panel` that stores its changes at once; refreshed with the administration, in User Settings each time its tab is selected | `AssistantTabs`: Tools in both |
-| `SettingsFieldsContributor` | fields in Administration → App settings (after the core's, stored by its Save) and in User Settings → General (after the day, stored with the page) | `AssistantTabs`: `ui/settings/WorkspaceLimitFields` and `PhoneReturnField` |
+| `SettingsFieldsContributor` | fields in Administration → App settings (after the core's, stored by its Save) and in User Settings → General (after the day, stored with the page) | `AssistantTabs`: `ui/settings/FileOfferFields` and `PhoneReturnField` |
 
 Every tab has a number, the core's in `CoreTab`, 100 apart, so an added tab can stand between two of the core. Two tabs with one number in a place stop the start of the server. All the tabs of a
 `WorkspaceContributor` share its number, since they come and go with the extensions. A part of an added tab is `JoiDialog.part(Class)`. `TabOrderTest` has the captions of the four places in their order,
@@ -62,9 +62,9 @@ Every tab has a number, the core's in `CoreTab`, 100 apart, so an added tab can 
 
 ## The settings of the installation
 
-What the administrator decides in App settings is one JSON object in the platform's `AppSettings`, under `joi_app`. The core's part is the record `JoiAppSettings`, the
+What the administrator decides in App settings is one JSON object in the platform's `AppSettings`, under `joi_app`. The core's parts are the records `JoiAppSettings` and `WorkspaceSettings`, the
 assistant's is `AssistantAppSettings`; each names values of its own. `JoiAppSettingsService.part(type, fallback)` reads the values a record names and `savePart(record)`
-writes only those, so one part never erases the other's. `AppSettingsPartsTest` covers both.
+writes only those, so one part never erases another's. `AppSettingsPartsTest` covers them.
 
 ## Rules
 

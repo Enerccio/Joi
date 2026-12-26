@@ -13,7 +13,7 @@ import com.github.enerccio.llm.commons.domain.service.agent.VirtualPath;
 import com.github.enerccio.joi.domain.chat.TaskLoop;
 import com.github.enerccio.joi.domain.chat.WebLookup;
 import com.github.enerccio.joi.domain.chat.WebResearch;
-import com.github.enerccio.joi.domain.chat.WorkspaceTools;
+import com.github.enerccio.joi.domain.chat.FileOfferFunctions;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
@@ -691,7 +691,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
         if (written.isEmpty()) {
             return result;
         }
-        StringBuilder out = new StringBuilder(result).append("\n\nFiles in your workspace, written or changed by this task (").append(WorkspaceTools.OFFER)
+        StringBuilder out = new StringBuilder(result).append("\n\nFiles in your workspace, written or changed by this task (").append(FileOfferFunctions.OFFER)
                 .append(" offers one to the user's clipboard):");
         for (String name : written) {
             out.append("\n- ").append(name);

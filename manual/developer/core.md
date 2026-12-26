@@ -21,8 +21,8 @@ parent and its version is its own (`joi-core.version` in Joi's root POM); in Joi
 | Module | What is in it |
 |---|---|
 | `joi-core/protocol` | the wire format of the core (`joi-core-protocol`, plain Java and Gson): the HTTP API's schemas, records and `openapi-core.yaml`, the `.joim` and `.joia` files. Joi's `joi-protocol` extends it (see [The protocol](protocol.md#the-source-of-truth)) |
-| `joi-core` | the character (`Joi`), the messages and the chat turn, personas and prompt templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin UI of those with their scripts and styles, the HTTP API of the chat and of the body's files, the page of the platform's extensions |
-| `joi-server` | nodes, alerts, the web, tasks, her workspace, the events told to her, server tools and their permissions, the API of Joi's extensions, and the application: `JoiApplicationInitializer`, `JoiServlet`, `JoiAppShell`, `Main`, the database |
+| `joi-core` | the character (`Joi`), the messages and the chat turn, personas and prompt templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, her workspace (the file functions, the PDF reader, the limits, the Files tab), the Vaadin UI of those with their scripts and styles, the HTTP API of the chat and of the body's files, the page of the platform's extensions |
+| `joi-server` | nodes, alerts, the web, tasks, the offers of her files to a node, the events told to her, server tools and their permissions, the API of Joi's extensions, and the application: `JoiApplicationInitializer`, `JoiServlet`, `JoiAppShell`, `Main`, the database |
 
 **The core never names a class of the assistant.** The compiler sees to it: `joi-core` does not have `joi-server` on its class path. Both use the packages
 `com.github.enerccio.joi.*`, and a package can have classes in both (`domain.service` for example), so look for a class in both source folders. Both are on one class
@@ -66,12 +66,16 @@ mvn jetty:run -pl joi-server                                  # restart it to se
 ## The extension points
 
 A bean of the application that implements one of these interfaces is found by its type. All but `DefaultsProvider` are optional. There is one `DefaultsProvider` and at most one
-`EventSink`; of the others there can be several. What has a place (a function source, a tab, a template) says it with a number, and the application does not start when two have the same one.
+`EventSink`, `FeaturesProvider`, `ConversationContext` and `DocumentLimit`; of the others there can be several. What has a place (a function source, a tab, a template) says it with a number, and the application does not start when two have the same one.
 
 | Interface | What it adds |
 |---|---|
 | `defaults.DefaultsProvider` | the built-in texts and values: the master template, the prompts, the personalities and moods. Every application has one |
 | `domain.chat.turn.TurnToolProvider` | functions offered in a turn, at a place among the others (see [A chat turn](chat-turn.md#who-offers-her-functions)) |
+| `domain.chat.WorkspaceFunctions` | functions for the files of her workspace, after the core's file functions and before the ones for images; several beans in the order of Spring's `@Order`. Joi's is `FileOfferFunctions` (see [Server tools](tools.md#the-workspace-and-the-clipboard)) |
+| `domain.documents.DocumentLimit` | how much of a document's text (a PDF of her workspace) is kept; 2 000 000 characters without one. Joi's is `PageDocumentLimit`, the option of the page reader |
+| `domain.settings.FeaturesProvider` | which features of the core the application has: privacy mode, one model for every role, tabs it hides, sent messages kept as they were in later prompts. Joi has none: the defaults are Joi's |
+| `domain.conversation.ConversationContext` | what the application knows of a conversation: the user's name and profile, whether she has a body in it, its scope of memories and files, messages before the history, the start of her story. Joi has none (see below) |
 | `domain.events.EventSink` | takes what happened around her and decides when she is told (see [Events](events.md#reporting-an-event)) |
 | `domain.bodies.CharacterStage` | shows her: animations, expressions, a body that changed, mood, stance, privacy (see [Bodies and models](bodies.md#where-she-is-shown)) |
 | `domain.summary.ConversationHold` | says that something in a conversation is still open, so a pause is not summarized yet (see [Summaries](summaries.md#the-rules-of-summaryplan)) |
@@ -83,6 +87,21 @@ A bean of the application that implements one of these interfaces is found by it
 | `ui.jobs.RunsContributor` | what else she does now, in the list of `/jobs` (see [Jobs](jobs.md)) |
 | `api.JoiApiRoute` | more calls of the HTTP API, after the authentication (see [The protocol](protocol.md#authentication)) |
 | `api.JoiApiOpenRoute` | calls that need no credentials |
+
+## Several conversations
+
+A character has one conversation, or several. A `Conversation` (table `conversations`) is a row an application makes for each of several; its messages and summaries point to it, and the history, the summaries, the watchers and the
+cache session of the model are kept apart by it. **Joi has one for each assistant and makes no row**: the conversation of its messages and summaries is null, and the calls without a `Conversation` parameter mean that one. The table is still in Joi's database
+(migration V6), since the core's entities name it.
+
+What an application can call for its chat, beside `ChatService.chat`:
+
+- `TurnInput.in(conversation)` says something in one of the conversations, `TurnInput.withFiles(paths)` sends files with the words, and `ChatMessage.madeFilePaths()` are the files she made or changed in the turn
+  (see [Server tools](tools.md#the-workspace-and-the-clipboard));
+- `ChatService.stop(joi, conversation)` stops the turns of a conversation and keeps what she had already shown as her reply;
+- `SummarizerService.takeBack(joi, first)` takes a message and all after it back, with the memories, the summaries and the files that came of them.
+
+Joi's UI and API use none of these.
 
 ## A new application
 
@@ -99,7 +118,7 @@ An application on the core is a WAR that depends on `joi-core` (which brings the
   - `OsgiServiceImpl`, when it loads extensions (the model providers): Administration → Extensions is empty without it.
 
   The smallest set, without extensions, is `core-application-config.xml` in the test resources of `joi-core`;
-- **its persistence unit and its migrations:** `config/persistence.xml` lists the platform's and the core's entities, and the application's own Flyway history makes their tables, the ones
+- **its persistence unit and its migrations:** `config/persistence.xml` lists the platform's and the core's entities (`Conversation` too, also when the application has one conversation), and the application's own Flyway history makes their tables, the ones
   `V1__platform.sql` and its followers make in Joi (without the assistant's tables). The core has no migrations: when an entity of the core changes, every application on it adds one. The tables without the assistant's, in one file, are the
   database of the core's tests (`core-test-migration/V1__core.sql` in its test resources), which `CoreSchemaTest` of `joi-server` keeps equal to Joi's;
 - **a `DefaultsProvider`:** it gives a subclass of `JoiDefaults` with the application's own texts, since Joi's speak of a personal assistant;

@@ -5,12 +5,18 @@ order: 740
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools
   - joi-server/src/main/java/com/github/enerccio/joi/domain/web
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/documents
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/JoiWorkspaceServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/JoiWorkspaceService.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivateFiles.java
-  - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiFilesPart.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/documents
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/JoiWorkspaceServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/JoiWorkspaceService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivateFiles.java
+  - joi-core/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiFilesPart.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceFunctions.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/MadeFiles.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/settings/WorkspaceSettings.java
+  - joi-core/src/main/java/com/github/enerccio/joi/ui/settings/WorkspaceLimitFields.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/FileOfferFunctions.java
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/settings/FileOfferFields.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResearch.java
@@ -104,7 +110,7 @@ rounds; the loop itself is `TaskLoop`, which an extension's task uses too). `Web
 `POST {url}` with `{"url": url}`, answer `{"content": markdown}`). `WebSearchConfig` and `PageConfig` are the `config` of the two tools.
 
 - **PDFs and downloads.** `PageFetcher.direct` streams the answer to a temporary file; a PDF (by type or its `%PDF-` start) becomes text
-  through `documents/PdfText` (PDFBox with a temp-file cache, one page at a time into a file, cut at `maxChars`), any other type that is
+  through the core's `documents/PdfText` (PDFBox with a temp-file cache, one page at a time into a file, cut at `maxChars`), any other type that is
   not text is refused. `PageFetcher.download` and `WebHttp.download` stream a file (redirects, `Content-Length` and the running size
   checked against `PageConfig.downloadMaxBytes()`, the name from `Content-Disposition` or the address); `WebLookup.download` checks the
   name against `PageConfig.downloads` (`downloadTypes`) and copies it into her workspace with `VirtualFileSystem.writeFile`. `download_file`
@@ -112,7 +118,8 @@ rounds; the loop itself is `TaskLoop`, which an extension's task uses too). `Web
 - **Documents in her workspace.** `JoiWorkspaceServiceImpl.open` gives the workspace a `documents/PdfDocuments` (the platform's
   `VirtualFileSystem.DocumentReader`): `read_file` and `grep_files` read a `.pdf` as its text. The text is converted once, into
   `<data>/joi-documents/<assistant>/<path>/<size>-<modified>-<limit>.txt` (one conversion of a path at a time), and dropped by the
-  workspace's listener when the file is written, moved, copied or deleted.
+  workspace's listener when the file is written, moved, copied or deleted. The limit is asked of the application's `DocumentLimit` (2 000 000 characters without one):
+  Joi's is `PageDocumentLimit` (`domain/web`), the `documentMaxChars` of the page reader in force for her.
 - One `HttpClient` per source, from the common proxy (HTTP(S) only: the JDK client has no SOCKS) or the source's own.
 - A status that is not 2xx is a failure of that source with its status and a trimmed message.
 - In local-only mode only the sources and readers marked `local` run; nothing is guessed from the URL.
@@ -169,21 +176,33 @@ before the tools are collected. Null (no section) when she has neither way to se
 
 ## The workspace and the clipboard
 
+The workspace is the core's (`joi-core`): the service, her file functions, the PDF reader, the limits and the Files tab. Joi adds what hands a file to a node, how much of a document is read, and what a task writes.
+
 `JoiWorkspaceService` (`domain/service`, `JoiWorkspaceServiceImpl`) opens the workspace of an assistant: a platform `VirtualFileSystem.ofWorkspace` on
 `<data>/joi-workspaces/<uuid of the assistant>`, with the limits of the administrator and one `ReentrantLock` per assistant (her functions, her tasks and the
 Files tab share it). `open(joi)` checks the owner with `JoiService.findForUser`, so a Joi of another user is refused. The limits are
-`AssistantAppSettings.workspaceLimits()` (`WorkspaceLimits`: file, whole, files, image, archive; a value that is not positive is the platform's default), edited in
+`WorkspaceSettings.limits()` (`domain/settings`; the platform's `WorkspaceLimits`: file, whole, files, image, archive; a value that is not positive is the platform's default), edited in
 Administration → App settings (`WorkspaceLimitFields`, kilobytes in the fields) and read on every open, so a change holds at once. `clear(joi)` empties it. The folder of a purged assistant is not removed.
+How long a file offer lasts is Joi's own field there (`FileOfferFields`, `AssistantAppSettings.fileOfferHours`).
+
+A **scope** (`open(joi, scope, access)`) has a workspace of its own, for an application whose conversations have scopes of memories (`ConversationContext.memoryScope`): its folder is her uuid with a name made from the scope
+behind it. Joi has no scopes, so the scope is null and the folder is her uuid alone.
 
 Every view but the user's is opened with an `Access` (see [Private files](#private-files)). `fileTools(joi, access)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
 `save_command_result` (Joi has no command runner). `imageTools(joi, access, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, access, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).
 
-`WorkspaceTools` is hers: `collect` adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)`, `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
+`WorkspaceTools` is hers: `collect` opens the workspace once for the turn (the access of `event.getAi()` and `TurnProperties.PRIVATE`) and adds the file functions on it, then the functions of the application's `WorkspaceFunctions` beans, then `list_chat_images` and `save_chat_image(path, image?)`.
+Joi's bean is `FileOfferFunctions` (`domain/chat`): `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
 node tool `offer_file` with a `FileOffer`, see [Nodes](nodes.md)) and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
 the node's `offer_to_clipboard` (`NodeService.callTool`) with the text, so the text does not pass through her turn. All are offered in every turn (a tool that
 comes and goes moves the server's cache of the prompt, see [A chat turn](chat-turn.md#who-offers-her-functions)); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
 `ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `WorkspaceTools.readOnly` is true for
 `WorkspaceTools.READ_ONLY` (`list_files`, `read_file`, `grep_files`, `list_chat_images`, `view_image`); the others change the workspace or the user's machine, so a turn that did one is finished.
+
+**The files of a message.** The view of a turn has a listener, `MadeFiles` (`TurnProperties.FILES_MADE`). `StoreStep` keeps with the message the paths she wrote or changed in the turn (`ChatMessage.madeFilePaths()`, at most 20, those still there)
+and which of them are new. `TurnInput.withFiles(paths)` sends files with a message: `JoiWorkspaceService.receive(joi, scope, name, file)` first copies one into `/inbox` under a free name. She is told of them after the words, in every prompt that holds the message
+(`SENT_FILES_NOTE`, `SentFilesTemplateData`, `{{ '{{files}}' }}`). `SummarizerService.takeBack(joi, first)` takes a message and all after it back and deletes the files sent with them and the new ones made in them (`ChatMessage.ownFilePaths()`); a file she only changed stays as it is.
+These are calls for an application: Joi's UI and HTTP API send no files with a message and take none back, and deleting messages in the Chats tab leaves the files.
 
 A task writes through the same functions: `WebResearch.withFiles(fileTools)` adds them to the model's own (at most `MAX_FILE_CALLS`, 8, calls, and the rounds of
 the loop grow by that), and `WebTaskServiceImpl` takes a snapshot of the workspace before the task and adds the paths that are new or changed to its result, so
@@ -215,12 +234,12 @@ not see it, nor what is below a private folder: outside privacy mode her reply i
   copied whole. Every view is `listening(privateFiles.listener(access == PRIVATE_TURN))`: under the workspace's lock a move or copy carries
   the marks at and below its source (a copy keeps the old ones; something private through a folder above it is marked where it lands), a
   delete drops them, a clear drops all, and in a private turn what is written, created, moved or copied is marked.
-- **Who gets which.** `WorkspaceTools` (her file functions, `view_image`, `save_chat_image`, `offer_file_to_clipboard`), `CallToolsStep`
+- **Who gets which.** `WorkspaceTools` (her file functions, `view_image`, `save_chat_image`), `FileOfferFunctions`, `CallToolsStep`
   (the pictures of `view_image`) and `WebTaskServiceImpl` (a task: the access of the task's model, with the mode as it is) pass the access;
   the Files tab uses `open(joi)`.
 - `setPrivate(joi, path, on)` refuses to mark what is not there; `clear` drops the marks with the files. The marks of a purged assistant
   stay on the disk with her folder.
 
-`AssistantWorkspaceTest` checks what a public view and the functions show and refuse, the access of a model, that the marks follow moves,
+`WorkspaceTest` of `joi-core` checks what a public view and the functions show and refuse, the access of a model, that the marks follow moves,
 copies and deletes, and the marking of a private turn; `PrivateFilesTurnTest.herPrivateFilesAreKeptFromAnExternalModelAndWhatSheWritesInPrivacyModeIsPrivate`
 and `aPrivateChatModelDoesNotSeeHerPrivateFilesWithPrivacyModeOff` run it through her turns, `JoiFilesPartTest` the lock.

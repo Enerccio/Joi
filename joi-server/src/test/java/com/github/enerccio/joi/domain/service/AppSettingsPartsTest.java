@@ -26,7 +26,7 @@ class AppSettingsPartsTest extends PlatformTestBase {
     private static final String STORED = """
             {"usersMayUseLocalServers": true, "workspaceMaxFileBytes": 8192, "workspaceMaxTotalBytes": 65536, "workspaceMaxFiles": 12,
              "workspaceMaxImageBytes": 4096, "workspaceMaxArchiveBytes": 16384, "fileOfferHours": 48, "somethingElse": "kept"}""";
-    private static final AssistantAppSettings ASSISTANT = new AssistantAppSettings(8192, 65536, 12, 4096, 16384, 48);
+    private static final AssistantAppSettings ASSISTANT = new AssistantAppSettings(48);
 
     @Autowired
     private SettingService settingService;
@@ -75,9 +75,9 @@ class AppSettingsPartsTest extends PlatformTestBase {
         assertThat(assistant()).isEqualTo(ASSISTANT);
 
         appSettings.save(new JoiAppSettings(true));
-        appSettings.savePart(new AssistantAppSettings(8192, 65536, 13, 4096, 16384, 48));
+        appSettings.savePart(new AssistantAppSettings(49));
         JsonObject expected = JsonParser.parseString(STORED).getAsJsonObject();
-        expected.addProperty("workspaceMaxFiles", 13);
+        expected.addProperty("fileOfferHours", 49);
         assertThat(stored()).isEqualTo(expected);
     }
 

@@ -48,6 +48,7 @@ class PromptTemplatesTest extends PromptTemplatesTestBase {
         TEMPLATES.put("extensionEvent", "Extension reports (the event when an extension tells her something, such as an alert she set)");
         TEMPLATES.put("alertEvent", "Alerts (the event when an alert she set goes off: her note and what her function answered)");
         TEMPLATES.put("deliveryLostNote", "A reply cut off (the note before the next message when a device lost its connection while her reply was delivered)");
+        TEMPLATES.put("sentFilesNote", "Files with a message (the note after the words of a message the user sent files with)");
     }
 
     PromptTemplatesTest() {

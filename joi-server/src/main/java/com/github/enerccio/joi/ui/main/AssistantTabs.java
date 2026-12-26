@@ -9,7 +9,7 @@ import com.github.enerccio.joi.ui.dialogs.joi.JoiTasksPart;
 import com.github.enerccio.joi.ui.tabs.CoreTab;
 import com.github.enerccio.joi.ui.tabs.JoiDialogContributor;
 import com.github.enerccio.joi.ui.settings.PhoneReturnField;
-import com.github.enerccio.joi.ui.settings.WorkspaceLimitFields;
+import com.github.enerccio.joi.ui.settings.FileOfferFields;
 import com.github.enerccio.joi.ui.tabs.SettingsFieldsContributor;
 import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
 import com.github.enerccio.joi.ui.tabs.TabPlace;
@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * The tabs the assistant adds to the core's, with their numbers among them ({@link CoreTab}): in her dialog her profiles with the nodes in
  * them, her tasks, her upcoming events and the files of her workspace; in the administration and in User Settings the tools. And the fields
- * it adds to the core's settings: the limits of the workspaces, the time a phone may be away.
+ * it adds to the core's settings: how long an offered file can be downloaded, the time a phone may be away.
  */
 public class AssistantTabs implements JoiDialogContributor, SettingsTabContributor, SettingsFieldsContributor {
 
@@ -49,7 +49,7 @@ public class AssistantTabs implements JoiDialogContributor, SettingsTabContribut
 
     @Override
     public AppFields appFields() {
-        return new WorkspaceLimitFields();
+        return new FileOfferFields();
     }
 
     @Override

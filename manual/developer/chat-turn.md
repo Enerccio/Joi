@@ -75,10 +75,13 @@ Who hooks in: `WebTools` writes her section about the web at `AFTER_TEMPLATE_DAT
 
 A round can fail (the model's server answers an error, a round uses its whole token budget without a word) after earlier rounds answered and called functions. Those
 words had streamed to the clients and the functions had run, so the engine does not drop them: before the cleanup, `TurnEngine.keepWhatHappened` sends a failed turn that has
-words or calls to `STORE` once (never one that was stopped, or failed before it did anything). The message is stored with the reply and tool calls so far,
+words or calls to `STORE` once (never one that was cancelled, or failed before it did anything). The message is stored with the reply and tool calls so far,
 `TurnProperties.PARTIAL` is set, the speech is skipped (`StoreStep` goes to `CLEANUP`), and a note of the type `LOG` and the kind `turn.failed` carries the reason into the
 conversation: the web chat and the nodes (as a `log` frame) show it and the model never sees it. The turn still ends as a failure: the caller's future fails, the node gets `error`,
 the job and the outcome are `FAILED`. `ChatTurnTest` has the case (the second round uses its budget after a call).
+
+`ChatService.stop(joi, conversation)`, which Joi does not call, is the exception for a stopped turn: what she had shown, the words of the round that ran included, is stored as her reply with `PARTIAL` set, and
+the outcome is `STOPPED`. A turn that has shown nothing stores nothing.
 
 ## Who offers her functions
 
@@ -94,7 +97,7 @@ A source of functions is a bean that implements `TurnToolProvider` (`domain/chat
 
 `TurnToolProviders` finds them by type (an `ObjectProvider`, looked up at each use, since most providers use services that use the chat), so
 the turn names none of them. `ChatServiceImpl` makes its `collect` the first listener of `COLLECT_TOOLS`: the providers come in their order, then the
-listeners anyone added (an extension's `onTurnEvent`), which see all of the functions. A provider that throws is logged and left out, and a stopped turn asks no more
+listeners anyone added (an extension's `onTurnEvent`), which see all of the functions. A provider that throws is logged and left out, one that `needsBody` is left out of a conversation where she has no body (`ConversationContext.body`; Joi has her body in all), and a stopped turn asks no more
 of them. `ChatService.alertFunctions(joi, kind)` runs the same listeners outside a turn, for an alert of hers (a `Collector` in place of the turn,
 `TurnProperties.ALERT` set: the nodes' tools and the alert functions stay out; see [Alerts](alerts.md)).
 
@@ -104,7 +107,7 @@ assistant's in `AssistantToolOrder` (`domain/tools`); they are 100 apart, so a n
 | Order | Provider | Side |
 |---|---|---|
 | 100 | `NodeServiceImpl`: the nodes' tools, `decide_part_change` | assistant |
-| 200 | `WorkspaceTools`: `list_files` and the other file functions, `view_image`, `list_chat_images`, `save_chat_image`, `offer_file`, `offer_file_to_clipboard` | assistant |
+| 200 | `WorkspaceTools`: `list_files` and the other file functions, `view_image`, `list_chat_images`, `save_chat_image`; between them what the application adds (`WorkspaceFunctions`), Joi's `offer_file_to_clipboard` and `offer_file` (`FileOfferFunctions`) | core |
 | 300 | `JoiExtensions`: the functions of the extensions | assistant |
 | 400 | `ExtensionTasks`: their functions that run as tasks | assistant |
 | 500 | `BodyTools`: `change_body_part`, `list_outfits`, `set_outfit`, `list_bodies`, `switch_body` | core |

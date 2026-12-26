@@ -11,7 +11,6 @@ import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 public final class AssistantToolOrder {
 
     public static final int NODES = 100;
-    public static final int WORKSPACE = 200;
     public static final int EXTENSIONS = 300;
     public static final int EXTENSION_TASKS = 400;
     /** Between the core's memories and its privacy mode. */
