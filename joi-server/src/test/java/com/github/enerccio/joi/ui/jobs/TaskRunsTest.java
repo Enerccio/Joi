@@ -30,9 +30,13 @@ class TaskRunsTest extends PlatformTestBase {
 
     private Joi joi;
 
+    /** Held here: Vaadin keeps the current UI by a weak reference only. */
+    private UI ui;
+
     @BeforeEach
     void setUp() throws Exception {
-        UI.setCurrent(new UI());
+        ui = new UI();
+        UI.setCurrent(ui);
         login();
         joi = joiService.create("Mira");
         joi.setChatModel(createAI().getId());

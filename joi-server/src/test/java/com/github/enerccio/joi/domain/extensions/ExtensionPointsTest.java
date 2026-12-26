@@ -108,6 +108,9 @@ class ExtensionPointsTest extends PlatformTestBase {
         loader.load(extension, bundle(OWNER), LOG);
     }
 
+    /** Held here: Vaadin keeps the current UI by a weak reference only. */
+    private UI ui;
+
     @BeforeEach
     void setUp() throws Exception {
         admin = loginAdmin();
@@ -220,7 +223,8 @@ class ExtensionPointsTest extends PlatformTestBase {
 
     @Test
     void theToolsPagesShowTheSettingsAndTheToolsOfTheExtensions() throws Exception {
-        UI.setCurrent(new UI());
+        ui = new UI();
+        UI.setCurrent(ui);
         load(c -> {
             c.declareSettings(SETTINGS);
             c.declareTool(SHELF);
@@ -588,7 +592,8 @@ class ExtensionPointsTest extends PlatformTestBase {
 
     @Test
     void herDialogShowsTheAddressesOfTheHooksAndKeepsHerOwnSettings() throws Exception {
-        UI.setCurrent(new UI());
+        ui = new UI();
+        UI.setCurrent(ui);
         load(c -> {
             c.declareSettings(SETTINGS);
             c.addHook(new ExtensionHook() {
