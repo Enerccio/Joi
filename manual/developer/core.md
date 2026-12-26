@@ -7,7 +7,7 @@ covers:
   - joi-server/pom.xml
   - joi-server/src/main/webapp/config/persistence.xml
   - joi-server/src/test/java/com/github/enerccio/joi/CoreSchemaTest.java
-verified: dbec7a8
+verified: 342d5e0
 ---
 
 # The core and the assistant
