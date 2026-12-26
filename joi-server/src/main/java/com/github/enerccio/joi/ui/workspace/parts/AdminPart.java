@@ -1,10 +1,13 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
-import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.llm.commons.ui.components.ApiAccessView;
 import com.github.enerccio.joi.ui.settings.AppSettingsPanel;
 import com.github.enerccio.joi.ui.extensions.ExtensionsPanel;
-import com.github.enerccio.joi.ui.tools.ToolsPanel;
+import com.github.enerccio.joi.ui.tabs.CoreTab;
+import com.github.enerccio.joi.ui.tabs.OrderedTabs;
+import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
+import com.github.enerccio.joi.ui.tabs.TabContributors;
+import com.github.enerccio.joi.ui.tabs.TabPlace;
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.workspace.WorkspacePart;
@@ -36,13 +39,15 @@ import com.vaadin.flow.component.tabs.TabSheet;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 /**
  * The administration, for administrators only (the workspace adds it for them): the users of the installation, the GPUs with
- * their locks (the platform's {@link GpuPanel}), and the other tabs the platform has panels for. The users tab follows the one of Marginalia's admin page.
+ * their locks (the platform's {@link GpuPanel}), and the other tabs the platform has panels for, and what the application adds
+ * ({@link SettingsTabContributor}). The users tab follows the one of Marginalia's admin page.
  */
 @Configurable
 public class AdminPart implements WorkspacePart {
@@ -56,10 +61,12 @@ public class AdminPart implements WorkspacePart {
     @Autowired
     private User currentUser;
 
+    @Autowired
+    private TabContributors contributors;
+
     private final GpuPanel gpuPanel = new GpuPanel();
     private final ApiAccessView apiAccessPanel = new ApiAccessView();
     private final AppSettingsPanel appSettingsPanel = new AppSettingsPanel();
-    private final ToolsPanel toolsPanel = new ToolsPanel(ToolScope.APP);
     // the platform's panels, as in Marginalia's administration: backups of the database, the cleanup of what users
     // deleted (the trash of all of them, deleted for good), and the sweep of the files nothing points to
     private final DatabaseBackupPanel databaseBackupPanel = new DatabaseBackupPanel();
@@ -72,6 +79,8 @@ public class AdminPart implements WorkspacePart {
     // updating a Docker installation from its Git checkout through the update watcher on the host (the platform's UpdatePanel,
     // as Marginalia's Update tab); without the watcher it only shows the running version
     private final UpdatePanel updatePanel = new UpdatePanel();
+    /** The panels of the tabs the application added. */
+    private final List<SettingsTabContributor.Panel> added = new ArrayList<>();
     private Grid<User> usersGrid;
     private Button addUserButton;
     private TabSheet tabs;
@@ -80,17 +89,23 @@ public class AdminPart implements WorkspacePart {
     public Component create() throws Exception {
         tabs = new TabSheet();
         tabs.setSizeFull();
-        tabs.add(loc.getValue(J_L.LABEL_USERS), createUsers());
-        tabs.add(loc.getValue(L.LABEL_GPUS), gpuPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_APP_SETTINGS), appSettingsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_API_ACCESS), apiAccessPanel);
-        tabs.add(loc.getValue(J_L.LABEL_TOOLS), toolsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_EXTENSIONS), extensionsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_UPDATE), updatePanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_JOBS), jobsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_DATABASE_BACKUPS), databaseBackupPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_CLEANUP), cleanupPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_RESOURCE_FILES), resourceGarbagePanel.create());
+        OrderedTabs ordered = new OrderedTabs();
+        ordered.put(CoreTab.ADMIN_USERS, loc.getValue(J_L.LABEL_USERS), createUsers());
+        ordered.put(CoreTab.ADMIN_GPUS, loc.getValue(L.LABEL_GPUS), gpuPanel.create());
+        ordered.put(CoreTab.ADMIN_APP_SETTINGS, loc.getValue(J_L.LABEL_APP_SETTINGS), appSettingsPanel.create());
+        ordered.put(CoreTab.ADMIN_API_ACCESS, loc.getValue(J_L.LABEL_API_ACCESS), apiAccessPanel);
+        ordered.put(CoreTab.ADMIN_EXTENSIONS, loc.getValue(J_L.LABEL_EXTENSIONS), extensionsPanel.create());
+        ordered.put(CoreTab.ADMIN_UPDATE, loc.getValue(J_L.LABEL_UPDATE), updatePanel.create());
+        ordered.put(CoreTab.ADMIN_JOBS, loc.getValue(J_L.LABEL_JOBS), jobsPanel.create());
+        ordered.put(CoreTab.ADMIN_DATABASE_BACKUPS, loc.getValue(J_L.LABEL_DATABASE_BACKUPS), databaseBackupPanel.create());
+        ordered.put(CoreTab.ADMIN_CLEANUP, loc.getValue(J_L.LABEL_CLEANUP), cleanupPanel.create());
+        ordered.put(CoreTab.ADMIN_RESOURCE_FILES, loc.getValue(J_L.LABEL_RESOURCE_FILES), resourceGarbagePanel.create());
+        for (SettingsTabContributor.Tab tab : contributors.settingsTabs(TabPlace.ADMIN)) {
+            SettingsTabContributor.Panel panel = tab.panel().get();
+            added.add(panel);
+            ordered.put(tab.order(), loc.getValue(tab.caption()), panel.create());
+        }
+        ordered.addTo(tabs);
         return tabs;
     }
 
@@ -189,7 +204,9 @@ public class AdminPart implements WorkspacePart {
         users.sort(Comparator.comparing(User::getLogin, String.CASE_INSENSITIVE_ORDER));
         usersGrid.setItems(users);
         gpuPanel.refresh();
-        toolsPanel.refresh();
+        for (SettingsTabContributor.Panel panel : added) {
+            panel.refresh();
+        }
         appSettingsPanel.refresh();
         databaseBackupPanel.refresh();
         cleanupPanel.refresh();

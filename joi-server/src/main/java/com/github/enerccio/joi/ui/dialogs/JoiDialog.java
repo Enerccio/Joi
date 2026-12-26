@@ -9,13 +9,12 @@ import com.github.enerccio.joi.ui.dialogs.joi.JoiAnimationsPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiBodiesPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiChatsPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiMemoriesPart;
-import com.github.enerccio.joi.ui.dialogs.joi.JoiProfilesPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiDialogPart;
-import com.github.enerccio.joi.ui.dialogs.joi.JoiFilesPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiSummariesPart;
-import com.github.enerccio.joi.ui.dialogs.joi.JoiTasksPart;
-import com.github.enerccio.joi.ui.dialogs.joi.JoiEventsPart;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiTemplatesPart;
+import com.github.enerccio.joi.ui.tabs.CoreTab;
+import com.github.enerccio.joi.ui.tabs.JoiDialogContributor;
+import com.github.enerccio.joi.ui.tabs.TabContributors;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -32,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
@@ -42,9 +42,10 @@ import java.util.function.Consumer;
  *     <li>Bodies: her bodies and the one she is in ({@link JoiBodiesPart});</li>
  *     <li>Templates: her prompts;</li>
  *     <li>Summaries: what she remembers of the past, newest first (see {@link JoiSummariesPart});</li>
- *     <li>Files: her workspace, the files she and her tasks keep (see {@link JoiFilesPart});</li>
  *     <li>Chats: her conversation, read only ({@link JoiChatsPart}).</li>
  * </ul>
+ * The application adds its own among them ({@link JoiDialogContributor}).
+ * <p>
  * An empty field is not set: the user's setting is used, shown greyed out.
  */
 @Configurable
@@ -56,6 +57,9 @@ public class JoiDialog extends Dialog {
     @Autowired
     private JoiService joiService;
 
+    @Autowired
+    private TabContributors contributors;
+
     private Joi joi;
     private Runnable onClose = () -> {
     };
@@ -64,14 +68,10 @@ public class JoiDialog extends Dialog {
     private JoiAboutPart aboutPart;
     private JoiTemplatesPart templatesPart;
     private JoiSummariesPart summariesPart;
-    private JoiFilesPart filesPart;
     private JoiChatsPart chatsPart;
     private JoiMemoriesPart memoriesPart;
     private JoiBodiesPart bodiesPart;
     private JoiAnimationsPart animationsPart;
-    private JoiProfilesPart profilesPart;
-    private JoiTasksPart tasksPart;
-    private JoiEventsPart eventsPart;
 
     public JoiDialog(Joi joi) {
         this.joi = joi;
@@ -93,8 +93,23 @@ public class JoiDialog extends Dialog {
         tabs.setTabsWidth("200px");
         aboutPart = new JoiAboutPart(this);
         templatesPart = new JoiTemplatesPart(this);
-        for (JoiDialogPart part : List.of(aboutPart, bodiesPart = new JoiBodiesPart(), profilesPart = new JoiProfilesPart(bodiesPart), animationsPart = new JoiAnimationsPart(this), templatesPart, memoriesPart = new JoiMemoriesPart(),
-                summariesPart = new JoiSummariesPart(), chatsPart = new JoiChatsPart(), tasksPart = new JoiTasksPart(), eventsPart = new JoiEventsPart(), filesPart = new JoiFilesPart())) {
+        bodiesPart = new JoiBodiesPart();
+        animationsPart = new JoiAnimationsPart(this);
+        memoriesPart = new JoiMemoriesPart();
+        summariesPart = new JoiSummariesPart();
+        chatsPart = new JoiChatsPart();
+        Map<Integer, JoiDialogPart> byOrder = new TreeMap<>();
+        byOrder.put(CoreTab.DIALOG_ABOUT.order(), aboutPart);
+        byOrder.put(CoreTab.DIALOG_BODIES.order(), bodiesPart);
+        byOrder.put(CoreTab.DIALOG_ANIMATIONS.order(), animationsPart);
+        byOrder.put(CoreTab.DIALOG_TEMPLATES.order(), templatesPart);
+        byOrder.put(CoreTab.DIALOG_MEMORIES.order(), memoriesPart);
+        byOrder.put(CoreTab.DIALOG_SUMMARIES.order(), summariesPart);
+        byOrder.put(CoreTab.DIALOG_CHATS.order(), chatsPart);
+        for (JoiDialogContributor.Tab tab : contributors.dialogTabs()) {
+            byOrder.put(tab.order(), tab.part().apply(this));
+        }
+        for (JoiDialogPart part : byOrder.values()) {
             Component content = part.create();
             parts.put(part, content);
             tabs.add(loc.getValue(part.caption()), content);
@@ -180,6 +195,11 @@ public class JoiDialog extends Dialog {
         return tabs;
     }
 
+    /** The part of a tab the application added, null when there is none; for tests. */
+    public <T extends JoiDialogPart> T part(Class<T> type) {
+        return parts.keySet().stream().filter(type::isInstance).map(type::cast).findFirst().orElse(null);
+    }
+
     /** The About tab, for tests. */
     public JoiAboutPart getAboutPart() {
         return aboutPart;
@@ -194,38 +214,18 @@ public class JoiDialog extends Dialog {
         return chatsPart;
     }
 
-    /** The Files tab, for tests. */
-    public JoiFilesPart getFilesPart() {
-        return filesPart;
-    }
-
     /** The Summaries tab, for tests. */
     public JoiSummariesPart getSummariesPart() {
         return summariesPart;
     }
 
-    /** The Bodies tab, for tests. */
+    /** The Bodies tab; it knows the profile that is edited. */
     public JoiBodiesPart getBodiesPart() {
         return bodiesPart;
     }
 
-    /** The Profiles tab, for tests. */
-    public JoiProfilesPart getProfilesPart() {
-        return profilesPart;
-    }
-
     public JoiAnimationsPart getAnimationsPart() {
         return animationsPart;
-    }
-
-    /** The Tasks tab, for tests. */
-    public JoiTasksPart getTasksPart() {
-        return tasksPart;
-    }
-
-    /** The Events tab, for tests. */
-    public JoiEventsPart getEventsPart() {
-        return eventsPart;
     }
 
     /** The Templates tab, for tests. */

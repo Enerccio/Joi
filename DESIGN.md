@@ -354,8 +354,9 @@ Rules of the split:
   `play_animation` and `set_expression` answer that nobody saw it),
   `ConversationHold` (whether something is still open in a conversation, so a pause is not summarized; built, her open
   tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` (the
-  assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
-  settings, `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
+  assistant's own prompt templates), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in
+  her dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
+  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
   assistant class.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
   style constants and sheet, next to the core's.

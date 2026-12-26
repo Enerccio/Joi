@@ -7,6 +7,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/ui/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTab.java
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTabs.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/tools/ExtensionSettingsPanel.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools/ApprovableTool.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/ExtensionTaskTemplateData.java
@@ -95,7 +96,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 `onJoiLoad`. It is one `TurnToolProvider` of her turns (see [A chat turn](chat-turn.md#who-offers-her-functions)): its `collect` adds the functions of every `ToolProvider` (one that throws is left out, a name already taken
 is not offered) and gives each the turn: `JoiExtensions.turn(event)` asks `WorkspaceTools.sentImages(joi, access, now)` (the images of the message being answered, then those of the last 200 messages, at most 12, no private message's outside a private turn) only when a function reads `images()`. `JoiExtensionLoader` is the `OsgiService.ExtensionListener` that calls `onJoiLoad` / `onJoiUnload` for an extension that is a
 `JoiExtension`, with a context bound to the owner. `JoiWorkspace.create` adds the tabs of the loaded extensions after the user's settings
-(`ExtensionTab`, key `ext:<owner>:<key>`); one loaded later shows in the next workspace. The services check their user as usual: call them in
+(`ExtensionTabs`, a `WorkspaceContributor`, each an `ExtensionTab`, key `ext:<owner>:<key>`); one loaded later shows in the next workspace. The services check their user as usual: call them in
 a request scope (a turn, a page).
 
 ### Tools under the chain of permissions

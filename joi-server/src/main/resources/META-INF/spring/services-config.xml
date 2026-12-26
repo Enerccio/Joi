@@ -225,6 +225,12 @@
     <!-- her tasks in the list of what the assistants do now (/jobs) -->
     <bean class="com.github.enerccio.joi.ui.main.TaskRuns" />
 
+    <!-- the tabs beside the core's in her dialog, the workspace, the administration and User Settings: every bean that is one of the contributors
+         of ui/tabs, by the numbers of the tabs -->
+    <bean class="com.github.enerccio.joi.ui.tabs.TabContributors" />
+    <bean class="com.github.enerccio.joi.ui.main.AssistantTabs" />
+    <bean class="com.github.enerccio.joi.ui.workspace.ExtensionTabs" />
+
     <!-- what her searches, pages and tasks brought back from the web: the cache, and what she reads again -->
     <bean id="webResultRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaWebResultRepository">
         <property name="entityManager" ref="em" />

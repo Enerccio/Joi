@@ -54,7 +54,7 @@ class JoiProfilesPartTest extends PlatformTestBase {
 
         JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
         dialog.create();
-        JoiProfilesPart part = dialog.getProfilesPart();
+        JoiProfilesPart part = dialog.part(JoiProfilesPart.class);
         assertThat(part.getProfiles().getListDataView().getItems().toList()).containsExactly(Profiles.DEFAULT, work);
         assertThat(part.getNodes().getListDataView().getItems().toList()).containsExactlyInAnyOrder("desk-1", "phone-1");
         // the profile of the node the user picks is kept
@@ -82,7 +82,7 @@ class JoiProfilesPartTest extends PlatformTestBase {
 
         JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
         dialog.create();
-        assertThat(dialog.getProfilesPart().getNodes().getColumns()).hasSize(5);
+        assertThat(dialog.part(JoiProfilesPart.class).getNodes().getColumns()).hasSize(5);
     }
 
     @Test
@@ -97,7 +97,7 @@ class JoiProfilesPartTest extends PlatformTestBase {
         assertThat(bodies.getProfileSelect().isVisible()).isFalse();
 
         String work = profileService.create(joi, "Work");
-        dialog.getProfilesPart().shown();
+        dialog.part(JoiProfilesPart.class).shown();
         assertThat(bodies.getProfileSelect().isVisible()).isTrue();
         bodies.getProfileSelect().setValue(work);
         bodyService.activate(joi, work, bodyService.find(office.getId()));
@@ -108,7 +108,7 @@ class JoiProfilesPartTest extends PlatformTestBase {
 
         // a profile that is removed is no longer chosen
         profileService.delete(joi, work);
-        dialog.getProfilesPart().shown();
+        dialog.part(JoiProfilesPart.class).shown();
         assertThat(bodies.getProfileSelect().isVisible()).isFalse();
         assertThat(bodies.getProfileSelect().getValue()).isEqualTo(Profiles.DEFAULT);
     }

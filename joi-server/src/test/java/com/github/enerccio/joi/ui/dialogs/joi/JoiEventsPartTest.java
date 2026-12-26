@@ -42,7 +42,7 @@ class JoiEventsPartTest extends PlatformTestBase {
     private JoiEventsPart events(Joi joi) throws Exception {
         JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
         dialog.create();
-        return dialog.getEventsPart();
+        return dialog.part(JoiEventsPart.class);
     }
 
     private QueuedEvent event(Joi joi, String kind, long at, boolean handled) throws Exception {

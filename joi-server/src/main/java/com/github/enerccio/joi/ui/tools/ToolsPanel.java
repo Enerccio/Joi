@@ -2,6 +2,7 @@ package com.github.enerccio.joi.ui.tools;
 
 import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.joi.ui.JoiCssStyles;
+import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
@@ -10,7 +11,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
  * extensions. Administration
  * → Tools (the administrator's) and User Settings → Tools (the user's own).
  */
-public class ToolsPanel {
+public class ToolsPanel implements SettingsTabContributor.Panel {
 
     private final ToolPermissionsPanel permissions;
     private final WebSearchPanel webSearch;
@@ -22,6 +23,7 @@ public class ToolsPanel {
         extensionSettings = new ExtensionSettingsPanel(scope);
     }
 
+    @Override
     public Component create() throws Exception {
         VerticalLayout layout = new VerticalLayout(permissions.create(), webSearch.create(), extensionSettings.create());
         layout.setWidthFull();
@@ -31,7 +33,7 @@ public class ToolsPanel {
         return layout;
     }
 
-    /** Shows what is stored now. */
+    @Override
     public void refresh() throws Exception {
         permissions.load(null);
         webSearch.refresh();

@@ -55,7 +55,7 @@ class JoiFilesPartTest extends PlatformTestBase {
         JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
         dialog.create();
         // the tab shown lists the files again
-        dialog.getFilesPart().shown();
+        dialog.part(JoiFilesPart.class).shown();
 
         assertThat(logged.list).filteredOn(event -> event.getLevel() == Level.ERROR).isEmpty();
     }
@@ -67,7 +67,7 @@ class JoiFilesPartTest extends PlatformTestBase {
         files.writeText(files.parse("/vault/a.md"), "a", false);
         JoiDialog dialog = new JoiDialog(joiService.find(joi.getId()));
         dialog.create();
-        JoiFilesPart part = dialog.getFilesPart();
+        JoiFilesPart part = dialog.part(JoiFilesPart.class);
         var folder = files.stat(files.parse("/vault"));
         var file = files.stat(files.parse("/vault/a.md"));
 

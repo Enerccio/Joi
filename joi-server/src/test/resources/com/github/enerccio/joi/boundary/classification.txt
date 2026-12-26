@@ -158,6 +158,7 @@ assistant ui/main/*
 split ui/settings:
     AppSettingsPanel
 
+core ui/tabs/*
 assistant ui/tools/*
 core ui/tts/*
 
@@ -169,6 +170,6 @@ split ui/widgets:
 core ui/workspace:
     JoiWorkspace PartIcon WorkspaceAutosave WorkspacePart
 assistant ui/workspace:
-    ExtensionTab
+    ExtensionTab ExtensionTabs
 
 core ui/workspace/parts/*

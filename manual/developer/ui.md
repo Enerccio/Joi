@@ -19,7 +19,7 @@ After the login `ui/workspace/JoiWorkspace` shows tabs of `WorkspacePart`s, with
 through `ui/animations/LibraryFolders`, Marginalia's folder row and actions for the library: the path above the table, the folders as
 the first `FolderRow`s, New folder, rename, move, delete with the choice of the content, Move to a folder), `AIPart` (Models),
 `TrashPart`, `UserSettingsPart` and `AdminPart` (tabs: users, GPUs, app settings (`ui/settings/AppSettingsPanel`: `JoiAppSettings` in the platform's `AppSettings` under `joi_app`, through `JoiAppSettingsService`; local servers, the workspace limits and how long a file offer lasts), API access, tools, extensions (`ui/extensions/ExtensionsPanel`), update (the platform's `UpdatePanel` and `UpdateService`: the application asks by writing `data/update/request`, the watcher `tools/update-watcher/watch.sh` runs `rebuild.sh` and writes `status.properties`; the commit of the build is `git.properties` from the git-commit-id plugin of `joi-server/pom.xml`), jobs (the platform's
-`JobsPanel`), database backups, cleanup, resource files). The tabs the loaded extensions add come after the settings (`ExtensionTab`, see
+`JobsPanel`), database backups, cleanup, resource files). The tabs the loaded extensions add come after the settings (`ExtensionTabs`, `ExtensionTab`, see
 [Extensions](extensions.md)). `/jobs` is `ui/main/JoiJobsView` with `ui/jobs/AssistantsRunsGrid` (see [Jobs](jobs.md)).
 
 The assistant's dialog is `ui/dialogs/JoiDialog`, with a `JoiDialogPart` for each tab: `JoiAboutPart`, `JoiBodiesPart`,
@@ -32,6 +32,20 @@ mood while the dialog is open. The About tab's Mood today box is no part of the 
 summaries are one widget, `ui/widgets/SummaryFields`, shared by the assistant's About tab and the user's settings (the chain assistant → user → default): the summary model and its model in privacy mode, and the two shares of the context (`autoSummaryPercent`, `historySummaryPercent`) with their tokens for the chat model. `JoiAIDialog` (a text model) extends the platform's `AIDialog` and moves Joi's fields (the roles, the Private mark, the guard of calls written as text) into a first tab, **Joi**. Other dialogs: `ModelDialog`, `BodyDialog`,
 `OutfitDialog`, `AnimationDialog`, `AnimationPackDialog`, `TtsModelDialog`, `JoiAIDialog`, `PersonalityDialog`, `MoodDialog` (with the mood's face: expression, strength and eyes).
 Panels: `ui/bodies` (`AppearancePanel`, `SpringBonesPanel`, `ToggleGroupsPanel`, `ModelViewer`, `ClipPreview`), `ui/tools` (the permission rows of the server's and the extensions' tools, the web options, `ExtensionSettingsPanel`: the administrator's, the user's or, after `load(joi)`, hers). User Settings → Access and Administration → API access are the platform's `ApiKeysView` and `ApiAccessView` (its *Pair a device* is `PairDeviceDialog`, the QR code of `joi://pair?server=...&offer=...`), and `Main` opens its `DeviceApprovalDialog` for the link `/?device=<code>` once the user is signed in.
+
+## The tabs an application adds
+
+The core names no tab of the assistant. Three interfaces in `ui/tabs` add them; every bean of a type is found when the dialog or the page is built (`TabContributors`):
+
+| Interface | Adds to | Joi's |
+|---|---|---|
+| `JoiDialogContributor` | her dialog: a `JoiDialogPart`, made for the dialog that opens | `ui/main/AssistantTabs`: Profiles, Tasks, Events, Files |
+| `WorkspaceContributor` | the workspace: a `WorkspacePart` under a key of the stored state, with an icon and a caption; asked again for every workspace | `ui/workspace/ExtensionTabs`: the tabs of the extensions |
+| `SettingsTabContributor` | the administration or User Settings (`TabPlace`): a `Panel` that stores its changes at once; refreshed with the administration, in User Settings each time its tab is selected | `AssistantTabs`: Tools in both |
+
+Every tab has a number, the core's in `CoreTab`, 100 apart, so an added tab can stand between two of the core. Two tabs with one number in a place stop the start of the server. All the tabs of a
+`WorkspaceContributor` share its number, since they come and go with the extensions. A part of an added tab is `JoiDialog.part(Class)`. `TabOrderTest` has the captions of the four places in their order,
+`TabContributorsTest` the numbers.
 
 ## Rules
 

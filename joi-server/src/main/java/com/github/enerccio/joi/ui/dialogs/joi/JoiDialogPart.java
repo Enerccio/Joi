@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.ui.dialogs.joi;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.llm.commons.loc.LocalizationKey;
 import com.vaadin.flow.component.Component;
 
 /**
@@ -11,7 +11,7 @@ import com.vaadin.flow.component.Component;
 public interface JoiDialogPart {
 
     /** The caption of the tab. */
-    J_L caption();
+    LocalizationKey caption();
 
     /** Builds the content of the tab, once. */
     Component create() throws Exception;

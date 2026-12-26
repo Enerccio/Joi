@@ -2,9 +2,12 @@ package com.github.enerccio.joi.ui.workspace.parts;
 
 import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.ui.JoiCssStyles;
-import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.llm.commons.ui.components.ApiKeysView;
-import com.github.enerccio.joi.ui.tools.ToolsPanel;
+import com.github.enerccio.joi.ui.tabs.CoreTab;
+import com.github.enerccio.joi.ui.tabs.OrderedTabs;
+import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
+import com.github.enerccio.joi.ui.tabs.TabContributors;
+import com.github.enerccio.joi.ui.tabs.TabPlace;
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
@@ -67,8 +70,11 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -77,7 +83,8 @@ import java.util.function.Function;
  * <ul>
  *     <li>General: the assistant's name and personality, the models of the roles, the voice, the day;</li>
  *     <li>Prompts: the master system template and the prompts of the memory ({@link JoiPromptField});</li>
- *     <li>Personalities and Moods: the built-in ones (changed or reset) and the user's own.</li>
+ *     <li>Personalities and Moods: the built-in ones (changed or reset) and the user's own;</li>
+ *     <li>and what the application adds ({@link SettingsTabContributor}).</li>
  * </ul>
  * General and Prompts are stored by <i>Save</i>; the dialogs of the personalities and moods store at once. A change of
  * General or Prompts not saved yet shows the unsaved hint and freezes the workspace's navigation until it is saved or
@@ -110,6 +117,9 @@ public class UserSettingsPart implements WorkspacePart {
     @Autowired
     private TtsService ttsService;
 
+    @Autowired
+    private TabContributors contributors;
+
     /** The workspace whose navigation unsaved changes freeze, null in tests of the part alone. */
     private final BaseWorkspace workspace;
 
@@ -134,7 +144,10 @@ public class UserSettingsPart implements WorkspacePart {
     private TabSheet tabs;
     private UserExtensionAccordion extensionPanels;
     private final ApiKeysView accessPanel = new ApiKeysView();
-    private final ToolsPanel toolsPanel = new ToolsPanel(ToolScope.USER);
+    /** General and Prompts: the tabs whose fields the buttons are for. */
+    private final Set<Tab> formTabs = new HashSet<>();
+    /** The panels of the tabs the application added. */
+    private final Map<Tab, SettingsTabContributor.Panel> addedPanels = new HashMap<>();
     /** True while {@link #refresh()} fills the fields: their changes are not the user's. */
     private boolean loading;
     private boolean changed;
@@ -165,24 +178,30 @@ public class UserSettingsPart implements WorkspacePart {
 
         tabs = new TabSheet();
         tabs.setSizeFull();
-        tabs.add(loc.getValue(J_L.LABEL_GENERAL), createGeneral());
-        tabs.add(loc.getValue(J_L.LABEL_PROMPTS), createPrompts());
-        tabs.add(loc.getValue(J_L.LABEL_PERSONALITIES), createPersonalities());
-        tabs.add(loc.getValue(J_L.LABEL_MOODS), createMoods());
-        Tab accessTab = tabs.add(loc.getValue(L.LABEL_ACCESS), accessPanel);
-        Tab toolsTab = tabs.add(loc.getValue(J_L.LABEL_TOOLS), toolsPanel.create());
-        tabs.add(loc.getValue(J_L.LABEL_EXTENSIONS), createExtensions());
+        OrderedTabs ordered = new OrderedTabs();
+        formTabs.add(ordered.put(CoreTab.SETTINGS_GENERAL, loc.getValue(J_L.LABEL_GENERAL), createGeneral()));
+        formTabs.add(ordered.put(CoreTab.SETTINGS_PROMPTS, loc.getValue(J_L.LABEL_PROMPTS), createPrompts()));
+        ordered.put(CoreTab.SETTINGS_PERSONALITIES, loc.getValue(J_L.LABEL_PERSONALITIES), createPersonalities());
+        ordered.put(CoreTab.SETTINGS_MOODS, loc.getValue(J_L.LABEL_MOODS), createMoods());
+        Tab accessTab = ordered.put(CoreTab.SETTINGS_ACCESS, loc.getValue(L.LABEL_ACCESS), accessPanel);
+        ordered.put(CoreTab.SETTINGS_EXTENSIONS, loc.getValue(J_L.LABEL_EXTENSIONS), createExtensions());
+        for (SettingsTabContributor.Tab added : contributors.settingsTabs(TabPlace.USER_SETTINGS)) {
+            SettingsTabContributor.Panel panel = added.panel().get();
+            addedPanels.put(ordered.put(added.order(), loc.getValue(added.caption()), panel.create()), panel);
+        }
+        ordered.addTo(tabs);
         // the grids store at once, the buttons are for the forms (and stay while their changes are unsaved)
         tabs.addSelectedChangeListener(e -> {
             updateButtons();
-            // devices are approved elsewhere (the link a device shows), tokens used by the API: show them as they are now
-            if (e.getSelectedTab() == toolsTab) {
+            SettingsTabContributor.Panel added = addedPanels.get(e.getSelectedTab());
+            if (added != null) {
                 try {
-                    toolsPanel.refresh();
+                    added.refresh();
                 } catch (Exception ex) {
                     UIUtils.internalServerError(loc, ex);
                 }
             }
+            // devices are approved elsewhere (the link a device shows), tokens used by the API: show them as they are now
             if (e.getSelectedTab() == accessTab) {
                 try {
                     accessPanel.refresh();
@@ -480,7 +499,7 @@ public class UserSettingsPart implements WorkspacePart {
     }
 
     private void updateButtons() {
-        boolean formTab = tabs.getSelectedIndex() < 2;
+        boolean formTab = formTabs.contains(tabs.getSelectedTab());
         saveButton.setVisible(formTab || changed);
         discardButton.setVisible(formTab || changed);
     }

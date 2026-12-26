@@ -22,21 +22,3 @@ domain/persona/JoiPromptField
     domain/templates/TaskEventTemplateData
     domain/templates/WebPromptTemplateData
     domain/templates/WebTaskTemplateData
-
-ui/dialogs/JoiDialog
-    ui/dialogs/joi/JoiEventsPart
-    ui/dialogs/joi/JoiFilesPart
-    ui/dialogs/joi/JoiProfilesPart
-    ui/dialogs/joi/JoiTasksPart
-
-ui/workspace/JoiWorkspace
-    domain/extensions/JoiExtensions
-    ui/workspace/ExtensionTab
-
-ui/workspace/parts/AdminPart
-    domain/tools/ToolScope
-    ui/tools/ToolsPanel
-
-ui/workspace/parts/UserSettingsPart
-    domain/tools/ToolScope
-    ui/tools/ToolsPanel

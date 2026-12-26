@@ -1,8 +1,10 @@
 package com.github.enerccio.joi.ui.workspace;
 
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
-import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.ui.tabs.CoreTab;
+import com.github.enerccio.joi.ui.tabs.TabContributors;
+import com.github.enerccio.joi.ui.tabs.WorkspaceContributor;
 import com.github.enerccio.joi.ui.workspace.parts.*;
 import com.github.enerccio.llm.commons.domain.security.AdminGuard;
 import com.github.enerccio.llm.commons.domain.security.model.User;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Joi's page after the login: the parts as tabs on the left, under them the Administration button (for
@@ -57,13 +60,13 @@ public class JoiWorkspace implements BaseWorkspace {
     private AdminGuard adminGuard;
 
     @Autowired
-    private JoiExtensions joiExtensions;
+    private TabContributors contributors;
 
     private HTabSheet tabs;
 
-    // the parts under the keys of the stored state, in the order of the tabs; a key never changes. The admin part is
-    // added in create(), for administrators only (asked of AdminGuard: the session's user does not carry the flag); it
-    // has no tab but the button above the account actions.
+    // the parts under the keys of the stored state; a key never changes. The parts the application adds and the admin
+    // part come in create(), the latter for administrators only (asked of AdminGuard: the session's user does not carry
+    // the flag); it has no tab but the button above the account actions.
     private final Map<String, WorkspacePart> partsByKey = new LinkedHashMap<>();
     {
         partsByKey.put("jois", new JoisPart());
@@ -100,23 +103,22 @@ public class JoiWorkspace implements BaseWorkspace {
         tabs.setTabsMaxWidth("300px");
         layout.add(tabs);
 
-        addTab("jois", PartIcon.JOI, J_L.LABEL_JOIS);
-        addTab("bodies", PartIcon.BODIES, J_L.LABEL_BODIES);
-        addTab("animations", PartIcon.ANIMATIONS, J_L.LABEL_ANIMATIONS);
-        addTab("animation-packs", PartIcon.ANIMATION_PACKS, J_L.LABEL_ANIMATION_PACKS);
-        addTab("models", PartIcon.MODELS, J_L.LABEL_MODELS);
-        addTab("trash", PartIcon.TRASH, L.LABEL_TRASH);
-        addTab("settings", PartIcon.SETTINGS, J_L.LABEL_USER_SETTINGS);
-        // the tabs of the extensions that are loaded now, after the settings; one loaded later shows in the next workspace
-        for (JoiExtensions.Part extension : joiExtensions.parts()) {
-            WorkspacePart part = new ExtensionTab(extension.part());
-            partsByKey.put(extension.key(), part);
-            Component content = part.create();
-            partComponents.put(part, content);
-            HorizontalLayout header = new HorizontalLayout(PartIcon.EXTENSION.create(), new Span(extension.part().caption()));
-            header.setAlignItems(Alignment.CENTER);
-            header.setSpacing(true);
-            tabToPart.put(tabs.add(header, content), part);
+        Map<Integer, List<WorkspaceContributor.Tab>> byOrder = new TreeMap<>();
+        byOrder.put(CoreTab.WORKSPACE_JOIS.order(), coreTab("jois", PartIcon.JOI, J_L.LABEL_JOIS));
+        byOrder.put(CoreTab.WORKSPACE_BODIES.order(), coreTab("bodies", PartIcon.BODIES, J_L.LABEL_BODIES));
+        byOrder.put(CoreTab.WORKSPACE_ANIMATIONS.order(), coreTab("animations", PartIcon.ANIMATIONS, J_L.LABEL_ANIMATIONS));
+        byOrder.put(CoreTab.WORKSPACE_ANIMATION_PACKS.order(), coreTab("animation-packs", PartIcon.ANIMATION_PACKS, J_L.LABEL_ANIMATION_PACKS));
+        byOrder.put(CoreTab.WORKSPACE_MODELS.order(), coreTab("models", PartIcon.MODELS, J_L.LABEL_MODELS));
+        byOrder.put(CoreTab.WORKSPACE_TRASH.order(), coreTab("trash", PartIcon.TRASH, L.LABEL_TRASH));
+        byOrder.put(CoreTab.WORKSPACE_SETTINGS.order(), coreTab("settings", PartIcon.SETTINGS, J_L.LABEL_USER_SETTINGS));
+        // what the application adds now; a tab it has later shows in the next workspace
+        for (WorkspaceContributor contributor : contributors.workspace()) {
+            byOrder.put(contributor.order(), contributor.tabs());
+        }
+        for (List<WorkspaceContributor.Tab> group : byOrder.values()) {
+            for (WorkspaceContributor.Tab tab : group) {
+                addTab(tab);
+            }
         }
         if (adminGuard.isAdmin()) {
             adminPart = new AdminPart();
@@ -148,12 +150,17 @@ public class JoiWorkspace implements BaseWorkspace {
         return layout;
     }
 
-    private void addTab(String key, PartIcon icon, LocalizationKey caption) throws Exception {
-        WorkspacePart part = partsByKey.get(key);
+    private List<WorkspaceContributor.Tab> coreTab(String key, PartIcon icon, LocalizationKey caption) {
+        return List.of(new WorkspaceContributor.Tab(key, icon, loc.getValue(caption), partsByKey.get(key)));
+    }
+
+    private void addTab(WorkspaceContributor.Tab added) throws Exception {
+        WorkspacePart part = added.part();
+        partsByKey.put(added.key(), part);
         Component content = part.create();
         partComponents.put(part, content);
 
-        HorizontalLayout header = new HorizontalLayout(icon.create(), new Span(loc.getValue(caption)));
+        HorizontalLayout header = new HorizontalLayout(added.icon().create(), new Span(added.caption()));
         header.setAlignItems(Alignment.CENTER);
         header.setSpacing(true);
 
