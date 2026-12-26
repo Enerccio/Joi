@@ -27,7 +27,6 @@ on:
       - 'llm-vaadin-commons'
       - 'llm-vaadin-commons-extensions'
       - 'pom.xml'
-      - '.mvn/**'
       - 'Dockerfile'
       - 'docker-entrypoint.sh'
       - '.dockerignore'

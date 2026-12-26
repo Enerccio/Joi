@@ -19,12 +19,14 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.URISyntaxException;
 import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -517,9 +519,9 @@ public final class SwiftGenerator {
     }
 
     /**
-     * The schemas of the protocol by name (the file name without {@code .schema.json}): Joi's and the platform's (the login of
-     * clients, {@code llm-commons-protocol/schemas}, which Joi's refer to; in a JAR when the platform's protocol is not built
-     * with Joi).
+     * The schemas of the protocol by name (the file name without {@code .schema.json}): the core's and Joi's (both in
+     * {@code joi-protocol/schemas}) and the platform's (the login of clients, {@code llm-commons-protocol/schemas}, which they refer
+     * to). Those of a module that is not built with this one are in its JAR.
      */
     public static Map<String, JsonObject> readSchemas() throws IOException {
         Map<String, JsonObject> schemas = new TreeMap<>();
@@ -529,11 +531,21 @@ public final class SwiftGenerator {
     }
 
     private static void readSchemas(String resource, Map<String, JsonObject> schemas) throws IOException {
+        List<URL> folders = Collections.list(SwiftGenerator.class.getClassLoader().getResources(resource.substring(1)));
+        if (folders.isEmpty()) {
+            throw new IllegalStateException("No schemas at " + resource);
+        }
+        for (URL folder : folders) {
+            readFolder(folder, schemas);
+        }
+    }
+
+    private static void readFolder(URL folder, Map<String, JsonObject> schemas) throws IOException {
         URI uri;
         try {
-            uri = SwiftGenerator.class.getResource(resource).toURI();
-        } catch (URISyntaxException | NullPointerException e) {
-            throw new IllegalStateException("No schemas at " + resource, e);
+            uri = folder.toURI();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("No schemas at " + folder, e);
         }
         FileSystem jar = "jar".equals(uri.getScheme()) ? FileSystems.newFileSystem(uri, Map.of()) : null;
         try (Stream<Path> list = Files.list(Path.of(uri))) {

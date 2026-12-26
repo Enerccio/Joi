@@ -1,5 +1,7 @@
 package com.github.enerccio.joi.protocol.node;
 
+import com.github.enerccio.joi.protocol.CoreProtocol;
+
 /**
  * {@code expression} (since 1.15): she shows an expression on her face now (her {@code set_expression} function), for a few
  * seconds, over her mood's face. The node fades it in, holds it and fades it out; an expression her model does not have is
@@ -17,5 +19,5 @@ public record ShowExpression(String expression, Double weight, Double seconds) {
     /** How long an expression that says nothing is held. */
     public static final double DEFAULT_SECONDS = 4;
     /** The longest an expression is held. */
-    public static final double MAX_SECONDS = 60;
+    public static final double MAX_SECONDS = CoreProtocol.MAX_EXPRESSION_SECONDS;
 }

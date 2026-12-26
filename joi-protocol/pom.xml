@@ -4,8 +4,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- The public API of Joi: the JSON Schemas and the OpenAPI description (src/main/resources/joi-protocol, the source
-       of truth) and the Java records that follow them. Plain Java and Gson only, so any node can use it. -->
+  <!-- The public API of Joi: the core's (joi-core-protocol: the HTTP API of the chat and the body, the .joim / .joia files) and
+       what the assistant adds to it: the node WebSocket, tasks, offered files, hooks. The JSON Schemas, openapi.yaml and
+       asyncapi.yaml (src/main/resources/joi-protocol) are the source of truth, the Java records follow them. Plain Java and
+       Gson only, so any node can use it. -->
   <parent>
     <groupId>io.github.enerccio</groupId>
     <artifactId>joi-parent</artifactId>
@@ -17,12 +19,10 @@
   <name>joi-protocol</name>
 
   <dependencies>
-    <!-- @SerializedName for the OAuth fields (snake_case, as RFC 6749 / 8628 name them) -->
-    <!-- the login of clients (OAuth device login, local token, pairing link): the platform's wire format -->
+    <!-- the core's protocol, which this one extends; it brings the platform's wire format of the login of clients -->
     <dependency>
       <groupId>io.github.enerccio</groupId>
-      <artifactId>llm-vaadin-commons-protocol</artifactId>
-      <version>${llm-vaadin-commons.version}</version>
+      <artifactId>joi-core-protocol</artifactId>
     </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId>

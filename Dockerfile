@@ -4,7 +4,7 @@
 # it runs on the user's machines. Build from the repository root, with the submodules checked out (git clone --recurse-submodules, or
 # git submodule update --init).
 
-# Only the POMs of the reactor (the root POM, the platform and its protocol, the protocol, the core, the server, the extensions, and joi-sherpa and
+# Only the POMs of the reactor (the root POM, the platform and its protocol, the core and its protocol, the protocol, the server, the extensions, and joi-sherpa and
 # joi-node, which the root POM lists but nothing here builds), in their folders: the builder downloads the libraries before it copies
 # any source, so that layer is rebuilt only when a POM changes. A COPY can't keep the folders of a wildcard without BuildKit, hence a
 # stage of its own; its result is the same files as long as the POMs are the same, so the COPY --from below stays cached.
@@ -31,17 +31,16 @@ WORKDIR /build
 # go-offline can't see (what a Maven plugin loads while it runs, Node.js and the npm packages of the frontend) is downloaded by the
 # builds below. An empty llm-vaadin-commons or joi-core means the submodules were not checked out.
 COPY --from=poms /build /build
-# the version of joi-protocol for the core's POM (Joi's version; the core has no parent POM)
-COPY .mvn /build/.mvn
 RUN mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node'
 
-# The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the protocol,
-# the core and the server (-am). Tests are skipped; run them outside. install, not just package: the JARs of the platform and the core and the server's classes JAR go
+# The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the core's protocol,
+# the protocol, the core and the server (-am). Tests are skipped; run them outside. install, not just package: the JARs of the platform and the core and the server's classes JAR go
 # into the local Maven repository, where the extensions find them (the extensions stage below starts from this stage); the WAR's copy
 # there is deleted again. The frontend tooling (node_modules, Node.js in ~/.vaadin, the npm cache) is deleted in the same step, so it
 # never gets into a layer.
 COPY llm-vaadin-commons/protocol/src ./llm-vaadin-commons/protocol/src
 COPY llm-vaadin-commons/src ./llm-vaadin-commons/src
+COPY joi-core/protocol/src ./joi-core/protocol/src
 COPY joi-protocol/src ./joi-protocol/src
 COPY joi-core/src ./joi-core/src
 COPY joi-server/src ./joi-server/src

@@ -1,9 +1,9 @@
-# Runs the tests of Joi: the protocol (its schemas against the records), the core alone and the server (the real Spring configuration on
+# Runs the tests of Joi: the protocol, the core's and Joi's (their schemas against the records), the core alone and the server (the real Spring configuration on
 # SQLite with a fake model server, no network or API key) and the node (its core and the terminal client; the JavaFX part is not built,
 # it needs -Pfx and the natives of one platform).
 #
 # The platform, llm-vaadin-commons (the submodule), has its own tests that belong to it: it is built here, not tested. The core
-# (the submodule joi-core) is tested here, at the commit Joi pins and with the protocol of this repository.
+# (the submodule joi-core) is tested here, at the commit Joi pins.
 
 name: Test
 
@@ -50,12 +50,12 @@ jobs:
         run: |
           mvn -N install
 
-      - name: Install the platform, the protocol, sherpa-onnx and the core
+      - name: Install the platform, the protocols, sherpa-onnx and the core
         # the platform and the core with their test JARs (PlatformTestBase, the core's fixtures), built without running their tests
-        run: mvn -DskipTests install -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa,joi-core
+        run: mvn -DskipTests install -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-core/protocol,joi-protocol,joi-sherpa,joi-core
 
       - name: Test
-        run: mvn test -pl joi-protocol,joi-core,joi-server,joi-node
+        run: mvn test -pl joi-core/protocol,joi-protocol,joi-core,joi-server,joi-node
 
       - name: Upload test reports
         if: failure()
@@ -63,6 +63,7 @@ jobs:
         with:
           name: test-reports
           path: |
+            joi-core/protocol/target/surefire-reports/
             joi-protocol/target/surefire-reports/
             joi-core/target/surefire-reports/
             joi-server/target/surefire-reports/

@@ -7,8 +7,7 @@
 #
 # Not `mvn versions:set -DprocessAllModules`: the reactor also holds two submodules, the platform (llm-vaadin-commons) and the core (joi-core),
 # whose versions are their own (`llm-vaadin-commons.version` and `joi-core.version` in the root pom.xml) and must stay, so only Joi's POMs are
-# rewritten here. The core's POM has no parent and names joi-protocol by the property joi-protocol.version; .mvn/maven.config gives it Joi's
-# version, so that file is rewritten too.
+# rewritten here.
 set -euo pipefail
 
 ref="${GITHUB_REF:-}"
@@ -47,12 +46,5 @@ for pom in poms:
         sys.exit(f"::error::{pom}: no {needle} to replace")
     pom.write_text(content.replace(needle, f"<version>{new}</version>"), encoding="utf-8")
     print(f"{pom}: {content.count(needle)} x")
-config = pathlib.Path(".mvn/maven.config")
-content = config.read_text(encoding="utf-8")
-needle = f"-Djoi-protocol.version={old}"
-if needle not in content.splitlines():
-    sys.exit(f"::error::{config}: no {needle} to replace")
-config.write_text(content.replace(needle, f"-Djoi-protocol.version={new}"), encoding="utf-8")
-print(f"{config}: joi-protocol.version")
 print(f"Version set to {new}")
 PY

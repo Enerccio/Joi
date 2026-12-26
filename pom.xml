@@ -16,6 +16,7 @@
   <modules>
     <module>llm-vaadin-commons/protocol</module>
     <module>llm-vaadin-commons</module>
+    <module>joi-core/protocol</module>
     <module>joi-protocol</module>
     <module>joi-sherpa</module>
     <module>joi-core</module>
@@ -31,8 +32,7 @@
     <maven.compiler.target>25</maven.compiler.target>
     <!-- the version of llm-vaadin-commons in the submodule; the versions below follow its POM -->
     <llm-vaadin-commons.version>1.1.0</llm-vaadin-commons.version>
-    <!-- the version of the core in the submodule joi-core; its POM names joi-protocol by a property that .mvn/maven.config sets
-         to Joi's version -->
+    <!-- the version of the core and of its protocol in the submodule joi-core -->
     <joi-core.version>0.1.0</joi-core.version>
     <vaadin.version>25.2.3</vaadin.version>
     <spring.version>7.0.8</spring.version>
@@ -53,6 +53,11 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>io.github.enerccio</groupId>
+        <artifactId>joi-core-protocol</artifactId>
+        <version>${joi-core.version}</version>
+      </dependency>
       <dependency>
         <groupId>io.github.enerccio</groupId>
         <artifactId>joi-protocol</artifactId>

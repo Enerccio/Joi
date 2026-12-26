@@ -29,7 +29,6 @@ on:
       - 'joi-protocol/**'
       - 'llm-vaadin-commons'
       - 'pom.xml'
-      - '.mvn/**'
       - 'tools/version_from_tag.sh'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:

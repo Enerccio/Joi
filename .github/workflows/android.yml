@@ -13,7 +13,7 @@ on:
       - 'joi-android/**'
       - 'joi-protocol/**'
       - 'joi-node/src/main/renderer/**'
-      # the submodule of the core: the viewer of the renderer page
+      # the submodule of the core: its schemas and the viewer of the renderer page
       - 'joi-core'
       - 'pom.xml'
       - '.github/workflows/android.yml'
@@ -22,7 +22,7 @@ on:
       - 'joi-android/**'
       - 'joi-protocol/**'
       - 'joi-node/src/main/renderer/**'
-      # the submodule of the core: the viewer of the renderer page
+      # the submodule of the core: its schemas and the viewer of the renderer page
       - 'joi-core'
       - 'pom.xml'
       - '.github/workflows/android.yml'
