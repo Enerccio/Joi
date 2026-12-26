@@ -49,7 +49,7 @@ What is left out is your choice, nothing is filtered on its own:
 | **Largest texture** | textures are scaled down to this size (2048 by default) |
 
 **Convert to VRM** starts it; **Convert again** after a change. The converter uses the humanoid rig of the Unity metadata (else
-the add-on guesses), maps visemes and blinking from VRChat names, and the moods from the names of the face keys. The report
+the add-on guesses), gives each mesh the materials it wears on the avatar in the package (its prefab or scene; else it matches them by name), maps visemes and blinking from VRChat names, and the moods from the names of the face keys. The report
 (meshes, materials and how they matched, expressions, missing bones, warnings) is kept. The preview switches between the
 **Uploaded** file and the **Converted VRM**.
 

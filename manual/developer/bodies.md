@@ -74,12 +74,25 @@ tab (`JoiBodiesPart`), which passes the profile to `BodyDialog` and `OutfitDialo
 ## Conversion
 
 `ModelConversionService` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. The upload is
-unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files and the textures. The config
+unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files, the textures, the prefabs and the scenes. The config
 keys are in the script's docstring. By hand:
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python convert_avatar.py -- config.json
 ```
+
+Which Unity material a part of the avatar gets is decided in this order:
+
+1. What the mesh wears on the author's avatar: `ConversionSource.meshMaterials` reads it with `UnityRenderers` from the package's prefabs, else its scenes. The avatar that tells
+   the most slots counts, the first by path among equals. An instance of the FBX overrides the slots of a renderer it names only by Unity's id, the xxHash64 of
+   `Type:SkinnedMeshRenderer->//RootNode/root/<path>/SkinnedMeshRenderer0`; the script knows the names, so it hashes them (`unity_renderer_ids`). An unpacked avatar names
+   its objects. Unity numbers the slots as the faces first use them, not as the FBX lists them (`slots_as_in_unity`).
+2. The remapping in the FBX's `.meta` (`ConversionSource.materialMap`).
+3. The names (`match_by_name`).
+
+The report says which: `by` is `avatar`, `meta` or `name`. A prefab made of another prefab, and a file Unity saved as binary, tell nothing. The material's `_Color` tints its
+texture, and its `_Mode` makes it cut out or see-through. The VRM's materials are plain glTF ones: the add-on's operator sets the MToon values but does not switch MToon on, so
+`tint_nodes` puts the tint where the glTF exporter reads it.
 
 VRM 1.0 allows no negative scale, so `apply_negative_scales` puts the scale of a mirrored mesh into the mesh, with its shape keys and normals. When the add-on refuses an export it
 returns only `CANCELLED`; `export_errors` asks its validator for the reasons, which become the error of the conversion. `ConvertAvatarTest` runs the script in the real Blender (skipped without it).

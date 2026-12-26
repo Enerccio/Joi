@@ -541,9 +541,11 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
     runs on the Joi server's machine: `joi.blender` / `JOI_BLENDER`, else Blender.app on macOS, else `blender` on the
     PATH (a remote converter, like ComfyUI's GPU server, can come later). One conversion at a time, in the
     background (the dialog can be closed); the dialog shows the log live and the result.
-    - The upload is unpacked into a work folder (from a package only the FBX, its `.meta`, the `.mat` files and the
-      textures; deleted afterwards). Unity's GUIDs resolve the files: each `.mat` gives its textures and the FBX's
+    - The upload is unpacked into a work folder (from a package only the FBX, its `.meta`, the `.mat` files, the
+      textures, the prefabs and the scenes; deleted afterwards). Unity's GUIDs resolve the files: each `.mat` gives its textures and the FBX's
       `.meta` maps each FBX material to its `.mat` (`externalObjects`); without metas the materials match by name.
+      Before both comes what each mesh wears on the avatar its author put together, read from the package's prefabs, else its scenes
+      (`UnityRenderers`): the FBX itself often does not know its materials.
       The humanoid rig comes from the `.meta` (else the add-on guesses), visemes and blink from the VRChat names,
       the moods by the names of the face keys. Spring bones are not made by the converter (see below).
     - **What is left out is the user's choice**, nothing is filtered on its own: the avatar FBX (when there are
@@ -580,10 +582,10 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
       that were current stay current. "Sway her" turns the preview from side to side to see them move.
     - The chains are stored on the model by the bones' names, so a new conversion keeps the user's chains.
     - Only a converted VRM 1.0 gets them; an uploaded VRM keeps its own.
-    - **Not from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
-      table to their names. Meshes and materials hash as xxHash64 of `"Type:<type>-><name><n>"`, but the GameObjects,
-      transforms and renderers (which the PhysBones and the starting toggles point at) use another hash we couldn't
-      reproduce. The prefab is not needed: the starting toggles are the model's default state (the FBX's own weights,
+    - **Only the materials come from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
+      table to their names. Meshes and materials hash as xxHash64 of `"Type:<type>-><name><n>"`, the renderers as that of
+      `"Type:<type>->//RootNode/root/<path>/<type>0"`, which is how the materials of a mesh are found. The PhysBones and the starting
+      toggles are not read from it: the starting toggles are the model's default state (the FBX's own weights,
       then the user's choice), and the guessed chains with presets replace the PhysBones' exact values, which don't
       carry over to VRM one to one anyway.
   - **Export and import of a processed model (built):** one file in a unified format, for easy sharing: the
