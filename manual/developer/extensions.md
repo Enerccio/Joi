@@ -5,6 +5,7 @@ order: 743
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/domain/extensions
+  - joi-core/src/main/java/com/github/enerccio/joi/ui/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/ui/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTab.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTabs.java
@@ -69,14 +70,14 @@ as the API's turns do, which have no browser session (the extension then logs "T
 requests the page makes on its own thread are listed. What was sent for each of her messages is stored with it anyway
 (`MessagePrompt`) and shown by Joi itself: see [the Chats tab](ui.md).
 
-The fourth, `marginalia-books`, is an extension of Joi (see [below](#marginalias-books)). It compiles against the server: `joi-server` attaches its
+The fourth, `marginalia-books`, is an extension of Joi (see [below](#marginalias-books)). It compiles against the server: `joi-core`, a JAR, and `joi-server`, which attaches its
 classes as `joi-server-<version>-classes.jar` (`attachClasses` of the WAR plugin), which `mvn install -pl joi-server` puts into the local
-repository, and the module takes it as a `provided` dependency (classifier `classes`). So build it after installing the server:
-`mvn install -DskipTests -pl joi-server && mvn package -pl joi-extensions/marginalia-books`. The Docker build and `server.yml` do that order.
+repository, and the module takes both as `provided` dependencies (the second with the classifier `classes`). So build it after installing them:
+`mvn install -DskipTests -pl joi-core,joi-server && mvn package -pl joi-extensions/marginalia-books`. The Docker build and `server.yml` do that order.
 
 ## The API of Joi's extensions
 
-`com.github.enerccio.joi.extensions` (in `joi-server`; the bundle sees it by boot delegation, so there is no API JAR yet):
+`com.github.enerccio.joi.extensions` (in `joi-server`; the bundle sees it and the core's classes by boot delegation, whichever module they are in, so there is no API JAR yet):
 
 | Type | What it is |
 |---|---|

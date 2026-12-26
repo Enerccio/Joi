@@ -3,8 +3,9 @@ label: A chat turn
 icon: sync
 order: 750
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools/AssistantToolOrder.java
 verified: 45ec37b
 ---

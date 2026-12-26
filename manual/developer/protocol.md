@@ -9,11 +9,11 @@ covers:
   - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/kotlin
   - joi-android/protocol
   - joi-ios/Packages/JoiProtocol
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiRoute.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiOpenRoute.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiRoutes.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApi.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiRoute.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiOpenRoute.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiRoutes.java
   - joi-server/src/main/java/com/github/enerccio/joi/api/AssistantApi.java
 verified: d14f979
 ---

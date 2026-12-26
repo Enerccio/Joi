@@ -330,12 +330,12 @@ The server follows Marginalia's conventions (see its `CLAUDE.md` and `manual/dev
 
 The node is a plain Java daemon (no Vaadin, no AspectJ weaving), the renderer is a small web app (or Unity).
 
-### Core and assistant (in progress, branch `core-split`)
+### Core and assistant
 
 Most of the server does not need her to be an assistant: a character with a personality, a body, a voice, memories
-and a conversation is enough for a roleplay chat app. So the server is split in two, and Joi stays as she is:
+and a conversation is enough for a roleplay chat app. So the server is two modules:
 
-- **Core** (a module `joi-core`, later a repository of its own that Joi and other applications pin as a submodule,
+- **Core** (`joi-core`, a JAR; later a repository of its own that Joi and other applications pin as a submodule,
   like the platform): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
   prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin
   UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
@@ -359,15 +359,16 @@ Rules of the split:
   dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
   `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `SettingsFieldsContributor` (fields among the core's in App
   settings and in User Settings; built, the workspace limits and the time a phone may be away), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
-  API, after the authentication and without one; built, `AssistantApi`). A test reads the sources and fails when a
-  core class names an assistant class.
+  API, after the authentication and without one; built, `AssistantApi`). The compiler enforces the rule: `joi-core` is
+  built without `joi-server`.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle (`A_L` beside
-  `J_L`) and its own style constants and sheet (`AssistantCssStyles`, `assistant-styles.css`, which imports the core's),
+  `J_L`) and its own style constants and sheet (`AssistantCssStyles`, `assistant-styles.css`, which the application's shell loads after the core's),
   its own built-in texts (`AssistantDefaults`) and event kinds (`AssistantEvents`); built.
 - **One stored object of settings, two parts:** the administrator's settings of the installation (`joi_app`) are the
   core's `JoiAppSettings` and the assistant's `AssistantAppSettings`; each half reads and writes only its own values.
   Built.
-- **Package names stay** (`com.github.enerccio.joi.*`): extensions link to them.
+- **Both modules use the packages `com.github.enerccio.joi.*`**, and a package can have classes in both: extensions link to the
+  names. An extension sees the classes of both by boot delegation, and compiles against `joi-core` and `joi-server`'s `-classes` JAR.
 - **The database is the application's.** The core has no migrations: each application carries the core's tables in
   its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
   The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
@@ -384,8 +385,9 @@ Rules of the split:
   `JoiDefaults` as they are, another one a subclass of it. The numbers of `JoiDefaults` (when a summary is made, how much
   of the context the history may take) are the same for every application.
 
-The code is first changed in place in `joi-server`, one extension point at a time, with Joi behaving the same after
-each step; only then are the core's packages moved into `joi-core`.
+The core's tests are still in `joi-server`, on Joi's database: they need a database of the core's own (the platform's tables
+and the core's) before they can move. How to work on the two modules and what a new application brings is in
+`manual/developer/core.md`.
 
 ### The manual and its pictures
 
@@ -516,7 +518,7 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
     and the file is a platform `Resource` linked to the model (stored as uploaded for now). A limit set by the
     administrator can come later if needed.
   - **Conversion to VRM (built):** an FBX (alone, in a zip or in a package) is converted on the server with Blender
-    and the VRM add-on (`ModelConversionService`, the script `convert_avatar.py` in joi-server's resources). Blender
+    and the VRM add-on (`ModelConversionService`, the script `convert_avatar.py` in joi-core's resources). Blender
     runs on the Joi server's machine: `joi.blender` / `JOI_BLENDER`, else Blender.app on macOS, else `blender` on the
     PATH (a remote converter, like ComfyUI's GPU server, can come later). One conversion at a time, in the
     background (the dialog can be closed); the dialog shows the log live and the result.
@@ -935,7 +937,7 @@ then fails and says where to set it up), with the same descriptions and schemas 
     Tasks tab, which writes her own place and shows the addresses of the hooks (`ExtensionSettingsPanel`).
 
 **Not built, added when one is needed:** tabs of the assistant's dialog, prompt sections, an API JAR (a bundle sees the server's classes by boot delegation; Joi's own extensions compile against
-`joi-server`'s `-classes` JAR, so an extension is built against the server of one version, as Marginalia's are). See
+`joi-core` and `joi-server`'s `-classes` JAR, so an extension is built against the server of one version, as Marginalia's are). See
 `manual/developer/extensions.md`.
 
 ### Several assistants
@@ -3004,7 +3006,7 @@ The good source of models is VRChat avatars, and porting them is the hard part:
 
 ## Spikes
 
-### VRChat FBX → VRM 1.0 (headless Blender), now `convert_avatar.py` in joi-server
+### VRChat FBX → VRM 1.0 (headless Blender), now `convert_avatar.py` in joi-core
 
 ```
 Blender -b --factory-startup --python convert_avatar.py -- <config.json>

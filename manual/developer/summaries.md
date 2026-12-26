@@ -3,10 +3,11 @@ label: Summaries
 icon: archive
 order: 745
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/summary
   - joi-server/src/main/java/com/github/enerccio/joi/domain/summary
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/SummarizerService.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/SummarizerServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/SummaryServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/SummarizerService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummarizerServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummaryServiceImpl.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/impl/SummaryTokensTest.java
 verified: d6e7730
 ---

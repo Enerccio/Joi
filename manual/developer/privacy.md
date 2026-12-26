@@ -3,13 +3,13 @@ label: Privacy mode
 icon: lock
 order: 746
 covers:
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/PrivacyService.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivacyServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyNotes.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyTools.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
-  - joi-server/src/main/java/com/github/enerccio/joi/ui/widgets/RoleModels.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/PrivacyService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivacyServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyNotes.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/PrivacyTools.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
+  - joi-core/src/main/java/com/github/enerccio/joi/ui/widgets/RoleModels.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
 verified: 9301117
 ---

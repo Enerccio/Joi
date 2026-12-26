@@ -9,7 +9,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/api/NodeEndpoint.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/NodeService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/NodeServiceImpl.java
-  - joi-server/src/main/frontend/joi-lipsync.js
+  - joi-core/src/main/resources/META-INF/frontend/joi-lipsync.js
 verified: 45ec37b
 ---
 
@@ -276,7 +276,7 @@ messages, all of them transient (not sent again to a page that opens later): `sp
 (`index`, `at`: that piece plays now, and the wall-clock time in milliseconds its sound began at, taken by the player; the page is the same machine's, and a page busy drawing (the Looking Glass's many views) or reading another piece gets to the message late, so the mouth's clock is set from `at` and not from the moment it reads it; ignored when it is more than 3 s from the page's clock) and `speech-stop` (her speech is over or was stopped). The node numbers the pieces itself (`SpeechPlayer`: the numbers of the server's
 `audio.index` start again at 0 in each turn); `AvatarPane` hands the three calls to `RendererServer.speech`, `speechStarted` and `speechStopped`.
 
-`joi-server/src/main/frontend/joi-lipsync.js` (copied into the renderer page's `generated/` by `copy-viewer.mjs`, like the viewer) reads a piece: the file is decoded with Web
+`joi-core/src/main/resources/META-INF/frontend/joi-lipsync.js` (copied into the renderer page's `generated/` by `copy-viewer.mjs`, like the viewer) reads a piece: the file is decoded with Web
 Audio (`OfflineAudioContext.decodeAudioData`), and `analyze` gives a track, one frame every 20 ms with the weights of the five VRM visemes. The loudness (RMS, against the
 loudest part of the piece) says how far the mouth opens; the first two formants (linear prediction of the pre-emphasized sound, the first two peaks of its envelope) say
 which vowel it is, as the distance to the centers of the five vowels; a consonant (the weight of the spectrum above 3.5 kHz) opens it a little and keeps the vowel. The track is

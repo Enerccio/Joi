@@ -21,7 +21,8 @@ code does.
 | Module | What it is |
 |---|---|
 | `joi-protocol` | the public API: JSON Schemas, `openapi.yaml`, `asyncapi.yaml`, the `.joim` and `.joia` containers, and the Java records that follow them. Gson only |
-| `joi-server` | the server (the WAR): the LLM tool loop, memory, moods, bodies, events, the API and the Vaadin UI |
+| `joi-core` | the core of the server (a JAR): the character, the LLM tool loop, memory, moods, bodies, speech, the API of the chat and the Vaadin UI |
+| `joi-server` | the server (the WAR): the core, and what makes her an assistant: nodes, events, alerts, the web, tasks, tools, extensions |
 | `joi-node` | the reference node: server client, node socket, avatar director, the terminal node and the JavaFX app with its renderer |
 | `joi-desktop` | the desktop app: the server with a tray icon and the node in one installation (jlink, jpackage), behind the root POM's profile `desktop` |
 | `joi-ios` | the iOS app: the protocol in Swift generated from the schemas, the client, and the app with her body in a web view; in the reactor with the profile `ios` |
@@ -37,6 +38,7 @@ code does.
 | build and run it | [Building](building.md) |
 | package it for one computer | [The desktop app](desktop.md) |
 | see how the pieces fit | [Architecture](architecture.md) and [Project structure](project-structure.md) |
+| know which module a class belongs to, or build another application on the core | [The core](core.md) |
 | change the UI | [The UI](ui.md) |
 | change how she answers | [A chat turn](chat-turn.md) |
 | add a server tool | [Server tools](tools.md) |

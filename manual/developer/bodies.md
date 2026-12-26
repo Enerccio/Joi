@@ -3,12 +3,14 @@ label: Bodies and models
 icon: apps
 order: 720
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/bodies
   - joi-server/src/main/java/com/github/enerccio/joi/domain/bodies
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/animations
   - joi-server/src/main/java/com/github/enerccio/joi/domain/animations
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/BodyServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ProfileServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/StanceServiceImpl.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/StanceService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/BodyServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ProfileServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/StanceServiceImpl.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/StanceService.java
 verified: 2ac34be
 ---
 
@@ -73,7 +75,7 @@ tab (`JoiBodiesPart`), which passes the profile to `BodyDialog` and `OutfitDialo
 
 ## Conversion
 
-`ModelConversionService` runs Blender with `convert_avatar.py` (in the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. The upload is
+`ModelConversionService` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. The upload is
 unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files and the textures. The config
 keys are in the script's docstring. By hand:
 

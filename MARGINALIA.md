@@ -16,7 +16,7 @@ extension point, not a reason to put Joi code there.
   Marginalia. It is a **git submodule of the Joi repository** (`llm-vaadin-commons/`, URL `../llm-vaadin-commons`), at a
   pinned commit, built from source in Joi's reactor. Marginalia is no longer a submodule; `../marginalia` stays the template
   for style and structure.
-- joi-server depends on the platform only. It does not need the narrative core (layer 2) or the novel application
+- joi-core and joi-server (the core of the server and the WAR) depend on the platform only. It does not need the narrative core (layer 2) or the novel application
   (layer 3). The provider extensions (`anthropic`, `google-genai`, `grok`) and the prompt history come from
   **llm-vaadin-commons-extensions**, a second submodule (`llm-vaadin-commons-extensions/`, packages `com.github.enerccio.llmc.extensions.*`,
   2.0.0); Joi's copies of Marginalia's plugins are gone. Joi declares the platform's places for them (`UserExtensionContainer`,
@@ -90,7 +90,7 @@ at `a6a1edc37` (2026-11-18):
 Decided (2026-11-18), accepting a little duplication: the platform ships **no** Spring XML, no `persistence.xml` and no Flyway migrations. Each
 application wires what it uses. So joi-server has:
 
-- its own `joi-core-platform.xml` with the platform beans it needs (inference, AIs, tools, templates, security,
+- its own `joi-core-platform.xml` (in `joi-core`) with the platform beans it needs (inference, AIs, tools, templates, security,
   settings, cleanup...);
 - its own `persistence.xml` listing the platform entities it uses next to its own;
 - its own Flyway history, **including the platform tables** (the SQL is duplicated from Marginalia's). When a platform

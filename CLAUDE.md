@@ -23,13 +23,14 @@ The node protocol): `api/` (`JoiApiServlet`, `JoiApi`), `domain/chat/ChatService
 ## Build
 
 Maven reactor at the root (`joi-parent`): `llm-vaadin-commons` (the platform, from the submodule), `joi-protocol`,
-`joi-sherpa`, `joi-server` and `joi-node`.
+`joi-sherpa`, `joi-core`, `joi-server` and `joi-node`.
 JDK 25+, Maven 3.9. Clone with `git clone --recurse-submodules` (or `git submodule update --init`).
 
 ```bash
 mvn -N install                                                # Joi's parent POM into ~/.m2 (the platform has none)
-mvn install -DskipTests -pl llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
-mvn test -pl joi-server -Dtest=JoiContextTest                 # joi-server's tests (the classes you touched)
+mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
+mvn install -DskipTests -pl joi-core                          # the core, after each change in it: joi-server, run alone, takes it from ~/.m2
+mvn test -pl joi-server -Dtest=JoiContextTest                 # the tests of joi-core and joi-server (the classes you touched)
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
 mvn test -pl joi-node                                         # the node's core and its terminal client (JoiNodeCli)
@@ -108,7 +109,12 @@ with the code.
   style template.
 - `llm-vaadin-commons-extensions/` — git submodule of the platform's extensions (OSGi bundles, `com.github.enerccio.llmc.extensions.*`):
   Joi ships `anthropic`, `google-genai`, `grok` and `prompt-history` (modules of `joi-extensions/pom.xml`). Never edit them from here.
-- `joi-server/` — the server WAR. Packages under `com.github.enerccio.joi`. Its own Spring XML
+- `joi-core/` — the core of the server, a JAR (`DESIGN.md` → Core and assistant, `manual/developer/core.md`): the character, the chat turn, personas and prompts, memories, summaries,
+  privacy, profiles, bodies, models, animations, speech, their Vaadin UI and the HTTP API of the chat and the body's files. It never names an assistant class (it is compiled without
+  `joi-server`); the assistant plugs into its extension points. Packages `com.github.enerccio.joi.*`, as `joi-server`'s: look for a class in both. Woven in its own build; its frontend files are in
+  `src/main/resources/META-INF/frontend`, its Spring files in `META-INF/spring` (`joi-core-platform.xml`, `joi-core-services.xml`). No persistence unit and no migrations: the database is the application's.
+  Its tests are in `joi-server`.
+- `joi-server/` — the server WAR: the core and the assistant (nodes, alerts, the web, tasks, the workspace, events, tools, Joi's extensions, the application shell). Packages under `com.github.enerccio.joi`. Its own Spring XML
   (`src/main/resources/META-INF/spring`), persistence unit (`src/main/webapp/config/persistence.xml`) and Flyway history
   (`src/main/resources/migration`, the platform's tables included: a platform entity change needs a Joi migration too).
   **The database is frozen (2026-11-23):** never edit `V1__platform.sql` again, not even a comment or whitespace
@@ -120,7 +126,7 @@ with the code.
   data (defaults for a new NOT NULL column, `ALTER TABLE`, backfills; SQLite rebuilds a table to drop or retype a column),
   and add a test that migrates a database from the previous version when the change moves data. Never delete a user's
   database to apply a change.
-  The page after the login is `ui/workspace/JoiWorkspace` (tabs of `WorkspacePart`s, state kept by
+  The rest of this entry is about both modules. The page after the login is `ui/workspace/JoiWorkspace` (tabs of `WorkspacePart`s, state kept by
   `WorkspaceAutosave`; parts in `ui/workspace/parts`). Speech is in `tts/` (servers, voices; copied from Marginalia's
   audiobook plugin, see `MARGINALIA.md`), with `TtsService` keeping the user's TTS models and voice actors as JSON in
   the user setting; ask `AdminGuard`, not the session's `User`, whether someone is an administrator.
@@ -136,14 +142,14 @@ with the code.
   Template data extends `domain/templates/JoiTemplateData` (`{{char}}` / `{{user}}`); don't name a variable after a
   SillyTavern macro (`personality`, `persona`, `description`, `scenario`, `time`, `date`, `weekday`, `summary`, `model`...; the list is the
   platform's `TemplateData`): the platform swallows it. Text areas for
-  prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*` (the assistant's in `loc/A_L` + `AssistantLocalizationBundle*`), styles in `frontend/styles/joi-styles.css` + `JoiCssStyles` (the assistant's in `assistant-styles.css` + `AssistantCssStyles`). A core class never names an assistant class (`CoreBoundaryTest`, `DESIGN.md` → Core and assistant). Tests
+  prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*` (the assistant's in `loc/A_L` + `AssistantLocalizationBundle*`), styles in `frontend/styles/joi-styles.css` + `JoiCssStyles` (the assistant's in `assistant-styles.css` + `AssistantCssStyles`). Tests
   extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml`.
 - `joi-node/` — the reference node (`com.github.enerccio.joi.node`): `ServerClient` (HTTP API, device grant, her
   body's files cached by hash), `NodeSocket` (the node WebSocket), `AvatarDirector` (what her body plays: idle,
   talking, asleep through her first turn, waking up), `NodeSettings` (the home `~/.joi-client`, moved by `--joi-home-dir`, `JOI_HOME_DIR` or `JOI_CLIENT`), `NodeTools` (the tools the user switches on, in one manifest), `Notifications` (the tool `notify`, off until the user allows it), `ClipboardOffers` (the tool `offer_to_clipboard`: off, ask (the user sees the text and decides) or allow), `TaskQuestions` (the tasks of hers that wait for the user's answer), `harness/` (her files and shell tools under the user's `policy.json`, with `audit.jsonl`: `Policy`, `PathGuard`, `Harness`, `FileTools`, `ShellTool`; `fx/HarnessDialogs`), `browser/` (the Firefox extension's link: `BrowserLink` on `browser.sock`, `NativeHost`, `BrowserHost` for Connect Firefox; its tools are `harness/BrowserTools`), `voice/` (push-to-talk: microphone, Silero VAD, `UtteranceDetector`, speech to text with sherpa-onnx, the download of the models into `<home>/voice`; the Talk button and the Voice controls are `fx/VoicePanel` and `JoiNodeApp`), `JoiNodeCli`
   (the node in a terminal), `renderer/` (her body's files unpacked, `BodyFiles`; the renderer page served on localhost and
   driven by server-sent events, `RendererServer`; `RendererPreview` shows cached files without a server). The page is
-  `src/main/renderer` (Vite; the server's `joi-model-viewer.js` copied in at build time), built by the `fx` profile
+  `src/main/renderer` (Vite; `joi-core`'s `joi-model-viewer.js` copied in at build time), built by the `fx` profile
   (`npm install --prefer-offline`: the npm cache first, the network for what is missing). The JavaFX app is `node/fx`, compiled only with `-Pfx`
   (OpenJFX 25, mac-aarch64, is in `~/.m2`). Her body is shown in the pane by Chromium (JCEF 152, `jcefmaven` with the
   macOS arm64 natives jar, unpacked into `~/.joi-client/jcef` on the first start, never downloaded at run time):
@@ -160,7 +166,7 @@ with the code.
 - `tools/upgrade_dev_db.py` — retired with the V1 freeze: it rebuilt a dev database from an edited V1. Don't use it on a database that Flyway can migrate.
 - `MARGINALIA.md` — what Joi uses from Marginalia's platform and what it provides itself.
 - `DESIGN.md` — the design (architecture, server, node, avatar, spikes and their results, roadmap, open decisions).
-- `joi-server/src/main/resources/com/github/enerccio/joi/domain/bodies/convert_avatar.py` — FBX → VRM 1.0 converter,
+- `joi-core/src/main/resources/com/github/enerccio/joi/domain/bodies/convert_avatar.py` — FBX → VRM 1.0 converter,
   headless Blender (the "VRM format" add-on), run by `ModelConversionService` (Blender: `JOI_BLENDER`, else
   Blender.app). By hand: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python
   <that file> -- <config.json>` (the config keys are in its docstring). When converting the test avatar, leave its

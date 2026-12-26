@@ -13,7 +13,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/ResultBlocks.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/ResultBlocks.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResults.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java

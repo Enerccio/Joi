@@ -3,7 +3,9 @@ label: Project structure
 icon: file-directory
 order: 770
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain
   - joi-server/src/main/java/com/github/enerccio/joi/domain
+  - joi-core/src/main/resources/META-INF/spring
   - joi-server/src/main/resources/META-INF/spring
 verified: 45ec37b
 ---
@@ -12,7 +14,8 @@ verified: 45ec37b
 
 ## Modules
 
-See the [Developer guide](index.md). The server's Java is under `com.github.enerccio.joi`.
+See the [Developer guide](index.md). The server's Java is under `com.github.enerccio.joi`, in two modules: the core in `joi-core`, the assistant in `joi-server`
+(see [The core](core.md)). A package can have classes in both.
 
 ## Packages of the server
 
@@ -59,17 +62,16 @@ All are owned by the user, and each belongs to an assistant where it makes sense
 
 ## Wiring
 
-Spring XML in `src/main/resources/META-INF/spring`: `application-config.xml`, `container-config.xml` (the localization with `JoiLocalizationOverride`, the configuration with its cookie namespace and the secret label `marginalia`, the API),
+Spring XML in `src/main/resources/META-INF/spring`, in `joi-server`: `application-config.xml`, `container-config.xml` (the localization with `JoiLocalizationOverride`, the configuration with its cookie namespace and the secret label `marginalia`, the API),
 `datasources-config.xml`, `extensions-config.xml` (the OSGi framework) and the services in three files:
 
 | File | What is in it |
 |---|---|
-| `joi-core-platform.xml` | the platform's services the core uses, with its places in the UI for extensions, `UserExtensionContainer` and `InferenceScopeActions` |
-| `joi-core-services.xml` | the core's services and repositories |
+| `joi-core-platform.xml` (in `joi-core`) | the platform's services the core uses, with its places in the UI for extensions, `UserExtensionContainer` and `InferenceScopeActions` |
+| `joi-core-services.xml` (in `joi-core`) | the core's services and repositories |
 | `services-config.xml` | the assistant's services, and what it adds to the core's extension points |
 
-The two core files name no class of the assistant and are imported from the class path, so an application on the core imports them and adds its own (`DESIGN.md`, *Core and
-assistant*). It brings the database (the data source, Flyway, the persistence unit), the localization with `JoiLocalizationBundleEN`, the platform's `Configuration`,
+The two core files name no class of the assistant and are imported from the class path, so an application on the core imports them and adds its own (see [The core](core.md#a-new-application)). It brings the database (the data source, Flyway, the persistence unit), the localization with `JoiLocalizationBundleEN`, the platform's `Configuration`,
 `ApiConfiguration` and session beans, and a `DefaultsProvider`. In `config/persistence.xml` the core's entities stand together, before the assistant's.
 A new service or repository needs its bean in the file of its side. Transactions are `@CommonTx` and
 `@CommonTxReadOnly`. Ownership is checked through `findForUser`, never by raw ids.

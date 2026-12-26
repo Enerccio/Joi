@@ -3,8 +3,10 @@ label: Jobs
 icon: pulse
 order: 744
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/jobs
   - joi-server/src/main/java/com/github/enerccio/joi/domain/jobs
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/turn/TurnJob.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/turn/TurnJob.java
+  - joi-core/src/main/java/com/github/enerccio/joi/ui/jobs
   - joi-server/src/main/java/com/github/enerccio/joi/ui/jobs
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiJobsView.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/TaskRuns.java

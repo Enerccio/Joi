@@ -3,6 +3,7 @@ label: Testing
 icon: beaker
 order: 690
 covers:
+  - joi-core/pom.xml
   - joi-server/src/test
   - joi-node/src/test
 verified: 45ec37b
@@ -17,6 +18,7 @@ The build sets the platform's `StaleSaves` to fail in tests (the system property
 throws there (in production it only logs). Change such a copy through its service's `update(entity, change)`.
 
 ```bash
+mvn install -DskipTests -pl joi-core                          # after a change in joi-core
 mvn test -pl joi-server -Dtest=ChatTurnTest
 mvn test -pl joi-node
 mvn -Pfx test -pl joi-node -Dtest=LineOutputTest
@@ -39,28 +41,20 @@ Tests extend the platform's `PlatformTestBase` (from llm-vaadin-commons' test-ja
 A test of a chat turn creates an assistant (`joiService.create`), gives her a chat model from `createAI()`, queues replies and calls `chatService.chat`. Listeners
 registered on the turn must be unregistered after the test: the chat service is shared.
 
-## The guards of the split
+## The core and the assistant
 
-The server is being split into a core and the assistant (`DESIGN.md`, *Core and assistant*). Three tests watch over it. Their files are in
-`joi-server/src/test/resources/com/github/enerccio/joi`.
+The server is two modules, `joi-core` and `joi-server` (see [The core](core.md)); the tests of both are in `joi-server`. The compiler keeps the core from naming a class of the
+assistant, since `joi-core` is built without `joi-server`. Install the core before you run a test after a change of it:
 
 ```bash
-mvn test -pl joi-server -Dtest=CoreBoundaryTest,CoreApplicationTest,ToolsGoldenTest
+mvn install -DskipTests -pl joi-core
+mvn test -pl joi-server -Dtest=CoreApplicationTest,ToolsGoldenTest
 ```
-
-**`CoreBoundaryTest`** keeps the core from naming assistant classes. It reads the sources without comments and texts, so it also sees a class of the
-same package, a full name and an inlined constant. It does not see a type that is used without being named (`var`, a chained call). It needs no Spring context.
-
-- `boundary/classification.txt` says which side a class is on: `core` or `assistant`. A package of one side is one
-  line (`core tts/*`); a package of both names its classes. The test fails for a class that is on no side: add its name to the side it belongs
-  to, or a line for a new package. A new class in a package of one side is on that side.
-- `boundary/violations.txt` lists the assistant classes that core classes still name: none. A new one fails the test: use an extension point of the core
-  instead of adding it to the list. A line whose reference is gone fails too: delete the line.
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
 `CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, `PromptFieldsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
 
-**`CoreApplicationTest`** starts an application on the core alone: `META-INF/spring/core-application-config.xml` (in the test resources) has the core's two Spring files,
+**`CoreApplicationTest`** starts an application on the core alone, and checks that every bean of it comes from `joi-core`: `META-INF/spring/core-application-config.xml` (in the test resources) has the core's two Spring files,
 what every application brings (Joi's database, the localization, the configuration) and defaults of its own, and no bean of the assistant. A character with a body
 answers a turn with exactly the core's functions, and her dialog, the workspace, the administration and User Settings open with the core's tabs. Its context lives beside the one
 of the other tests, so the test puts back what a context keeps for the whole JVM (the `@Configurable` aspect, the recorder of the jobs, the extension service) when it is done.

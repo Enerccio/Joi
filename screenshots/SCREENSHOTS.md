@@ -29,8 +29,8 @@ screenshots/
 ## Requirements
 
 * the server builds and runs from this checkout: `bin/start-app.sh` runs `mvn -pl joi-server jetty:run` (JDK 25+, set in
-  `bin/env.sh`; the first start builds the frontend and takes minutes). Build `joi-protocol` first when it changed
-  (`mvn -q install -DskipTests -pl joi-protocol`);
+  `bin/env.sh`; the first start builds the frontend and takes minutes). Install `joi-protocol` and `joi-core` first when they changed
+  (`mvn -q install -DskipTests -pl joi-protocol,joi-core`);
 * Node.js 20+ (`npm install` in this folder, once), Google Chrome (`/Applications` on a Mac);
 * for the node: the `fx` profile builds (OpenJFX and JCEF are in `~/.m2`), and a screen: **OpenJFX has no headless mode**, the
   window of the node opens while a node flow runs. Do not use the machine's mouse and keyboard meanwhile; the harness does not

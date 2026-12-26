@@ -11,7 +11,7 @@ covers:
   - pom.xml
   - .github/workflows/desktop.yml
   - joi-server/src/main/resources/META-INF/spring/container-config.xml
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiServlet.java
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiServlet.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/local
   - joi-node/src/main/java/com/github/enerccio/joi/node/LocalMode.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/NodeInstance.java

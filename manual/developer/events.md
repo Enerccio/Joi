@@ -3,6 +3,7 @@ label: Events
 icon: bell
 order: 730
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/events
   - joi-server/src/main/java/com/github/enerccio/joi/domain/events
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiEventsPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/QueuedEventService.java

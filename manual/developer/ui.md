@@ -3,14 +3,19 @@ label: The UI
 icon: browser
 order: 700
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/ui
   - joi-server/src/main/java/com/github/enerccio/joi/ui
+  - joi-core/src/main/java/com/github/enerccio/joi/loc
   - joi-server/src/main/java/com/github/enerccio/joi/loc
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptField.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFieldContributor.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFields.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/persona/PromptField.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/persona/PromptFieldContributor.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/persona/PromptFields.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/settings
   - joi-server/src/main/java/com/github/enerccio/joi/domain/settings
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/JoiAppSettingsService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/service/JoiAppSettingsService.java
+  - joi-core/src/main/java/com/github/enerccio/joi/defaults
   - joi-server/src/main/java/com/github/enerccio/joi/defaults
+  - joi-core/src/main/resources/META-INF/frontend/styles
   - joi-server/src/main/frontend/styles
 verified: 45ec37b
 ---
@@ -76,7 +81,8 @@ writes only those, so one part never erases the other's. `AppSettingsPartsTest` 
   under the form, `getAppAdditionalInformation()`, its name and version; the saved-login cookies start with `joi` (`joi.cookie-namespace`) and the session cookie is
   `JOISESSIONID`, so Joi and Marginalia on one host do not log each other out.
 - Styles are CSS classes: the core's in `frontend/styles/joi-styles.css` with `JoiCssStyles`, the assistant's in `frontend/styles/assistant-styles.css` with `AssistantCssStyles`.
-  Each sheet imports the one under it (the core's imports the platform's), so the assistant's rules come last; `JoiAppShell` loads the assistant's. No inline styles.
+  The core's sheet imports the platform's, and `JoiAppShell` loads the core's and then the assistant's, so the assistant's rules come last. No inline styles. The core's scripts and styles are in
+  `joi-core/src/main/resources/META-INF/frontend` (see [The core](core.md)): install `joi-core` to see a change of them.
 - Scripts are in one JavaScript library class, `ui/JoiJavascriptLibrary`.
 - Dialogs have focus and keyboard submit. Text areas for prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`).
 - The model and body dialogs split the editing side and a 3D preview with `ui/widgets/EditorSplit`; where the divider is left is kept in the
