@@ -330,6 +330,44 @@ The server follows Marginalia's conventions (see its `CLAUDE.md` and `manual/dev
 
 The node is a plain Java daemon (no Vaadin, no AspectJ weaving), the renderer is a small web app (or Unity).
 
+### Core and assistant (in progress, branch `core-split`)
+
+Most of the server does not need her to be an assistant: a character with a personality, a body, a voice, memories
+and a conversation is enough for a roleplay chat app. So the server is split in two, and Joi stays as she is:
+
+- **Core** (a module `joi-core`, later a repository of its own that Joi and other applications pin as a submodule,
+  like the platform): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
+  prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin
+  UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
+  providers).
+- **Assistant** (`joi-server`, the WAR): what makes her a personal assistant. Nodes and the node WebSocket, her
+  alerts, web search and reading pages, her tasks, her workspace, the events told to her, Joi's own extension API and
+  its extensions, the server tools and their permissions, and the application shell (the initializer, the servlet,
+  `Main`, the database, the routes).
+
+Rules of the split:
+
+- **Core never refers to the assistant.** The assistant plugs into extension points of the core, which collects them
+  by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `EventSink` (something happened that
+  she should be told), `CharacterStage` (what shows her: animations, expressions, mood, stance, privacy),
+  `PromptField` (the assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
+  settings, `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
+  assistant class.
+- **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
+  style constants and sheet, next to the core's.
+- **Package names stay** (`com.github.enerccio.joi.*`): extensions link to them.
+- **The database is the application's.** The core has no migrations: each application carries the core's tables in
+  its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
+  The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
+  undeclared attribute is lost at the next save.
+- **The functions keep their order.** What the model sees must not change by the split (see the prompt cache): the
+  order of her functions is recorded by a test before the tool providers get explicit order numbers.
+- **A new application brings its own defaults:** its master template and built-in texts, since Joi's speak of a
+  personal assistant, nodes and the web.
+
+The code is first changed in place in `joi-server`, one extension point at a time, with Joi behaving the same after
+each step; only then are the core's packages moved into `joi-core`.
+
 ### The manual and its pictures
 
 Like Marginalia's, the manual is Retype (`retype.yml`, sources in `manual/`: `user/` and `developer/`, pictures in
