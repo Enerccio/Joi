@@ -13,6 +13,7 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.model.impl.Summary;
+import com.github.enerccio.joi.domain.summary.ConversationHold;
 import com.github.enerccio.joi.domain.summary.SummaryDays;
 import com.github.enerccio.joi.domain.summary.SummaryDays.Span;
 import com.github.enerccio.joi.domain.summary.SummaryPlan.Kind;
@@ -31,6 +32,8 @@ import com.github.enerccio.llm.commons.domain.service.job.JobStatus;
 import com.github.enerccio.llm.commons.domain.service.job.Jobs;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -285,6 +288,28 @@ class SummarizerTest extends PlatformTestBase {
         tasks.save(task);
         answers("She was asked to look something up.");
         settle();
+        assertThat(all()).isNotEmpty();
+    }
+
+    @Test
+    void withNothingThatHoldsConversationsOnlyThePauseDecides() throws Exception {
+        message(ago(Duration.ofMinutes(180)), "Look it up", "On it.");
+        JoiTask task = new JoiTask();
+        task.setJoi(joi);
+        task.setRole(TextLLMType.DEEP_REASONING);
+        task.setTool("web_search");
+        task.setTitle("a question");
+        task.setStatus(JoiTaskStatus.WAITING);
+        tasks.save(task);
+        answers("She was asked to look something up.");
+
+        Object holds = ReflectionTestUtils.getField(summarizer, "holds");
+        ReflectionTestUtils.setField(summarizer, "holds", new DefaultListableBeanFactory().getBeanProvider(ConversationHold.class));
+        try {
+            settle();
+        } finally {
+            ReflectionTestUtils.setField(summarizer, "holds", holds);
+        }
         assertThat(all()).isNotEmpty();
     }
 

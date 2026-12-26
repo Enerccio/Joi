@@ -1,11 +1,8 @@
 package com.github.enerccio.joi.ui.jobs;
 
 import com.github.enerccio.joi.domain.chat.ChatService;
-import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.JoiService;
-import com.github.enerccio.joi.domain.service.JoiTaskService;
 import com.github.enerccio.joi.domain.service.SummarizerService;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.llm.commons.CssStyles;
@@ -20,20 +17,20 @@ import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.shared.Registration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 
 /**
  * What each assistant does now, for the administrator, on {@code /jobs} under the jobs that run: her turn that runs or waits for the
- * one before it, her summary jobs (running or waiting in the queue of their model) and her tasks (running, queued, or waiting for the
- * user's answer). The jobs above it say which requests are in flight; this says whose work they are. Refreshed every two seconds.
+ * one before it, her summary jobs (running or waiting in the queue of their model) and what the application adds ({@link RunsContributor}:
+ * her tasks). The jobs above it say which requests are in flight; this says whose work they are. Refreshed every two seconds.
  */
 @Configurable
 public class AssistantsRunsGrid extends VerticalLayout {
@@ -60,7 +57,7 @@ public class AssistantsRunsGrid extends VerticalLayout {
     private JoiService joiService;
 
     @Autowired
-    private JoiTaskService taskService;
+    private ObjectProvider<RunsContributor> contributors;
 
     private final Grid<Activity> grid = new Grid<>();
     private final Span summary = new Span();
@@ -89,7 +86,7 @@ public class AssistantsRunsGrid extends VerticalLayout {
         return this;
     }
 
-    /** The activity of all the assistants, the oldest first; the turns first, then the summary jobs and the tasks of each assistant. */
+    /** The activity of all the assistants, the oldest first; the turns first, then the summary jobs of each assistant and what the contributors add. */
     List<Activity> activities() throws Exception {
         List<Activity> rows = new ArrayList<>();
         for (ChatService.RunningTurn turn : chatService.running()) {
@@ -103,15 +100,10 @@ public class AssistantsRunsGrid extends VerticalLayout {
                 rows.add(new Activity(login(joi), assistant, String.format(loc.getValue(J_L.ACTIVITY_SUMMARY), job.kind().name().toLowerCase()
                         .replace('_', ' ')), job.running() ? loc.getValue(J_L.ACTIVITY_RUNNING) : loc.getValue(J_L.ACTIVITY_QUEUED), job.from()));
             }
-            Collection<JoiTaskStatus> open = List.of(JoiTaskStatus.QUEUED, JoiTaskStatus.RUNNING, JoiTaskStatus.WAITING);
-            for (JoiTask task : taskService.findByStatus(joi, open)) {
-                String state = switch (task.getStatus()) {
-                    case RUNNING -> loc.getValue(J_L.ACTIVITY_RUNNING);
-                    case WAITING -> loc.getValue(J_L.ACTIVITY_WAITS_FOR_YOU);
-                    default -> loc.getValue(J_L.ACTIVITY_QUEUED);
-                };
-                rows.add(new Activity(login(joi), assistant, String.format(loc.getValue(J_L.ACTIVITY_TASK), task.getTool()), state,
-                        task.getStartedAt()));
+            for (RunsContributor contributor : contributors) {
+                for (RunsContributor.Run run : contributor.runs(joi)) {
+                    rows.add(new Activity(login(joi), assistant, run.what(), run.state(), run.since()));
+                }
             }
         }
         // the turns are in the order they came; a stable sort by the assistant would hide which one is first

@@ -7,6 +7,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/turn/TurnJob.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/jobs
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiJobsView.java
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/main/TaskRuns.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiServlet.java
 verified: 440f533
 ---
@@ -44,8 +45,9 @@ was stored, failed with a failure, cancelled when the turn was stopped.
 ## `/jobs` and the Administration tab
 
 The tab is the platform's `JobsPanel`. The page `/jobs` is `ui/main/JoiJobsView`: the platform's active jobs, and below it
-`ui/jobs/AssistantsRunsGrid`, which reads `ChatService.running()` (the turns that wait or run: `RunningTurn`), `SummarizerService.jobs(joi)` and
-`JoiTaskService.findByStatus` for every assistant.
+`ui/jobs/AssistantsRunsGrid`, which reads `ChatService.running()` (the turns that wait or run: `RunningTurn`) and, for every assistant, `SummarizerService.jobs(joi)`
+and what the beans of the type `RunsContributor` add (`runs(joi)`: what it is, its state, since when). The grid is the core's; her tasks come from the assistant's `ui/main/TaskRuns`
+(`JoiTaskService.findOpen`). With no contributor the list has the turns and the summaries.
 
 `JoiJobsView` has its own `@Route("jobs")` and logs in like `Main` (a `LoginCheckRoute`, its line under the form the name and version of
 `BuildInfo`). The platform's `JobsView` is abstract and has no route, so nothing else claims the address.

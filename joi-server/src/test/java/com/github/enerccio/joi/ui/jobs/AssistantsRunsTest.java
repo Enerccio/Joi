@@ -4,8 +4,12 @@ import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
+import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
+import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.model.impl.Joi;
+import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.JoiService;
+import com.github.enerccio.joi.domain.service.JoiTaskService;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
 import com.vaadin.flow.component.UI;
@@ -13,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -21,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /** What the assistants do now, the second list of the page {@code /jobs}. */
 class AssistantsRunsTest extends PlatformTestBase {
@@ -29,6 +36,8 @@ class AssistantsRunsTest extends PlatformTestBase {
     private ChatService chatService;
     @Autowired
     private JoiService joiService;
+    @Autowired
+    private JoiTaskService taskService;
 
     private Registration hold;
     private Joi joi;
@@ -103,5 +112,35 @@ class AssistantsRunsTest extends PlatformTestBase {
         running.get(30, TimeUnit.SECONDS);
         waiting.get(30, TimeUnit.SECONDS);
         assertThat(activities()).isEmpty();
+    }
+
+    private JoiTask task(JoiTaskStatus status) throws Exception {
+        JoiTask task = new JoiTask();
+        task.setJoi(joi);
+        task.setRole(TextLLMType.DEEP_REASONING);
+        task.setTool("web_search");
+        task.setTitle("a question");
+        task.setStatus(status);
+        return taskService.save(task);
+    }
+
+    @Test
+    void herOpenTasksAreShownWithTheirState() throws Exception {
+        List<JoiTask> open = List.of(task(JoiTaskStatus.WAITING), task(JoiTaskStatus.QUEUED));
+        task(JoiTaskStatus.DONE);
+        try {
+            assertThat(activities()).extracting(AssistantsRunsGrid.Activity::assistant, AssistantsRunsGrid.Activity::what, AssistantsRunsGrid.Activity::state)
+                    .containsExactly(tuple("Mira", "Task: web_search", "Waits for your answer"), tuple("Mira", "Task: web_search", "Waiting in the queue"));
+
+            // an application without tasks shows her turns and summaries alone
+            AssistantsRunsGrid grid = new AssistantsRunsGrid();
+            ReflectionTestUtils.setField(grid, "contributors", new DefaultListableBeanFactory().getBeanProvider(RunsContributor.class));
+            assertThat(grid.activities()).noneMatch(row -> row.user().equals(joi.getOwner().getLogin()));
+        } finally {
+            for (JoiTask task : open) {
+                task.setStatus(JoiTaskStatus.CANCELLED);
+                taskService.save(task);
+            }
+        }
     }
 }

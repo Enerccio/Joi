@@ -169,7 +169,7 @@ seldom as it can:
   her call with the kept ones only (`LLMChatMessage.ofToolCalls`, ids `kept_<message id>_<n>`), their results, then her reply. Calls that were
   not kept leave no trace. The same stored usages make the same messages in every prompt, so the cache keeps them.
 - **Web results once.** A long web result (a block `[Web result r12: …]`, longer than 1500 characters) in a kept call's result or in an earlier
-  message's input (a task's event) is a note in the later prompts (`WebResults.brief` in `PayloadStep`); it was shown in full in its own turn,
+  message's input (a task's event) is a note in the later prompts (`ResultBlocks.brief` in `PayloadStep`); it was shown in full in its own turn,
   and `recall_web_result` brings it back. The note is made from the text alone, so it is the same in every prompt (see [Server tools](tools.md)).
 - **A reply cut off.** A reply a device lost its connection while receiving (`ChatMessage.deliveryLost`, set by `NodeServiceImpl.closed`:
   a turn that goes on without the node, or a `done` sent at most `DELIVERY_LOST_MILLIS` (3 s) before; `ChatMessageService.markDeliveryLost`)

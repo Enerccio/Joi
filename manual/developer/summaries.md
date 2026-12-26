@@ -23,6 +23,7 @@ The user side is in [Summaries](../user/jois/summaries.md). This page is how it 
 | `SummaryCoverage` | `domain/memory` | which summaries a prompt shows: a longer one covers the shorter ones in its time |
 | `SummaryDays` | `domain/summary` | her day, week, month and year: they begin at the day boundary, a week on Monday. Pure |
 | `SummaryPlan` | `domain/summary` | decides what is due now from the summaries and the messages no summary covers. Pure, tested on its own |
+| `ConversationHold` | `domain/summary` | the extension point of who says that a conversation is not at its end (`QUIET` below) |
 | `SummaryQueue` | `domain/summary` | the queue: lanes, limits, the order of one assistant's jobs. Pure |
 | `SummaryText` | `domain/summary` | the words about a time, for the prompt and the events. Pure |
 | `ModelRound` | `domain/summary` | one request to a model that answers in text; a job's requests go with the cache key of `JoiInference.SUMMARIZE` (see [A chat turn](chat-turn.md)) |
@@ -49,7 +50,9 @@ the prompt is sent as it is. The full texts and the public texts are rolled up a
 ## The rules of `SummaryPlan`
 
 - `QUIET`: no message for the pause time, the unsummarized messages hold something other than the answers to summaries
-  (`node.summary_created`), and no task of hers is `QUEUED`, `RUNNING` or `WAITING`.
+  (`node.summary_created`), and nothing holds the conversation: the summarizer asks every bean of the type `ConversationHold`
+  (`holds(joi)`) each time it looks at her. The assistant's is `JoiTaskServiceImpl`: a task of hers that is `QUEUED`, `RUNNING` or `WAITING` (`findOpen`) still brings its
+  result into the conversation. A hold only stops this summary, the ones below are made all the same.
 - `AUTO`: on, and the tokens of the unsummarized messages pass the limit; the oldest are summarized until about half of the limit is left,
   never the newest message. The limit is `autoSummaryPercent` of the context of the model her turns run on (`PrivacyService.turnModel`:
   in privacy mode her private chat model, else her chat model) (`JoiDefaults.AUTO_SUMMARY_PERCENT`, 25), at most
@@ -64,7 +67,7 @@ the prompt is sent as it is. The full texts and the public texts are rolled up a
   `auto`) but does not tell her: the future completes with the texts of `SUMMARY_EVENT`, which the turn gives her with its words.
 - A message counts its words (characters / 4), the user's images and her kept tool calls with their results (`MessageTokens.of`, also used by the
   turn's check). The summarizer's transcript has the kept calls too ("(Mira used marginalia_read_part {...}, which answered: ...)"), so a
-  summary carries what she read. A long web result in them is its note in both (`WebResults.brief`), as her prompts show it. An image counts by its pixels with
+  summary carries what she read. A long web result in them is its note in both (`ResultBlocks.brief`), as her prompts show it. An image counts by its pixels with
   Marginalia's `EstimatedImageTokenizer` (750 pixels a token, as sent). The estimate is worked out once when the message is stored
   (`StoreStep`, `ChatImageService.tokens`) and kept on it (`ChatMessage.imageTokens`, an extended attribute), so the trigger reads no file.
   When notes were written for a model that cannot see, the notes' characters count instead. An older message without the estimate counts

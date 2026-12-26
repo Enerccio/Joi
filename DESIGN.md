@@ -352,7 +352,9 @@ Rules of the split:
   she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, a body
   that changed, mood, stance, privacy; built, `CharacterStages` tells every one of them, the nodes are Joi's; with none,
   `play_animation` and `set_expression` answer that nobody saw it),
-  `PromptField` (the assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
+  `ConversationHold` (whether something is still open in a conversation, so a pause is not summarized; built, her open
+  tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` (the
+  assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
   settings, `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
   assistant class.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
@@ -1068,7 +1070,7 @@ she gets from the web can be huge (a page of 25k tokens), and it should not weig
 and research she gets is kept as a `WebResult` (30 days) under a reference, `r12`, and reaches her as a block that names it.
 It is shown in full **once**: as the result of her call (`search_web_now` and `read_web_page_now` stay in her history) or in the
 event that tells her a task ended. In every later prompt a block longer than 1,500 characters is a **note** of what it was and
-its reference (`WebResults.brief`), worked out from the text alone, so it reads the same in each prompt and the model server's
+its reference (`ResultBlocks.brief`), worked out from the text alone, so it reads the same in each prompt and the model server's
 cache holds; nothing is stored about having seen it. A short block (a research's answer with its sources, usually) stays as it
 is. Her function `recall_web_result(reference)` brings the text back from the store as it was then (offered when any web tool
 is not denied), and it too is in full in its turn and a note later. The history's count of tokens and the summaries read the

@@ -222,6 +222,9 @@
         <property name="repository" ref="joiTaskRepository" />
     </bean>
 
+    <!-- her tasks in the list of what the assistants do now (/jobs) -->
+    <bean class="com.github.enerccio.joi.ui.main.TaskRuns" />
+
     <!-- what her searches, pages and tasks brought back from the web: the cache, and what she reads again -->
     <bean id="webResultRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaWebResultRepository">
         <property name="entityManager" ref="em" />

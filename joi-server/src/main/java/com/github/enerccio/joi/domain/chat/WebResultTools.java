@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * {@value #RECALL}: she reads again a result from the web that her history shows only as a note ({@link WebResults#brief}), by its
+ * {@value #RECALL}: she reads again a result from the web that her history shows only as a note ({@link ResultBlocks#brief}), by its
  * reference. Offered when she may use the web at all (any of its tools not denied); it reads only what she was given before, from her
  * own store, so it needs no permission of its own. The call stays in her history like the others: in full in its turn, a note later.
  */
@@ -31,7 +31,7 @@ public class WebResultTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(WebResultTools.class);
 
-    public static final String RECALL = "recall_web_result";
+    public static final String RECALL = ResultBlocks.RECALL;
     /** How many of her latest results are named when the reference is not found. */
     static final int LISTED = 8;
 

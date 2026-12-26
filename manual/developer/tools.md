@@ -13,6 +13,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/ResultBlocks.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResults.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java
@@ -147,14 +148,15 @@ fresh for `WebSearchConfig.cacheMinutes`, default 60, 0 never) and keeps what it
 task's `WebResearch` (`withKept`) and the approved direct task use it. A research's answer is kept as a `TASK` result by
 `WebTaskServiceImpl.keptResearch`, and the event is told the block (the task's own `result` stays the plain answer).
 
-She is given a result as its block (`WebResults.block`): `[Web result r12: the page …]`, the text, `[End of web result r12]`. It is shown
+She is given a result as its block (`WebResults.block`): `[Web result r12: the page …]`, the text, `[End of web result r12]`. The format of the blocks and
+their notes is the core's (`ResultBlocks`, with the name of `recall_web_result`), since they are in the stored history; its words never change (`ResultBlocksTest` has them letter by letter). It is shown
 in full once: as the result of her call (`search_web_now` and `read_web_page_now` are kept, `TurnProperties.keep`), or as the event's
-text. Later, `WebResults.brief` makes every block longer than `BRIEF_CHARS` (1500) a note naming it and `recall_web_result`, in
+text. Later, `ResultBlocks.brief` makes every block longer than `BRIEF_CHARS` (1500) a note naming it and `recall_web_result`, in
 `PayloadStep` (the kept calls' results and the earlier messages' input), in `MessageTokens` (so the history's count is what the prompt
 holds) and in the summarizer's text. The note is a function of the text alone, so it is the same in every prompt and the model
 server's cache holds; nothing about it is stored. `WebResultTools` offers `recall_web_result(reference)` when any of the three web
 tools is not denied: the block again from her store (an unknown reference lists her latest eight), kept like the others and
-`readOnly`. Tests: `WebResultsTest`, `DirectWebToolsTest`.
+`readOnly`. Tests: `WebResultsTest`, `ResultBlocksTest`, `DirectWebToolsTest`.
 
 **The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `JoiPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
 `searchNow`, `searchNowAsks`, `research`), using the rules `collect` uses (not denied, a usable source), since the prompt is written

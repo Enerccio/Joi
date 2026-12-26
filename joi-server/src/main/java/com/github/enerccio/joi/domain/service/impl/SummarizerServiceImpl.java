@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.service.impl;
 
-import com.github.enerccio.joi.domain.chat.WebResults;
+import com.github.enerccio.joi.domain.chat.ResultBlocks;
 import com.github.enerccio.joi.domain.chat.PrivacyNotes;
 import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.joi.domain.chat.ToolUsage;
@@ -11,7 +11,6 @@ import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
-import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.collections.SummaryType;
 import com.github.enerccio.joi.domain.events.EventSinks;
 import com.github.enerccio.joi.domain.events.JoiEvents;
@@ -26,11 +25,11 @@ import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
-import com.github.enerccio.joi.domain.service.JoiTaskService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.SummarizerService;
 import com.github.enerccio.joi.domain.service.SummaryService;
 import com.github.enerccio.joi.domain.service.SummaryService.Lane;
+import com.github.enerccio.joi.domain.summary.ConversationHold;
 import com.github.enerccio.joi.domain.summary.MessageTokens;
 import com.github.enerccio.joi.domain.summary.ModelRound;
 import com.github.enerccio.joi.domain.summary.SummaryDays;
@@ -62,6 +61,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
@@ -69,7 +69,6 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +111,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     @Autowired
     private SummaryService summaryService;
     @Autowired
-    private JoiTaskService joiTaskService;
+    private ObjectProvider<ConversationHold> holds;
     @Autowired
     private ChatService chatService;
     @Autowired
@@ -518,8 +517,14 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         return MessageTokens.of(message);
     }
 
+    /** Whether something of hers is still open, so that a pause is not the end of what they talked about. */
     private boolean waiting(Joi joi) throws Exception {
-        return !joiTaskService.findByStatus(joi, EnumSet.of(JoiTaskStatus.QUEUED, JoiTaskStatus.RUNNING, JoiTaskStatus.WAITING)).isEmpty();
+        for (ConversationHold hold : holds) {
+            if (hold.holds(joi)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Her summary model: hers, the user's; else the small-jobs model, the heavy one, the chat model, each hers first. */
@@ -859,7 +864,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                     } else {
                         out.append(user).append(": ");
                     }
-                    out.append(WebResults.brief(StringUtils.defaultString(message.getInput())).strip());
+                    out.append(ResultBlocks.brief(StringUtils.defaultString(message.getInput())).strip());
                     // the image is not in a summary: what a model that sees wrote about it, else that there was one
                     List<String> notes = message.imageNoteTexts();
                     for (int i = 0; i < message.imageUuids().size(); i++) {
@@ -872,7 +877,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
                     if (usage.kept()) {
                         out.append('(').append(character).append(" used ").append(usage.name())
                                 .append(StringUtils.isBlank(usage.arguments()) || "{}".equals(usage.arguments().strip()) ? "" : " " + usage.arguments().strip())
-                                .append(", which answered: ").append(WebResults.brief(StringUtils.defaultString(usage.result())).strip()).append(")\n");
+                                .append(", which answered: ").append(ResultBlocks.brief(StringUtils.defaultString(usage.result())).strip()).append(")\n");
                     }
                 }
                 if (StringUtils.isNotBlank(message.getResponse())) {

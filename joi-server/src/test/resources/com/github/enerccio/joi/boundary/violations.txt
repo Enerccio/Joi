@@ -14,11 +14,6 @@ api/JoiApi
     domain/web/TaskInfos
     extensions/ExtensionHook
 
-domain/chat/WebResults
-    domain/chat/WebResultTools
-    domain/collections/WebResultKind
-    domain/model/impl/WebResult
-
 domain/persona/JoiPromptField
     domain/templates/AlertEventTemplateData
     domain/templates/ExtensionEventTemplateData
@@ -28,20 +23,11 @@ domain/persona/JoiPromptField
     domain/templates/WebPromptTemplateData
     domain/templates/WebTaskTemplateData
 
-domain/service/impl/SummarizerServiceImpl
-    domain/collections/JoiTaskStatus
-    domain/service/JoiTaskService
-
 ui/dialogs/JoiDialog
     ui/dialogs/joi/JoiEventsPart
     ui/dialogs/joi/JoiFilesPart
     ui/dialogs/joi/JoiProfilesPart
     ui/dialogs/joi/JoiTasksPart
-
-ui/jobs/AssistantsRunsGrid
-    domain/collections/JoiTaskStatus
-    domain/model/impl/JoiTask
-    domain/service/JoiTaskService
 
 ui/workspace/JoiWorkspace
     domain/extensions/JoiExtensions

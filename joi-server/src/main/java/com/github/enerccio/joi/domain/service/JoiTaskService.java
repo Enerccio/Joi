@@ -15,6 +15,9 @@ public interface JoiTaskService extends ExtendableService<JoiTask, JoiTaskReposi
     /** The tasks in one of the states, oldest first. */
     List<JoiTask> findByStatus(Joi joi, Collection<JoiTaskStatus> statuses) throws Exception;
 
+    /** The tasks that are not at their end: queued, running, or waiting for the user's answer; oldest first. */
+    List<JoiTask> findOpen(Joi joi) throws Exception;
+
     /** The tasks waiting to run, in the order they were started. */
     List<JoiTask> findQueued(Joi joi) throws Exception;
 }

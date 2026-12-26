@@ -57,6 +57,9 @@ same package, a full name and an inlined constant. It does not see a type that i
 - `boundary/violations.txt` lists the assistant classes that core classes still name. A new one fails the test: use an extension point of the core
   instead of adding it to the list. A line whose reference is gone fails too: delete the line.
 
+The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
+`CharacterStagesTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
+
 **`ToolsGoldenTest`** keeps the functions the model is given as they are, since they stand first in the prompt the model server caches. It runs a turn with
 every source of functions on (a node, the workspace, an extension's function and task, her body, the web, ...) and compares their order and their full
 definitions with `domain/chat/tools-golden.json`; a second turn at another time has to give the same. After a change that is meant, write the

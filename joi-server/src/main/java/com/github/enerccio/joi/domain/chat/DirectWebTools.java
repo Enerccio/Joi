@@ -89,7 +89,7 @@ public class DirectWebTools implements TurnToolProvider {
             offered.add(readPage(turn, now));
             event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
             // her calls stay in her history: the result in full in this turn, a note with its reference in the later prompts
-            // (WebResults.brief), so she knows what she looked up and can read it again
+            // (ResultBlocks.brief), so she knows what she looked up and can read it again
             TurnProperties.keep(event.getProperties(), READ_ONLY);
         }
     }
