@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
@@ -8,7 +9,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.BodyService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.protocol.node.ShowExpression;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
@@ -36,7 +36,7 @@ public class ExpressionTools implements TurnToolProvider {
     private BodyService bodyService;
 
     @Autowired
-    private NodeService nodeService;
+    private CharacterStages stages;
 
     private final ObjectMapper jackson = new ObjectMapper();
 
@@ -93,8 +93,8 @@ public class ExpressionTools implements TurnToolProvider {
             Double weight = number(arguments.get("strength"), 0.1, 1);
             Double seconds = number(arguments.get("seconds"), 1, ShowExpression.MAX_SECONDS);
             try {
-                int nodes = nodeService.express(joi, new ShowExpression(name, weight, seconds));
-                continuation.complete(nodes == 0 ? "You are not shown anywhere now, nobody saw it." : "You show " + name + ".");
+                int shown = stages.express(joi, name, weight, seconds);
+                continuation.complete(shown == 0 ? "You are not shown anywhere now, nobody saw it." : "You show " + name + ".");
             } catch (Exception e) {
                 log.warn("She could not show {}: {}", name, e.getMessage(), e);
                 continuation.fail("It failed: " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));

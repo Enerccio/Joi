@@ -143,8 +143,8 @@ the watchers (`watchMoods`: `NodeService` sends the `mood` frame to her nodes, a
 changed it and she has chatted, queues `mood.changed`. The day's roll tells the watchers too. `MoodTools` offers `set_mood` to every turn: her
 own choice, so no event. The face of a mood is `Mood.face` (`MoodFace`, the built-in value changed by the user's `MoodSetting`), sent with the frame.
 `ExpressionTools` offers `set_expression` the same way: the expressions of the active body's model (`BodyService.expressions`: its mood presets but
-`neutral`, and its own ones, with something bound) as an enum, `strength` (0.1 to 1) and `seconds` (1 to 60), clamped; `NodeService.express` sends the
-`expression` frame (`ShowExpression`, protocol 1.15) to her nodes. Nothing is stored and there is no event. It is `readOnly` and
+`neutral`, and its own ones, with something bound) as an enum, `strength` (0.1 to 1) and `seconds` (1 to 60), clamped; `CharacterStages.express` shows it (see
+*Where she is shown* in [Bodies and models](bodies.md)): the `expression` frame (`ShowExpression`, protocol 1.15) to her nodes. Nothing is stored and there is no event. It is `readOnly` and
 `noAnswer`, like `play_animation`.
 
 ## The prompt is built for the model's cache

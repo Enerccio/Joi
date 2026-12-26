@@ -127,10 +127,10 @@ one; the server treats every node the same.
     `error` frame on the node socket) and `bad_image` (400, 413). See *Images in the chat*.
   - **Her mood as a frame (1.10, built).** The node frame `mood` (`MoodState`: the mood's `mood` key, its `name`, the `expression` with its `weight`
     and the `eyes`, as the user has them set) is sent after the manifest and on every change of her mood (`ChatService.watchMoods`,
-    `NodeService.mood`): the day's roll, the user's switch in the Joi dialog, her own `set_mood`, a change of the mood's face in User Settings. The
+    `CharacterStage.mood`): the day's roll, the user's switch in the Joi dialog, her own `set_mood`, a change of the mood's face in User Settings. The
     node follows it at once; the reply's and the info's `mood` stay as the name for the UI only.
   - **Privacy mode as a frame (1.19, built).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server) goes both
-    ways: the server sends it after the manifest and on every change (`NodeService.privacy`, to every node of hers, the one that switched
+    ways: the server sends it after the manifest and on every change (`CharacterStage.privacy`, to every node of hers, the one that switched
     it too); a node sends it with `on` to switch the mode, answered by `error` `conflict` with the frame's id when the user has no private
     chat model. See Privacy mode.
   - **A file for the user (1.22, built).** A node that can save files offers the tool `offer_file`; its arguments are a `FileOffer`
@@ -143,7 +143,7 @@ one; the server treats every node the same.
   - **Kept tool results (1.18, built).** A tool of the manifest may say `keepResult`: her calls of it and what it answered stay in
     her history (see A chat turn → Her tool results in the history). A node older than 1.18 sends none, so nothing of it is kept.
   - **Her stance as a frame (1.17, built). The node frame `stance` (`StanceState`: the uuid and `name` of the animation she holds, nulls
-    for none) is sent after the manifest and on every change (`NodeService.stance`: her `set_stance` and `end_stance`, the user ending it
+    for none) is sent after the manifest and on every change (`CharacterStage.stance`: her `set_stance` and `end_stance`, the user ending it
     in the Joi dialog). The node loops it in place of idle and talking until it changes; one whose body lacks the animation plays as with
     none. See Bodies → Stances.
   - **Pairing a phone by its camera (1.9, built).** User Settings → Access has *Pair a device* (the platform's `PairDeviceDialog`): a dialog with a QR code of
@@ -349,7 +349,9 @@ Rules of the split:
 
 - **Core never refers to the assistant.** The assistant plugs into extension points of the core, which collects them
   by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `EventSink` (something happened that
-  she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, mood, stance, privacy),
+  she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, a body
+  that changed, mood, stance, privacy; built, `CharacterStages` tells every one of them, the nodes are Joi's; with none,
+  `play_animation` and `set_expression` answer that nobody saw it),
   `PromptField` (the assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
   settings, `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
   assistant class.

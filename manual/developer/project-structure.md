@@ -27,7 +27,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.persona` | `JoiPromptField` (and `TemplateOverride`: a template against its parent in the chain), personalities, moods (`Mood` with its `MoodFace`, the user's `MoodSetting`) and the attributes of an assistant |
 | `domain.templates` | the data of every prompt template (`*TemplateData`) |
 | `domain.components` | small helpers kept on platform entities, e.g. `TextModelTypes` and `PrivateModel` (the Private mark of a text model) in the AI's attributes |
-| `domain.bodies`, `.animations` | models, capabilities, appearance, outfits, profiles (`Profiles`, kept by `ProfileService`), spring bones, animation steps (`StepRotation`, `StepTranslation`), the folders of the library (`AnimationFolder`, `AnimationFolders`), the ledger of her recent stances (`StanceLog`) |
+| `domain.bodies`, `.animations` | models, capabilities, appearance, outfits, profiles (`Profiles`, kept by `ProfileService`), where she is shown (`CharacterStage`, `CharacterStages`), spring bones, animation steps (`StepRotation`, `StepTranslation`), the folders of the library (`AnimationFolder`, `AnimationFolders`), the ledger of her recent stances (`StanceLog`) |
 | `domain.tools`, `domain.web` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading |
 | `domain.events`, `domain.node` | what the core reports (`EventSinks`, `EventSink`), queued events and their merge (see [Events](events.md)); a node's session |
 | `domain.alerts` | her alerts: `Alert`, `Alerts` (the JSON on her), `AlertTime` (when); timed by `AlertServiceImpl` (see [Alerts](alerts.md)) |

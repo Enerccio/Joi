@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.joi.domain.tools.ToolScope;
 import com.github.enerccio.llm.commons.ui.components.ApiKeysView;
@@ -95,7 +96,7 @@ public class UserSettingsPart implements WorkspacePart {
     private com.github.enerccio.joi.domain.service.JoiService joiService;
 
     @Autowired
-    private com.github.enerccio.joi.domain.service.NodeService nodeService;
+    private CharacterStages stages;
 
     @Autowired
     private SettingService settingService;
@@ -576,7 +577,7 @@ public class UserSettingsPart implements WorkspacePart {
         }
         // a mood's face may have changed: her nodes are told the mood as it is now
         for (Joi joi : joiService.findAllForUser()) {
-            nodeService.mood(joi);
+            stages.mood(joi);
         }
     }
 

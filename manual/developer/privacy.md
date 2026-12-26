@@ -38,7 +38,7 @@ Privacy mode keeps a talk in the house while she otherwise uses an external mode
 `PrivacyService.set(joi, on, by, node)` reads her again, does nothing when the mode is already so, refuses to turn it on without a private
 chat model (`IllegalStateException`), writes `privacySince` through `JoiService.update` (so a change of anything else meanwhile is kept),
 writes a note (`ChatService.log`, kinds `privacy.entered` and `privacy.left`), sends the `privacy` frame to her nodes
-(`NodeService.privacy`), asks the summarizer to look at her now (`SummarizerService.check`: her turns run on another chat model from now
+(`CharacterStages.privacy`), asks the summarizer to look at her now (`SummarizerService.check`: her turns run on another chat model from now
 on, and when her history no longer fits it, an `AUTO` job is queued at once instead of at the minute's look or in the user's next turn) and
 calls the watchers. The callers are the Chats tab's switch (`JoiChatsPart`, `By.USER`), a node's `privacy`
 frame (`NodeServiceImpl.privacySwitch`, `By.NODE`; a refusal is `error` `conflict` with the frame's id, then the mode as it is) and her

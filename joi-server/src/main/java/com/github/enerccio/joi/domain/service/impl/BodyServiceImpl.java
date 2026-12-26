@@ -3,6 +3,7 @@ package com.github.enerccio.joi.domain.service.impl;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.bodies.Appearance;
 import com.github.enerccio.joi.domain.bodies.BodyState;
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.domain.bodies.DescribedPart;
 import com.github.enerccio.joi.domain.bodies.ModelCapabilities;
 import com.github.enerccio.joi.domain.bodies.Outfit;
@@ -25,7 +26,6 @@ import com.github.enerccio.joi.domain.service.BodyService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.ProfileService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.ModelService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
@@ -39,7 +39,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -81,10 +80,8 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     @Autowired
     private ResourceService resourceService;
 
-    // the node service uses this one
     @Autowired
-    @Lazy
-    private NodeService nodeService;
+    private CharacterStages stages;
 
 
     @Override
@@ -363,7 +360,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     private void bodyChanged(Joi joi, String profile, boolean all) {
         Runnable tell = () -> {
             try {
-                nodeService.notify(joi, "body", all ? null : Profiles.idOf(profile));
+                stages.bodyChanged(joi, all ? null : Profiles.idOf(profile));
             } catch (RuntimeException e) {
                 log.debug("The nodes of an assistant were not told that her body changed: {}", e.getMessage());
             }

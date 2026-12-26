@@ -77,7 +77,7 @@ A key has scopes: `READ` for the `GET` calls, `WRITE` for the others and the nod
 socket closes with 4001); devices, the local node and no auth have `READ` and `WRITE` (`ApiScopes.deviceScopes`).
 
 **Privacy mode (1.19).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server, ISO 8601) goes both ways
-(`Direction.BOTH`). The server sends it after the manifest (`NodeServiceImpl.sendPrivacy`) and when the mode changes (`NodeService.privacy`,
+(`Direction.BOTH`). The server sends it after the manifest (`NodeServiceImpl.sendPrivacy`) and when the mode changes (`NodeServiceImpl.privacy`,
 to every node of hers). A node sends `{"on": true}` or `false` to switch it (`privacySwitch`): when nothing changed the sender gets the state
 back, and without a private chat model it gets `error` `conflict` with the frame's id and then the state. See [Privacy mode](privacy.md).
 
@@ -95,7 +95,7 @@ no). `NodeServiceImpl` marks its function (`<node>__<tool>`) as kept while the t
 calls of it that worked and what they answered stay in her history (see Chat turn). The reference node keeps `read_file` and `read_page`.
 
 **Her stance (1.17).** The node frame `stance` (`StanceState`: the `animation` uuid and its `name`, both null for none) is the animation she
-holds: sent after the manifest (`NodeServiceImpl.sendStance`) and each time it changes (`NodeService.stance`, called by `StanceServiceImpl`
+holds: sent after the manifest (`NodeServiceImpl.sendStance`) and each time it changes (`NodeServiceImpl.stance`, called by `StanceServiceImpl` through `CharacterStages`
 when she calls `set_stance` or `end_stance`, or the user ends it in her dialog). It is stored on her (`Joi.stance`), so a node that connects
 or reconnects, and a restarted server, show it again. The node loops it in place of idle and talking (`AvatarDirector.stance`) until it
 changes, ignores an `animation` frame meanwhile (the server refuses `play_animation` then and sends none), and plays as with none when its

@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.domain.service.impl;
 
 import com.github.enerccio.joi.domain.animations.StanceLog;
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
@@ -10,7 +11,6 @@ import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.service.AnimationPackService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.StanceService;
 import com.github.enerccio.llm.commons.utils.AppClock;
@@ -35,7 +35,7 @@ public class StanceServiceImpl implements StanceService {
     private AnimationPackService packService;
 
     @Autowired
-    private NodeService nodeService;
+    private CharacterStages stages;
 
     @Autowired
     private ChatService chatService;
@@ -65,7 +65,7 @@ public class StanceServiceImpl implements StanceService {
         save(joi, animation.getUuid(), why, why == null ? null : "she took " + name(animation) + ": " + why, AppClock.now());
         chatService.log(joi, TAKEN, "She takes the stance " + name(animation)
                 + (before == null ? "" : " (was " + name(before) + ")") + (why == null ? "." : ": " + why));
-        nodeService.stance(joi);
+        stages.stance(joi);
         return true;
     }
 
@@ -87,7 +87,7 @@ public class StanceServiceImpl implements StanceService {
             payload.addProperty("from", uuid);
             eventSinks.report(new NewEvent(joi, JoiEvents.STANCE_ENDED, now, personaService.defaults().eventStanceEnded(name), payload));
         }
-        nodeService.stance(joi);
+        stages.stance(joi);
         return before;
     }
 

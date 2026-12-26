@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,7 +11,6 @@ import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.BodyService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.StanceService;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
@@ -47,7 +47,7 @@ public class AnimationTools implements TurnToolProvider {
     private BodyService bodyService;
 
     @Autowired
-    private NodeService nodeService;
+    private CharacterStages stages;
 
     @Autowired
     private StanceService stanceService;
@@ -129,8 +129,8 @@ public class AnimationTools implements TurnToolProvider {
                             + "Change it with set_stance or end it with end_stance.");
                     return;
                 }
-                int nodes = nodeService.animate(joi, pack.getUuid(), pack.getName(), false);
-                continuation.complete(nodes == 0 ? "You are not shown anywhere now, nobody saw it."
+                int shown = stages.animate(joi, pack.getUuid(), pack.getName());
+                continuation.complete(shown == 0 ? "You are not shown anywhere now, nobody saw it."
                         : "You played " + pack.getName() + ".");
             } catch (Exception e) {
                 log.warn("She could not play {}: {}", pack.getName(), e.getMessage(), e);

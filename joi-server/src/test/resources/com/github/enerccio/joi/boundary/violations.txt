@@ -14,12 +14,6 @@ api/JoiApi
     domain/web/TaskInfos
     extensions/ExtensionHook
 
-domain/chat/AnimationTools
-    domain/service/NodeService
-
-domain/chat/ExpressionTools
-    domain/service/NodeService
-
 domain/chat/WebResults
     domain/chat/WebResultTools
     domain/collections/WebResultKind
@@ -33,15 +27,6 @@ domain/persona/JoiPromptField
     domain/templates/TaskEventTemplateData
     domain/templates/WebPromptTemplateData
     domain/templates/WebTaskTemplateData
-
-domain/service/impl/BodyServiceImpl
-    domain/service/NodeService
-
-domain/service/impl/PrivacyServiceImpl
-    domain/service/NodeService
-
-domain/service/impl/StanceServiceImpl
-    domain/service/NodeService
 
 domain/service/impl/SummarizerServiceImpl
     domain/collections/JoiTaskStatus
@@ -67,6 +52,5 @@ ui/workspace/parts/AdminPart
     ui/tools/ToolsPanel
 
 ui/workspace/parts/UserSettingsPart
-    domain/service/NodeService
     domain/tools/ToolScope
     ui/tools/ToolsPanel

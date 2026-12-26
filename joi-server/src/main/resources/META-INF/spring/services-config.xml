@@ -290,6 +290,8 @@
         <property name="entityManager" ref="em" />
     </bean>
     <bean class="com.github.enerccio.joi.domain.service.impl.ProfileServiceImpl" />
+    <!-- where she is shown: every bean that is a CharacterStage (the nodes) -->
+    <bean class="com.github.enerccio.joi.domain.bodies.CharacterStages" />
     <bean class="com.github.enerccio.joi.domain.service.impl.BodyServiceImpl">
         <property name="repository" ref="bodyRepository" />
     </bean>

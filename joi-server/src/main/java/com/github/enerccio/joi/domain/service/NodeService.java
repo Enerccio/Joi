@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.node.NodeSession;
 import com.github.enerccio.joi.domain.node.NodeTransport;
@@ -10,9 +11,11 @@ import java.util.List;
  * The nodes connected over the node WebSocket ({@code DESIGN.md} → The node protocol, {@code asyncapi.yaml}): their
  * handshake, the tools each offers (to her turns, as {@code <node>__<tool>}), the turns they start ({@code say}) and
  * the server starts on them (her first waking up, the greeting when the user is back), the calls of their tools, the
- * events and the heartbeat. The transport is the endpoint's ({@code api/NodeEndpoint}).
+ * events and the heartbeat. They are where she is shown, the {@link CharacterStage}: each call of it is a frame to her nodes
+ * ({@code animation}, {@code expression}, {@code mood}, {@code stance}, {@code privacy}, the {@code event} {@code body}), and a node that
+ * connects is told by itself, after its manifest. The transport is the endpoint's ({@code api/NodeEndpoint}).
  */
-public interface NodeService {
+public interface NodeService extends CharacterStage {
 
     /** How often a node sends a frame at least; silent for twice this, it is closed. */
     int HEARTBEAT_SECONDS = 30;
@@ -77,36 +80,4 @@ public interface NodeService {
      * @return false when no node of hers is connected: the caller keeps the event for later
      */
     boolean tell(Joi joi, String text, String cause);
-
-    /**
-     * She plays an animation: an {@code animation} frame to her nodes.
-     *
-     * @return how many nodes were told (none when no node is connected)
-     */
-    int animate(Joi joi, String animation, String name, boolean loop);
-
-    /**
-     * Has her nodes show an expression on her face for a few seconds (the {@code expression} frame, her {@code set_expression}).
-     *
-     * @return to how many nodes it went
-     */
-    int express(Joi joi, com.github.enerccio.joi.protocol.node.ShowExpression expression);
-
-    /**
-     * Tells her nodes her mood and how it shows on her face (a {@code mood} frame): after the mood changed, or the user edited it.
-     * Called by the user's own thread (the mood is looked up for the user in scope). A node that connects is told by itself.
-     */
-    void mood(Joi joi);
-
-    /**
-     * Tells her nodes the animation she holds now, her stance (a {@code stance} frame; none ends it): after it changed.
-     * Called by the user's own thread. A node that connects is told by itself, after its manifest.
-     */
-    void stance(Joi joi);
-
-    /**
-     * Tells her nodes whether privacy mode is on (a {@code privacy} frame): after it changed. A node that connects is told by itself,
-     * after its manifest.
-     */
-    void privacy(Joi joi);
 }

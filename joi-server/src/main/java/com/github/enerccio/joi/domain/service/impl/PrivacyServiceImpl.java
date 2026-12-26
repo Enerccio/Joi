@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.service.impl;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStages;
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.PrivacyNotes;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
@@ -10,7 +11,6 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.JoiService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.joi.domain.service.StanceService;
@@ -49,7 +49,7 @@ public class PrivacyServiceImpl implements PrivacyService {
     @Autowired
     private ChatService chatService;
     @Autowired
-    private NodeService nodeService;
+    private CharacterStages stages;
     @Autowired
     private PersonaService personaService;
     @Autowired
@@ -96,7 +96,7 @@ public class PrivacyServiceImpl implements PrivacyService {
                 stanceService.end(stored, false, "privacy mode was turned off");
             }
         }
-        nodeService.privacy(stored);
+        stages.privacy(stored);
         // her turns now run on another chat model (the private one, whose context is often much shorter, or back): when her history
         // would not fit it, it is summarized now, not in the user's next turn (the minute's look would only come later)
         summarizerService.check(stored);

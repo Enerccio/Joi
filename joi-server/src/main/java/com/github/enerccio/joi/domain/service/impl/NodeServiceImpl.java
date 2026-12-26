@@ -154,7 +154,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
     @Autowired
     private PrivacyService privacyService;
 
-    /** Lazy: the summarizer tells her through this service. */
+    /** Lazy: what the summarizer writes is told to her through this service ({@code QueuedEventSink}). */
     @Autowired
     @Lazy
     private SummarizerService summarizerService;
@@ -458,6 +458,11 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
     }
 
     @Override
+    public void bodyChanged(Joi joi, String profile) {
+        notify(joi, "body", profile);
+    }
+
+    @Override
     public String profileOf(NodeSession session) {
         return profiles(session.joiId()).profileOf(nodeId(session));
     }
@@ -628,19 +633,20 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
     }
 
     @Override
-    public int animate(Joi joi, String animation, String name, boolean loop) {
+    public int animate(Joi joi, String animation, String name) {
         List<NodeSession> nodes = sessions(joi);
         for (NodeSession session : nodes) {
-            session.send(NodeMessage.ANIMATION, null, null, new PlayAnimation(animation, name, loop ? Boolean.TRUE : null));
+            session.send(NodeMessage.ANIMATION, null, null, new PlayAnimation(animation, name, null));
         }
         return nodes.size();
     }
 
     @Override
-    public int express(Joi joi, com.github.enerccio.joi.protocol.node.ShowExpression expression) {
+    public int express(Joi joi, String expression, Double weight, Double seconds) {
+        ShowExpression shown = new ShowExpression(expression, weight, seconds);
         List<NodeSession> nodes = sessions(joi);
         for (NodeSession session : nodes) {
-            session.send(NodeMessage.EXPRESSION, null, null, expression);
+            session.send(NodeMessage.EXPRESSION, null, null, shown);
         }
         return nodes.size();
     }

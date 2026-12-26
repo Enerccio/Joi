@@ -49,8 +49,8 @@ the names of the nodes that connected (`seen`, at hello, so a node can be assign
 `partStates`, `switchPart`, `changePart`, `wear`, `wearOutfit`, `activate`, `switchBody`, `appearance`, `toggles`, `currentOutfit`,
 `bodyInfos`, `prompt`. The calls without it are the default profile (they are overrides with their own transaction, not default methods: a
 default method called through the proxy would run its inner call outside the transaction). A change calls `bodyChanged(joi, profile)`, which
-sends the `event` `body` through `NodeService.notify(joi, event, profile)` to the nodes in that profile only (a change of the default
-profile's active body, a deleted body or a model's change goes to all).
+tells `CharacterStages.bodyChanged(joi, profile)` once the change is committed; the nodes in that profile only get the `event` `body` (a change of the default
+profile's active body, a deleted body or a model's change, profile null, goes to all).
 
 Which profile a turn is in: a node's turn gets `TurnInput.profile` from `NodeService.profileOf(session)` (its `hello.nodeId`);
 `ChatServiceImpl.chat` fills a turn that comes from no node with the profile of the last one. `PrepareStep` gives
@@ -108,6 +108,23 @@ A processed model is exported as a `.joim`, written on the dialog's Exit when it
 replaces is deleted with its file at once (`ModelService.discardDerived`). `ModelService.cleanUp` frees what a converted model no longer needs. The
 formats are in `joi-protocol` (see [The protocol](protocol.md)).
 
+## Where she is shown
+
+The core does not know what shows her: it calls the bean `CharacterStages` (`domain/bodies`), which passes each call to every bean of the type `CharacterStage`. They are looked up at the call
+(an `ObjectProvider`), since a stage uses services that use this one.
+
+| Method | When | Who calls it |
+|---|---|---|
+| `animate(joi, animation, name)` | she plays an animation once | `AnimationTools` |
+| `express(joi, expression, weight, seconds)` | she shows an expression for a moment | `ExpressionTools` |
+| `bodyChanged(joi, profile)` | her body is to be read again; after the commit | `BodyServiceImpl` |
+| `mood(joi)` | the face of a mood changed in User Settings | `UserSettingsPart` |
+| `stance(joi)` | she holds another animation, or none | `StanceServiceImpl` |
+| `privacy(joi)` | privacy mode was switched | `PrivacyServiceImpl` |
+
+`animate` and `express` return in how many places she is shown, all stages added up: with 0 (no stage, or a stage that shows her nowhere now) her function answers that nobody saw it. Joi's stage is
+`NodeServiceImpl` (`NodeService` extends `CharacterStage`): every call is a frame to her connected nodes. `CharacterStagesTest` has the calls with several stages and with none, `NodeServiceTest` the frames.
+
 ## Animations
 
 `Animation` is a clip (a VRMA resource with its name, description, tags and what `VrmaFiles` read from the JSON chunk). `AnimationPack` is an
@@ -129,7 +146,7 @@ sends an `animation` frame to her nodes.
 **Stances.** `AnimationTools` also offers `set_stance` (an animation by name, the same list) and `end_stance`: an animation she holds,
 looped in place of idle and talking until she ends it or takes another (dancing, sitting). `StanceService` (`StanceServiceImpl`) keeps it
 on her (`Joi.stance`, the uuid, an extended attribute), notes it in the conversation (`stance.taken`, `stance.left`), and tells her nodes
-(`NodeService.stance`, the `stance` frame); when the user ends it (`end(joi, true)`, the End button of `JoiAnimationsPart`) she gets the
+(`CharacterStages.stance`, the `stance` frame); when the user ends it (`end(joi, true)`, the End button of `JoiAnimationsPart`) she gets the
 event `stance.ended` (`JoiDefaults.eventStanceEnded`). `BodyServiceImpl.prompt` sets `BodyTemplateData.stance` (with `stanceSince` and
 `stanceReason`) when the active body plays that animation, `animated` when it plays any, and `recentStances` from her ledger
 (`StanceLog`: `Joi.stanceLog`, the last five, each the uuid, from, to, `why` and `endedWhy`, said by `describe` with fixed times); the

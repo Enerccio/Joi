@@ -24,6 +24,9 @@ A node is a client of the node WebSocket: `GET /api/v1/node` with `Upgrade: webs
 Every message is a JSON text frame `{"type", "id", "ref", "data"}`: `type` names the data's schema, `id` is set when an answer refers to it, `ref` is the frame it
 answers. Unknown types and fields are ignored.
 
+On the server `NodeService` keeps the connections. It is where the core shows her: a `CharacterStage`, whose calls become the frames `animation`, `expression`, `mood`, `stance`, `privacy` and the
+`event` `body` (see *Where she is shown* in [Bodies and models](bodies.md)).
+
 ## The conversation
 
 1. **Handshake.** `hello` (protocol version, the node's stable id and short name, kind, software, the assistant, its parts) answered by `welcome` (the version
