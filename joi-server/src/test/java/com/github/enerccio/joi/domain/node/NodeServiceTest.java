@@ -1306,6 +1306,8 @@ class NodeServiceTest extends PlatformTestBase {
     @Test
     void sheChangesHerOwnMoodWithSetMoodAndIsNotToldAboutIt() throws Exception {
         joi.setMood("calm");
+        // today's mood already: her first turn of the day would roll one, and "playful" would leave set_mood nothing to change
+        joi.setMoodSince(new java.util.Date());
         joi = joiService.save(joi);
         llm.enqueue(MockLLMResponse.text("Hello."),
                 MockLLMResponse.toolCall("set_mood", "{\"mood\":\"Playful\"}"),
