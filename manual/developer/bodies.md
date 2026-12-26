@@ -33,7 +33,7 @@ body of hers is active. Her bodies have different names, case aside (she switche
 | `Outfit` | | a preset of the model's toggles with a name and a description; a JSON list on the body |
 | `SpringBones`, `SpringChain` | | the spring chains guessed from bone names and written into the VRM |
 | `Blender` | | runs headless Blender, one process at a time; each run is a call of the job of the conversion (see [Jobs](jobs.md)); its output is read on a thread of its own, so the timeout holds and a hung Blender is killed and frees the lock |
-| `ModelFiles`, `ConversionSource`, `ConversionReport` | | unpacking the upload, finding the avatar, what the converter reports |
+| `ModelFiles`, `ConversionSource`, `ConversionReport` | | unpacking the upload, finding the avatar, what the converter reports; a refused upload is a `ModelFileException` with its reason (not a model, no model inside, unreadable: the cause is in the log) |
 
 ## Profiles
 
@@ -80,6 +80,9 @@ keys are in the script's docstring. By hand:
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python convert_avatar.py -- config.json
 ```
+
+VRM 1.0 allows no negative scale, so `apply_negative_scales` puts the scale of a mirrored mesh into the mesh, with its shape keys and normals. When the add-on refuses an export it
+returns only `CANCELLED`; `export_errors` asks its validator for the reasons, which become the error of the conversion. `ConvertAvatarTest` runs the script in the real Blender (skipped without it).
 
 Nothing is filtered on its own: the avatar FBX, the meshes, the shape keys to delete or bake and the largest texture are the user's choice.
 Spring bones are not made by the converter: `SpringBones` rewrites only the VRM's JSON chunk and copies the binary. A VRM comes from the user

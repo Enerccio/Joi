@@ -26,6 +26,12 @@ mouse). Where you leave the divider is remembered. Changes are stored at once; t
 There is no size limit: the upload streams into a file of yours and never into memory. In a zip or a package the avatar is
 found by itself: VRM before GLB, glTF, FBX; among FBX files the humanoids, the largest of them (props and helper rigs are small).
 
+A file that can't be used is refused, and the message says why:
+
+- **incomplete or damaged:** a zip or a package that can't be read to its end. Wait until its download or copy is done, then upload it again;
+- **no model in this file:** a package of shaders, textures or animations, or an add-on for an avatar you have to own already;
+- **not a model:** another kind of file. A package inside a zip is not looked into: unpack the zip and upload the package.
+
 ## Conversion to VRM
 
 A model that is not VRM is converted on the server with Blender and the VRM add-on (see [Install the server](../getting-started/server.md)
