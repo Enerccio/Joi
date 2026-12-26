@@ -6,7 +6,7 @@ covers:
   - joi-core/src/test
   - joi-server/src/test
   - joi-node/src/test
-verified: 1e50487
+verified: 1f85fdc
 ---
 
 # Testing

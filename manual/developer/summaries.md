@@ -8,7 +8,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummarizerServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummaryServiceImpl.java
   - joi-core/src/test/java/com/github/enerccio/joi/domain/service/impl/SummaryTokensTest.java
-verified: 1e50487
+verified: 1f85fdc
 ---
 
 # Summaries

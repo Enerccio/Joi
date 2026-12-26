@@ -12,7 +12,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
   - joi-core/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
   - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivateFilesTurnTest.java
-verified: 1e50487
+verified: 1f85fdc
 ---
 
 # Privacy mode
