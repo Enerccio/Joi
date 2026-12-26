@@ -23,13 +23,14 @@ The node protocol): `api/` (`JoiApiServlet`, `JoiApi`), `domain/chat/ChatService
 ## Build
 
 Maven reactor at the root (`joi-parent`): `llm-vaadin-commons` (the platform, from the submodule), `joi-protocol`,
-`joi-sherpa`, `joi-core`, `joi-server` and `joi-node`.
-JDK 25+, Maven 3.9. Clone with `git clone --recurse-submodules` (or `git submodule update --init`).
+`joi-sherpa`, `joi-core` (the core, a submodule too), `joi-server` and `joi-node`.
+JDK 25+, Maven 3.9. Clone with `git clone --recurse-submodules` (or `git submodule update --init`): without the submodules nothing builds, the node and the phone apps
+neither (the renderer page copies the viewer from `joi-core`).
 
 ```bash
 mvn -N install                                                # Joi's parent POM into ~/.m2 (the platform has none)
 mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
-mvn install -DskipTests -pl joi-core                          # the core, after each change in it: joi-server, run alone, takes it from ~/.m2
+mvn install -DskipTests -pl joi-core                          # the core, after each change in it or a bump of its submodule: joi-server, run alone, takes it from ~/.m2
 mvn test -pl joi-core -Dtest=ChatTurnTest                     # the core's tests (the classes you touched)
 mvn test -pl joi-server -Dtest=JoiContextTest                 # the assistant's and Joi's as a whole; needs joi-core installed (its test-jar)
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
@@ -101,7 +102,7 @@ with the code.
   drawn by `tools/MakeIcons.java` from the same shapes as the SVG `joi-server/.../webapp/icons/joi.svg` (the master, also the page's favicon);
   `tools/upgrade_mac_client.sh` builds the client app (`joi-client`, the root POM's profile `client`: the node alone, no server) and installs it as `~/Applications/JoiNode.app` (the scheduled task `upgrade-joi-mac-client` runs it). The node side of the socket is `joi-node/.../node/local` (`UnixHttp`, `UnixWebSocket`), `LocalMode`, `NodeInstance`.
   See `manual/developer/desktop.md`. Only macOS arm64 is tried locally; the other platforms are built by `desktop.yml`.
-- `.github/workflows/` (`test.yml`, `server.yml`: the WAR, the extension JARs and the multi-arch image on ghcr.io; `desktop.yml`: the desktop app per platform; `manual.yml`), `dependabot.yml`, `tools/version_from_tag.sh` (a `v*` tag is the version of Joi's POMs, not the platform's); see `manual/developer/building.md`.
+- `.github/workflows/` (`test.yml`, `server.yml`: the WAR, the extension JARs and the multi-arch image on ghcr.io; `desktop.yml`: the desktop app per platform; `manual.yml`), `dependabot.yml`, `tools/version_from_tag.sh` (a `v*` tag is the version of Joi's POMs, not the platform's or the core's; `.mvn/maven.config` gives the core's POM the version of `joi-protocol`); see `manual/developer/building.md`.
 - `Dockerfile`, `docker-compose.yml`, `docker-entrypoint.sh` — the server's image (the platform, the protocol and the server built into the WAR,
   run by Jetty, with ffmpeg and headless Blender; the data folder `JOI_DATA` is the volume). Not the node. See `manual/user/getting-started/docker-server.md`.
 - `llm-vaadin-commons/` — git submodule of the platform (Marginalia's former platform layer, artifact
@@ -110,7 +111,10 @@ with the code.
   style template.
 - `llm-vaadin-commons-extensions/` — git submodule of the platform's extensions (OSGi bundles, `com.github.enerccio.llmc.extensions.*`):
   Joi ships `anthropic`, `google-genai`, `grok` and `prompt-history` (modules of `joi-extensions/pom.xml`). Never edit them from here.
-- `joi-core/` — the core of the server, a JAR (`DESIGN.md` → Core and assistant, `manual/developer/core.md`): the character, the chat turn, personas and prompts, memories, summaries,
+- `joi-core/` — git submodule of the core of the server (`../joi-core`, artifact `io.github.enerccio:joi-core`, its own version, `joi-core.version` in the root POM; no parent POM), pinned at a commit.
+  Read its `CLAUDE.md` before changing it. A bug or a feature of the core is made there, inside the submodule: fetch and pull its `master` first (a fresh submodule is on a detached HEAD:
+  `git -C joi-core switch master`), commit in it with its tests, and move the pointer in a commit here (push the submodule before Joi, when the user asks to push). `git add joi-core` stages the pointer only.
+  It is a JAR (`DESIGN.md` → Core and assistant, `manual/developer/core.md`): the character, the chat turn, personas and prompts, memories, summaries,
   privacy, profiles, bodies, models, animations, speech, their Vaadin UI and the HTTP API of the chat and the body's files. It never names an assistant class (it is compiled without
   `joi-server`); the assistant plugs into its extension points. Packages `com.github.enerccio.joi.*`, as `joi-server`'s: look for a class in both. Woven in its own build; its frontend files are in
   `src/main/resources/META-INF/frontend`, its Spring files in `META-INF/spring` (`joi-core-platform.xml`, `joi-core-services.xml`). No persistence unit and no migrations: the database is the application's.
@@ -126,7 +130,7 @@ with the code.
   (`V2__<what>.sql`, then V3, ...) next to it: a platform entity change too. Write it so it runs on a database that already has
   data (defaults for a new NOT NULL column, `ALTER TABLE`, backfills; SQLite rebuilds a table to drop or retype a column),
   and add a test that migrates a database from the previous version when the change moves data. When it changes a table of the platform or the core,
-  write the core's test schema again (`mvn test -pl joi-server -Dtest=CoreSchemaTest -Djoi.core-schema.write=true`, then install `joi-core`). Never delete a user's
+  write the core's test schema again (`mvn test -pl joi-server -Dtest=CoreSchemaTest -Djoi.core-schema.write=true`, then install `joi-core`; the file is in the submodule and is committed there). Never delete a user's
   database to apply a change.
   The rest of this entry is about both modules. The page after the login is `ui/workspace/JoiWorkspace` (tabs of `WorkspacePart`s, state kept by
   `WorkspaceAutosave`; parts in `ui/workspace/parts`). Speech is in `tts/` (servers, voices; copied from Marginalia's

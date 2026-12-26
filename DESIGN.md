@@ -335,8 +335,8 @@ The node is a plain Java daemon (no Vaadin, no AspectJ weaving), the renderer is
 Most of the server does not need her to be an assistant: a character with a personality, a body, a voice, memories
 and a conversation is enough for a roleplay chat app. So the server is two modules:
 
-- **Core** (`joi-core`, a JAR; later a repository of its own that Joi and other applications pin as a submodule,
-  like the platform): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
+- **Core** (`joi-core`, a JAR in a repository of its own, that Joi and other applications pin as a submodule,
+  like the platform; its version is its own): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
   prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin
   UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
   providers).
@@ -369,6 +369,9 @@ Rules of the split:
   Built.
 - **Both modules use the packages `com.github.enerccio.joi.*`**, and a package can have classes in both: extensions link to the
   names. An extension sees the classes of both by boot delegation, and compiles against `joi-core` and `joi-server`'s `-classes` JAR.
+- **`joi-protocol` stays in Joi's repository.** The core uses the records of the HTTP API and the `.joim` / `.joia`
+  containers from it, so the core built alone needs it installed; its version there is a property, which Joi sets to its
+  own (`.mvn/maven.config`).
 - **The database is the application's.** The core has no migrations: each application carries the core's tables in
   its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
   The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an

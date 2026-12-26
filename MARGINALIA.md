@@ -16,7 +16,7 @@ extension point, not a reason to put Joi code there.
   Marginalia. It is a **git submodule of the Joi repository** (`llm-vaadin-commons/`, URL `../llm-vaadin-commons`), at a
   pinned commit, built from source in Joi's reactor. Marginalia is no longer a submodule; `../marginalia` stays the template
   for style and structure.
-- joi-core and joi-server (the core of the server and the WAR) depend on the platform only. It does not need the narrative core (layer 2) or the novel application
+- joi-core (the core of the server, a submodule of Joi like the platform, `joi-core/`, URL `../joi-core`) and joi-server (the WAR) depend on the platform only; both POMs name the same version of it. It does not need the narrative core (layer 2) or the novel application
   (layer 3). The provider extensions (`anthropic`, `google-genai`, `grok`) and the prompt history come from
   **llm-vaadin-commons-extensions**, a second submodule (`llm-vaadin-commons-extensions/`, packages `com.github.enerccio.llmc.extensions.*`,
   2.0.0); Joi's copies of Marginalia's plugins are gone. Joi declares the platform's places for them (`UserExtensionContainer`,

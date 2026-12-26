@@ -31,7 +31,7 @@ converted models, animations, speech, and the permission to use tools. It runs t
 number of nodes.
 
 Its code is two modules: `joi-core`, the character with her conversation, body, voice and their UI, and `joi-server`, the WAR, which adds what makes her
-an assistant. See [The core](core.md).
+an assistant. The core is a repository of its own and a git submodule of Joi. See [The core](core.md).
 
 A turn of hers is a chain of asynchronous steps (see [A chat turn](chat-turn.md)). Server-side tools (memory, web, bodies, animations)
 are functions the turn offers; the nodes' tools join each turn (`NodeServiceImpl` is one of its `TurnToolProvider`s) while the node is connected (a phone's also while it is away within its window, so the start of the prompt stays the same).

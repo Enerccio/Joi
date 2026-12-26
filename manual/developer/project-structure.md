@@ -15,7 +15,7 @@ verified: 1e50487
 
 ## Modules
 
-See the [Developer guide](index.md). The server's Java is under `com.github.enerccio.joi`, in two modules: the core in `joi-core`, the assistant in `joi-server`
+See the [Developer guide](index.md). The server's Java is under `com.github.enerccio.joi`, in two modules: the core in `joi-core` (a git submodule), the assistant in `joi-server`
 (see [The core](core.md)). A package can have classes in both.
 
 ## Packages of the server

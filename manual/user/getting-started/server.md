@@ -17,7 +17,7 @@ for a server you build or run yourself.
 
 ## Get the source and build
 
-Clone with the submodules, because Joi builds on its platform, llm-vaadin-commons, which is a submodule:
+Clone with the submodules: the platform Joi builds on (llm-vaadin-commons) and the core of the server (joi-core) have repositories of their own:
 
 ```bash
 git clone --recurse-submodules https://github.com/Enerccio/Joi

@@ -22,7 +22,7 @@ code does.
 |---|---|
 | `joi-protocol` | the public API: JSON Schemas, `openapi.yaml`, `asyncapi.yaml`, the `.joim` and `.joia` containers, and the Java records that follow them. It needs only Gson and the platform's wire format of the login |
 | `joi-sherpa` | sherpa-onnx (its Java API and the natives of one machine) as one JAR, for the voice input of the node |
-| `joi-core` | the core of the server (a JAR): the character, the LLM tool loop, memory, moods, bodies, speech, the API of the chat and the Vaadin UI |
+| `joi-core` | the core of the server (a JAR), a git submodule with a repository of its own: the character, the LLM tool loop, memory, moods, bodies, speech, the API of the chat and the Vaadin UI |
 | `joi-server` | the server (the WAR): the core, and what makes her an assistant: nodes, events, alerts, the web, tasks, tools, extensions |
 | `joi-node` | the reference node: server client, node socket, avatar director, the terminal node and the JavaFX app with its renderer |
 | `joi-desktop` | the desktop app: the server with a tray icon and the node in one installation (jlink, jpackage), behind the root POM's profile `desktop` |

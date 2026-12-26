@@ -48,7 +48,7 @@ registered on the turn must be unregistered after the test: the chat service is 
 Each module of the server has its own tests (see [The core](core.md)). `joi-core`'s run without the assistant on the class path; `joi-server`'s test the assistant and what the two do together. What a test needs of the
 assistant decides where it goes: one that names a task, a node, an alert, a file of her workspace, a queued event or an extension of Joi's is `joi-server`'s, as is one that starts all of Joi; any other is `joi-core`'s. A test class is in one module
 only; where both have something to check about the same thing there are two (`JoiCleanupTest` and `AssistantCleanupTest`, `AssistantsRunsTest` and `TaskRunsTest`). After a change that touches the border, run
-`CoreApplicationTest`, `ToolsGoldenTest` and `CoreSchemaTest`.
+`CoreApplicationTest`, `ToolsGoldenTest` and `CoreSchemaTest`. The core's tests are in its repository (the submodule `joi-core`) and run from Joi's root with `-pl joi-core`, or there alone.
 
 **The application of the core's tests** is `core-application-config.xml` (see `CoreApplicationTest` below) with three beans of the tests:
 
@@ -70,7 +70,7 @@ mvn install -DskipTests -pl joi-core
 mvn test -pl joi-server -Dtest=CoreSchemaTest
 ```
 
-A new entity of the platform or the core goes into both persistence units by hand.
+The file is in the submodule `joi-core`, so it is committed there. A new entity of the platform or the core goes into both persistence units by hand.
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
 `CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, `PromptFieldsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`. What Joi has on them is tested in `joi-server` (`QueuedEventSinkTest`, `TaskHoldsSummaryTest`, `TaskRunsTest`, `TabOrderTest`, `ToolsGoldenTest`).

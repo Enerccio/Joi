@@ -15,6 +15,9 @@ verified: 474d461
 The server is two modules. `joi-core` is a JAR with everything a character needs; `joi-server` is the WAR that makes her a personal assistant. Another
 application, a roleplay chat for example, is a second WAR on `joi-core`. The decisions are in `DESIGN.md` (*Core and assistant*).
 
+The core is a repository of its own, [joi-core](https://github.com/Enerccio/joi-core), and a git submodule of Joi in the folder `joi-core/`, pinned at a commit like the platform. Its POM has no
+parent and its version is its own (`joi-core.version` in Joi's root POM); in Joi's reactor it is a module like the others.
+
 | Module | What is in it |
 |---|---|
 | `joi-core` | the character (`Joi`), the messages and the chat turn, personas and prompt templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, the Vaadin UI of those with their scripts and styles, the HTTP API of the chat and of the body's files, the page of the platform's extensions |
@@ -25,6 +28,16 @@ application, a roleplay chat for example, is a second WAR on `joi-core`. The dec
 path, so a package-private member of the core is visible to the assistant's classes of its package; make public what the assistant is meant to use.
 
 ## Working on it
+
+A change of the core is a commit in the submodule, on its `master`, and then a commit in Joi that moves the pointer. Start from the newest commit, and push the submodule before Joi, or a clone of
+Joi names a commit nobody has:
+
+```bash
+git submodule update --init                                   # when Joi was cloned without --recurse-submodules
+git -C joi-core switch master && git -C joi-core pull         # a fresh submodule is on no branch
+git -C joi-core commit ...                                    # the change, with its tests
+git add joi-core && git commit                                # the pointer, in Joi
+```
 
 `joi-server` takes `joi-core` from the local Maven repository when it is built alone, so install the core after each change of it:
 
@@ -38,10 +51,13 @@ mvn jetty:run -pl joi-server                                  # restart it to se
 `mvn test -pl joi-core,joi-server` does both in one run. The install also gives `joi-server` the core's test-jar, with the fixtures its tests share. How the core is tested, on which database and with which application, is in
 [Testing](testing.md#the-core-and-the-assistant).
 
+- **The versions in the core's POM:** the platform's, Vaadin's and Spring's are the ones of Joi's root POM: change both. `joi-protocol` is a module of Joi, with Joi's version, and the core names it by the property
+  `joi-protocol.version`. Joi sets that property for its reactor in `.mvn/maven.config`, so the two versions there are the same; `tools/version_from_tag.sh` rewrites it with the POMs.
+- **Alone:** in a clone of its own the core builds and runs its tests with `mvn test`, when the platform, `joi-parent` and `joi-protocol` are in `~/.m2` (its README has the commands).
 - **Weaving:** the build of each module weaves its own `@Configurable` classes with AspectJ (`spring-aspects`). The core's are ready in its JAR.
 - **Frontend:** the core's files are in `joi-core/src/main/resources/META-INF/frontend` (`joi-model-viewer.js`, `joi-lipsync.js`, `styles/joi-styles.css`). Vaadin copies that folder of every
   JAR to `generated/jar-resources` of the application, in development mode and for the production bundle, and finds `@JsModule("./...")` and `@CssImport("./...")` there. The platform's files are in
-  the same folder, so `joi-styles.css` imports `./platform-styles.css`.
+  the same folder, so `joi-styles.css` imports `./platform-styles.css`. The renderer page of the node and of the phone apps copies the viewer from this folder too, so their builds need the submodule.
 - **Styles:** the application's `AppShellConfigurator` names the core's sheet and then its own, each with a `@CssImport`: the later one wins. A sheet that is only imported by another one is not in the list
   Vaadin compares, so the development bundle would not be built again when it changes.
 - **Spring:** `META-INF/spring/joi-core-platform.xml` (the platform's services the core uses) and `joi-core-services.xml` (its own), imported with `classpath:`.

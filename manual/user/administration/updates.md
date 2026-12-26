@@ -38,7 +38,7 @@ The same can be done from a script, with an
 
 ## What an update does
 
-1. The new version is built: `git pull`, the submodule, the extensions, the image. This takes several minutes and **Joi keeps
+1. The new version is built: `git pull`, the submodules, the extensions, the image. This takes several minutes and **Joi keeps
    running** while it lasts. The tab shows *The update is running*; **Log** shows how far it is.
 2. Joi is stopped, the new extensions are copied into `data/extensions` (replacing the installed ones) and the
    new version starts. This takes a minute or two (see [Health](../getting-started/docker-server.md#health)).
