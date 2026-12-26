@@ -1,10 +1,12 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
@@ -16,6 +18,7 @@ import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
@@ -38,7 +41,7 @@ import java.util.Objects;
  * of the assistant, the user and the administrator, read when she calls. A tool that is denied is not offered, nor is a
  * search when no source may be used.
  */
-public class WebTools implements InitializingBean, DisposableBean {
+public class WebTools implements TurnToolProvider, InitializingBean, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(WebTools.class);
 
@@ -61,7 +64,6 @@ public class WebTools implements InitializingBean, DisposableBean {
     private JoiService joiService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
     private Registration prompt;
 
     @Override
@@ -77,38 +79,36 @@ public class WebTools implements InitializingBean, DisposableBean {
             }
             chain.next();
         });
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
-                List<FunctionDefinition> offered = new java.util.ArrayList<>();
-                // a search with nowhere to search could only fail: it is offered when a source may be used; a private tool only in a
-                // private turn
-                if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)
-                        && !settingsService.search(joi).config().usable().isEmpty()) {
-                    offered.add(webSearch(joi));
-                }
-                if (permissionService.offered(joi, local, ServerTool.FETCH_PAGE)) {
-                    offered.add(fetchPage(joi));
-                }
-                if (!offered.isEmpty()) {
-                    event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
-                }
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of the web could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
     }
 
     @Override
     public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
         if (prompt != null) {
             prompt.unregister();
+        }
+    }
+
+    @Override
+    public int order() {
+        return AssistantToolOrder.WEB_TASKS;
+    }
+
+    @Override
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        List<FunctionDefinition> offered = new java.util.ArrayList<>();
+        // a search with nowhere to search could only fail: it is offered when a source may be used; a private tool only in a
+        // private turn
+        if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)
+                && !settingsService.search(joi).config().usable().isEmpty()) {
+            offered.add(webSearch(joi));
+        }
+        if (permissionService.offered(joi, local, ServerTool.FETCH_PAGE)) {
+            offered.add(fetchPage(joi));
+        }
+        if (!offered.isEmpty()) {
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
         }
     }
 

@@ -50,10 +50,10 @@ expression, the server calls one of her functions with the arguments she gave an
 
 ## Her functions outside a turn
 
-`ChatService.alertFunctions(joi)` runs the listeners of `COLLECT_TOOLS` one after another on a `Collector` (a `TurnControllerEvent` with no
+`ChatService.alertFunctions(joi)` runs the listeners of `COLLECT_TOOLS` (the first of them asks the providers of her functions, see [A chat turn](chat-turn.md#who-offers-her-functions)) one after another on a `Collector` (a `TurnControllerEvent` with no
 turn: her chat model, the private one in privacy mode; `TurnProperties.PRIVATE` from her privacy mode; a `TurnInput` of the kind
 `alert.went_off` in the profile she was in last; `TurnProperties.ALERT` set), each waited for up to 30 seconds. So an alert sees what her turn
-would: the chain of permissions, the extensions loaded now, her settings. `NodeServiceImpl`'s listener and `AlertTools` offer nothing when
+would: the chain of permissions, the extensions loaded now, her settings. `NodeServiceImpl` and `AlertTools` offer nothing when
 `TurnProperties.alert(...)` is set. A task function (`web_search`, an extension's task) starts its task: its result is a `task.*` event of
 its own.
 

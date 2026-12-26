@@ -30,9 +30,9 @@ core domain/bodies/joim/*
 
 core domain/chat:
     AnimationTools BodyTools ChatImages ChatService ChatServiceImpl ClipWriter ExpressionTools JoiInference MemoryTools
-    MessageStamps MoodTools PrivacyNotes PrivacyTools SpeechText ToolImages ToolUsage
+    MessageStamps MoodTools PrivacyNotes PrivacyTools SpeechText ToolEffects ToolImages ToolUsage
 split domain/chat:
-    ToolEffects WebResults
+    WebResults
 assistant domain/chat:
     AlertTools DirectWebTools TaskLoop WebLookup WebResearch WebResultTools WebTools WorkspaceTools
 

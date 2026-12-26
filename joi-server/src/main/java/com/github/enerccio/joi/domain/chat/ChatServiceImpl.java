@@ -82,6 +82,9 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
     @org.springframework.context.annotation.Lazy
     private com.github.enerccio.joi.domain.service.PrivacyService privacyService;
 
+    @Autowired
+    private TurnToolProviders toolProviders;
+
     private List<TurnStep> installedSteps = List.of();
     private final Map<TurnStepType, TurnStep> steps = new EnumMap<>(TurnStepType.class);
     private final Map<TurnEvents, List<TurnEvent>> listeners = new ConcurrentHashMap<>();
@@ -112,6 +115,11 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
                 throw new IllegalStateException("No step of the type " + type);
             }
         }
+        // the first listener, so the other ones see the functions of every provider: in a turn and for an alert
+        addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
+            toolProviders.collect(event);
+            chain.next();
+        });
         executor = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("Joi turn ", 0).factory());
     }
 
@@ -323,7 +331,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         return collector.functions;
     }
 
-    /** What a listener of {@code COLLECT_TOOLS} sees when her functions are collected for an alert: no turn, no payload, no reply. */
+    /** What a provider of functions or a listener of {@code COLLECT_TOOLS} sees when her functions are collected for an alert: no turn, no payload, no reply. */
     private static final class Collector implements TurnControllerEvent {
 
         private final Joi joi;

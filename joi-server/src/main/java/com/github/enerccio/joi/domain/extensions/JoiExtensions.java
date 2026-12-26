@@ -5,9 +5,11 @@ import com.github.enerccio.joi.domain.chat.WorkspaceTools;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.service.ChatImageService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.extensions.ExtensionHook;
@@ -23,7 +25,6 @@ import com.github.enerccio.llm.commons.extensions.ExtensionRegistrations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
@@ -38,10 +39,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * What Joi's extensions added, by extension (the symbolic name of its bundle): the functions offered to her turns, the tools under the
  * chain of permissions, the functions that run as tasks (offered by {@link ExtensionTasks}), the settings they ask for, the tabs of the
  * workspace and the listeners of the turn events. {@link #unregisterAll} is called by the platform's {@code OsgiService} when an
- * extension is unloaded, so what the extension forgot goes with it. The functions are offered by one listener of {@code COLLECT_TOOLS} that
- * this bean keeps for as long as it lives.
+ * extension is unloaded, so what the extension forgot goes with it. To her turns this bean is one {@link TurnToolProvider}, for the
+ * functions of all of them.
  */
-public class JoiExtensions implements ExtensionRegistrations, InitializingBean, DisposableBean {
+public class JoiExtensions implements ExtensionRegistrations, TurnToolProvider, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(JoiExtensions.class);
 
@@ -69,18 +70,9 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
     private final Map<String, List<TurnControllerEvent.Registration>> listeners = new ConcurrentHashMap<>();
     /** The hooks (webhooks) of each extension, by name. */
     private final Map<String, Map<String, ExtensionHook>> hooks = new ConcurrentHashMap<>();
-    private TurnControllerEvent.Registration collecting;
-
-    @Override
-    public void afterPropertiesSet() {
-        collecting = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, this::collect);
-    }
 
     @Override
     public void destroy() {
-        if (collecting != null) {
-            collecting.unregister();
-        }
         listeners.values().forEach(list -> list.forEach(TurnControllerEvent.Registration::unregister));
     }
 
@@ -256,38 +248,40 @@ public class JoiExtensions implements ExtensionRegistrations, InitializingBean, 
         };
     }
 
+    @Override
+    public int order() {
+        return AssistantToolOrder.EXTENSIONS;
+    }
+
     /** At the start of a turn: the functions of every extension that offers some; one that fails is left out of the turn. */
-    private void collect(TurnControllerEvent event, TurnControllerEvent.EventChain chain) {
-        try {
-            FunctionSet functions = event.getFunctions();
-            ExtensionTurn turn = turn(event);
-            for (Map.Entry<String, List<ToolProvider>> entry : tools.entrySet()) {
-                for (ToolProvider provider : entry.getValue()) {
-                    try {
-                        List<FunctionDefinition> offered = new ArrayList<>();
-                        for (FunctionDefinition definition : provider.tools(event.getJoi(), turn)) {
-                            if (functions.contains(definition.getName())) {
-                                log.warn("The extension {} offers {}, which is taken already: not offered", entry.getKey(), definition.getName());
-                            } else if (!allowed(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi()), definition.getName())) {
-                                log.debug("The chain of permissions (or the tool's private mark) leaves {} out of the turn", definition.getName());
-                            } else {
-                                offered.add(definition);
-                            }
+    @Override
+    public void collect(TurnControllerEvent event) {
+        FunctionSet functions = event.getFunctions();
+        ExtensionTurn turn = turn(event);
+        for (Map.Entry<String, List<ToolProvider>> entry : tools.entrySet()) {
+            for (ToolProvider provider : entry.getValue()) {
+                try {
+                    List<FunctionDefinition> offered = new ArrayList<>();
+                    for (FunctionDefinition definition : provider.tools(event.getJoi(), turn)) {
+                        if (functions.contains(definition.getName())) {
+                            log.warn("The extension {} offers {}, which is taken already: not offered", entry.getKey(), definition.getName());
+                        } else if (!allowed(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi()), definition.getName())) {
+                            log.debug("The chain of permissions (or the tool's private mark) leaves {} out of the turn", definition.getName());
+                        } else {
+                            offered.add(definition);
                         }
-                        if (!offered.isEmpty()) {
-                            functions = functions.and(FunctionSet.bind(offered, provider));
-                            java.util.Set<String> keeps = kept.getOrDefault(entry.getKey(), java.util.Set.of());
-                            TurnProperties.keep(event.getProperties(),
-                                    offered.stream().map(FunctionDefinition::getName).filter(keeps::contains).toList());
-                        }
-                    } catch (Throwable t) {
-                        log.warn("The extension {} could not offer its functions: {}", entry.getKey(), t.getMessage(), t);
                     }
+                    if (!offered.isEmpty()) {
+                        functions = functions.and(FunctionSet.bind(offered, provider));
+                        java.util.Set<String> keeps = kept.getOrDefault(entry.getKey(), java.util.Set.of());
+                        TurnProperties.keep(event.getProperties(),
+                                offered.stream().map(FunctionDefinition::getName).filter(keeps::contains).toList());
+                    }
+                } catch (Throwable t) {
+                    log.warn("The extension {} could not offer its functions: {}", entry.getKey(), t.getMessage(), t);
                 }
             }
-            event.setFunctions(functions);
-        } finally {
-            chain.next();
         }
+        event.setFunctions(functions);
     }
 }

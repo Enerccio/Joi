@@ -10,9 +10,11 @@ import com.github.enerccio.joi.domain.chat.ToolEffects;
 import com.github.enerccio.joi.domain.chat.ToolImages;
 import com.github.enerccio.joi.domain.chat.ChatService.NoModelException;
 import com.github.enerccio.joi.domain.chat.ChatService.NoVisionException;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -72,11 +74,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * See {@link NodeService}. A node's tools are offered to every turn of its assistant by a listener of
- * {@link TurnEvents#COLLECT_TOOLS}; a call goes to the node as {@code tool_call} and the turn waits (nothing blocks a
- * thread) for its {@code tool_result}. Each connection keeps its user's request scope, which its turns run in.
+ * See {@link NodeService}. A node's tools are offered to every turn of its assistant (this service is a {@link TurnToolProvider}); a
+ * call goes to the node as {@code tool_call} and the turn waits (nothing blocks a thread) for its {@code tool_result}. Each connection
+ * keeps its user's request scope, which its turns run in.
  */
-public class NodeServiceImpl implements NodeService, InitializingBean, DisposableBean {
+public class NodeServiceImpl implements NodeService, TurnToolProvider, InitializingBean, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(NodeServiceImpl.class);
 
@@ -115,6 +117,9 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
 
     @Autowired
     private ToolImages toolImages;
+
+    @Autowired
+    private ToolEffects toolEffects;
 
     @Autowired
     private JoiApi joiApi;
@@ -168,7 +173,6 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
      */
     private final Map<String, Away> away = new ConcurrentHashMap<>();
     private ScheduledExecutorService ticks;
-    private Registration tools;
     private Registration logs;
     private Registration moods;
     /** Whether the server greets a node that connected (off in tests that drive the turns themselves). */
@@ -200,51 +204,59 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         ticks.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
         logs = chatService.watchLogs(this::sendLog);
         moods = chatService.watchMoods(this::mood);
-        tools = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            // an alert runs when no node may be connected: the tools of her nodes are not for it
-            if (TurnProperties.alert(event.getProperties())) {
-                chain.next();
-                return;
-            }
-            List<FunctionDefinition> functions = new ArrayList<>();
-            // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
-            Set<String> names = new HashSet<>();
-            Set<String> kept = new HashSet<>();
-            // a tool the user marked private on the node goes only into a private turn (privacy mode on, a private model; privateOnly, 1.20)
-            boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
-            for (NodeSession session : offering(event.getJoi().getId())) {
-                for (ToolDefinition tool : session.tools()) {
-                    if (tool.isPrivateOnly() && !local) {
-                        continue;
+    }
+
+    @Override
+    public int order() {
+        return AssistantToolOrder.NODES;
+    }
+
+    @Override
+    public void collect(TurnControllerEvent event) throws Exception {
+        // an alert runs when no node may be connected: the tools of her nodes are not for it
+        if (TurnProperties.alert(event.getProperties())) {
+            return;
+        }
+        List<FunctionDefinition> functions = new ArrayList<>();
+        // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
+        Set<String> names = new HashSet<>();
+        Set<String> kept = new HashSet<>();
+        // a tool the user marked private on the node goes only into a private turn (privacy mode on, a private model; privateOnly, 1.20)
+        boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        for (NodeSession session : offering(event.getJoi().getId())) {
+            for (ToolDefinition tool : session.tools()) {
+                if (tool.isPrivateOnly() && !local) {
+                    continue;
+                }
+                FunctionDefinition function = function(session, tool);
+                if (function != null && names.add(function.getName())) {
+                    functions.add(function);
+                    // the node says whether what the tool answers stays in her history (keepResult, 1.18)
+                    if (tool.isKeepResult()) {
+                        kept.add(function.getName());
                     }
-                    FunctionDefinition function = function(session, tool);
-                    if (function != null && names.add(function.getName())) {
-                        functions.add(function);
-                        // the node says whether what the tool answers stays in her history (keepResult, 1.18)
-                        if (tool.isKeepResult()) {
-                            kept.add(function.getName());
-                        }
-                    } else if (function != null) {
-                        log.warn("Node {}: the tool {} is left out, another node of hers has the same name", session.name(), tool.name());
-                    }
+                } else if (function != null) {
+                    log.warn("Node {}: the tool {} is left out, another node of hers has the same name", session.name(), tool.name());
                 }
             }
-            // always offered, with a request open or not (and with a node or not): the model renders the tools before the history, so a
-            // tool that comes and goes makes the server's cache of the prompt start over; with no request open it answers so
-            functions.add(decidePartChange(event.getJoi().getId()));
-            TurnProperties.keep(event.getProperties(), kept);
-            if (!functions.isEmpty()) {
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
-            }
-            chain.next();
-        });
+        }
+        // always offered, with a request open or not (and with a node or not): the model renders the tools before the history, so a
+        // tool that comes and goes makes the server's cache of the prompt start over; with no request open it answers so
+        functions.add(decidePartChange(event.getJoi().getId()));
+        TurnProperties.keep(event.getProperties(), kept);
+        if (!functions.isEmpty()) {
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
+        }
+    }
+
+    /** The {@code notify} of a node puts a notice on the user's screen: its result says nothing. */
+    @Override
+    public boolean noAnswer(String function) {
+        return function.endsWith("__notify");
     }
 
     @Override
     public void destroy() {
-        if (tools != null) {
-            tools.unregister();
-        }
         if (logs != null) {
             logs.unregister();
         }
@@ -1436,7 +1448,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 @Override
                 public void onToolStart(String name, String arguments) {
                     // a function that changes something is finished even when the node is gone; a gesture is not
-                    if (ToolEffects.changesState(name)) {
+                    if (toolEffects.changesState(name)) {
                         session.produced(true);
                     }
                 }

@@ -336,6 +336,9 @@
     <!-- the administrator's settings of the installation (Administration → App settings) -->
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiAppSettingsServiceImpl" />
     <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.DeviceAuthorizationServiceImpl" />
+    <!-- who offers the functions of her turns: every bean that is a TurnToolProvider, in its order(); what the functions change -->
+    <bean class="com.github.enerccio.joi.domain.chat.turn.TurnToolProviders" />
+    <bean class="com.github.enerccio.joi.domain.chat.ToolEffects" />
     <!-- a chat turn: its steps, in the order of TurnStepType (see ChatService) -->
     <bean class="com.github.enerccio.joi.domain.chat.ChatServiceImpl">
         <property name="installedSteps">

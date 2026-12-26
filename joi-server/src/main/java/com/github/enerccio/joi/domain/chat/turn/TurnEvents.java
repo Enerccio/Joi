@@ -14,8 +14,8 @@ public enum TurnEvents {
     /** The messages for the model are built ({@code getPayload}): change them here. */
     AFTER_PREPARE_PAYLOAD,
     /**
-     * The functions she may call are collected: a listener adds its own with
-     * {@code setFunctions(getFunctions().and(mine))}. Empty by default.
+     * The functions she may call are collected: first those of every {@link TurnToolProvider}, in their order, then a listener may
+     * change them or add its own with {@code setFunctions(getFunctions().and(mine))}.
      */
     COLLECT_TOOLS,
     /** A round is asked of the model (the first one, and one after each round of calls). */

@@ -15,8 +15,7 @@ import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.github.enerccio.joi.domain.chat.turn.TurnStepBase;
 import com.github.enerccio.joi.domain.chat.turn.TurnStepType;
-import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
-import com.github.enerccio.llm.commons.domain.service.agent.ShownImages;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProviders;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
 import com.github.enerccio.llm.commons.domain.service.inference.LLMToolCall;
 import org.apache.commons.lang3.StringUtils;
@@ -38,7 +37,10 @@ public class CallToolsStep extends TurnStepBase {
     private static final Logger log = LoggerFactory.getLogger(CallToolsStep.class);
 
     @Autowired
-    private JoiWorkspaceService workspaceService;
+    private TurnToolProviders toolProviders;
+
+    @Autowired
+    private ToolEffects toolEffects;
 
     @Autowired
     private ToolImages toolImages;
@@ -63,13 +65,9 @@ public class CallToolsStep extends TurnStepBase {
      * notice): that round has nothing to add, and a small model fills it with nothing until its budget is gone, so the turn ends here.
      */
     private void afterCalls(TurnController controller, List<LLMToolCall> calls) throws Exception {
-        // the pictures she asked for with view_image: a tool result is text only, so they come in a message of their own after the results
-        if (controller.getProperties().get(TurnProperties.SHOWN_IMAGES) instanceof ShownImages shown) {
-            var looked = workspaceService.shownImages(controller.getJoi(), JoiWorkspaceService.Access.of(controller.getAi(),
-                    Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE))), shown);
-            if (looked != null) {
-                controller.getPayload().add(looked);
-            }
+        // what the providers of her functions add after the results (the pictures she asked to see)
+        for (LLMChatMessage message : toolProviders.afterRound(controller)) {
+            controller.getPayload().add(message);
         }
         // the pictures of a node's results (tool_result.images): the same, in a message after the results
         List<ToolImages.Shown> pictures = toolImages.take(controller.getJoi().getId());
@@ -81,7 +79,7 @@ public class CallToolsStep extends TurnStepBase {
         }
         List<ToolUsage> usages = controller.getToolUsages();
         boolean said = StringUtils.isNotBlank((String) controller.getProperties().get(TurnProperties.ROUND_TEXT));
-        boolean gestures = !calls.isEmpty() && calls.stream().allMatch(call -> ToolEffects.needsNoAnswer(call.getName()));
+        boolean gestures = !calls.isEmpty() && calls.stream().allMatch(call -> toolEffects.needsNoAnswer(call.getName()));
         boolean worked = usages.size() >= calls.size()
                 && usages.subList(usages.size() - calls.size(), usages.size()).stream().noneMatch(ToolUsage::failed);
         if (said && gestures && worked) {

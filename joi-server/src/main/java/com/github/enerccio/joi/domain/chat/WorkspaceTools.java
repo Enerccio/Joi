@@ -1,13 +1,14 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnController;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.node.FileOffers;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.protocol.node.FileOffer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.node.NodeSession;
@@ -16,19 +17,19 @@ import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
 import com.github.enerccio.joi.domain.service.NodeService;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.llm.commons.domain.service.agent.ShownImages;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileException;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.inference.LLMChatMessage;
 import com.github.enerccio.llm.commons.utils.AppClock;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.File;
@@ -57,7 +58,7 @@ import java.util.stream.Collectors;
  * tool {@code offer_file}, protocol 1.22): the server makes an offer ({@link FileOffers}) and calls the node with its name, size and the
  * address the node downloads it from with its own credentials when the user takes it. The file never passes through her.
  */
-public class WorkspaceTools implements InitializingBean, DisposableBean {
+public class WorkspaceTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceTools.class);
 
@@ -73,12 +74,13 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
     /** The file functions that look and change nothing (see {@link ToolEffects}). */
     public static final Set<String> READ_ONLY = Set.of("list_files", "read_file", "grep_files", LIST_IMAGES, VIEW_IMAGE);
 
+    /** The property of the turn with the images she asked to look at in this round ({@link ShownImages}); there when her chat model sees images. */
+    private static final String SHOWN_IMAGES = "joi.shownImages";
+
     /** How many of the latest messages are searched for images, and how many images are listed to her. */
     private static final int SEARCHED_MESSAGES = 200;
     private static final int LISTED_IMAGES = 12;
 
-    @Autowired
-    private ChatService chatService;
     @Autowired
     private NodeService nodeService;
     @Autowired
@@ -93,40 +95,43 @@ public class WorkspaceTools implements InitializingBean, DisposableBean {
     private JoiAppSettingsService appSettingsService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                List<String> now = event.getInput() == null ? List.of() : event.getInput().images();
-                // only a private turn sees her private files (outside one her reply is public); in it what she writes is private
-                Access access = Access.of(event.getAi(), Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE)));
-                FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi, access))
-                        .and(FunctionSet.bind(List.of(offer(joi, access), offerFile(joi, access), listImages(joi, access, now),
-                        saveImage(joi, access, now)), this));
-                if (event.getAi() != null && event.getAi().isMultimodal()) {
-                    // a model that does not see images is not offered the function, the model is known: the pictures come in a message after
-                    // the results of the round (CallToolsStep)
-                    ShownImages shown = new ShownImages();
-                    event.getProperties().put(TurnProperties.SHOWN_IMAGES, shown);
-                    functions = functions.and(workspaceService.imageTools(joi, access, shown));
-                }
-                event.setFunctions(functions);
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of the workspace could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return AssistantToolOrder.WORKSPACE;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        List<String> now = event.getInput() == null ? List.of() : event.getInput().images();
+        // only a private turn sees her private files (outside one her reply is public); in it what she writes is private
+        Access access = Access.of(event.getAi(), Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE)));
+        FunctionSet functions = event.getFunctions().and(workspaceService.fileTools(joi, access))
+                .and(FunctionSet.bind(List.of(offer(joi, access), offerFile(joi, access), listImages(joi, access, now),
+                saveImage(joi, access, now)), this));
+        if (event.getAi() != null && event.getAi().isMultimodal()) {
+            // a model that does not see images is not offered the function, the model is known: the pictures come in a message after
+            // the results of the round (afterRound)
+            ShownImages shown = new ShownImages();
+            event.getProperties().put(SHOWN_IMAGES, shown);
+            functions = functions.and(workspaceService.imageTools(joi, access, shown));
         }
+        event.setFunctions(functions);
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return READ_ONLY.contains(function);
+    }
+
+    /** The pictures she asked for with {@code view_image}: a tool result is text only, so they come in a message of their own. */
+    @Override
+    public LLMChatMessage afterRound(TurnController controller) throws Exception {
+        return controller.getProperties().get(SHOWN_IMAGES) instanceof ShownImages shown
+                ? workspaceService.shownImages(controller.getJoi(), Access.of(controller.getAi(),
+                        Boolean.TRUE.equals(controller.getProperties().get(TurnProperties.PRIVATE))), shown)
+                : null;
     }
 
     private FunctionDefinition offer(Joi joi, Access access) {

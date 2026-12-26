@@ -1,9 +1,9 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Memory;
@@ -14,12 +14,11 @@ import org.apache.commons.lang3.StringUtils;
 import com.github.enerccio.joi.domain.components.PrivateModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Arrays;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,7 +30,7 @@ import java.util.stream.Collectors;
  * her memories up by words. What she remembers comes back into her prompt by itself when its keywords are said (and
  * the important ones always, {@link MemoryService#prompt}).
  */
-public class MemoryTools implements InitializingBean, DisposableBean {
+public class MemoryTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(MemoryTools.class);
 
@@ -42,39 +41,30 @@ public class MemoryTools implements InitializingBean, DisposableBean {
     static final int RECALL_LIMIT = 8;
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private MemoryService memoryService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                // in privacy mode what she writes down is private; only a private turn finds a private memory (outside one her reply is
-                // public, so what she found would be read later by a model outside the house)
-                boolean secret = Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE));
-                boolean local = secret && PrivateModel.is(event.getAi());
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(remember(joi, secret), recall(joi, local)), this)));
-                // what she found in her memory stays in her history: she can go on from it in the next turns
-                TurnProperties.keep(event.getProperties(), List.of(RECALL));
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of her memory could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.MEMORIES;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        // in privacy mode what she writes down is private; only a private turn finds a private memory (outside one her reply is
+        // public, so what she found would be read later by a model outside the house)
+        boolean secret = Boolean.TRUE.equals(event.getProperties().get(TurnProperties.PRIVATE));
+        boolean local = secret && PrivateModel.is(event.getAi());
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(remember(joi, secret), recall(joi, local)), this)));
+        // what she found in her memory stays in her history: she can go on from it in the next turns
+        TurnProperties.keep(event.getProperties(), List.of(RECALL));
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return RECALL.equals(function);
     }
 
     private FunctionDefinition remember(Joi joi, boolean secret) {

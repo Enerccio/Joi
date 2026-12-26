@@ -72,10 +72,11 @@ An administrator saves the administrator's only (`AdminGuard.requireAdmin`), a u
 ## Writing a tool
 
 1. Add it to `ServerTool` with its key, default permission and description.
-2. Offer the function in a turn: a listener of `COLLECT_TOOLS` that adds a `FunctionDefinition` when
+2. Offer the function in a turn: a bean that is a `TurnToolProvider`, with its place in `AssistantToolOrder` (see
+   [A chat turn](chat-turn.md#who-offers-her-functions)), whose `collect` adds a `FunctionDefinition` when
    `ToolPermissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), tool)` says so (not denied, and not
    private outside a private turn).
-   Refuse a forced call of a denied tool.
+   Refuse a forced call of a denied tool. Say in `readOnly` when the function changes nothing.
 3. A tool that takes long makes a `JoiTask` and answers at once. The task runs after the reply (see [A chat turn](chat-turn.md)).
 4. Put its options in `config`, its keys in `secrets`; add a panel to `ui/tools` beside `ToolPermissionsPanel` (its rows have the permission and the privacy of each tool).
 5. Write a note in the conversation for every approval, denial, cancel or standing approval (`ChatService.log`).
@@ -126,14 +127,14 @@ The prompt of the task and the three event texts are templates (`JoiPromptField`
 `DirectWebTools` offers `search_web_now(query)` and `read_web_page_now(url)` in her turn, with no task and no other model: one search or page through
 `WebLookup` (the search over the sources in order and the page reader, which `WebResearch` uses too), and its text is the result of her call. Both are
 one `ApprovableTool`, `ServerTool.WEB_DIRECT` (key `search_web_now`), apart from `web_search` and `fetch_page`, and use their options. The caps
-`maxSearches` and `maxPages` count per turn (a `Turn` made at `COLLECT_TOOLS`). The permission is read at the call:
+`maxSearches` and `maxPages` count per turn (a `Turn` made in `collect`). The permission is read at the call:
 
 - `ALLOW`, or `ASK` with the standing approval: it runs in the turn; the descriptions say "comes back to you now";
 - `ASK`: `WebTaskService.submit` makes a `WAITING` task of `search_web_now` (the query as instructions, or the url). Approved, `WebTaskServiceImpl.execute`
   runs it with no model (`direct`): the one search or page is the result, told as the usual event;
-- `DENY`: neither is offered (`COLLECT_TOOLS`), and a call is refused.
+- `DENY`: neither is offered (`collect`), and a call is refused.
 
-Both are read-only in `ToolEffects`. Unlike an extension's tool that runs during the reply (where `ASK` leaves it out), `ASK` has the task to wait in.
+Both are `readOnly`. Unlike an extension's tool that runs during the reply (where `ASK` leaves it out), `ASK` has the task to wait in.
 Tests: `DirectWebToolsTest`.
 
 ### Kept results, the cache and `recall_web_result`
@@ -153,10 +154,10 @@ text. Later, `WebResults.brief` makes every block longer than `BRIEF_CHARS` (150
 holds) and in the summarizer's text. The note is a function of the text alone, so it is the same in every prompt and the model
 server's cache holds; nothing about it is stored. `WebResultTools` offers `recall_web_result(reference)` when any of the three web
 tools is not denied: the block again from her store (an unknown reference lists her latest eight), kept like the others and
-read-only in `ToolEffects`. Tests: `WebResultsTest`, `DirectWebToolsTest`.
+`readOnly`. Tests: `WebResultsTest`, `DirectWebToolsTest`.
 
 **The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `JoiPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
-`searchNow`, `searchNowAsks`, `research`), using the rules `COLLECT_TOOLS` uses (not denied, a usable source), since the prompt is written
+`searchNow`, `searchNowAsks`, `research`), using the rules `collect` uses (not denied, a usable source), since the prompt is written
 before the tools are collected. Null (no section) when she has neither way to search. The master template shows it in `{{#web}}`.
 
 ## The workspace and the clipboard
@@ -170,12 +171,12 @@ Files tab share it). `open(joi)` checks the owner with `JoiService.findForUser`,
 Every view but the user's is opened with an `Access` (see [Private files](#private-files)). `fileTools(joi, access)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
 `save_command_result` (Joi has no command runner). `imageTools(joi, access, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, access, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).
 
-`WorkspaceTools` is hers: in `COLLECT_TOOLS` it adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)`, `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
+`WorkspaceTools` is hers: `collect` adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)`, `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
 node tool `offer_file` with a `FileOffer`, see [Nodes](nodes.md)) and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
 the node's `offer_to_clipboard` (`NodeService.callTool`) with the text, so the text does not pass through her turn. All are offered in every turn (a tool that
 comes and goes moves the server's cache of the prompt, see `chat-turn.md`); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
-`ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `ToolEffects` counts
-`WorkspaceTools.READ_ONLY` (`list_files`, `read_file`, `grep_files`) as read-only; the others change the workspace or the user's machine, so a turn that did one is finished.
+`ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `WorkspaceTools.readOnly` is true for
+`WorkspaceTools.READ_ONLY` (`list_files`, `read_file`, `grep_files`, `list_chat_images`, `view_image`); the others change the workspace or the user's machine, so a turn that did one is finished.
 
 A task writes through the same functions: `WebResearch.withFiles(fileTools)` adds them to the model's own (at most `MAX_FILE_CALLS`, 8, calls, and the rounds of
 the loop grow by that), and `WebTaskServiceImpl` takes a snapshot of the workspace before the task and adds the paths that are new or changed to its result, so
@@ -183,8 +184,8 @@ she is told where they are. `web_search` and `fetch_page` say in their descripti
 
 **Images.** `list_chat_images` and `save_chat_image` work on the images of the user's messages (`ChatImageService`): the ones of the message being answered (`TurnInput.images`, not linked to a message until `STORE`), then those of the latest 200
 messages (`ChatMessageService.findLatest`), newest first, at most 12, none that are gone and, outside a private turn, none of a private message; a number is a place in that list, so it holds for the turn that listed it. The list is `WorkspaceTools.sentImages`, public: the extensions get the same images with the same numbers (`ExtensionTurn.images()`, see [Extensions](extensions.md)), so she names a picture the same to `save_chat_image` and to an extension's function. `save_chat_image` writes the kept JPEG with `VirtualFileSystem.writeImage`, so the limits
-of the workspace (the image size too) hold. `view_image` is added only when `event.getAi().isMultimodal()`; `WorkspaceTools` puts the turn's `ShownImages` in `TurnProperties.SHOWN_IMAGES`, and `CallToolsStep.afterCalls` adds the message from `shownImages` to the payload before the
-next round. A task does the same in `WebResearch.run` (`withImages`, only when the task's model is multimodal; `MAX_IMAGE_CALLS` more rounds). `list_chat_images` and `view_image` are read-only for `ToolEffects`; `save_chat_image` is not.
+of the workspace (the image size too) hold. `view_image` is added only when `event.getAi().isMultimodal()`; `WorkspaceTools` keeps the turn's `ShownImages` in a property of the turn, and its `afterRound` gives the message from `shownImages`, which `CallToolsStep` adds to the payload before the
+next round. A task does the same in `WebResearch.run` (`withImages`, only when the task's model is multimodal; `MAX_IMAGE_CALLS` more rounds). `list_chat_images` and `view_image` are read-only; `save_chat_image` is not.
 
 The user's view is the **Files** tab of the Joi dialog (`ui/dialogs/joi/JoiFilesPart`), the platform's `WorkspaceBrowser` over a `Source` that goes through the service. Its content is built in `load`, once the part has her: the browser lists the
 files as it is built (`JoiFilesPartTest`). Its `Source.actions` adds a lock to each row (`lockButton`): closed when the file or folder is marked, closed and off when a

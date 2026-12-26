@@ -1,22 +1,21 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.WebResult;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.service.WebResultService;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
@@ -28,7 +27,7 @@ import java.util.stream.Collectors;
  * reference. Offered when she may use the web at all (any of its tools not denied); it reads only what she was given before, from her
  * own store, so it needs no permission of its own. The call stays in her history like the others: in full in its turn, a note later.
  */
-public class WebResultTools implements InitializingBean, DisposableBean {
+public class WebResultTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(WebResultTools.class);
 
@@ -37,38 +36,30 @@ public class WebResultTools implements InitializingBean, DisposableBean {
     static final int LISTED = 8;
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private ToolPermissionService permissionService;
 
     @Autowired
     private WebResultService webResultService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                if (usesTheWeb(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()))) {
-                    event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(recall(joi)), this)));
-                    TurnProperties.keep(event.getProperties(), List.of(RECALL));
-                }
-            } catch (Exception e) {
-                log.warn("Her function to read a web result again could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return AssistantToolOrder.WEB_RESULTS;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        if (usesTheWeb(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()))) {
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(recall(joi)), this)));
+            TurnProperties.keep(event.getProperties(), List.of(RECALL));
         }
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return RECALL.equals(function);
     }
 
     private boolean usesTheWeb(Joi joi, boolean local) throws Exception {

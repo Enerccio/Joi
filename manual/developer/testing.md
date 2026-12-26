@@ -67,7 +67,7 @@ mvn test -pl joi-server -Dtest=ToolsGoldenTest -Djoi.golden.write=true
 ```
 
 That run fails on purpose, so the test never passes by writing. Run it again without the property. The test sets the zone of the alerts to
-Europe/Prague, because `set_alert` names the server's zone. A new source of functions is switched on in the test's `setUp`.
+Europe/Prague, because `set_alert` names the server's zone. A new source of functions (a `TurnToolProvider`) is switched on in the test's `setUp`.
 
 ## What is tested where
 

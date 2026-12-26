@@ -24,18 +24,10 @@ domain/chat/ChatServiceImpl
 domain/chat/ExpressionTools
     domain/service/NodeService
 
-domain/chat/ToolEffects
-    domain/chat/DirectWebTools
-    domain/chat/WebResultTools
-    domain/chat/WorkspaceTools
-
 domain/chat/WebResults
     domain/chat/WebResultTools
     domain/collections/WebResultKind
     domain/model/impl/WebResult
-
-domain/chat/turn/impl/CallToolsStep
-    domain/service/JoiWorkspaceService
 
 domain/persona/JoiPromptField
     domain/templates/AlertEventTemplateData

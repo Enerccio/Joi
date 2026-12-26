@@ -304,7 +304,7 @@ one; the server treats every node the same.
   - **On the server:** `api/NodeEndpoint` (Jakarta WebSocket, registered on the container once Spring is up; it
     keeps the `Authorization` of the upgrade) hands the frames to `NodeService`. A connection is a `NodeSession`
     holding its user's request scope (`ApiRequestAttributes`) for as long as it lives: its turns run in it. The
-    tools of her connected nodes join every turn of hers through a `COLLECT_TOOLS` listener; a call is a
+    tools of her connected nodes join every turn of hers (it is a `TurnToolProvider`); a call is a
     `tool_call` and the turn waits, nothing blocked, for the `tool_result` (a failure or a denial reaches her as its
     reason). A stopped turn cancels its open calls (`tool_cancel`), and so does a turn stopped elsewhere, seen by
     the heartbeat tick, which also closes silent connections and times out calls. A node leaving fails its calls
@@ -361,7 +361,8 @@ Rules of the split:
   The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
   undeclared attribute is lost at the next save.
 - **The functions keep their order.** What the model sees must not change by the split (see the prompt cache): the
-  order of her functions is recorded by a test before the tool providers get explicit order numbers.
+  order of her functions is recorded by a test (`ToolsGoldenTest`), and each `TurnToolProvider` has an explicit order
+  number, the core's in `CoreToolOrder` and the assistant's in `AssistantToolOrder` (built, see A chat turn).
 - **A new application brings its own defaults:** its master template and built-in texts, since Joi's speak of a
   personal assistant, nodes and the web.
 
@@ -615,9 +616,15 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   its result, the reply before it is stored, the text she speaks. They can stop it through its cancellation token.
   Observers (`addEventObserver`) only watch, synchronously; the pieces of the reply are for observers only.
   `AFTER_CLEANUP` comes for every turn, with its outcome.
-- **Who hooks in:** the server's own features (her memories in the prompt, server tools such as `remember` or
-  `set_mood`, the nodes' tools and approvals) and later extensions. Nothing is offered yet: `COLLECT_TOOLS` starts
-  empty.
+- **Who offers her functions (built):** every bean that is a `TurnToolProvider`: her body, animations, mood, expressions, memories
+  and privacy mode in the core; the nodes, her workspace, the extensions, alerts and the web in the assistant. The turn finds them by
+  type and names none. Each has a fixed `order()`, since the order of the functions is part of the prompt the model's cache
+  keeps: 100 the nodes, 200 the workspace, 300 the extensions, 400 their tasks, 500 body, 600 animations, 700 mood, 800
+  expressions, 900 memories, 1000 alerts, 1100 privacy, 1200 web tasks, 1300 the web in her turn, 1400 web results. Two with one number
+  stop the start of the server. A provider also says which of its functions change nothing and which need no answer
+  (`ToolEffects` asks them), and may add a message after the results of a round (the pictures of `view_image`).
+- **Who else hooks in:** listeners of the other events (her section about the web), and extensions, whose listeners of
+  `COLLECT_TOOLS` come after the providers.
 - **A prompt the model's cache keeps (built).** A model reuses the work it did on a prompt only up to the first token
   that differs from the last one; everything after that is done again, her whole history included. So the prompt is
   written to change as late and as seldom as it can:
@@ -664,7 +671,7 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
     (`play_animation`, `set_outfit`, `notify`). So **each tool says whether its result stays**, off by default, on for the tools that
     read something. Not an annotation: Joi's own functions are `FunctionDefinition.dynamic` lambdas (no method to annotate), an
     extension's come from a lambda `ToolProvider`, a node's from the manifest. Whoever offers a function says it while the tools of a
-    turn are collected: `TurnProperties.keep` from a listener of `COLLECT_TOOLS` (Joi's own: `recall`), `JoiExtensionContext.keepResults`
+    turn are collected: `TurnProperties.keep` from a `TurnToolProvider` (Joi's own: `recall`), `JoiExtensionContext.keepResults`
     for an extension (Marginalia's books: `marginalia_books`, `marginalia_read_part`), `ToolDefinition.keepResult` in a node's manifest
     (protocol 1.18; the reference node: `read_file`, `read_page`). Later, the user could change it per tool where its permission is
     set. **The choice is stored with the call** (`ToolUsage.kept`, only for a call that worked), so a change applies to new calls only
@@ -1271,7 +1278,7 @@ the number of files, the size of an image and of an archive; an empty value is t
   the newest when left out). The file is the JPEG the server kept (scaled down at upload); a name with no extension gets `.jpg`, another one is
   refused. They are offered in every turn. `view_image(path)` (the platform's `ImageTools`) shows her an image of her workspace; it is offered
   **only when her chat model is multimodal** (the model is known, the list changes only when the user changes her model), and a task's only when
-  its model is. The tool notes the path in a `ShownImages`; after the results of the round the turn (`CallToolsStep`) and the task loop add one
+  its model is. The tool notes the path in a `ShownImages`; after the results of the round the turn (`WorkspaceTools.afterRound`) and the task loop add one
   message with the pictures (a tool result is text only), which stays in that turn or task only: later turns see the path in the transcript, and
   she looks again.
 - **Not built:** deleting the folder of a purged assistant (it is left on the disk), per-assistant limits, a model that does not see images
@@ -2141,9 +2148,9 @@ reminder: she is told only her note. One mechanism for all of it: a reminder ("t
   her nodes (a node may not be connected) and not the alert functions themselves. When she sets the alert, the function must
   be offered now and the arguments are checked against its schema (required fields, types); when it goes off, it is looked
   up again, so a tool denied meanwhile fails the alert with the reason, which she is told.
-- **How it runs:** `ChatService.alertFunctions(joi)` asks the listeners of `COLLECT_TOOLS` for her functions outside a turn
+- **How it runs:** `ChatService.alertFunctions(joi)` asks the providers of her functions (and the listeners of `COLLECT_TOOLS`) outside a turn
   (the property `TurnProperties.ALERT`; her chat model, the private one in privacy mode, as a turn would have; the profile she
-  was in last). The node's listener and the alert tools stay out of such a collection. The call runs in the request scope of
+  was in last). The nodes' tools and the alert tools stay out of such a collection. The call runs in the request scope of
   her user with a limit of two minutes. A task function (`web_search`, an extension's task) starts its task as in a turn:
   her event says it started, and the task's end is an event of its own.
 - **What she is told:** the template `ALERT_EVENT` (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due`),

@@ -78,11 +78,11 @@ Images: in privacy mode `ChatImageService.canSee` counts only the private chat m
 images, and the Chats tab's attach button follows the mode (`refreshVision`). In a private turn `PayloadStep` and `CallToolsStep`
 call `describe(..., privately = true)`, which uses only the private describer and fails without one.
 
-Her workspace: `WorkspaceTools` and `CallToolsStep` open it with `JoiWorkspaceService.Access.of(turn model, PRIVATE)`, so only a
+Her workspace: `WorkspaceTools` opens it with `JoiWorkspaceService.Access.of(turn model, PRIVATE)`, so only a
 private turn sees the private files and what she writes in it is marked (see [Server tools](tools.md#private-files)).
 
 Her body: `PrepareStep` passes the same flag to `BodyService.prompt(joi, profile, from, secret)` and `BodyService.state`, and `BodyTools` reads
-`TurnProperties.privateTurn` in `COLLECT_TOOLS` and passes it to `changePart`, `wearOutfit`, `switchBody` and `bodyInfos`. With it, the
+`TurnProperties.privateTurn` in `collect` and passes it to `changePart`, `wearOutfit`, `switchBody` and `bodyInfos`. With it, the
 private versions of the descriptions are read where the user wrote them (`Model.appearance(secret)`, `DescribedPart.sentence(model,
 state, secret)`, `Appearance.of(model, state, secret)`, `Body.privateDescription`); a blank one falls back to the public text. The
 overloads without the flag, the API and every queued event (`doSwitch` with `false` for the user's switch) read the public texts. Outfits

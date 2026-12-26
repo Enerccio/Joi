@@ -37,8 +37,6 @@ public final class TurnProperties {
      * stored, so a part, an outfit or a stance changed does not change her system prompt or her history.
      */
     public static final String BODY_STATE = "joi.bodyState";
-    /** The images she asked to look at with {@code view_image} in this round ({@code ShownImages}), there when her chat model sees images. */
-    public static final String SHOWN_IMAGES = "joi.shownImages";
     /** The pictures of her tools' results shown to her in this turn ({@code List<String>} of image uuids), kept with her message. */
     public static final String TOOL_IMAGES = "joi.toolImages";
     /**
@@ -56,7 +54,7 @@ public final class TurnProperties {
     /** How the turn went ({@link TurnOutcome}), at {@link TurnEvents#AFTER_CLEANUP}. */
     public static final String OUTCOME = "joi.outcome";
     /**
-     * Set when her functions are collected for an alert, outside a turn ({@code ChatService.alertFunctions}): the listeners that
+     * Set when her functions are collected for an alert, outside a turn ({@code ChatService.alertFunctions}): the sources of functions that
      * offer what makes no sense then (the tools of her nodes, the alert functions) leave theirs out.
      */
     public static final String ALERT = "joi.alert";
@@ -74,7 +72,7 @@ public final class TurnProperties {
         return Boolean.TRUE.equals(properties.get(PRIVATE)) && com.github.enerccio.joi.domain.components.PrivateModel.is(ai);
     }
 
-    /** Marks the functions as ones whose results stay in her history, from a listener of {@code COLLECT_TOOLS}. */
+    /** Marks the functions as ones whose results stay in her history, from a {@link TurnToolProvider} (or a listener of {@code COLLECT_TOOLS}). */
     @SuppressWarnings("unchecked")
     public static void keep(java.util.Map<String, Object> properties, java.util.Collection<String> functions) {
         if (functions == null || functions.isEmpty()) {

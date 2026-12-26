@@ -92,7 +92,7 @@ repository, and the module takes it as a `provided` dependency (classifier `clas
 
 `domain/extensions/JoiExtensions` keeps what was registered, by owner (the symbolic name of the bundle): it is the `ExtensionRegistrations` bean, so
 `unregisterAll(owner)` removes the providers, the tabs and the turn listeners when the extension is unloaded, stopped, replaced or fails in
-`onJoiLoad`. It keeps one `COLLECT_TOOLS` listener, which adds the functions of every provider (one that throws is left out, a name already taken
+`onJoiLoad`. It is one `TurnToolProvider` of her turns (see [A chat turn](chat-turn.md#who-offers-her-functions)): its `collect` adds the functions of every `ToolProvider` (one that throws is left out, a name already taken
 is not offered) and gives each the turn: `JoiExtensions.turn(event)` asks `WorkspaceTools.sentImages(joi, access, now)` (the images of the message being answered, then those of the last 200 messages, at most 12, no private message's outside a private turn) only when a function reads `images()`. `JoiExtensionLoader` is the `OsgiService.ExtensionListener` that calls `onJoiLoad` / `onJoiUnload` for an extension that is a
 `JoiExtension`, with a context bound to the owner. `JoiWorkspace.create` adds the tabs of the loaded extensions after the user's settings
 (`ExtensionTab`, key `ext:<owner>:<key>`); one loaded later shows in the next workspace. The services check their user as usual: call them in
@@ -113,7 +113,7 @@ private turn (`ToolPermissionService.offered`).
 
 ### Functions that run as tasks
 
-`offerTask` declares the task's tool and keeps the task. `ExtensionTasks` (a `COLLECT_TOOLS` listener, as `WebTools`) offers each one that is not
+`offerTask` declares the task's tool and keeps the task. `ExtensionTasks` (a `TurnToolProvider`, as `WebTools`) offers each one that is not
 denied, not private outside a private turn (`ToolPermissionService.offered`), and is `offered(joi)`; the description gets the sentence that it runs in the background. Her call is checked (`check`), a call with the same
 arguments that is still on its way is answered as such, else `WebTaskService.submit(joi, tool, question, null, title, argumentsJson, null)` makes
 the `JoiTask` (`arguments`, `toolDescription`: extended attributes, no migration): `QUEUED` when allowed, `WAITING` when it asks, approved at once

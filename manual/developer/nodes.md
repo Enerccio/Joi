@@ -38,7 +38,7 @@ answers. Unknown types and fields are ignored.
    (`hello.resumed`), nor for a phone back within its window (`hello.kind` `phone` or `tablet`, `RETURNING_KINDS`): `closed` remembers a
    phone that left in `away` (by `key`, until `JoiUserSetting.phoneReturnMinutes`, default 10, ends; the events it gathered and had not told
    yet, `NodeSession.untold`, and its closed connection), `hello` takes it back (`NodeSession.returned`), `greeting` returns null for it and `manifest` pends what it
-   carried; `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `COLLECT_TOOLS` takes them from
+   carried; `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `collect` takes them from
    `offering` (the registered nodes and the phones away in their window, sorted by key), so the start of her prompt, where the model renders
    the tools, stays the same and the model server's cache holds; `callTool` on the closed connection answers that the node is away for now,
    or goes to the connection that came back. `closed` also marks her reply the connection was delivering (a turn going on without it, or a
@@ -159,7 +159,7 @@ looks at the same lock (`NodeInstance.running` is the model of the check it make
 
 The user can mark any tool of the node **private** (`NodeTools.setPrivate`, kept in `node.json` as `privateTools`, read with
 `NodeTools.privacyFrom(settings)`): its definition goes into the manifest with `privateOnly` (1.20, `ToolDefinition.withPrivateOnly`), and a
-change sends the manifest again. The server (`NodeServiceImpl`, at `COLLECT_TOOLS`; it offers no node tool at all when her functions are collected for an alert, `TurnProperties.ALERT`) leaves such a tool out of every turn that is not private
+change sends the manifest again. The server (`NodeServiceImpl.collect`; it offers no node tool at all when her functions are collected for an alert, `TurnProperties.ALERT`) leaves such a tool out of every turn that is not private
 (privacy mode off), so she does not know it there. The JavaFX node has **Joi → Private tools** (a check per tool, `NodeTools.names()`), the terminal node
 `/tools`, `/tools private <tool>` and `/tools public <tool>`.
 

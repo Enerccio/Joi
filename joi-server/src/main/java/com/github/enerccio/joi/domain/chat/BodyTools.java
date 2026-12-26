@@ -2,10 +2,11 @@ package com.github.enerccio.joi.domain.chat;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.github.enerccio.joi.domain.bodies.Outfit;
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.BodyService;
@@ -14,8 +15,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
@@ -32,7 +31,7 @@ import java.util.Map;
  * user's, the nodes are told to read it again ({@code event body}), and she is told in the function's answer how it
  * looks now, not again as an event.
  */
-public class BodyTools implements InitializingBean, DisposableBean {
+public class BodyTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(BodyTools.class);
 
@@ -44,47 +43,38 @@ public class BodyTools implements InitializingBean, DisposableBean {
     public static final String SWITCH_BODY = "switch_body";
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private BodyService bodyService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                String profile = event.getInput() == null ? null : event.getInput().profile();
-                // a private turn is told the private descriptions of her body; its answers stay in private messages
-                boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
-                Body body = bodyService.active(joi, profile);
-                List<BodyService.PartOption> options = body == null ? List.of() : bodyService.partOptions(body);
-                // always offered, with or without parts, outfits or a second body: the model renders the tools before the history, so a
-                // list that comes and goes makes the server's cache of the prompt start over (the functions say so when there is nothing)
-                List<Body> bodies = bodyService.findForJoi(joi);
-                List<FunctionDefinition> functions = new ArrayList<>();
-                functions.add(changeBodyPart(joi, profile, options, secret));
-                functions.add(listOutfits(joi, profile, secret));
-                functions.add(setOutfit(joi, profile, secret));
-                functions.add(listBodies(joi, profile, secret));
-                functions.add(switchBody(joi, profile, bodies, secret));
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of her body could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.BODY;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        String profile = event.getInput() == null ? null : event.getInput().profile();
+        // a private turn is told the private descriptions of her body; its answers stay in private messages
+        boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        Body body = bodyService.active(joi, profile);
+        List<BodyService.PartOption> options = body == null ? List.of() : bodyService.partOptions(body);
+        // always offered, with or without parts, outfits or a second body: the model renders the tools before the history, so a
+        // list that comes and goes makes the server's cache of the prompt start over (the functions say so when there is nothing)
+        List<Body> bodies = bodyService.findForJoi(joi);
+        List<FunctionDefinition> functions = new ArrayList<>();
+        functions.add(changeBodyPart(joi, profile, options, secret));
+        functions.add(listOutfits(joi, profile, secret));
+        functions.add(setOutfit(joi, profile, secret));
+        functions.add(listBodies(joi, profile, secret));
+        functions.add(switchBody(joi, profile, bodies, secret));
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return LIST_OUTFITS.equals(function) || LIST_BODIES.equals(function);
     }
 
     private FunctionDefinition changeBodyPart(Joi joi, String profile, List<BodyService.PartOption> options, boolean secret) {

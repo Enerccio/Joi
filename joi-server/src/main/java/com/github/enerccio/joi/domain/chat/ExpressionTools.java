@@ -1,9 +1,10 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.BodyService;
@@ -14,8 +15,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
@@ -26,15 +25,12 @@ import java.util.List;
  * ({@link BodyService#expressions}): its mood presets but neutral, and its own ones. It is her choice: no consent is asked,
  * and nothing is stored: the face goes back to her mood's by itself.
  */
-public class ExpressionTools implements InitializingBean, DisposableBean {
+public class ExpressionTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(ExpressionTools.class);
 
     /** The name of the function. */
     public static final String SET_EXPRESSION = "set_expression";
-
-    @Autowired
-    private ChatService chatService;
 
     @Autowired
     private BodyService bodyService;
@@ -43,30 +39,29 @@ public class ExpressionTools implements InitializingBean, DisposableBean {
     private NodeService nodeService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                Body body = bodyService.active(joi, event.getInput() == null ? null : event.getInput().profile());
-                List<String> expressions = body == null ? List.of() : bodyService.expressions(body);
-                // always offered (see AnimationTools): a list that comes and goes makes the prompt's cache start over
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setExpression(joi, expressions)), this)));
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The expressions of her body could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.EXPRESSIONS;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        Body body = bodyService.active(joi, event.getInput() == null ? null : event.getInput().profile());
+        List<String> expressions = body == null ? List.of() : bodyService.expressions(body);
+        // always offered (see AnimationTools): a list that comes and goes makes the prompt's cache start over
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setExpression(joi, expressions)), this)));
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return SET_EXPRESSION.equals(function);
+    }
+
+    @Override
+    public boolean noAnswer(String function) {
+        return SET_EXPRESSION.equals(function);
     }
 
     private FunctionDefinition setExpression(Joi joi, List<String> expressions) {

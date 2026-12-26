@@ -5,6 +5,7 @@ order: 750
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/tools/AssistantToolOrder.java
 verified: 45ec37b
 ---
 
@@ -51,7 +52,8 @@ cancelled with the turn. `ChatService.running()` lists the turns that wait or ru
 
 `TurnEvents` has two kinds of hooks:
 
-- **Listeners** (`addEventListener`) change the turn: the template data, the payload, the functions (`COLLECT_TOOLS`), a call before it runs (a
+- **Listeners** (`addEventListener`) change the turn: the template data, the payload, the functions (`COLLECT_TOOLS`, after the
+  [providers](#who-offers-her-functions) added theirs), a call before it runs (a
   listener may answer instead: a refusal, the user's answer), its result, the reply before it is stored, the text she speaks. They can stop the
   turn through its cancellation token.
 - **Observers** (`addEventObserver`) only watch, synchronously. The pieces of the reply are for observers only.
@@ -75,14 +77,54 @@ conversation: the web chat and the nodes (as a `log` frame) show it and the mode
 the job and the outcome are `FAILED`. `ChatTurnTest` has the case (the second round uses its budget after a call).
 
 Who hooks in: her memories in the prompt, her section about the web (`WebTools` at `AFTER_TEMPLATE_DATA`, only when she can search), the server tools (`remember`, `recall`, `play_animation`, `set_stance`, `end_stance`, `set_expression`, `set_mood`, `change_body_part`, `list_outfits`,
-`set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`, `set_alert`, `list_alerts`, `remove_alert`) and the nodes' tools and approvals (`NodeService` registers a
-`COLLECT_TOOLS` listener). `ChatService.alertFunctions(joi)` asks the same listeners outside a turn, for an alert of hers (a `Collector` in
-place of the turn, `TurnProperties.ALERT` set: the nodes' tools and the alert functions stay out; see [Alerts](alerts.md)).
+`set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`, `set_alert`, `list_alerts`, `remove_alert`) and the nodes' tools and approvals.
+
+## Who offers her functions
+
+A source of functions is a bean that implements `TurnToolProvider` (`domain/chat/turn`), with its entry in `services-config.xml`:
+
+| Method | What it says |
+|---|---|
+| `order()` | its place among the others, the lowest first |
+| `collect(event)` | adds its functions: `event.setFunctions(event.getFunctions().and(mine))`, and `TurnProperties.keep` for the results that stay in her history |
+| `readOnly(function)` | the function is its own and changes nothing (default: no) |
+| `noAnswer(function)` | the function is its own and its result says nothing the model could use (default: no) |
+| `afterRound(controller)` | a message that follows the results of a round, null for none (the default) |
+
+`TurnToolProviders` finds them by type (an `ObjectProvider`, looked up at each use, since most providers use services that use the chat), so
+the turn names none of them. `ChatServiceImpl` makes its `collect` the first listener of `COLLECT_TOOLS`: the providers come in their order, then the
+listeners anyone added (an extension's `onTurnEvent`), which see all of the functions. A provider that throws is logged and left out, and a stopped turn asks no more
+of them. `ChatService.alertFunctions(joi)` runs the same listeners outside a turn, for an alert of hers (a `Collector` in place of the turn,
+`TurnProperties.ALERT` set: the nodes' tools and the alert functions stay out; see [Alerts](alerts.md)).
+
+The order is part of the prompt the model server caches, so the numbers are constants that never change. The core's are in `CoreToolOrder`, the
+assistant's in `AssistantToolOrder` (`domain/tools`); they are 100 apart, so a new source fits between two. Two providers with one number stop the start of the server.
+
+| Order | Provider | Side |
+|---|---|---|
+| 100 | `NodeServiceImpl`: the nodes' tools, `decide_part_change` | assistant |
+| 200 | `WorkspaceTools` | assistant |
+| 300 | `JoiExtensions`: the functions of the extensions | assistant |
+| 400 | `ExtensionTasks`: their functions that run as tasks | assistant |
+| 500 | `BodyTools` | core |
+| 600 | `AnimationTools` | core |
+| 700 | `MoodTools` | core |
+| 800 | `ExpressionTools` | core |
+| 900 | `MemoryTools` | core |
+| 1000 | `AlertTools` | assistant |
+| 1100 | `PrivacyTools` | core |
+| 1200 | `WebTools` | assistant |
+| 1300 | `DirectWebTools` | assistant |
+| 1400 | `WebResultTools` | assistant |
+
+`ToolEffects` (a bean) asks every provider: `changesState(function)` is true unless one says `readOnly` (a node whose connection is lost lets a turn finish that has
+changed something), `needsNoAnswer(function)` when one says `noAnswer`. Both take any name, also one that is not offered now. `ToolsGoldenTest` records the functions and their order (see [Testing](testing.md)),
+`TurnToolProvidersTest` has the ordering itself.
 
 **The tools are the same every turn.** The model renders the functions into the prompt before the history, so a function that comes and goes makes the server's cache of the prompt start over (a part
 request that opens, a body with no outfit, a file in the workspace, a node that connects). Joi's own functions (`decide_part_change`, `change_body_part`, `play_animation`, `set_mood`, the outfit and
 body functions, `list_files` and the other file functions, `offer_file_to_clipboard`) are therefore offered in every turn and fail with a message when there is nothing to work on; a schema carries an `enum` of names only
-when it has a name (an empty `enum` is no schema). What the user or a node decides stays conditional, and so does `view_image`, which depends on the model (it is there when her chat model is multimodal; the pictures it asks for come in a message after the results of the round, added by `CallToolsStep`, which adds the pictures of the nodes' tool results the same way, from `ToolImages`, described for a model that cannot see them: see *Pictures in a tool result* in [The protocol](protocol.md)): a denied server tool, a search with no source, the tools of a node's manifest. Their texts are the same too: a description or schema never holds the time now or anything else that changes between turns (`set_alert` names the server's zone, not its clock; the time now is in the results of `set_alert` and `list_alerts`). `StoreStep.promptText` keeps the definitions in the stored prompt as its first entry (role `functions`: name, description, schema), so Prompt info (`MessagePromptViewer.formatPrompt`) and the diff of two prompts show such a change. `AlertsTest` compares the `tools` of two turns at different times and checks the stored entry.
+when it has a name (an empty `enum` is no schema). What the user or a node decides stays conditional, and so does `view_image`, which depends on the model (it is there when her chat model is multimodal; the pictures it asks for come in a message after the results of the round, from `WorkspaceTools.afterRound`; `CallToolsStep` adds that message and then the pictures of the nodes' tool results the same way, from `ToolImages`, described for a model that cannot see them: see *Pictures in a tool result* in [The protocol](protocol.md)): a denied server tool, a search with no source, the tools of a node's manifest. Their texts are the same too: a description or schema never holds the time now or anything else that changes between turns (`set_alert` names the server's zone, not its clock; the time now is in the results of `set_alert` and `list_alerts`). `StoreStep.promptText` keeps the definitions in the stored prompt as its first entry (role `functions`: name, description, schema), so Prompt info (`MessagePromptViewer.formatPrompt`) and the diff of two prompts show such a change. `AlertsTest` compares the `tools` of two turns at different times and checks the stored entry.
 `NodeServiceTest.theToolsAreTheSameWhetherARequestIsOpenOrNot` has the case.
 
 ## Privacy mode
@@ -90,7 +132,7 @@ when it has a name (an empty `enum` is no schema). What the user or a node decid
 `PrepareStep` reads privacy mode when the turn begins (`TurnProperties.PRIVATE`) and puts a private turn on a private model. Whether the
 turn is private (the mode on, so a private model) decides what the prompt holds: the full or the public texts of the summaries, private memories or not, and the
 private messages or the notes that stand for them (`PrivacyNotes`), and whether her workspace functions see her private files
-(`JoiWorkspaceService.Access`, in `WorkspaceTools` and `CallToolsStep`), and whether the tools marked private are offered at all
+(`JoiWorkspaceService.Access`, in `WorkspaceTools`), and whether the tools marked private are offered at all
 (`TurnProperties.privateTurn`, see [Server tools → Private tools](tools.md#private-tools)). `StoreStep` stores the message's `privateMode` and `externalModel`.
 See [Privacy mode](privacy.md).
 
@@ -98,12 +140,12 @@ See [Privacy mode](privacy.md).
 
 A mood changes in one place, `ChatService.changeMood(joi, key, byUser)`: it saves the mood (`JoiService.saveMood`), writes a note (`log`, never given to the model), tells
 the watchers (`watchMoods`: `NodeService` sends the `mood` frame to her nodes, a watcher as for `watchLogs` so that no service needs the other), and, when the user
-changed it and she has chatted, queues `mood.changed`. The day's roll tells the watchers too. `MoodTools` offers `set_mood` to every turn through `COLLECT_TOOLS`: her
+changed it and she has chatted, queues `mood.changed`. The day's roll tells the watchers too. `MoodTools` offers `set_mood` to every turn: her
 own choice, so no event. The face of a mood is `Mood.face` (`MoodFace`, the built-in value changed by the user's `MoodSetting`), sent with the frame.
 `ExpressionTools` offers `set_expression` the same way: the expressions of the active body's model (`BodyService.expressions`: its mood presets but
 `neutral`, and its own ones, with something bound) as an enum, `strength` (0.1 to 1) and `seconds` (1 to 60), clamped; `NodeService.express` sends the
-`expression` frame (`ShowExpression`, protocol 1.15) to her nodes. Nothing is stored and there is no event. `ToolEffects` lists it as changing nothing and
-needing no answer, like `play_animation`.
+`expression` frame (`ShowExpression`, protocol 1.15) to her nodes. Nothing is stored and there is no event. It is `readOnly` and
+`noAnswer`, like `play_animation`.
 
 ## The prompt is built for the model's cache
 

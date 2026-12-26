@@ -1,19 +1,20 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.service.WebResultService;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService.Search;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.domain.web.WebException;
@@ -23,8 +24,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
@@ -46,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * </ul>
  * The caps of the search options ({@code maxSearches}, {@code maxPages}) hold per turn.
  */
-public class DirectWebTools implements InitializingBean, DisposableBean {
+public class DirectWebTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(DirectWebTools.class);
 
@@ -54,9 +53,6 @@ public class DirectWebTools implements InitializingBean, DisposableBean {
     public static final String READ_PAGE = "read_web_page_now";
     /** Both only look: a turn that made only these calls changes nothing (a call that becomes a task is kept by the task). */
     public static final List<String> READ_ONLY = List.of(SEARCH, READ_PAGE);
-
-    @Autowired
-    private ChatService chatService;
 
     @Autowired
     private WebTaskService taskService;
@@ -71,41 +67,36 @@ public class DirectWebTools implements InitializingBean, DisposableBean {
     private WebResultService webResultService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                ToolPermission permission = permissionService.effective(joi, ServerTool.WEB_DIRECT);
-                // a private tool only in a private turn
-                if (permissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), ServerTool.WEB_DIRECT)) {
-                    boolean now = permission == ToolPermission.ALLOW || taskService.autoApproves(joi, ServerTool.WEB_DIRECT);
-                    Turn turn = new Turn(joi);
-                    List<FunctionDefinition> offered = new ArrayList<>();
-                    // a search with nowhere to search could only fail
-                    if (!settingsService.search(joi).config().usable().isEmpty()) {
-                        offered.add(search(turn, now));
-                    }
-                    offered.add(readPage(turn, now));
-                    event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
-                    // her calls stay in her history: the result in full in this turn, a note with its reference in the later prompts
-                    // (WebResults.brief), so she knows what she looked up and can read it again
-                    TurnProperties.keep(event.getProperties(), READ_ONLY);
-                }
-            } catch (Exception e) {
-                log.warn("Her own functions of the web could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return AssistantToolOrder.DIRECT_WEB;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        ToolPermission permission = permissionService.effective(joi, ServerTool.WEB_DIRECT);
+        // a private tool only in a private turn
+        if (permissionService.offered(joi, TurnProperties.privateTurn(event.getProperties(), event.getAi()), ServerTool.WEB_DIRECT)) {
+            boolean now = permission == ToolPermission.ALLOW || taskService.autoApproves(joi, ServerTool.WEB_DIRECT);
+            Turn turn = new Turn(joi);
+            List<FunctionDefinition> offered = new ArrayList<>();
+            // a search with nowhere to search could only fail
+            if (!settingsService.search(joi).config().usable().isEmpty()) {
+                offered.add(search(turn, now));
+            }
+            offered.add(readPage(turn, now));
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
+            // her calls stay in her history: the result in full in this turn, a note with its reference in the later prompts
+            // (WebResults.brief), so she knows what she looked up and can read it again
+            TurnProperties.keep(event.getProperties(), READ_ONLY);
         }
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return READ_ONLY.contains(function);
     }
 
     /** What one turn has used of the caps. */

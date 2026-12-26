@@ -1,9 +1,10 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.Mood;
 import com.github.enerccio.joi.domain.service.PersonaService;
@@ -12,8 +13,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.LinkedHashMap;
@@ -26,7 +25,7 @@ import java.util.Map;
  * face at once ({@link ChatService#changeMood}), and a note in the conversation says what happened. It is her own choice:
  * no consent is asked, and no event, as she knows what she did.
  */
-public class MoodTools implements InitializingBean, DisposableBean {
+public class MoodTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(MoodTools.class);
 
@@ -40,29 +39,23 @@ public class MoodTools implements InitializingBean, DisposableBean {
     private PersonaService personaService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                List<Mood> moods = personaService.moods();
-                // always offered (see AnimationTools): the tools come before the history in the prompt
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setMood(joi, moods)), this)));
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("Her moods could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.MOOD;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        List<Mood> moods = personaService.moods();
+        // always offered (see AnimationTools): the tools come before the history in the prompt
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setMood(joi, moods)), this)));
+    }
+
+    @Override
+    public boolean noAnswer(String function) {
+        return SET_MOOD.equals(function);
     }
 
     private FunctionDefinition setMood(Joi joi, List<Mood> moods) {

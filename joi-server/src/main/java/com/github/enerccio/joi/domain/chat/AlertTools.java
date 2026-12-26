@@ -5,11 +5,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.alerts.Alert;
 import com.github.enerccio.joi.domain.alerts.AlertTime;
 import com.github.enerccio.joi.domain.alerts.Alerts;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.AlertService;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import com.google.gson.Gson;
@@ -19,8 +20,6 @@ import com.google.gson.JsonParser;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.ZonedDateTime;
@@ -34,7 +33,7 @@ import java.util.Map;
  * {@code set_alert} sets one (at a time or the times of a cron expression, her note, a function of hers and its arguments),
  * {@code list_alerts} lists them with their next times, {@code remove_alert} removes one. See {@link AlertService}.
  */
-public class AlertTools implements InitializingBean, DisposableBean {
+public class AlertTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(AlertTools.class);
 
@@ -46,34 +45,20 @@ public class AlertTools implements InitializingBean, DisposableBean {
     private static final Gson GSON = new Gson();
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private AlertService alertService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                if (!TurnProperties.alert(event.getProperties())) {
-                    Joi joi = event.getJoi();
-                    event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setAlert(joi), listAlerts(joi), removeAlert(joi)), this)));
-                }
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of her alerts could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return AssistantToolOrder.ALERTS;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
+    public void collect(TurnControllerEvent event) throws Exception {
+        if (!TurnProperties.alert(event.getProperties())) {
+            Joi joi = event.getJoi();
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setAlert(joi), listAlerts(joi), removeAlert(joi)), this)));
         }
     }
 

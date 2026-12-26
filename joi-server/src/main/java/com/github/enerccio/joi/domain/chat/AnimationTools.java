@@ -1,10 +1,11 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -16,8 +17,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.LinkedHashMap;
@@ -33,7 +32,7 @@ import java.util.Map;
  * until she ends it or takes another ({@link StanceService}, the {@code stance} frame): for what lasts, as dancing or
  * sitting. The stance wins: while she holds one (that her body plays), {@code play_animation} refuses and says so. It is her choice: no consent is asked.
  */
-public class AnimationTools implements InitializingBean, DisposableBean {
+public class AnimationTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(AnimationTools.class);
 
@@ -45,9 +44,6 @@ public class AnimationTools implements InitializingBean, DisposableBean {
     public static final String END_STANCE = "end_stance";
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private BodyService bodyService;
 
     @Autowired
@@ -57,35 +53,34 @@ public class AnimationTools implements InitializingBean, DisposableBean {
     private StanceService stanceService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                Joi joi = event.getJoi();
-                Body body = bodyService.active(joi, event.getInput() == null ? null : event.getInput().profile());
-                // a private animation only in a private turn: outside one she does not know it
-                boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
-                List<AnimationPack> animations = body == null ? List.of()
-                        : bodyService.animations(body).stream().filter(pack -> pack.offered(secret)).toList();
-                // always offered, even with no animation: the model renders the tools before the history, so a list that comes and goes
-                // makes the server's cache of the prompt start over (the function says so when she has none)
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(playAnimation(joi, animations),
-                        setStance(joi, animations), endStance(joi)), this)));
-            } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The animations of her body could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.ANIMATIONS;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        Body body = bodyService.active(joi, event.getInput() == null ? null : event.getInput().profile());
+        // a private animation only in a private turn: outside one she does not know it
+        boolean secret = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        List<AnimationPack> animations = body == null ? List.of()
+                : bodyService.animations(body).stream().filter(pack -> pack.offered(secret)).toList();
+        // always offered, even with no animation: the model renders the tools before the history, so a list that comes and goes
+        // makes the server's cache of the prompt start over (the function says so when she has none)
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(playAnimation(joi, animations),
+                setStance(joi, animations), endStance(joi)), this)));
+    }
+
+    @Override
+    public boolean readOnly(String function) {
+        return PLAY_ANIMATION.equals(function);
+    }
+
+    @Override
+    public boolean noAnswer(String function) {
+        return PLAY_ANIMATION.equals(function) || SET_STANCE.equals(function) || END_STANCE.equals(function);
     }
 
     private static Map<String, AnimationPack> byName(List<AnimationPack> animations) {

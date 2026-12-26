@@ -1,9 +1,10 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.CoreToolOrder;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.PrivacyService;
 import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
@@ -11,8 +12,6 @@ import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
@@ -22,38 +21,25 @@ import java.util.List;
  * Offered in every turn, so the list of her functions stays the same and the model server's cache of the prompt holds. It applies from
  * her next turn: this one was asked for, and goes on, on the model it began on.
  */
-public class PrivacyTools implements InitializingBean, DisposableBean {
+public class PrivacyTools implements TurnToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(PrivacyTools.class);
 
     public static final String SET_PRIVACY_MODE = "set_privacy_mode";
 
     @Autowired
-    private ChatService chatService;
-
-    @Autowired
     private PrivacyService privacyService;
 
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
 
     @Override
-    public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            try {
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setPrivacyMode(event.getJoi())), this)));
-            } catch (Exception e) {
-                log.warn("The privacy function could not be offered: {}", e.getMessage(), e);
-            }
-            chain.next();
-        });
+    public int order() {
+        return CoreToolOrder.PRIVACY;
     }
 
     @Override
-    public void destroy() {
-        if (registration != null) {
-            registration.unregister();
-        }
+    public void collect(TurnControllerEvent event) throws Exception {
+        event.setFunctions(event.getFunctions().and(FunctionSet.bind(List.of(setPrivacyMode(event.getJoi())), this)));
     }
 
     private FunctionDefinition setPrivacyMode(Joi joi) {
