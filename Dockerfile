@@ -1,10 +1,10 @@
 # Stages: poms (the POMs alone, for the cache of the libraries), builder (the platform from the llm-vaadin-commons submodule, the
-# protocol and the server, built into the WAR with the production frontend bundle), extensions-build and extensions (the extensions that
+# protocol, the core and the server, built into the WAR with the production frontend bundle), extensions-build and extensions (the extensions that
 # come with Joi, as JARs) and runtime (the image, the default target, so it must stay the last stage). The node is not part of the image:
 # it runs on the user's machines. Build from the repository root, with the submodules checked out (git clone --recurse-submodules, or
 # git submodule update --init).
 
-# Only the POMs of the reactor (the root POM, the platform and its protocol, the protocol, the server, the extensions, and joi-sherpa and
+# Only the POMs of the reactor (the root POM, the platform and its protocol, the protocol, the core, the server, the extensions, and joi-sherpa and
 # joi-node, which the root POM lists but nothing here builds), in their folders: the builder downloads the libraries before it copies
 # any source, so that layer is rebuilt only when a POM changes. A COPY can't keep the folders of a wildcard without BuildKit, hence a
 # stage of its own; its result is the same files as long as the POMs are the same, so the COPY --from below stays cached.
@@ -15,6 +15,7 @@ COPY llm-vaadin-commons /build/llm-vaadin-commons
 COPY llm-vaadin-commons-extensions /build/llm-vaadin-commons-extensions
 COPY joi-protocol /build/joi-protocol
 COPY joi-sherpa /build/joi-sherpa
+COPY joi-core /build/joi-core
 COPY joi-server /build/joi-server
 COPY joi-node /build/joi-node
 COPY joi-extensions /build/joi-extensions
@@ -25,21 +26,22 @@ FROM maven:3.9-eclipse-temurin-25 AS builder
 
 WORKDIR /build
 
-# Cache dependencies: everything the root reactor needs (the libraries and Maven plugins of the platform, the protocol, the server and
+# Cache dependencies: everything the root reactor needs (the libraries and Maven plugins of the platform, the protocol, the core, the server and
 # the extensions), its own modules left out; joi-sherpa and joi-node are not built here, so their libraries are not fetched. What
 # go-offline can't see (what a Maven plugin loads while it runs, Node.js and the npm packages of the frontend) is downloaded by the
 # builds below. An empty llm-vaadin-commons means the submodule was not checked out.
 COPY --from=poms /build /build
 RUN mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node'
 
-# The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the protocol and
-# the server (-am). Tests are skipped; run them outside. install, not just package: the platform's JAR and the server's classes JAR go
+# The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the protocol,
+# the core and the server (-am). Tests are skipped; run them outside. install, not just package: the JARs of the platform and the core and the server's classes JAR go
 # into the local Maven repository, where the extensions find them (the extensions stage below starts from this stage); the WAR's copy
 # there is deleted again. The frontend tooling (node_modules, Node.js in ~/.vaadin, the npm cache) is deleted in the same step, so it
 # never gets into a layer.
 COPY llm-vaadin-commons/protocol/src ./llm-vaadin-commons/protocol/src
 COPY llm-vaadin-commons/src ./llm-vaadin-commons/src
 COPY joi-protocol/src ./joi-protocol/src
+COPY joi-core/src ./joi-core/src
 COPY joi-server/src ./joi-server/src
 # the commit the build is made from (git.properties, shown by Administration -> Update); the builder stage only, never in the image
 COPY .git ./.git
@@ -50,7 +52,7 @@ RUN mvn install -B -DskipTests -Pproduction -f /build/pom.xml -pl joi-server -am
 
 # The extensions that come with Joi (from llm-vaadin-commons-extensions: the model providers Anthropic Claude, Google Gemini and xAI Grok
 # and the prompt history; and Joi's own Marginalia's books and LingoLLM's usage), built against the platform the builder installed (Joi's own
-# against the server's classes JAR, which install also put there). Not part of the server's image: they are loaded from the extensions folder of the data
+# against the core and the server's classes JAR, which install also put there). Not part of the server's image: they are loaded from the extensions folder of the data
 # folder, which is a volume (see joi-extensions/docker-compose.yml). BuildKit skips these stages for the runtime image.
 FROM builder AS extensions-build
 

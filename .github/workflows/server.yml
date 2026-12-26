@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - 'joi-protocol/**'
+      - 'joi-core/**'
       - 'joi-server/**'
       - 'joi-extensions/**'
       - 'llm-vaadin-commons'

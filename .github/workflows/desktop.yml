@@ -24,6 +24,7 @@ on:
     paths:
       - 'joi-desktop/**'
       - 'joi-node/**'
+      - 'joi-core/**'
       - 'joi-server/**'
       - 'joi-protocol/**'
       - 'llm-vaadin-commons'

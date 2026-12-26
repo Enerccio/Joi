@@ -34,6 +34,13 @@
             <classifier>classes</classifier>
             <scope>provided</scope>
         </dependency>
+        <!-- the core's classes that API names (the assistant herself, her prompts); the server has them at runtime too -->
+        <dependency>
+            <groupId>io.github.enerccio</groupId>
+            <artifactId>joi-core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>io.github.enerccio</groupId>
             <artifactId>llm-vaadin-commons</artifactId>

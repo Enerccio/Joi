@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- The core (DESIGN.md, Core and assistant): the character, her conversation, memories, body and voice, their Vaadin UI and
+       the HTTP API of the chat, for Joi (joi-server) and other applications on the platform. A plain JAR: its @Configurable
+       classes are woven here, its frontend files are in META-INF/frontend and its Spring wiring in META-INF/spring
+       (joi-core-platform.xml, joi-core-services.xml). It has no persistence unit and no migrations: the database is the
+       application's. See manual/developer/core.md. -->
+  <parent>
+    <groupId>io.github.enerccio</groupId>
+    <artifactId>joi-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>joi-core</artifactId>
+  <packaging>jar</packaging>
+  <name>joi-core</name>
+
+  <dependencies>
+    <!-- the platform brings Vaadin, Spring, Hibernate, SQLite, Flyway and the inference code -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>llm-vaadin-commons</artifactId>
+    </dependency>
+
+    <!-- the records and schemas of the HTTP API and the .joim / .joia containers -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-protocol</artifactId>
+    </dependency>
+
+    <!-- the servlet of the HTTP API; the container has it -->
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.1.0</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.15.0</version>
+        <configuration>
+          <source>${java.version}</source>
+          <target>${java.version}</target>
+          <encoding>UTF-8</encoding>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
+
+      <!-- compile-time weaving of @Configurable, with the settings of joi-server (UI classes created with new get their
+           @Autowired fields); an application weaves only its own classes -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>aspectj-maven-plugin</artifactId>
+        <version>1.16.0</version>
+        <dependencies>
+          <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjrt</artifactId>
+            <version>${aspectj.version}</version>
+          </dependency>
+          <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjtools</artifactId>
+            <version>${aspectj.version}</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <complianceLevel>${java.version}</complianceLevel>
+          <source>${java.version}</source>
+          <target>${java.version}</target>
+          <encoding>UTF-8</encoding>
+          <aspectLibraries>
+            <aspectLibrary>
+              <groupId>org.springframework</groupId>
+              <artifactId>spring-aspects</artifactId>
+            </aspectLibrary>
+          </aspectLibraries>
+          <preserveAllLocals>true</preserveAllLocals>
+          <additionalCompilerArgs>
+            <arg>-g</arg>
+            <arg>-parameters</arg>
+          </additionalCompilerArgs>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

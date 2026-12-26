@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- The server ("brain"): a Vaadin Flow WAR on Marginalia's platform, wired in Spring XML like Marginalia (no
-       Spring Boot). Its own Spring XML, persistence unit and Flyway history, platform tables included (MARGINALIA.md). -->
+  <!-- The server ("brain"): a Vaadin Flow WAR on the core (joi-core: the character, her conversation, body and voice, and their
+       UI) and Marginalia's platform, wired in Spring XML like Marginalia (no Spring Boot). It adds the assistant. Its own Spring XML, persistence unit and Flyway history, platform tables included (MARGINALIA.md). -->
   <parent>
     <groupId>io.github.enerccio</groupId>
     <artifactId>joi-parent</artifactId>
@@ -30,6 +30,11 @@
     <dependency>
       <groupId>io.github.enerccio</groupId>
       <artifactId>llm-vaadin-commons</artifactId>
+    </dependency>
+    <!-- the character, the chat turn, bodies, speech and their UI: woven in its own build -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-core</artifactId>
     </dependency>
     <!-- the platform's test base: PlatformTestBase, MockLLMServer, the CRUD contracts -->
     <dependency>
@@ -275,7 +280,7 @@
           <packagingExcludes>WEB-INF/classes/META-INF/VAADIN/config/flow-build-info.json.*</packagingExcludes>
           <failOnMissingWebXml>false</failOnMissingWebXml>
           <!-- the server's classes as a JAR too (joi-server-<version>-classes.jar): Joi's own extensions (joi-extensions/marginalia-books)
-               compile against its extension API; at runtime they see the server's classes by boot delegation -->
+               compile against its extension API (and joi-core); at runtime they see the server's classes by boot delegation -->
           <attachClasses>true</attachClasses>
         </configuration>
       </plugin>

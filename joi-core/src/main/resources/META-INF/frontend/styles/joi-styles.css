@@ -1,6 +1,6 @@
-/* the platform's shared look first (Vaadin copies the platform JAR's META-INF/frontend to generated/jar-resources),
-   then the core's own rules; each class has its constant in JoiCssStyles */
-@import "../generated/jar-resources/styles/platform-styles.css";
+/* the platform's shared look first (Vaadin copies META-INF/frontend of the platform's JAR and of this one to the same folder,
+   generated/jar-resources), then the core's own rules; each class has its constant in JoiCssStyles */
+@import "./platform-styles.css";
 
 .workspace-part-icon {
     display: inline-flex;

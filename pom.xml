@@ -18,6 +18,7 @@
     <module>llm-vaadin-commons</module>
     <module>joi-protocol</module>
     <module>joi-sherpa</module>
+    <module>joi-core</module>
     <module>joi-server</module>
     <module>joi-node</module>
     <module>joi-extensions</module>
@@ -52,6 +53,11 @@
       <dependency>
         <groupId>io.github.enerccio</groupId>
         <artifactId>joi-protocol</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.enerccio</groupId>
+        <artifactId>joi-core</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

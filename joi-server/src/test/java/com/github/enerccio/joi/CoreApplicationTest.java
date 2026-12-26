@@ -49,6 +49,7 @@ import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
@@ -148,14 +149,19 @@ class CoreApplicationTest extends PlatformTestBase {
         ui = null;
     }
 
+    /** Where the class was loaded from: joi-core's JAR (or its classes, in the reactor), or joi-server's classes. */
+    private static URL module(Class<?> type) {
+        return type.getProtectionDomain().getCodeSource().getLocation();
+    }
+
     @Test
     void theContextHasNoBeanOfTheAssistant() throws Exception {
-        CoreBoundaryTest.Classification classification = CoreBoundaryTest.Classification.read();
         String root = "com.github.enerccio.joi.";
         List<String> joi = Arrays.stream(context.getBeanDefinitionNames()).map(name -> context.getBeanFactory().getBeanDefinition(name).getBeanClassName())
                 .filter(name -> name != null && name.startsWith(root) && !name.contains("$")).toList();
         assertThat(joi).hasSizeGreaterThan(40);
-        assertThat(joi).allSatisfy(name -> assertThat(classification.side(name.substring(root.length()).replace('.', '/'))).as(name).isEqualTo("core"));
+        assertThat(joi).allSatisfy(name -> assertThat(module(Class.forName(name))).as(name).isEqualTo(module(Joi.class)));
+        assertThat(module(JoiDatabase.class)).as("the assistant's classes are in another module than the core's").isNotEqualTo(module(Joi.class));
         assertThat(promptFields.all()).containsExactly((PromptField[]) JoiPromptField.values());
     }
 

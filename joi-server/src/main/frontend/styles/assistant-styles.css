@@ -1,5 +1,5 @@
-/* the core's look first (with the platform's), then the assistant's rules; each class has its constant in AssistantCssStyles */
-@import "./joi-styles.css";
+/* the assistant's rules; JoiAppShell loads them after the core's sheet (joi-core, joi-styles.css). Each class has its constant in
+   AssistantCssStyles */
 
 .tools-panel {
     overflow: auto;
