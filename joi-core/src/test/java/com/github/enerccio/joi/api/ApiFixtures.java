@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.api;
 
+import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.llm.commons.domain.security.model.ApiAccess;
 import com.google.gson.JsonObject;
@@ -9,9 +10,12 @@ import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,6 +93,48 @@ final class ApiFixtures {
             return events.stream().filter(e -> e[0].equals(name)).map(e -> JsonParser.parseString(e[1]).getAsJsonObject())
                     .findFirst().orElseThrow();
         }
+    }
+
+    /** What the API answers to a call; the path can have a query, and {@code headers} are names and values in turn. */
+    static Answer call(JoiApi api, String method, String path, String authorization, String body, String... headers) throws IOException {
+        Map<String, String> map = new HashMap<>();
+        if (authorization != null) {
+            map.put("authorization", authorization);
+        }
+        for (int i = 0; i + 1 < headers.length; i += 2) {
+            map.put(headers[i].toLowerCase(Locale.ROOT), headers[i + 1]);
+        }
+        Answer answer = new Answer();
+        int query = path.indexOf('?');
+        api.handle(new ApiCall(method, query < 0 ? path : path.substring(0, query),
+                query < 0 ? Map.of() : ApiCall.parse(path.substring(query + 1)), map, body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8),
+                "http://joi.test:8080"), answer);
+        return answer;
+    }
+
+    /**
+     * What the API answers to each of the calls ({@code GET /me}; {@code HER} is the path of the assistant), one per line: the fields, or the code and the
+     * message; the lines of each of the credentials after another. Without credentials (null) the calls that are refused are left out.
+     */
+    static String answers(JoiApi api, Joi joi, List<String> calls, String... credentials) throws IOException {
+        String her = "/api/v1/jois/" + joi.getUuid();
+        StringBuilder answers = new StringBuilder();
+        for (String authorization : credentials) {
+            for (String call : calls) {
+                String[] parts = call.split(" ");
+                Answer answer = call(api, parts[0], (parts[1].startsWith("HER") ? "" : "/api/v1") + parts[1].replace("HER", parts[1].startsWith("HER") ? her : "her"),
+                        authorization, null);
+                if (authorization == null && answer.status == 401) {
+                    // so what is left at the end are the calls that need no credentials
+                    continue;
+                }
+                boolean failed = answer.status >= 400;
+                answers.append(call).append(" -> ").append(answer.status).append(' ').append(!failed ? String.join(",", answer.json().keySet())
+                        : answer.json().get("code").getAsString() + ": " + answer.json().get("message").getAsString().replace(joi.getUuid(), "HER")).append('\n');
+            }
+            answers.append('\n');
+        }
+        return answers.toString().strip();
     }
 
     /** The JSON is what the schema of that name says. */

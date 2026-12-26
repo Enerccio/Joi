@@ -1,0 +1,67 @@
+GET /me -> 200 login,name,method,scopes
+get /me/ -> 200 login,name,method,scopes
+POST /me -> 404 not_found: Not found: POST /api/v1/me
+GET /jois -> 200 jois
+POST /jois -> 404 not_found: Not found: POST /api/v1/jois
+GET /jois/ -> 200 jois
+GET /jois/nobody -> 404 not_found: No assistant nobody
+DELETE HER -> 404 not_found: Not found: DELETE /api/v1/jois/HER
+GET HER/chat -> 200 messages,more
+GET /jois/nobody/chat -> 404 not_found: No assistant nobody
+PUT HER/chat -> 404 not_found: Not found: PUT /api/v1/jois/HER/chat
+POST HER/chat -> 400 bad_request: The text is missing
+GET HER/images -> 404 not_found: Not found: GET /api/v1/jois/HER/images
+POST /jois/nobody/images -> 404 not_found: No assistant nobody
+GET /images/none -> 404 not_found: No image none
+GET /images -> 404 not_found: Not found: GET /api/v1/images
+GET HER/body -> 404 no_body: Kairo is in no body
+GET /jois/nobody/body -> 404 not_found: No assistant nobody
+GET /models/none/joim -> 404 not_found: No model none
+GET /models/none -> 404 not_found: Not found: GET /api/v1/models/none
+GET /bodies/none/joia -> 404 not_found: No body none
+GET /bodies/none/joim -> 404 not_found: Not found: GET /api/v1/bodies/none/joim
+GET HER/tasks -> 404 not_found: Not found: GET /api/v1/jois/HER/tasks
+POST HER/tasks/none/approve -> 404 not_found: Not found: POST /api/v1/jois/HER/tasks/none/approve
+GET HER/auto-approved -> 404 not_found: Not found: GET /api/v1/jois/HER/auto-approved
+GET HER/offers/none -> 404 not_found: Not found: GET /api/v1/jois/HER/offers/none
+GET /hooks -> 404 not_found: Not found: GET /api/v1/hooks
+POST /hooks/ext/name/HER -> 404 not_found: Not found: POST /api/v1/hooks/ext/name/her
+GET /admin -> 404 not_found: Not found: GET /api/v1/admin
+GET /admin/update -> 403 forbidden: The token does not have the scope UPDATE, or its owner is not an administrator
+GET /nothing -> 404 not_found: Not found: GET /api/v1/nothing
+GET HER/nothing -> 404 not_found: Not found: GET /api/v1/jois/HER/nothing
+GET HER/chat/more -> 404 not_found: Not found: GET /api/v1/jois/HER/chat/more
+
+GET /me -> 200 login,name,method,scopes
+get /me/ -> 200 login,name,method,scopes
+POST /me -> 404 not_found: Not found: POST /api/v1/me
+GET /jois -> 200 jois
+POST /jois -> 403 forbidden: The token does not have the scope WRITE
+GET /jois/ -> 200 jois
+GET /jois/nobody -> 404 not_found: No assistant nobody
+DELETE HER -> 403 forbidden: The token does not have the scope WRITE
+GET HER/chat -> 200 messages,more
+GET /jois/nobody/chat -> 404 not_found: No assistant nobody
+PUT HER/chat -> 403 forbidden: The token does not have the scope WRITE
+POST HER/chat -> 403 forbidden: The token does not have the scope WRITE
+GET HER/images -> 404 not_found: Not found: GET /api/v1/jois/HER/images
+POST /jois/nobody/images -> 403 forbidden: The token does not have the scope WRITE
+GET /images/none -> 404 not_found: No image none
+GET /images -> 404 not_found: Not found: GET /api/v1/images
+GET HER/body -> 404 no_body: Kairo is in no body
+GET /jois/nobody/body -> 404 not_found: No assistant nobody
+GET /models/none/joim -> 404 not_found: No model none
+GET /models/none -> 404 not_found: Not found: GET /api/v1/models/none
+GET /bodies/none/joia -> 404 not_found: No body none
+GET /bodies/none/joim -> 404 not_found: Not found: GET /api/v1/bodies/none/joim
+GET HER/tasks -> 404 not_found: Not found: GET /api/v1/jois/HER/tasks
+POST HER/tasks/none/approve -> 403 forbidden: The token does not have the scope WRITE
+GET HER/auto-approved -> 404 not_found: Not found: GET /api/v1/jois/HER/auto-approved
+GET HER/offers/none -> 404 not_found: Not found: GET /api/v1/jois/HER/offers/none
+GET /hooks -> 404 not_found: Not found: GET /api/v1/hooks
+POST /hooks/ext/name/HER -> 403 forbidden: The token does not have the scope WRITE
+GET /admin -> 404 not_found: Not found: GET /api/v1/admin
+GET /admin/update -> 403 forbidden: The token does not have the scope UPDATE, or its owner is not an administrator
+GET /nothing -> 404 not_found: Not found: GET /api/v1/nothing
+GET HER/nothing -> 404 not_found: Not found: GET /api/v1/jois/HER/nothing
+GET HER/chat/more -> 404 not_found: Not found: GET /api/v1/jois/HER/chat/more

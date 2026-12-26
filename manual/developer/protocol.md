@@ -69,7 +69,7 @@ wire format, the module `llm-vaadin-commons-protocol` (records and schemas in `c
 `AuthProtocol`, the QR link in `PairingLink`). Joi's schemas refer to them by that absolute `$id` (`ServerInfo.auth`, `Me.method`), and the
 generators read both folders (`AuthProtocolInfo` is the Kotlin and Swift form of `AuthProtocol`). The platform's `OAuthServlet` serves
 `/oauth/*` and the metadata (mapped by `JoiApplicationInitializer`); `JoiApi` authenticates with `ApiKeyService.authenticateHeader` and
-builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. `/api/v1` itself and the extensions' hooks (`/api/v1/hooks/...`, routed first) need no
+builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. Its `version` (and the one in `welcome`) is the application's, from the platform's `BuildInfo`, as the login page shows it. `/api/v1` itself and the extensions' hooks (`/api/v1/hooks/...`, routed first) need no
 credentials. See the platform's manual, *The HTTP API*.
 
 **Who answers a call.** `JoiApi` reads the credentials, opens the request scope of the user, checks the scope of the key and then asks `JoiApiRoutes` for the
@@ -77,8 +77,8 @@ endpoint of the method and the path. An endpoint comes from a bean of the type `
 segment, and its handler. `JoiApi` has the core's own (`me`, the assistants, chat, images, her body and its files), `AssistantApi` the assistant's (tasks, tools approved ahead of time,
 offered files). A handler finds the assistant with `JoiApi.joi(uuid)` (404 for somebody else's), answers with `JoiApi.json` and refuses with a `JoiApi.ApiException`. Calls without
 credentials come from a `JoiApiOpenRoute`, which has everything below one first segment and is asked before the credentials are read: `AssistantApi` with `hooks`. The server does not start when two endpoints could
-answer the same call, or when a route takes `admin` (`JoiAdminApi`) or the segment of an open route. `JoiApiRoutesTest` has these rules, `JoiApiTest` with `api-routes.txt` the
-calls there are and what the others are told.
+answer the same call, or when a route takes `admin` (`JoiAdminApi`) or the segment of an open route. `JoiApiRoutesTest` has these rules, `AssistantApiTest` with `api-routes.txt` the
+calls there are and what the others are told, `JoiApiTest` with `core-api-routes.txt` those of the core alone.
 
 The administrator chooses (Administration → API access, the platform's `ApiAccessView`) whether keys and the device login are offered and
 whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `joi-core-platform.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**

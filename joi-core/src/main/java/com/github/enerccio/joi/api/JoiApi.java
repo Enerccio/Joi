@@ -36,6 +36,7 @@ import com.github.enerccio.llm.commons.domain.security.service.DeviceAuthorizati
 import com.github.enerccio.llm.commons.domain.security.service.UserService;
 import com.github.enerccio.llm.commons.domain.service.ResourceService;
 import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
@@ -683,10 +684,9 @@ public class JoiApi implements JoiApiRoute, DisposableBean {
         return StringUtils.defaultIfBlank((root == null ? e : root).getMessage(), e.getClass().getSimpleName());
     }
 
-    /** The version of joi-server. */
+    /** The version of the application, as it names itself ({@link BuildInfo}). */
     public static String version() {
-        String version = JoiApi.class.getPackage().getImplementationVersion();
-        return version == null ? "dev" : version;
+        return BuildInfo.current().getVersion();
     }
 
     @Override

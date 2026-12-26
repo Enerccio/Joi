@@ -27,6 +27,7 @@ import com.github.enerccio.joi.protocol.node.NodeMessage;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
 import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.networknt.schema.InputFormat;
@@ -235,6 +236,7 @@ class NodeServiceTest extends PlatformTestBase {
         JsonObject welcome = first.next();
         assertThat(welcome.get("type").getAsString()).isEqualTo("welcome");
         assertThat(welcome.get("ref").getAsString()).isEqualTo("h1");
+        assertThat(welcome.getAsJsonObject("data").get("version").getAsString()).isEqualTo(BuildInfo.current().getVersion());
         assertThat(welcome.getAsJsonObject("data").getAsJsonObject("joi").get("name").getAsString()).isEqualTo("Mira");
         assertThat(nodeService.sessions(joi)).containsExactly(first.session);
 
