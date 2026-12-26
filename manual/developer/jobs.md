@@ -55,4 +55,4 @@ and what the beans of the type `RunsContributor` add (`runs(joi)`: what it is, i
 ## Tests
 
 `ChatTurnTest` (a turn is one job with its requests as calls, owned by the user; a stopped turn is cancelled), `SummarizerTest` (a summary is a job),
-`AssistantsRunsTest` (what the list shows). They take the finished jobs with `Jobs.addSink`; never `Jobs.reset()`: it would remove the service's own sink.
+`AssistantsRunsTest` and `TaskRunsTest` (what the list shows: her turns, her tasks). They take the finished jobs with `Jobs.addSink`; never `Jobs.reset()`: it would remove the service's own sink.

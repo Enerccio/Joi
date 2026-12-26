@@ -7,7 +7,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/SummarizerService.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummarizerServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/SummaryServiceImpl.java
-  - joi-server/src/test/java/com/github/enerccio/joi/domain/service/impl/SummaryTokensTest.java
+  - joi-core/src/test/java/com/github/enerccio/joi/domain/service/impl/SummaryTokensTest.java
 verified: 1e50487
 ---
 
@@ -142,5 +142,5 @@ Summarize button is in `JoiChatsPart` (`SummarizerService.rangeUpTo`, `summarize
 
 ## Tests
 
-`SummaryDaysTest`, `SummaryPlanTest` and `SummaryQueueTest` are pure. `SummarizerTest` runs the whole thing with the fake model, `PrivacyTest`
+`SummaryDaysTest`, `SummaryPlanTest` and `SummaryQueueTest` are pure. `SummarizerTest` runs the whole thing with the fake model, `TaskHoldsSummaryTest` a task that holds a summary back, `PrivacyTest`
 the two texts, `JoiSummariesTest` the tabs, the settings and the edit.

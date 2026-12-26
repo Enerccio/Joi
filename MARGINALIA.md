@@ -49,7 +49,7 @@ extension point, not a reason to put Joi code there.
 | Templates | `domain.templates` (Handlebars) | system prompt with persona, mood, body description |
 | Cleanup, trash, backup, updates, notifications | as they are | the same jobs in Joi |
 | Generic UI | `ui/widgets`, `ui/menu`, `ui/shortcuts`, the AI / protocol / admin dialogs, `DialogFocus`, `DialogShortcuts`, `JavascriptLibrary`, `CssStyles` mechanism, localization mechanism | the Vaadin UI of joi-server |
-| Tests | the platform's test-jar (`marginalia-platform-<version>-tests.jar`): `PlatformTestBase`, `MockLLMServer`, `InferenceCollector`, `ExpectedLog`, `ComponentTree`, `TestImages`, the CRUD contracts | joi-server's tests (fake model, no network) |
+| Tests | the platform's test-jar (`marginalia-platform-<version>-tests.jar`): `PlatformTestBase`, `MockLLMServer`, `InferenceCollector`, `ExpectedLog`, `ComponentTree`, `TestImages`, the CRUD contracts | the tests of joi-core and joi-server (fake model, no network) |
 
 Also used now: the GPU locks (`GpuService`, the admin page's `GpuPanel`, `GpuLockSelect`), which the TTS models take
 (see below). Not needed in step 1: the jobs UI, the OSGi plugin system beyond the provider plugins (see open

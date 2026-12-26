@@ -385,8 +385,9 @@ Rules of the split:
   `JoiDefaults` as they are, another one a subclass of it. The numbers of `JoiDefaults` (when a summary is made, how much
   of the context the history may take) are the same for every application.
 
-The core's tests are still in `joi-server`, on Joi's database: they need a database of the core's own (the platform's tables
-and the core's) before they can move. How to work on the two modules and what a new application brings is in
+The core has its own tests, run without the assistant on the class path, on a database of the platform's tables and the core's.
+That database is written from Joi's migrated one, and a test of `joi-server` (`CoreSchemaTest`) fails when they differ: the core
+must not be tested on tables no application has. `joi-server` tests the assistant and Joi as a whole. How to work on the two modules and what a new application brings is in
 `manual/developer/core.md`.
 
 ### The manual and its pictures

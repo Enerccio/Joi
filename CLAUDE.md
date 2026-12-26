@@ -30,7 +30,8 @@ JDK 25+, Maven 3.9. Clone with `git clone --recurse-submodules` (or `git submodu
 mvn -N install                                                # Joi's parent POM into ~/.m2 (the platform has none)
 mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and test-jar), the protocol and sherpa-onnx (voice), after each submodule bump
 mvn install -DskipTests -pl joi-core                          # the core, after each change in it: joi-server, run alone, takes it from ~/.m2
-mvn test -pl joi-server -Dtest=JoiContextTest                 # the tests of joi-core and joi-server (the classes you touched)
+mvn test -pl joi-core -Dtest=ChatTurnTest                     # the core's tests (the classes you touched)
+mvn test -pl joi-server -Dtest=JoiContextTest                 # the assistant's and Joi's as a whole; needs joi-core installed (its test-jar)
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
 mvn test -pl joi-node                                         # the node's core and its terminal client (JoiNodeCli)
@@ -113,7 +114,7 @@ with the code.
   privacy, profiles, bodies, models, animations, speech, their Vaadin UI and the HTTP API of the chat and the body's files. It never names an assistant class (it is compiled without
   `joi-server`); the assistant plugs into its extension points. Packages `com.github.enerccio.joi.*`, as `joi-server`'s: look for a class in both. Woven in its own build; its frontend files are in
   `src/main/resources/META-INF/frontend`, its Spring files in `META-INF/spring` (`joi-core-platform.xml`, `joi-core-services.xml`). No persistence unit and no migrations: the database is the application's.
-  Its tests are in `joi-server`.
+  Its tests are in it, without the assistant (`manual/developer/testing.md`): the smallest application on the core, on a database written from Joi's.
 - `joi-server/` — the server WAR: the core and the assistant (nodes, alerts, the web, tasks, the workspace, events, tools, Joi's extensions, the application shell). Packages under `com.github.enerccio.joi`. Its own Spring XML
   (`src/main/resources/META-INF/spring`), persistence unit (`src/main/webapp/config/persistence.xml`) and Flyway history
   (`src/main/resources/migration`, the platform's tables included: a platform entity change needs a Joi migration too).
@@ -124,7 +125,8 @@ with the code.
   (filtering, sorting, joining, constraints, a relation) and say why in the commit or the migration's comment. Every real schema change is a new Flyway migration
   (`V2__<what>.sql`, then V3, ...) next to it: a platform entity change too. Write it so it runs on a database that already has
   data (defaults for a new NOT NULL column, `ALTER TABLE`, backfills; SQLite rebuilds a table to drop or retype a column),
-  and add a test that migrates a database from the previous version when the change moves data. Never delete a user's
+  and add a test that migrates a database from the previous version when the change moves data. When it changes a table of the platform or the core,
+  write the core's test schema again (`mvn test -pl joi-server -Dtest=CoreSchemaTest -Djoi.core-schema.write=true`, then install `joi-core`). Never delete a user's
   database to apply a change.
   The rest of this entry is about both modules. The page after the login is `ui/workspace/JoiWorkspace` (tabs of `WorkspacePart`s, state kept by
   `WorkspaceAutosave`; parts in `ui/workspace/parts`). Speech is in `tts/` (servers, voices; copied from Marginalia's
@@ -143,7 +145,7 @@ with the code.
   SillyTavern macro (`personality`, `persona`, `description`, `scenario`, `time`, `date`, `weekday`, `summary`, `model`...; the list is the
   platform's `TemplateData`): the platform swallows it. Text areas for
   prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*` (the assistant's in `loc/A_L` + `AssistantLocalizationBundle*`), styles in `frontend/styles/joi-styles.css` + `JoiCssStyles` (the assistant's in `assistant-styles.css` + `AssistantCssStyles`). Tests
-  extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml`.
+  extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml` (each module its own).
 - `joi-node/` — the reference node (`com.github.enerccio.joi.node`): `ServerClient` (HTTP API, device grant, her
   body's files cached by hash), `NodeSocket` (the node WebSocket), `AvatarDirector` (what her body plays: idle,
   talking, asleep through her first turn, waking up), `NodeSettings` (the home `~/.joi-client`, moved by `--joi-home-dir`, `JOI_HOME_DIR` or `JOI_CLIENT`), `NodeTools` (the tools the user switches on, in one manifest), `Notifications` (the tool `notify`, off until the user allows it), `ClipboardOffers` (the tool `offer_to_clipboard`: off, ask (the user sees the text and decides) or allow), `TaskQuestions` (the tasks of hers that wait for the user's answer), `harness/` (her files and shell tools under the user's `policy.json`, with `audit.jsonl`: `Policy`, `PathGuard`, `Harness`, `FileTools`, `ShellTool`; `fx/HarnessDialogs`), `browser/` (the Firefox extension's link: `BrowserLink` on `browser.sock`, `NativeHost`, `BrowserHost` for Connect Firefox; its tools are `harness/BrowserTools`), `voice/` (push-to-talk: microphone, Silero VAD, `UtteranceDetector`, speech to text with sherpa-onnx, the download of the models into `<home>/voice`; the Talk button and the Voice controls are `fx/VoicePanel` and `JoiNodeApp`), `JoiNodeCli`

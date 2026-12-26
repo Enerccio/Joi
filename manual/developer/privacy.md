@@ -10,7 +10,8 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/components/PrivateModel.java
   - joi-core/src/main/java/com/github/enerccio/joi/ui/widgets/RoleModels.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/templates/PrivacyTemplateData.java
-  - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
+  - joi-core/src/test/java/com/github/enerccio/joi/domain/service/PrivacyTest.java
+  - joi-server/src/test/java/com/github/enerccio/joi/domain/service/PrivateFilesTurnTest.java
 verified: 1e50487
 ---
 

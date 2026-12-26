@@ -6,8 +6,7 @@ covers:
   - joi-core
   - joi-server/pom.xml
   - joi-server/src/main/webapp/config/persistence.xml
-  - joi-server/src/test/java/com/github/enerccio/joi/CoreApplicationTest.java
-  - joi-server/src/test/resources/META-INF/spring/core-application-config.xml
+  - joi-server/src/test/java/com/github/enerccio/joi/CoreSchemaTest.java
 verified: 1e50487
 ---
 
@@ -30,12 +29,14 @@ path, so a package-private member of the core is visible to the assistant's clas
 `joi-server` takes `joi-core` from the local Maven repository when it is built alone, so install the core after each change of it:
 
 ```bash
+mvn test -pl joi-core -Dtest=ChatTurnTest                     # the core's tests, without the assistant
 mvn install -DskipTests -pl joi-core                          # after a change in the core: seconds
-mvn test -pl joi-server -Dtest=ChatTurnTest                   # the tests of both are in joi-server
+mvn test -pl joi-server -Dtest=NodeServiceTest                # the assistant's tests, and Joi's as a whole
 mvn jetty:run -pl joi-server                                  # restart it to see a change of the core
 ```
 
-`mvn test -pl joi-core,joi-server` does both in one run.
+`mvn test -pl joi-core,joi-server` does both in one run. The install also gives `joi-server` the core's test-jar, with the fixtures its tests share. How the core is tested, on which database and with which application, is in
+[Testing](testing.md#the-core-and-the-assistant).
 
 - **Weaving:** the build of each module weaves its own `@Configurable` classes with AspectJ (`spring-aspects`). The core's are ready in its JAR.
 - **Frontend:** the core's files are in `joi-core/src/main/resources/META-INF/frontend` (`joi-model-viewer.js`, `joi-lipsync.js`, `styles/joi-styles.css`). Vaadin copies that folder of every
@@ -80,11 +81,12 @@ An application on the core is a WAR that depends on `joi-core` (which brings the
   - the platform's `Configuration` with its `databaseSchema` (Joi's is `JoiDatabase.SCHEMA`), `ApiConfiguration`, `ApplicationPoint`, `SessionManager`, `ApplicationInitializer`, and the session scoped `SessionPoint` and `User`;
   - `OsgiServiceImpl`, when it loads extensions (the model providers): Administration → Extensions is empty without it.
 
-  The smallest set, without extensions, is `core-application-config.xml` in the test resources of `joi-server`;
+  The smallest set, without extensions, is `core-application-config.xml` in the test resources of `joi-core`;
 - **its persistence unit and its migrations:** `config/persistence.xml` lists the platform's and the core's entities, and the application's own Flyway history makes their tables, the ones
-  `V1__platform.sql` and its followers make in Joi (without the assistant's tables). The core has no migrations: when an entity of the core changes, every application on it adds one;
+  `V1__platform.sql` and its followers make in Joi (without the assistant's tables). The core has no migrations: when an entity of the core changes, every application on it adds one. The tables without the assistant's, in one file, are the
+  database of the core's tests (`core-test-migration/V1__core.sql` in its test resources), which `CoreSchemaTest` of `joi-server` keeps equal to Joi's;
 - **a `DefaultsProvider`:** it gives a subclass of `JoiDefaults` with the application's own texts, since Joi's speak of a personal assistant;
 - **its name:** `META-INF/build-info/build-info.properties` (the name and the id, from which the data folder and the prefix of the settings come);
 - **the build:** the AspectJ, Vaadin and WAR plugins as in `joi-server/pom.xml`.
 
-`CoreApplicationTest` runs such an application, without a WAR, on Joi's database (see [Testing](testing.md#the-core-and-the-assistant)).
+`CoreApplicationTest` of `joi-core` runs such an application, without a WAR (see [Testing](testing.md#the-core-and-the-assistant)).

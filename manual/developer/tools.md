@@ -222,5 +222,5 @@ not see it, nor what is below a private folder: outside privacy mode her reply i
   stay on the disk with her folder.
 
 `AssistantWorkspaceTest` checks what a public view and the functions show and refuse, the access of a model, that the marks follow moves,
-copies and deletes, and the marking of a private turn; `PrivacyTest.herPrivateFilesAreKeptFromAnExternalModelAndWhatSheWritesInPrivacyModeIsPrivate`
+copies and deletes, and the marking of a private turn; `PrivateFilesTurnTest.herPrivateFilesAreKeptFromAnExternalModelAndWhatSheWritesInPrivacyModeIsPrivate`
 and `aPrivateChatModelDoesNotSeeHerPrivateFilesWithPrivacyModeOff` run it through her turns, `JoiFilesPartTest` the lock.
