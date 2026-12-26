@@ -23,7 +23,7 @@ Clone with the submodules: the platform Joi builds on (llm-vaadin-commons) and t
 git clone --recurse-submodules https://github.com/Enerccio/Joi
 cd Joi
 mvn -N install
-mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-core
+mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-core/protocol,joi-protocol,joi-core
 ```
 
 The first command installs Joi's parent POM; the modules refer to it, so on a new machine the build fails without it. If you cloned without the submodules, run `git submodule update --init` first.

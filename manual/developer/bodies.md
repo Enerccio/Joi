@@ -106,7 +106,7 @@ An animation can be private (`AnimationPack.privateOnly`): offered to her only i
 A processed model is exported as a `.joim`, written on the dialog's Exit when it changed (`JoimService`; the changed check is a fingerprint,
 `ModelService.exportFingerprint`). A body's animations are written into its `.joia` the same way (`JoiaService.exportBody`). The one a new file
 replaces is deleted with its file at once (`ModelService.discardDerived`). `ModelService.cleanUp` frees what a converted model no longer needs. The
-formats are in `joi-protocol` (see [The protocol](protocol.md)).
+formats are in `joi-core/protocol` (see [The protocol](protocol.md)).
 
 ## Where she is shown
 

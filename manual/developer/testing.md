@@ -126,6 +126,7 @@ Most folders are in both modules; `git ls-files '*/PrivacyTest.java'` says where
 `LocalModeTest` and `NodeInstanceTest` (with a second JVM that holds the lock). `joi-desktop`'s `DesktopLauncherTest` (the launcher's options, places and Jetty base) runs with
 `mvn test -Pfx,desktop -pl joi-desktop`, which needs `joi-server` (the WAR) and `joi-node` installed in `~/.m2` (it is part of `package` in the reactor, and `-DskipTests` there skips it).
 
-`SchemaContractTest` in `joi-protocol` checks the records, the enums and the AsyncAPI document against each other.
+`CoreSchemaContractTest` in `joi-core/protocol` checks the core's records and `openapi-core.yaml` against the schemas, and the `.joim` and `.joia` containers have their tests there. `SchemaContractTest` in
+`joi-protocol` checks the records of both modules, the enums and the AsyncAPI document against each other, `OpenApiTest` that Joi's `openapi.yaml` has every call of the core (see [The protocol](protocol.md#the-source-of-truth)).
 
 The platform's own tests belong to llm-vaadin-commons: do not run them from here.

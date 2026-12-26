@@ -52,7 +52,7 @@ The client of a server, on `JoiProtocol`. It has no UI and uses only Foundation 
 - **`Body/`**: the containers. `CBOR` is a small reader (RFC 8949) for the metadata, into `JSONValue`. `SectionStream` reads the sections of a `.joim` / `.joia` as
   a stream (kind, length, SHA-256, data); a section's data is copied to a file in blocks while it is hashed, and a section that does not match leaves no file.
   `JoimFile.read` gives the model's VRM, `JoiaFile.read` the animations (`JoiaAnimation`, `JoiaStep`: loop, speed, in place, reverse, rotation, translation, blend) and the clips,
-  one file each. The format is `joim.md` / `joia.md` in joi-protocol; a newer major version is refused, a kind it does not know is skipped.
+  one file each. The format is `joim.md` / `joia.md` in `joi-core/protocol`; a newer major version is refused, a kind it does not know is skipped.
 
 ## `JoiApp`
 
@@ -240,7 +240,7 @@ the agreements, and the internal testers' group in the app's TestFlight tab, wit
 
 ## Tests
 
-`swift test` in each package (or `mvn -Pswift test -pl joi-protocol` for the protocol one). `JoiClientTests` has `FakeHTTP` (answers by a closure and records the calls) and
+`swift test` in each package (or `mvn -Pswift test -pl joi-core/protocol,joi-protocol` for the protocol one). `JoiClientTests` has `FakeHTTP` (answers by a closure and records the calls) and
 `FakeServer` / `FakeChannel` (a scripted server that welcomes a hello by itself) in the tests' folder; the timings are short through `NodeConnection.Options`.
 The tests of the refresh (four calls together make one), the heartbeat and the new tries check that those rules hold. `JoiAppTests` have a fake link, history and speech
 for `ChatModel`.

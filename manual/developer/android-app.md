@@ -19,13 +19,13 @@ built by Maven through the root POM's profile `android`.
 | `client` | The HTTP API, the pairing, the node WebSocket, her `.joim` / `.joia` (Kotlin, JVM, OkHttp) | a fake server, and a real one when asked |
 | `app` | The models (plain Kotlin), the Compose views, her body in a WebView, the voice, the phone's glue | the models on the JVM |
 
-The Java records of `joi-protocol` are not used: they are compiled for Java 25, and Android reads class files up to Java 17 or 21. The schemas are the source of
+The Java records of the protocol are not used: they are compiled for Java 25, and Android reads class files up to Java 17 or 21. The schemas are the source of
 truth, so the Kotlin types come from them as the Swift ones do.
 
 ## `protocol`
 
 Written by `KotlinGenerator` (in `joi-protocol/src/test`, next to `SwiftGenerator`, sharing its reading of the schemas) and checked in, with a "generated, do not
-edit" header: `mvn -Pkotlin process-test-classes -pl joi-protocol` writes them, and `KotlinGeneratorTest` fails when the files in `joi-android/protocol` differ, so a
+edit" header: `mvn -Pkotlin process-test-classes -pl joi-core/protocol,joi-protocol` writes them, and `KotlinGeneratorTest` fails when the files in `joi-android/protocol` differ, so a
 schema change without a regeneration breaks the build (see [The protocol](protocol.md)). What it writes into `io.github.enerccio.joi.protocol`:
 
 - An `@Serializable` data class per object schema (kotlinx.serialization; the `description` is the KDoc; an absent or nullable property is nullable with a default;
@@ -124,7 +124,7 @@ installed one, it does not download one). Gradle comes from the wrapper.
 
 ```bash
 mvn -Pandroid verify -pl joi-android -am            # the protocol check, the renderer page, the tests, the debug APK
-mvn -Pkotlin process-test-classes -pl joi-protocol  # write the Kotlin protocol again after a schema change
+mvn -Pkotlin process-test-classes -pl joi-core/protocol,joi-protocol  # write the Kotlin protocol again after a schema change
 cd joi-android && ./gradlew test assembleDebug       # the same without Maven (after the renderer page was copied once)
 ```
 

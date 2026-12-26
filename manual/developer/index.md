@@ -20,7 +20,8 @@ code does.
 
 | Module | What it is |
 |---|---|
-| `joi-protocol` | the public API: JSON Schemas, `openapi.yaml`, `asyncapi.yaml`, the `.joim` and `.joia` containers, and the Java records that follow them. It needs only Gson and the platform's wire format of the login |
+| `joi-core/protocol` | the core's part of the public API, in the core's submodule: JSON Schemas, `openapi-core.yaml`, the `.joim` and `.joia` containers, and the Java records that follow them. It needs only Gson and the platform's wire format of the login |
+| `joi-protocol` | the public API: the core's protocol and what the assistant adds to it, `openapi.yaml` (the whole HTTP API), `asyncapi.yaml` (the node WebSocket), their JSON Schemas and records |
 | `joi-sherpa` | sherpa-onnx (its Java API and the natives of one machine) as one JAR, for the voice input of the node |
 | `joi-core` | the core of the server (a JAR), a git submodule with a repository of its own: the character, the LLM tool loop, memory, moods, bodies, speech, the API of the chat and the Vaadin UI |
 | `joi-server` | the server (the WAR): the core, and what makes her an assistant: nodes, events, alerts, the web, tasks, tools, extensions |

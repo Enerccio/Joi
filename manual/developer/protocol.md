@@ -3,8 +3,11 @@ label: The protocol
 icon: plug
 order: 760
 covers:
+  - joi-core/protocol/src/main
+  - joi-core/protocol/src/test/java/com/github/enerccio/joi/protocol/CoreSchemaContractTest.java
   - joi-protocol/src/main/resources/joi-protocol
   - joi-protocol/src/main/java/com/github/enerccio/joi/protocol
+  - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/OpenApiTest.java
   - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/swift
   - joi-protocol/src/test/java/com/github/enerccio/joi/protocol/kotlin
   - joi-android/protocol
@@ -24,20 +27,30 @@ The server's API is public and documented, and the reference node is only one cl
 
 ## The source of truth
 
-`joi-protocol/src/main/resources/joi-protocol` holds:
+The protocol is two modules. The core's has what [the core](core.md) answers in every application on it; Joi's extends it with what the assistant adds:
 
-- `schemas/`: a JSON Schema for every message and record;
-- `openapi.yaml`: the HTTP API with the rules of each call;
-- `asyncapi.yaml`: the node WebSocket (channels, messages, order, errors);
-- `joim.md` and `joia.md`: the two file formats.
+| Module | In `src/main/resources/joi-protocol` | Records |
+|---|---|---|
+| `joi-core/protocol` (`joi-core-protocol`, in the core's submodule) | `openapi-core.yaml`: the calls of the chat, the body, the administration and the login; `schemas/`: a JSON Schema for each of their messages; `joim.md` and `joia.md`: the two file formats | `http`, `joim`, `joia`, `CoreProtocol` |
+| `joi-protocol`, which depends on it | `openapi.yaml`: Joi's whole HTTP API; `asyncapi.yaml`: the node WebSocket (channels, messages, order, errors); `schemas/`: the messages of the node, the tasks, the tools approved ahead of time and the log | `node`, `http` (tasks, approvals, the log), `JoiProtocol` |
 
-The Java records are in `com.github.enerccio.joi.protocol` (`http`, `node`, `oauth`, `joim`, `joia`) and use Gson only. `SchemaContractTest` checks the
-records, the enums and the AsyncAPI document against each other, and the server's tests check every answer against the schemas. **A change of the API
-changes the schema, the record and the docs together with the code.**
+- **One API for a client.** Both have the same `$id` base (`https://github.com/Enerccio/joi/protocol/v1/`), the same packages (`com.github.enerccio.joi.protocol`) and the same folder on the class
+  path (`joi-protocol/`), so a schema of Joi's refers to one of the core's by its name (`Welcome` to `JoiSummary`) and `classpath:joi-protocol/schemas/` finds both. A file is in one of the JARs only.
+- **`openapi.yaml` extends `openapi-core.yaml`.** A call of the core is a path that is only a `$ref` (`openapi-core.yaml#/paths/~1api~1v1~1me`), and the shared parameters and responses are taken the same way;
+  Joi's own calls are written out. Nothing is copied or merged by the build. A tool that reads the documents needs both JARs' `joi-protocol/` in one folder, with the platform's `llm-commons-protocol/` next to it, as on the class path.
+- **Which module:** what `joi-core` serves goes into the core's protocol (a commit in the submodule, see [The core](core.md#working-on-it)); what needs a node, a task or another part of the assistant goes into `joi-protocol`.
+
+The records use Gson only. **A change of the API changes the schema, the record and the docs together with the code.** What holds them together:
+
+- `CoreSchemaContractTest` (core): the core's records against their schemas, the order of their JSON fields, the references of `openapi-core.yaml`;
+- `SchemaContractTest` (Joi): the records of both, the enums and the AsyncAPI document against each other;
+- `OpenApiTest` (Joi): every call of the core is in `openapi.yaml`, every reference of the two descriptions leads somewhere, the versions are the same, and no file is in both JARs;
+- the tests of `joi-core` and `joi-server`, which check every answer against the schemas.
 
 ## Versioning
 
-`JoiProtocol.VERSION` is `major.minor` (now 1.22), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
+`CoreProtocol.VERSION` is `major.minor` (now 1.22), one for the HTTP API and the node WebSocket: the core says it in `GET /api/v1`, the node socket in the handshake, and `JoiProtocol.VERSION` is it. So an
+addition of the assistant raises it in the core too, with the `version` of both OpenAPI documents. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
 ## The HTTP API
@@ -66,7 +79,7 @@ dialog). A task or file of another user is 404; a call that does not fit the sta
 The login of clients is the platform's (llm-vaadin-commons, since protocol 1.21): its keys, the OAuth device login, the local socket, and its
 wire format, the module `llm-vaadin-commons-protocol` (records and schemas in `com.github.enerccio.llm.commons.protocol.auth`, schemas at
 `llm-commons-protocol/schemas/` with the `$id` base `https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/`, paths and grants in
-`AuthProtocol`, the QR link in `PairingLink`). Joi's schemas refer to them by that absolute `$id` (`ServerInfo.auth`, `Me.method`), and the
+`AuthProtocol`, the QR link in `PairingLink`). The core's schemas refer to them by that absolute `$id` (`ServerInfo.auth`, `Me.method`), and the
 generators read both folders (`AuthProtocolInfo` is the Kotlin and Swift form of `AuthProtocol`). The platform's `OAuthServlet` serves
 `/oauth/*` and the metadata (mapped by `JoiApplicationInitializer`); `JoiApi` authenticates with `ApiKeyService.authenticateHeader` and
 builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. Its `version` (and the one in `welcome`) is the application's, from the platform's `BuildInfo`, as the login page shows it. `/api/v1` itself and the extensions' hooks (`/api/v1/hooks/...`, routed first) need no
@@ -177,7 +190,7 @@ A client that wants to use the socket needs HTTP/1.1 and WebSocket over it: see 
 ## The Swift package
 
 The [iOS app](ios-app.md) does not copy the protocol by hand: `joi-ios/Packages/JoiProtocol` is a Swift package whose types are
-**generated from the schemas**, not from the Java records, so it cannot drift from the source of truth.
+**generated from the schemas** (the core's, Joi's and the platform's), not from the Java records, so it cannot drift from the source of truth.
 
 - `SwiftGenerator` (`joi-protocol/src/test`, plain Java and Gson, Jackson YAML for `asyncapi.yaml`) writes into the package's two `Generated` folders:
   a `Codable`, `Hashable`, `Sendable` struct per object schema (a nullable or not required property is an `Optional`, `date-time` is `Date`, Base64 is
@@ -191,8 +204,8 @@ The [iOS app](ios-app.md) does not copy the protocol by hand: `joi-ios/Packages/
   of the files that import it (the Command Line Tools lack its cross-import module).
 - **The generated files are in Git**, because an Xcode build does not run Maven. `SwiftGeneratorTest` generates in memory and fails, with the command to
   run, when a file differs or is left over; it skips itself when there is no `joi-ios` folder (a build of the server alone).
-- Regenerate and test: `mvn -Pswift process-test-classes -pl joi-protocol` (generate only) or `mvn -Pswift test -pl joi-protocol` (generate, the Java
-  tests, then `swift test`). Not in the normal build, which must not write into the source tree. With only the Command Line Tools, pass the Testing
+- Regenerate and test: `mvn -Pswift process-test-classes -pl joi-core/protocol,joi-protocol` (generate only) or `mvn -Pswift test -pl joi-core/protocol,joi-protocol` (generate, the Java
+  tests, then `swift test`). With `-pl joi-protocol` alone the core's schemas are the ones installed in `~/.m2`. Not in the normal build, which must not write into the source tree. With only the Command Line Tools, pass the Testing
   framework to `swift`: `-Dswift.test.flags="-Xswiftc -F$F -Xlinker -F$F -Xlinker -rpath -Xlinker $F"` with
   `F=/Library/Developer/CommandLineTools/Library/Developer/Frameworks` and `DEVELOPER_DIR` set to the tools' folder; with Xcode (its licence accepted) plain
   `swift test` works.
@@ -207,11 +220,11 @@ they are compiled for Java 25, and Android reads class files up to Java 21.
   `NodeFrameData` per type of frame, `JoiProtocolInfo` (the versions and paths) and the tests' `FixtureTests` from `ProtocolSamples`.
 - By hand: `JoiJson`, `InstantSerializer` and `Base64Serializer`.
 - **The generated files are in Git**, as the Swift ones are. `KotlinGeneratorTest` generates in memory and fails when the checked-in files differ.
-- Regenerate: `mvn -Pkotlin process-test-classes -pl joi-protocol`. The module's own tests run in the Gradle build (`./gradlew :protocol:test` in `joi-android`).
+- Regenerate: `mvn -Pkotlin process-test-classes -pl joi-core/protocol,joi-protocol`. The module's own tests run in the Gradle build (`./gradlew :protocol:test` in `joi-android`).
 
 ## The containers
 
 `.joim` and `.joia` start with a magic number (`0x1DEA1A10` and `0x1DEA1AC7`), a header with the format version (a reader refuses a newer major version),
 and sections, each with its kind, length and SHA-256: the metadata as CBOR (RFC 8949) and the payload (the VRM, one VRMA per clip) as raw bytes.
 Sections are read and written as streams. A reader skips kinds it does not know. An animation of a `.joia` may carry `eyes` and `expression` (the face it forces, see `joia.md`), and `privateOnly` (the assistant gets it only in privacy mode; a renderer ignores it). The `.joim`'s metadata may carry the private versions of the descriptions (`privateAppearance` and the private sentences, see `joim.md`). A step may carry `rotation` and `translation` (an offset `[x, y, z]` in metres, after the rotation); a file without them reads as none. The containers are in `protocol/joim/JoimFile` and
-`protocol/joia/JoiaFile`, so a node reads them with the same code; the mapping to a model stays in the server.
+`protocol/joia/JoiaFile` of `joi-core/protocol`, documented in `joim.md` and `joia.md` there, so a node reads them with the same code; the mapping to a model stays in the server.

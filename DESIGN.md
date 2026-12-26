@@ -33,7 +33,7 @@ like "joy" and would wake on "enjoy", "join" and so on.
                                         └──────────────────────────────────────────────┘
 ```
 
-Modules: **joi-protocol** (records shared by both sides: manifest, policy, events, tool calls; JSON, versioned message
+Modules: **joi-protocol** (on the core's **joi-core-protocol**; records shared by both sides: manifest, policy, events, tool calls; JSON, versioned message
 types), **joi-server**, **joi-node**, and the renderer(s).
 
 - **Server** runs either fully locally or in Docker, like Marginalia.
@@ -75,8 +75,14 @@ one; the server treats every node the same.
 - **Security stays on both sides:** a third-party node is untrusted. The server still validates every result, and each
   node's tools are labeled with that node in the prompt (results are data, never instructions to Joi). The user decides
   per node what Joi may call there, and can revoke a node at any time.
-- **Built so far (HTTP, `joi-protocol` 1.1):** the module `joi-protocol` holds the JSON Schemas (the source of truth),
-  an OpenAPI description (`openapi.yaml`, with the rules of each call) and the Java records; a test checks that the
+- **Two modules, one protocol:** `joi-core-protocol` (`joi-core/protocol`, in the core's repository) has what the core
+  answers: the HTTP API of the chat, the body and the administration (`openapi-core.yaml`) and the `.joim` / `.joia`
+  containers. `joi-protocol` extends it with what the assistant adds: the node WebSocket, tasks, the tools approved ahead
+  of time, offered files and hooks; its `openapi.yaml` is the whole HTTP API and takes the core's calls by `$ref`, nothing is
+  copied. For a client it is one API: one version (`CoreProtocol.VERSION`), one `$id` base and one folder of schemas on
+  the class path. The phone apps' types are generated from both.
+- **Built so far (HTTP, `joi-protocol` 1.1):** the modules hold the JSON Schemas (the source of truth),
+  the OpenAPI descriptions (with the rules of each call) and the Java records; a test checks that the
   records match the schemas, and the server's tests check every answer against them. The calls:
   - `GET /api/v1`: the version and how to authenticate (no auth needed). `GET /api/v1/me`.
   - `GET /api/v1/jois`: her assistants (id, name, last chatted). `GET /api/v1/jois/{id}`: one of them (names,
@@ -369,9 +375,10 @@ Rules of the split:
   Built.
 - **Both modules use the packages `com.github.enerccio.joi.*`**, and a package can have classes in both: extensions link to the
   names. An extension sees the classes of both by boot delegation, and compiles against `joi-core` and `joi-server`'s `-classes` JAR.
-- **`joi-protocol` stays in Joi's repository.** The core uses the records of the HTTP API and the `.joim` / `.joia`
-  containers from it, so the core built alone needs it installed; its version there is a property, which Joi sets to its
-  own (`.mvn/maven.config`).
+- **The core has its own protocol module,** `joi-core/protocol` (`joi-core-protocol`, with the core's version), as the
+  platform has: the HTTP API it answers and the `.joim` / `.joia` containers. `joi-protocol` depends on it and adds
+  the assistant's part (see The node protocol). So the core builds and tests with only the platform
+  installed, and another application's clients need nothing of Joi's.
 - **The database is the application's.** The core has no migrations: each application carries the core's tables in
   its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
   The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
@@ -604,8 +611,8 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
       number `0x1DEA1A10` ("IDEAL AI 0"), then a header with the format version (a reader refuses a newer major
       version) and the profile (FULL, NODE), then sections, each with its kind, its length and its SHA-256: the
       metadata as **JSONB**, here CBOR (RFC 8949), the VRM as raw bytes. Sections are read and written as streams,
-      never whole in memory, and a reader skips the kinds it doesn't know. The container is in `joi-protocol`
-      (`protocol/joim/JoimFile`, `Cbor`; documented in `joi-protocol/joim.md`), so a node reads it with the same code;
+      never whole in memory, and a reader skips the kinds it doesn't know. The container is in `joi-core-protocol`
+      (`protocol/joim/JoimFile`, `Cbor`; documented in its `joim.md`), so a node reads it with the same code;
       the mapping to a `Model` stays in the server.
     - **Also the delivery to a node (later):** the same container with the NODE profile: only what a renderer needs
       (the VRM, the capabilities and toggle names, the state) and none of the review material (the proposal, the
@@ -1915,7 +1922,7 @@ UI — nothing is deleted):
     (`AnimationFolders`, `AnimationFolderService`, `ui/animations/LibraryFolders`). A `.joia` keeps no folders.
   - **Export and import (`.joia`, "Joi animations"):** Export selected in the Animations tab downloads the checked
     animations with the clips they play, each clip once, as one file (`JoiaService`; the container
-    `protocol/joia/JoiaFile` and its metadata `JoiaMetadata` are in `joi-protocol`, documented in `joia.md`). Import
+    `protocol/joia/JoiaFile` and its metadata `JoiaMetadata` are in `joi-core-protocol`, documented in its `joia.md`). Import
     .joia adds the file's animations as new ones. Clips are linked by uuid: a clip the user already has is linked and
     its copy skipped; any other is added to the library keeping its uuid, so importing the same file again links it
     (a uuid of one of the user's deleted clips gets a new one). A uuid of another user's clip refuses the whole file
@@ -2631,7 +2638,7 @@ them, `SchemaContractTest` checks that), so the Swift types come from the same s
 cannot drift from them:
 
 - A small generator in `joi-protocol` (`SwiftGenerator`, plain Java and Gson, no new dependency) reads
-  `schemas/*.schema.json` and writes a Swift package, `joi-ios/Packages/JoiProtocol`. The schemas use few features
+  `schemas/*.schema.json` of the core's protocol, Joi's and the platform's and writes a Swift package, `joi-ios/Packages/JoiProtocol`. The schemas use few features
   (`$ref`, `enum`, `items`, `oneOf` of `null` and a `$ref`, a `type` that is a list with `null`, `format: date-time`,
   `pattern`), so it is a few hundred lines, not a code generator product.
 - What it writes: a `Codable` struct per object schema (the `description` becomes the doc comment; a nullable or absent
