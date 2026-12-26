@@ -18,7 +18,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiOpenRoute.java
   - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiRoutes.java
   - joi-server/src/main/java/com/github/enerccio/joi/api/AssistantApi.java
-verified: 474d461
+verified: dbec7a8
 ---
 
 # The protocol
