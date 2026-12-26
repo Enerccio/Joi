@@ -8,7 +8,7 @@ covers:
   - joi-core/src/main/resources/META-INF/spring
   - joi-server/src/main/resources/META-INF/spring
   - joi-server/src/main/webapp/config/persistence.xml
-verified: 45ec37b
+verified: 1e50487
 ---
 
 # Project structure

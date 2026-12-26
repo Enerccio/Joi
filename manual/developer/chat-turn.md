@@ -7,7 +7,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ChatImageServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/tools/AssistantToolOrder.java
-verified: 45ec37b
+verified: 1e50487
 ---
 
 # A chat turn

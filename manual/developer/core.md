@@ -8,6 +8,7 @@ covers:
   - joi-server/src/main/webapp/config/persistence.xml
   - joi-server/src/test/java/com/github/enerccio/joi/CoreApplicationTest.java
   - joi-server/src/test/resources/META-INF/spring/core-application-config.xml
+verified: 1e50487
 ---
 
 # The core and the assistant

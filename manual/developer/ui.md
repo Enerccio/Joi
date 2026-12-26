@@ -17,7 +17,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/defaults
   - joi-core/src/main/resources/META-INF/frontend/styles
   - joi-server/src/main/frontend/styles
-verified: 45ec37b
+verified: 1e50487
 ---
 
 # The UI

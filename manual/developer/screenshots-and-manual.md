@@ -8,7 +8,7 @@ covers:
   - tools/check_dev_docs.py
   - joi-node/src/main/java/com/github/enerccio/joi/node/fx/NodeShots.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/fx/ShotCommands.java
-verified: 440f533
+verified: 1e50487
 ---
 
 # Screenshots and the manual

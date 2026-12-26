@@ -9,7 +9,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ProfileServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/StanceServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/StanceService.java
-verified: 2ac34be
+verified: 1e50487
 ---
 
 # Bodies and models

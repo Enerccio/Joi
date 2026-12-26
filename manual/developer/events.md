@@ -8,7 +8,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiEventsPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/QueuedEventService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/QueuedEventServiceImpl.java
-verified: 2eecf8c
+verified: 1e50487
 ---
 
 # Events

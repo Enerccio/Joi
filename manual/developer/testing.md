@@ -5,7 +5,7 @@ order: 690
 covers:
   - joi-server/src/test
   - joi-node/src/test
-verified: 45ec37b
+verified: 1e50487
 ---
 
 # Testing

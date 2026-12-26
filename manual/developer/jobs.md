@@ -9,7 +9,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiJobsView.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/TaskRuns.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/main/JoiServlet.java
-verified: 440f533
+verified: 1e50487
 ---
 
 # Jobs

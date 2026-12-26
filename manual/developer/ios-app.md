@@ -6,7 +6,7 @@ covers:
   - joi-ios
   - tools/install_ios_device.sh
   - tools/testflight_ios.sh
-verified: 45ec37b
+verified: 1e50487
 ---
 
 # The iOS app
