@@ -69,7 +69,7 @@ public class PersonaServiceImpl implements PersonaService {
     }
 
     @Override
-    public String resolve(JoiPromptField field) throws Exception {
+    public String resolve(PromptField field) throws Exception {
         return field.resolve((String) null, getUserSetting(), defaults());
     }
 
@@ -297,13 +297,13 @@ public class PersonaServiceImpl implements PersonaService {
     // ----------------------------------------------------------------------------------------------------------------
 
     @Override
-    public String render(JoiPromptField field, JoiTemplateData data) throws Exception {
+    public String render(PromptField field, JoiTemplateData data) throws Exception {
         data.names(assistantName(), userName());
         return tidy(templateService.processTemplate(resolve(field), field.templateName(), data));
     }
 
     @Override
-    public String render(Joi joi, JoiPromptField field, JoiTemplateData data) throws Exception {
+    public String render(Joi joi, PromptField field, JoiTemplateData data) throws Exception {
         String name = StringUtils.isNotBlank(joi.getAssistantName()) ? joi.getAssistantName().strip() : assistantName();
         String user = StringUtils.isNotBlank(joi.getUserName()) ? joi.getUserName().strip() : userName();
         data.names(name, user);

@@ -13,6 +13,8 @@ import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.persona.PromptField;
+import com.github.enerccio.joi.domain.persona.PromptFields;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.Mood;
 import com.github.enerccio.joi.domain.persona.Personality;
@@ -69,9 +71,9 @@ import java.time.Duration;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -82,7 +84,7 @@ import java.util.function.Function;
  * {@link JoiDefaults}, shown as the placeholder), in tabs:
  * <ul>
  *     <li>General: the assistant's name and personality, the models of the roles, the voice, the day;</li>
- *     <li>Prompts: the master system template and the prompts of the memory ({@link JoiPromptField});</li>
+ *     <li>Prompts: the master system template and the other prompts ({@link PromptFields});</li>
  *     <li>Personalities and Moods: the built-in ones (changed or reset) and the user's own;</li>
  *     <li>and what the application adds ({@link SettingsTabContributor}).</li>
  * </ul>
@@ -112,6 +114,9 @@ public class UserSettingsPart implements WorkspacePart {
     private TemplateService templateService;
 
     @Autowired
+    private PromptFields promptFields;
+
+    @Autowired
     private AIService aiService;
 
     @Autowired
@@ -127,15 +132,15 @@ public class UserSettingsPart implements WorkspacePart {
     private TextField userNameField;
     private Select<Personality> personalitySelect;
     // in the order of the roles, not of the enum
-    private final Map<TextLLMType, ComboBox<AI>> modelBoxes = new java.util.LinkedHashMap<>();
+    private final Map<TextLLMType, ComboBox<AI>> modelBoxes = new LinkedHashMap<>();
     /** The model of each role in privacy mode, beside the model of the role. */
-    private final Map<TextLLMType, ComboBox<AI>> privateBoxes = new java.util.LinkedHashMap<>();
+    private final Map<TextLLMType, ComboBox<AI>> privateBoxes = new LinkedHashMap<>();
     private Select<TtsModel> ttsModelSelect;
     private Select<Actor> voiceActorSelect;
     private TimePicker dayBoundaryPicker;
     private IntegerField phoneReturnField;
     private SummaryFields summaryFields;
-    private final Map<JoiPromptField, TextAreaPopoverComponent> promptAreas = new EnumMap<>(JoiPromptField.class);
+    private final Map<PromptField, TextAreaPopoverComponent> promptAreas = new LinkedHashMap<>();
     private Grid<Personality> personalityGrid;
     private Grid<Mood> moodGrid;
     private Button saveButton;
@@ -316,8 +321,8 @@ public class UserSettingsPart implements WorkspacePart {
         hint.addClassName(CssStyles.HINT_TEXT);
         VerticalLayout layout = new VerticalLayout(hint);
         layout.setPadding(false);
-        for (JoiPromptField field : JoiPromptField.values()) {
-            TextAreaPopoverComponent area = PromptAreas.create(loc, loc.getValue(PromptAreas.label(field)), PromptAreas.TEMPLATE_HEIGHT,
+        for (PromptField field : promptFields.all()) {
+            TextAreaPopoverComponent area = PromptAreas.create(loc, loc.getValue(field.label()), PromptAreas.TEMPLATE_HEIGHT,
                     field.dataClass(), null);
             promptAreas.put(field, area);
             layout.add(area);
@@ -565,7 +570,7 @@ public class UserSettingsPart implements WorkspacePart {
         phoneReturnField.setValue(setting.getPhoneReturnMinutes());
         summaryFields.load(setting, null, ais, RoleModels.find(ais, setting.getChatModel()));
 
-        for (JoiPromptField field : JoiPromptField.values()) {
+        for (PromptField field : promptAreas.keySet()) {
             TextAreaPopoverComponent area = promptAreas.get(field);
             area.setValue(StringUtils.defaultString(field.ofUser(setting)));
             PromptAreas.showDefault(loc, area, field.dataClass(), field.fallback(defaults));
@@ -615,7 +620,7 @@ public class UserSettingsPart implements WorkspacePart {
     private void save() {
         try {
             // the templates first: an invalid one is not stored, an unknown name is only a warning
-            for (JoiPromptField field : JoiPromptField.values()) {
+            for (PromptField field : promptAreas.keySet()) {
                 TextAreaPopoverComponent area = promptAreas.get(field);
                 if (StringUtils.isBlank(area.getValue())) {
                     TemplateHints.showWarnings(loc, area, null);
@@ -644,7 +649,7 @@ public class UserSettingsPart implements WorkspacePart {
             setting.setDayBoundary(dayBoundaryPicker.getValue() == null ? null : dayBoundaryPicker.getValue().toString());
             setting.setPhoneReturnMinutes(phoneReturnField.getValue() == null ? null : Math.max(0, phoneReturnField.getValue()));
             summaryFields.save(setting);
-            for (JoiPromptField field : JoiPromptField.values()) {
+            for (PromptField field : promptAreas.keySet()) {
                 field.setOfUser(setting, promptAreas.get(field).getValue());
             }
             settingService.save(setting);
@@ -699,7 +704,7 @@ public class UserSettingsPart implements WorkspacePart {
         return summaryFields;
     }
 
-    TextAreaPopoverComponent getPromptArea(JoiPromptField field) {
+    TextAreaPopoverComponent getPromptArea(PromptField field) {
         return promptAreas.get(field);
     }
 

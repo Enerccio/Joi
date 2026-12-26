@@ -9,7 +9,7 @@ import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.AlertService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.NodeService;
@@ -462,7 +462,7 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
                 data.setError(StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
             }
         }
-        String rendered = personaService.render(joi, JoiPromptField.ALERT_EVENT, data).strip();
+        String rendered = personaService.render(joi, AssistantPromptField.ALERT_EVENT, data).strip();
         // a node plays it as a plain turn about events
         if (!nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED)) {
             JsonObject payload = new JsonObject();

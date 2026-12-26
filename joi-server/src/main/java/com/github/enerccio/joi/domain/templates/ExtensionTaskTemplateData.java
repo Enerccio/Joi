@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of {@code JoiPromptField.EXTENSION_TASK_PROMPT}: what the stronger model is told when it does a task of an extension for
+ * The data of {@code AssistantPromptField.EXTENSION_TASK_PROMPT}: what the stronger model is told when it does a task of an extension for
  * her ({@code ExtensionTask}, see {@code DESIGN.md} → Extensions).
  */
 public class ExtensionTaskTemplateData extends JoiTemplateData {

@@ -186,7 +186,7 @@ one; the server treats every node the same.
     `turn` (its id and cause), answered the same way: after the first manifest of a connection she **wakes up for
     the very first time** (`first_boot`, when she has no message yet) or **greets the user who is back**
     (`connected`), but not for a node that only lost the connection (`hello.resumed`, 1.3). Each is an event she is told as the user's turn, from a template the user can change
-    (`JoiPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `NodeEventTemplateData`: the node, its kind, when they
+    (`AssistantPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `NodeEventTemplateData`: the node, its kind, when they
     last talked), and stored as an event message (`node.first_boot`, `node.connected`). Nothing is said when she has
     no chat model, but the node is told why: an `error` frame without a `ref` (code `no_model`, the message the HTTP
     API gives), which a node shows as a note, so a misconfigured server does not look like a silent one.
@@ -353,12 +353,13 @@ Rules of the split:
   that changed, mood, stance, privacy; built, `CharacterStages` tells every one of them, the nodes are Joi's; with none,
   `play_animation` and `set_expression` answer that nobody saw it),
   `ConversationHold` (whether something is still open in a conversation, so a pause is not summarized; built, her open
-  tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` (the
-  assistant's own prompt templates), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in
-  her dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
-  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` and
-  `JoiApiOpenRoute` (more calls of the HTTP API, after the authentication and without one; built, `AssistantApi`). A test reads the sources and fails when a core class names an
-  assistant class.
+  tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` and
+  `PromptFieldContributor` (the assistant's own prompt templates, each with a number among the core's; built,
+  `AssistantPromptField`), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in her
+  dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
+  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
+  API, after the authentication and without one; built, `AssistantApi`). A test reads the sources and fails when a
+  core class names an assistant class.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
   style constants and sheet, next to the core's.
 - **Package names stay** (`com.github.enerccio.joi.*`): extensions link to them.
@@ -938,7 +939,7 @@ user).
 
 | Entity | Table | What it is |
 |---|---|---|
-| `Joi` | `assistants` | An assistant. Her **template attributes** (`PersonaAttributes`: her name, what she calls the user, the prompts, the personality, the moods, the models of the roles, the voice, the day boundary, the pause), the wake word and today's mood are all extended content. They are the first link of the chain of a setting: a blank one falls back to the user's setting, then to `JoiDefaults` (`JoiPromptField.resolve(joi, setting, defaults)`). |
+| `Joi` | `assistants` | An assistant. Her **template attributes** (`PersonaAttributes`: her name, what she calls the user, the prompts, the personality, the moods, the models of the roles, the voice, the day boundary, the pause), the wake word and today's mood are all extended content. They are the first link of the chain of a setting: a blank one falls back to the user's setting, then to `JoiDefaults` (`PromptField.resolve(joi, setting, defaults)`). |
 | `ChatMessage` | `chat_messages` | One exchange, like a part of Marginalia: the input, of type **User** (what you said or typed) or **Event** (what happened), and her response with its **reasoning**, the tool calls, the model, the tokens and the timings. Columns: `sentAt` (what summaries cover), `pinned`, `privateMode`. A third type, **Log**, is a **note of the system** (see Notes in the conversation). |
 | `MessagePrompt` | `message_prompts` | The prompt sent for a message, deflated, at most one per message (as in Marginalia), with the memories and summaries that were in it. |
 | `Summary` | `summaries` | A summary of a time, see Memory. |
@@ -1043,7 +1044,7 @@ own voice, the thinking pose meanwhile. What is new:
   is queued, only the GPU is.
 - **`delegate`** (a `ServerTool` with the usual chain assistant → user → administrator; off by default). Arguments: the **goal** and the **context** she chooses
   to give (the agent does not see the conversation, so what it needs is in the goal; it cannot be talked to while it runs). The answer is at once: "on it".
-  Templates (each a `JoiPromptField`): the agent's instructions, the framing of its goal, and what she is told when it ends.
+  Templates (each a `PromptField`): the agent's instructions, the framing of its goal, and what she is told when it ends.
 - **The event says what it was for (built).** A task ends in a later turn, where the call that started it, and the message of the user it was for, are
   not in her context any more (a model that was told "find it and copy it to my clipboard" forgot the clipboard). `TaskEventTemplateData` has
   `question` (what she asked the tool, whole, when the title is cut) and `userMessage` (the user's latest message before the task was made, found
@@ -1305,7 +1306,7 @@ it writes a short answer with the sources it used (title, url); the caps `maxSea
 of the tool. Its transcript is `JoiTaskMessage`s. Tasks left `RUNNING` by a restart become `FAILED`. The result comes
 back as **one event** (`task.finished`, `task.failed`, `task.denied`) in her conversation, as a turn the server starts, so
 she says it in her own voice; with no node connected it waits as a `QueuedEvent`, delivered when a node connects.
-The prompt of the task and the three event texts are templates (`JoiPromptField`s, editable in both Templates tabs).
+The prompt of the task and the three event texts are templates (`AssistantPromptField`s, editable in both Templates tabs).
 Every approval, denial, cancel and standing approval writes a note in the conversation (see Notes in the conversation).
 
 **In her own turn (built: `DirectWebTools`, the tool `search_web_now`).** Besides the tasks she can search and read
@@ -1323,7 +1324,7 @@ read when she calls:
   result, told to her as the usual `task.finished` event;
 - `DENY`: neither function is offered, and a call is refused.
 
-**She is reminded to look things up (built: `JoiPromptField.WEB_PROMPT`, `WebPromptTemplateData`).** In a turn where she can
+**She is reminded to look things up (built: `AssistantPromptField.WEB_PROMPT`, `WebPromptTemplateData`).** In a turn where she can
 search, her system prompt has the section `{{#web}}` ("THE WEB"): look it up when the user asks about something that changes
 or that she does not know or is not sure of, instead of guessing; not for what she knows or for small talk. It names only the
 ways she is offered: `{{searchNow}}` (her own search, with `{{searchNowAsks}}` when each one needs the user's approval) and

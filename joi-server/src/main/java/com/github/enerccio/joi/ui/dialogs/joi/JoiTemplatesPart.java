@@ -3,6 +3,8 @@ package com.github.enerccio.joi.ui.dialogs.joi;
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.persona.PromptField;
+import com.github.enerccio.joi.domain.persona.PromptFields;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.dialogs.JoiDialog;
@@ -24,11 +26,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The Templates tab of a {@link JoiDialog}: her own prompts ({@link JoiPromptField}). An empty one uses the user's
+ * The Templates tab of a {@link JoiDialog}: her own prompts ({@link PromptFields}). An empty one uses the user's
  * (else the built-in one), shown greyed out. A change is stored at once when the template is valid; an invalid one is
  * reported and not stored.
  */
@@ -44,8 +46,11 @@ public class JoiTemplatesPart implements JoiDialogPart {
     @Autowired
     private TemplateService templateService;
 
+    @Autowired
+    private PromptFields promptFields;
+
     private final JoiDialog dialog;
-    private final Map<JoiPromptField, TextAreaPopoverComponent> areas = new EnumMap<>(JoiPromptField.class);
+    private final Map<PromptField, TextAreaPopoverComponent> areas = new LinkedHashMap<>();
     private boolean loading;
 
     public JoiTemplatesPart(JoiDialog dialog) {
@@ -63,8 +68,8 @@ public class JoiTemplatesPart implements JoiDialogPart {
         hint.addClassName(CssStyles.HINT_TEXT);
         VerticalLayout layout = new VerticalLayout(hint);
         layout.setWidthFull();
-        for (JoiPromptField field : JoiPromptField.values()) {
-            TextAreaPopoverComponent area = PromptAreas.create(loc, loc.getValue(PromptAreas.label(field)),
+        for (PromptField field : promptFields.all()) {
+            TextAreaPopoverComponent area = PromptAreas.create(loc, loc.getValue(field.label()),
                     PromptAreas.TEMPLATE_HEIGHT, field.dataClass(), null);
             area.addValueChangeListener(e -> {
                 if (!loading) {
@@ -92,8 +97,9 @@ public class JoiTemplatesPart implements JoiDialogPart {
     public void load(Joi joi) throws Exception {
         loading = true;
         try {
-            for (JoiPromptField field : JoiPromptField.values()) {
-                TextAreaPopoverComponent area = areas.get(field);
+            for (Map.Entry<PromptField, TextAreaPopoverComponent> entry : areas.entrySet()) {
+                PromptField field = entry.getKey();
+                TextAreaPopoverComponent area = entry.getValue();
                 area.setValue(StringUtils.defaultString(field.of(joi)));
                 // what an empty one stands for: the user's, else the built-in one
                 PromptAreas.showDefault(loc, area, field.dataClass(), personaService.resolve(field));
@@ -103,7 +109,7 @@ public class JoiTemplatesPart implements JoiDialogPart {
         }
     }
 
-    private void save(JoiPromptField field) {
+    private void save(PromptField field) {
         TextAreaPopoverComponent area = areas.get(field);
         try {
             if (StringUtils.isNotBlank(area.getValue())) {
@@ -137,7 +143,7 @@ public class JoiTemplatesPart implements JoiDialogPart {
     }
 
     /** The area of a prompt, for tests. */
-    public TextAreaPopoverComponent getArea(JoiPromptField field) {
+    public TextAreaPopoverComponent getArea(PromptField field) {
         return areas.get(field);
     }
 }

@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of the section of her system prompt about the web ({@code JoiPromptField.WEB_PROMPT}), rendered only when she can search
+ * The data of the section of her system prompt about the web ({@code AssistantPromptField.WEB_PROMPT}), rendered only when she can search
  * in this turn: the name of each way to search that she is offered, empty when she is not.
  */
 public class WebPromptTemplateData extends JoiTemplateData {

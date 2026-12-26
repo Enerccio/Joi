@@ -64,9 +64,8 @@ core domain/model/impl/settings/*
 assistant domain/node/*
 
 core domain/persona:
-    Mood MoodFace MoodSetting PersonaAttributes Personality PersonalitySetting TemplateOverride
-split domain/persona:
-    JoiPromptField
+    JoiPromptField Mood MoodFace MoodSetting PersonaAttributes Personality PersonalitySetting PromptField PromptFieldContributor
+    PromptFields TemplateOverride
 
 core domain/repository:
     AnimationPackRepository AnimationRepository BodyRepository ChatMessageRepository JoiRepository MemoryRepository
@@ -160,10 +159,7 @@ core ui/tabs/*
 assistant ui/tools/*
 core ui/tts/*
 
-core ui/widgets:
-    EditorSplit LongText RoleModels SummaryFields
-split ui/widgets:
-    PromptAreas
+core ui/widgets/*
 
 core ui/workspace:
     JoiWorkspace PartIcon WorkspaceAutosave WorkspacePart

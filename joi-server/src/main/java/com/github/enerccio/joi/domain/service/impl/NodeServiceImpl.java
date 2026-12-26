@@ -29,7 +29,7 @@ import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.node.NodeSession;
 import com.github.enerccio.joi.domain.node.NodeSession.PendingCall;
 import com.github.enerccio.joi.domain.node.NodeTransport;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.persona.Mood;
 import com.github.enerccio.joi.domain.persona.MoodFace;
 import com.github.enerccio.joi.defaults.JoiDefaults;
@@ -1000,8 +1000,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             data.setHowLost(Integer.valueOf(1001).equals(resume.closeCode()) ? "was shut down" : "went down");
             data.setDownFor(downFor(resume.lostAt(), now));
         }
-        String text = personaService.render(joi, first ? JoiPromptField.FIRST_BOOT_EVENT
-                : restarted ? JoiPromptField.SERVER_RESTARTED_EVENT : JoiPromptField.CONNECTED_EVENT, data).strip();
+        String text = personaService.render(joi, first ? AssistantPromptField.FIRST_BOOT_EVENT
+                : restarted ? AssistantPromptField.SERVER_RESTARTED_EVENT : AssistantPromptField.CONNECTED_EVENT, data).strip();
         return new Greeting(text, first ? FIRST_BOOT : restarted ? SERVER_RESTARTED : CONNECTED);
     }
 
@@ -1140,8 +1140,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             NodeEventTemplateData data = new NodeEventTemplateData();
             data.setNode(session.name());
             data.setNodeKind(StringUtils.defaultIfBlank(session.hello().kind(), null));
-            text = personaService.render(joi, display.lookingGlass() ? JoiPromptField.LOOKING_GLASS_ENTERED_EVENT
-                    : JoiPromptField.LOOKING_GLASS_EXITED_EVENT, data).strip();
+            text = personaService.render(joi, display.lookingGlass() ? AssistantPromptField.LOOKING_GLASS_ENTERED_EVENT
+                    : AssistantPromptField.LOOKING_GLASS_EXITED_EVENT, data).strip();
         }
         String cause = display.lookingGlass() ? LOOKING_GLASS_ENTERED : LOOKING_GLASS_EXITED;
         if (session.held()) {

@@ -1,11 +1,2 @@
 # What core classes still name of the assistant (CoreBoundaryTest): the core class, then indented the assistant classes it uses.
-# The list only shrinks: a reference that is not here fails the test, and so does a line here whose reference is gone.
-
-domain/persona/JoiPromptField
-    domain/templates/AlertEventTemplateData
-    domain/templates/ExtensionEventTemplateData
-    domain/templates/ExtensionTaskTemplateData
-    domain/templates/NodeEventTemplateData
-    domain/templates/TaskEventTemplateData
-    domain/templates/WebPromptTemplateData
-    domain/templates/WebTaskTemplateData
+# There is none and the list stays empty: a reference that is not here fails the test, and so does a line here whose reference is gone.

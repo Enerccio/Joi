@@ -33,7 +33,7 @@ public interface PersonaService {
     String accountName();
 
     /** The text of the field to use. */
-    String resolve(JoiPromptField field) throws Exception;
+    String resolve(PromptField field) throws Exception;
 
     /** The personalities, the built-in ones first in their order, then the user's own by name. */
     List<Personality> personalities() throws Exception;
@@ -90,13 +90,13 @@ public interface PersonaService {
     Mood rollMood(RandomGenerator random) throws Exception;
 
     /** Renders the resolved template of the field with the data (the names are set here). */
-    String render(JoiPromptField field, JoiTemplateData data) throws Exception;
+    String render(PromptField field, JoiTemplateData data) throws Exception;
 
     /**
      * Renders the template of the field resolved along the assistant's chain (hers, else the user setting, else the
      * default) with the data, with her names.
      */
-    String render(Joi joi, JoiPromptField field, JoiTemplateData data) throws Exception;
+    String render(Joi joi, PromptField field, JoiTemplateData data) throws Exception;
 
     /**
      * Renders the system prompt of a chat: the user's personality and the mood (as it sounds in that personality) are

@@ -5,6 +5,9 @@ order: 700
 covers:
   - joi-server/src/main/java/com/github/enerccio/joi/ui
   - joi-server/src/main/java/com/github/enerccio/joi/loc
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptField.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFieldContributor.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFields.java
 verified: 45ec37b
 ---
 
@@ -108,11 +111,15 @@ images as `Anchor` + `Image` on a `StreamResource` of the stored file (`ChatImag
 
 ## Prompts
 
-Every prompt sent to a model is a template, so the user can change it: a `JoiPromptField` (fields on `Joi`, `JoiUserSetting` and
-`PersonaAttributes`, the default in `JoiDefaults`, its variables in a `*TemplateData` with `@JoiTemplateDescription`, a label in `PromptAreas`),
+Every prompt sent to a model is a template, so the user can change it: a `PromptField`. Its `Definition` has the attribute on `Joi`, `JoiUserSetting` and
+`PersonaAttributes` it is stored in, the default in `JoiDefaults`, its variables in a `*TemplateData` with `@JoiTemplateDescription`, its label and its number, the place in the tabs. It is
 shown in both Templates tabs and rendered with `PersonaService.render(joi, field, data)`. Never build a prompt from hard-coded strings in a
 service. Template data extends `JoiTemplateData` (`{{char}}`, `{{user}}`); do not name a variable after a SillyTavern macro (`personality`,
 `persona`, `description`, `scenario`...): the platform swallows it.
+
+The core's templates are the enum `JoiPromptField`, the assistant's are `AssistantPromptField` (`domain/tools`), which a bean of the type `PromptFieldContributor` adds. `PromptFields.all()` gives both by their numbers (100
+apart, so one can stand between two of the core), and the server does not start when two have one number or one name. The texts are stored under the names of the attributes, never under the
+names of the enums' constants. `PromptTemplatesTest` has the attributes with their labels in the order of the tabs, `PromptFieldsTest` the numbers.
 
 `PromptAreas.showDefault(loc, area, dataClass, parent)` is given what an empty area stands for (the parent in the chain: for
 User Settings `TemplateOverride.parentOfUser`, the default; for her Templates tab `PersonaService.resolve(field)`, the

@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.enerccio.joi.domain.chat.TaskLoop;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.templates.ExtensionTaskTemplateData;
@@ -52,7 +52,7 @@ public class ExtensionTaskRunner {
         data.setQuestion(task.getInstructions());
         data.setTool(tool.function() + (tool.description().isEmpty() ? "" : " (" + tool.description() + ")"));
         data.setGuidance(StringUtils.defaultIfBlank(StringUtils.strip(work.guidance()), null));
-        String instruction = personaService.render(joi, JoiPromptField.EXTENSION_TASK_PROMPT, data);
+        String instruction = personaService.render(joi, AssistantPromptField.EXTENSION_TASK_PROMPT, data);
         FunctionSet functions = work.functions().isEmpty() ? FunctionSet.empty() : FunctionSet.bind(work.functions(), extensionTask);
         // a round for each call it may make, and the last one to answer
         return new TaskLoop(service, executor, cancelled, transcript).run(instruction, functions, work.maxCalls() + 1, null);

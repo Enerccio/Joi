@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of {@code JoiPromptField.WEB_TASK_PROMPT}: what the stronger model is told when it does a search or reads a
+ * The data of {@code AssistantPromptField.WEB_TASK_PROMPT}: what the stronger model is told when it does a search or reads a
  * page for her (a task, see {@code DESIGN.md} → Tasks after the reply).
  */
 public class WebTaskTemplateData extends JoiTemplateData {

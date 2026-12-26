@@ -121,7 +121,7 @@ the `JoiTask` (`arguments`, `toolDescription`: extended attributes, no migration
 by a standing approval. All of the task's life is the web tasks' (approve, deny, cancel, the transcript, the notes, one event when it ends).
 
 `WebTaskServiceImpl.execute` runs a task whose tool is not a `ServerTool` through `ExtensionTaskRunner`: the extension's `prepare` on the task's
-thread (the user's request scope, so `settings(joi)` works), the template `JoiPromptField.EXTENSION_TASK_PROMPT` (`ExtensionTaskTemplateData`:
+thread (the user's request scope, so `settings(joi)` works), the template `AssistantPromptField.EXTENSION_TASK_PROMPT` (`ExtensionTaskTemplateData`:
 `today`, `question`, `tool`, `guidance`; a field of `Joi`, `JoiUserSetting` and `JoiDefaults.extensionTaskPrompt`, in both Templates tabs), and the
 loop `TaskLoop` (`domain/chat`, shared with `WebResearch`: rounds of the model and its calls, the last round without functions) with
 `work.maxCalls() + 1` rounds. Its answer is the result. A task whose extension is not loaded when it runs fails with "not loaded".
@@ -165,7 +165,7 @@ afterwards), as the summarizer's and the web tasks' workers do.
 saved since is not put back; null or empty removes the key. `assistantsWithData()` lists every assistant, of every user, that has data of the
 extension (`JoiService.findAll`, not in a scope): what an extension times again when it is loaded.
 
-`tell(joi, kind, text, payload)` tells her something: the text goes into the template `JoiPromptField.EXTENSION_EVENT`
+`tell(joi, kind, text, payload)` tells her something: the text goes into the template `AssistantPromptField.EXTENSION_EVENT`
 (`ExtensionEventTemplateData`: `source`, the caption of the extension's settings or its symbolic name, and `report`; `JoiDefaults.extensionEvent`
 marks it as data, in both Templates tabs as *Extension reports*). Then as the server's own events (`WebTaskServiceImpl.report`): `NodeService.tell`
 with the cause `events_waited` (with a null cause the gathered turn would be `part_switched`), else a `QueuedEvent` of the kind

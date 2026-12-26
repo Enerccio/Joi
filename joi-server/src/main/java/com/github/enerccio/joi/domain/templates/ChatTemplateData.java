@@ -43,7 +43,7 @@ public class ChatTemplateData extends JoiTemplateData {
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_NODE)
     private String node;
 
-    /** What she is told about the web when she can search in this turn ({@code JoiPromptField.WEB_PROMPT}, rendered). */
+    /** What she is told about the web when she can search in this turn (a template of the application, rendered). */
     @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_WEB)
     private String web;
 

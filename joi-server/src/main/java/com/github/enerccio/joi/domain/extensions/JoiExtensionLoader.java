@@ -16,7 +16,7 @@ import com.github.enerccio.llm.commons.domain.service.OsgiService;
 import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.NodeService;
@@ -320,7 +320,7 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
             ExtensionSettings declared = extensions.settings(owner);
             data.setSource(declared != null && StringUtils.isNotBlank(declared.caption()) ? declared.caption() : owner);
             data.setReport(text.strip());
-            String rendered = personaService.render(joi, JoiPromptField.EXTENSION_EVENT, data).strip();
+            String rendered = personaService.render(joi, AssistantPromptField.EXTENSION_EVENT, data).strip();
             // a node plays it as a plain turn about events (with a null cause it would be taken for a part the user switched)
             if (nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED)) {
                 return true;

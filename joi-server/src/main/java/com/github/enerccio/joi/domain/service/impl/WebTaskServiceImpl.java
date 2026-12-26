@@ -31,7 +31,7 @@ import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.service.ToolMetadataService;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.JoiTaskMessageService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
@@ -616,7 +616,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
             throw new IllegalStateException(search.config().sources().isEmpty() ? "No search source is set up (Administration or User Settings, Web tools)"
                     : "No search source may be used now (they are off, or only local ones are allowed)");
         }
-        String instruction = personaService.render(joi, JoiPromptField.WEB_TASK_PROMPT, instruction(joi, task, withSearch, search));
+        String instruction = personaService.render(joi, AssistantPromptField.WEB_TASK_PROMPT, instruction(joi, task, withSearch, search));
         WebResearch research = new WebResearch(inferenceServices.forAIOrThrow(ai), search, pages, withSearch, executor,
                 () -> stopping.contains(id), transcript);
         // a task sees her private files only on a private model in privacy mode (privacy mode does not keep a task on a private model yet)
@@ -801,7 +801,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
             } else {
                 data.setError(reason);
             }
-            String text = personaService.render(joi, JoiPromptField.TASK_EVENT, data).strip();
+            String text = personaService.render(joi, AssistantPromptField.TASK_EVENT, data).strip();
             if (!nodeService.tell(joi, text, NodeServiceImpl.TASK_ENDED)) {
                 JsonObject payload = new JsonObject();
                 payload.addProperty("task", task.getUuid());

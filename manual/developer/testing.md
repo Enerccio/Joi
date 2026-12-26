@@ -54,11 +54,11 @@ same package, a full name and an inlined constant. It does not see a type that i
 - `boundary/classification.txt` says which side a class is on: `core`, `assistant`, or `split` (parts of both, counts as core). A package of one side is one
   line (`core tts/*`); a package of both names its classes. The test fails for a class that is on no side: add its name to the side it belongs
   to, or a line for a new package. A new class in a package of one side is on that side.
-- `boundary/violations.txt` lists the assistant classes that core classes still name. A new one fails the test: use an extension point of the core
+- `boundary/violations.txt` lists the assistant classes that core classes still name: none. A new one fails the test: use an extension point of the core
   instead of adding it to the list. A line whose reference is gone fails too: delete the line.
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
-`CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
+`CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, `PromptFieldsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
 
 **`ToolsGoldenTest`** keeps the functions the model is given as they are, since they stand first in the prompt the model server caches. It runs a turn with
 every source of functions on (a node, the workspace, an extension's function and task, her body, the web, ...) and compares their order and their full
@@ -74,6 +74,8 @@ Europe/Prague, because `set_alert` names the server's zone. A new source of func
 
 **`JoiApiTest.everyCallIsAnsweredByItsRouteOrIsNotFound`** has what the API says to every call of the core and the assistant and to calls that do not exist (`api/api-routes.txt`),
 with a key that writes, one that only reads and without credentials.
+
+**`PromptTemplatesTest`** has every prompt template with the attribute it is stored in, its label and its place in both Templates tabs.
 
 **`TabOrderTest`** has the captions of the tabs of her dialog, the workspace (with an extension's), the administration and User Settings, in their order.
 

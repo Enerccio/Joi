@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of {@code JoiPromptField.TASK_EVENT}: what she is told, as the user's turn, when a task of hers ends (it found
+ * The data of {@code AssistantPromptField.TASK_EVENT}: what she is told, as the user's turn, when a task of hers ends (it found
  * something, failed, was not allowed by the user, or was cancelled).
  */
 public class TaskEventTemplateData extends JoiTemplateData {

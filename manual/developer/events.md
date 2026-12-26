@@ -78,8 +78,8 @@ events a node starts: `node.first_boot`, `node.connected`, `node.looking_glass_e
 
 A turn the server starts has a cause, sent to the node in the `turn` frame: `first_boot`, `connected`, `looking_glass_entered`,
 `looking_glass_exited`, `part_switched`, `server_restarted`, `events_waited`, `task_ended`, `summary_created`. Each has a template that the user can change
-(`JoiPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `LOOKING_GLASS_ENTERED_EVENT`, `LOOKING_GLASS_EXITED_EVENT`, `SERVER_RESTARTED_EVENT`, `PART_REQUEST_EVENT`,
-`TASK_EVENT`, `SUMMARY_EVENT`) and is stored as an event message. The message of a `summary_created` turn is stored with the kind `node.summary_created`: the
+(`AssistantPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `LOOKING_GLASS_ENTERED_EVENT`, `LOOKING_GLASS_EXITED_EVENT`, `SERVER_RESTARTED_EVENT`, `TASK_EVENT`,
+`JoiPromptField.PART_REQUEST_EVENT`, `SUMMARY_EVENT`) and is stored as an event message. The message of a `summary_created` turn is stored with the kind `node.summary_created`: the
 summaries skip it when they decide whether a conversation has anything to summarize, or her reaction to a summary would be summarized, and
 that reaction told again, for ever.
 

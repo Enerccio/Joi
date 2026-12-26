@@ -10,7 +10,7 @@ import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
@@ -136,7 +136,7 @@ public class WebTools implements TurnToolProvider, InitializingBean, DisposableB
             return null;
         }
         data.names(joiService.name(joi), personaService.userName());
-        return StringUtils.defaultIfBlank(personaService.render(joi, JoiPromptField.WEB_PROMPT, data).strip(), null);
+        return StringUtils.defaultIfBlank(personaService.render(joi, AssistantPromptField.WEB_PROMPT, data).strip(), null);
     }
 
     private FunctionDefinition webSearch(Joi joi) {

@@ -121,7 +121,7 @@ rounds; the loop itself is `TaskLoop`, which an extension's task uses too). `Web
   own options allow them only when the administrator's do (`WebToolSettingsService.privateAllowed`; their `allowPrivate` is ignored when saved,
   read and tested otherwise).
 
-The prompt of the task and the three event texts are templates (`JoiPromptField`s).
+The prompt of the task and the three event texts are templates (`AssistantPromptField`s).
 
 ### In her own turn
 
@@ -158,7 +158,7 @@ server's cache holds; nothing about it is stored. `WebResultTools` offers `recal
 tools is not denied: the block again from her store (an unknown reference lists her latest eight), kept like the others and
 `readOnly`. Tests: `WebResultsTest`, `ResultBlocksTest`, `DirectWebToolsTest`.
 
-**The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `JoiPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
+**The reminder.** `WebTools` fills `ChatTemplateData.web` at `AFTER_TEMPLATE_DATA` with `AssistantPromptField.WEB_PROMPT` (`WebPromptTemplateData`:
 `searchNow`, `searchNowAsks`, `research`), using the rules `collect` uses (not denied, a usable source), since the prompt is written
 before the tools are collected. Null (no section) when she has neither way to search. The master template shows it in `{{#web}}`.
 

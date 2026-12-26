@@ -7,7 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Whether a template of a link of the chain overrides its parent with a different text. The parent of the user setting is
  * the built-in default; the parent of an assistant is the user setting when it sets the template, else the default (see
- * {@link JoiPromptField#resolve}). A blank text is not set: a link that does not set the template, or a parent that has
+ * {@link PromptField#resolve}). A blank text is not set: a link that does not set the template, or a parent that has
  * none, never differs.
  */
 public final class TemplateOverride {
@@ -16,12 +16,12 @@ public final class TemplateOverride {
     }
 
     /** What an empty template of the user setting stands for: the built-in default. */
-    public static String parentOfUser(JoiPromptField field, JoiDefaults defaults) {
+    public static String parentOfUser(PromptField field, JoiDefaults defaults) {
         return field.fallback(defaults);
     }
 
     /** What an empty template of an assistant stands for: the user setting's, else the built-in default. */
-    public static String parentOfAssistant(JoiPromptField field, JoiUserSetting setting, JoiDefaults defaults) {
+    public static String parentOfAssistant(PromptField field, JoiUserSetting setting, JoiDefaults defaults) {
         return field.resolve((String) null, setting, defaults);
     }
 

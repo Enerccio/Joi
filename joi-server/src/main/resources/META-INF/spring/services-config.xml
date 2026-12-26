@@ -181,6 +181,9 @@
 
     <!-- who the assistant is: her name, the prompts, personalities and moods (the user setting, else JoiDefaults) -->
     <bean class="com.github.enerccio.joi.domain.service.impl.PersonaServiceImpl" />
+    <!-- the prompt templates the user can change: the core's and those of every PromptFieldContributor, the assistant's -->
+    <bean class="com.github.enerccio.joi.domain.persona.PromptFields" />
+    <bean class="com.github.enerccio.joi.domain.tools.AssistantPromptFields" />
 
     <!-- the assistants; their template attributes are the first link of the chain of a setting -->
     <bean id="joiRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaJoiRepository">

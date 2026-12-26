@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of {@code JoiPromptField.EXTENSION_EVENT}: what she is told when an extension reports something
+ * The data of {@code AssistantPromptField.EXTENSION_EVENT}: what she is told when an extension reports something
  * ({@code JoiExtensionContext.tell}): an alert she set, a change it saw.
  */
 public class ExtensionEventTemplateData extends JoiTemplateData {

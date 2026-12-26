@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.templates;
 import com.github.enerccio.joi.loc.J_L;
 
 /**
- * The data of {@code JoiPromptField.ALERT_EVENT}: what she is told when an alert of hers goes off ({@code AlertService}).
+ * The data of {@code AssistantPromptField.ALERT_EVENT}: what she is told when an alert of hers goes off ({@code AlertService}).
  */
 public class AlertEventTemplateData extends JoiTemplateData {
 
