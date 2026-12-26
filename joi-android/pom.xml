@@ -88,6 +88,21 @@
               </arguments>
             </configuration>
           </execution>
+          <!-- the assets folder is not in Git (all of it is built), and rsync makes only the last folder of its target -->
+          <execution>
+            <id>renderer-folder</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>mkdir</executable>
+              <arguments>
+                <argument>-p</argument>
+                <argument>app/src/main/assets/renderer</argument>
+              </arguments>
+            </configuration>
+          </execution>
           <execution>
             <id>renderer-copy</id>
             <phase>generate-resources</phase>
