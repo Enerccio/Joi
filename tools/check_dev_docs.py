@@ -20,6 +20,10 @@ The script lists, for each page, the covered files that changed between `verifie
 A page is only as good as its `covers` list: when a page starts describing other code, add the path there. Stamp pages
 in a commit of their own after the review - the stamp is the commit that was checked, so it can't name the commit
 that contains it. Uncommitted changes are not seen, commit first.
+
+A path inside a git submodule (joi-core/...) is not in this repository's history: its files are compared between the commit of the
+submodule that this repository had at `verified` and the one it has at HEAD. A commit in the submodule is seen when its pointer is
+committed here, and both commits must be in the submodule's checkout (git submodule update --init).
 """
 import re
 import subprocess
@@ -31,8 +35,19 @@ PAGES = ROOT / "manual" / "developer"
 FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
-def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+def git(*args, cwd=ROOT):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+
+def submodules():
+    """The paths of the git submodules, from .gitmodules."""
+    if not (ROOT / ".gitmodules").exists():
+        return []
+    out = git("config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$")
+    return [line.split(" ", 1)[1] for line in out.splitlines()]
+
+
+SUBMODULES = submodules()
 
 
 def read_page(path):
@@ -49,10 +64,38 @@ def read_page(path):
     return text, verified.group(1) if verified else None, covers
 
 
+def files_of(module, commit):
+    """The files of the submodule's folder at a commit of this repository: {path: blob}. The folder is a pointer to a commit of the
+    submodule, or, at a commit that had it as a plain folder, its files."""
+    entry = git("ls-tree", commit, module).split()
+    if not entry:
+        return {}
+    if entry[1] == "commit":
+        out, prefix = git("ls-tree", "-r", entry[2], cwd=ROOT / module), module + "/"
+    else:
+        out, prefix = git("ls-tree", "-r", commit, module + "/"), ""
+    files = {}
+    for line in out.splitlines():
+        meta, name = line.split("\t", 1)
+        files[prefix + name] = meta.split()[2]
+    return files
+
+
 def changes(verified, covers):
     """Added, deleted and modified files of the covered paths since `verified`."""
-    out = git("diff", "--name-status", "--no-renames", f"{verified}..HEAD", "--", *covers)
     added, deleted, modified = [], [], []
+    own = list(covers)
+    for module in SUBMODULES:
+        inside = [c.rstrip("/") for c in covers if c.rstrip("/") == module or c.startswith(module + "/")]
+        if not inside:
+            continue
+        own = [c for c in own if c.rstrip("/") not in inside]
+        before, now = files_of(module, verified), files_of(module, "HEAD")
+        for name in sorted(before.keys() | now.keys()):
+            if before.get(name) != now.get(name) and any(name == c or name.startswith(c + "/") for c in inside):
+                (added if name not in before else deleted if name not in now else modified).append(name)
+    # without a path git would compare everything
+    out = git("diff", "--name-status", "--no-renames", f"{verified}..HEAD", "--", *own) if own else ""
     for line in out.splitlines():
         status, name = line.split("\t", 1)
         {"A": added, "D": deleted}.get(status[0], modified).append(name)
@@ -98,7 +141,7 @@ def main(argv):
         try:
             added, deleted, modified = changes(verified, covers)
         except subprocess.CalledProcessError:
-            print(f"{name}: `verified: {verified}` is not a commit of this repository")
+            print(f"{name}: `verified: {verified}` is not a commit of this repository, or a submodule misses the commit it names")
             behind += 1
             continue
         if not (added or deleted or modified):

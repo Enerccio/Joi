@@ -20,6 +20,7 @@ The manual is Retype: `retype.yml`, sources in `manual/` (`user/` and `developer
 
 The pages of this guide carry `covers` (the code they describe) and `verified` (the commit they were checked against). `python3 tools/check_dev_docs.py`
 lists the pages whose code changed since; `--stamp` marks pages as verified at HEAD, in a commit of their own after the review. A page is only as good as its `covers`.
+For a path in a submodule (`joi-core/...`) it compares the submodule's commit at `verified` with the one at HEAD, so a change there counts when Joi's pointer to it is committed.
 
 When you implement a feature or a fix, update the docs that describe it: the user guide in `manual/user`, this guide here, and the flows of the pictures
 (`screenshots/flows`) when a screen changed.
