@@ -43,6 +43,13 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
+    <!-- the core's fixtures (bodies, animations) and the schema of its test database (CoreSchemaTest) -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-core</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
 
     <!-- the records and schemas of the API that nodes and other clients speak -->
     <dependency>

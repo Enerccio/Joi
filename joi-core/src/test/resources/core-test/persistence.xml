@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- The persistence unit of an application on the core alone, for joi-core's tests: the platform's entities and the core's. CoreSchemaTest of
+     joi-server checks that Joi's unit has the same. -->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence
+             https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+    <persistence-unit name="PU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.github.enerccio.llm.commons.domain.security.model.User</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Resource</class>
+        <class>com.github.enerccio.llm.commons.domain.model.Setting</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.AI</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Protocol</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Tag</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.TagRelation</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Usage</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Job</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.JobCall</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.Gpu</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.GpuStep</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.GpuLock</class>
+        <class>com.github.enerccio.llm.commons.domain.security.model.Permission</class>
+        <class>com.github.enerccio.llm.commons.domain.security.model.ApiKey</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.ExtensionAI</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.ChatCompletionProtocol</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.settings.AppSettings</class>
+        <class>com.github.enerccio.llm.commons.domain.model.impl.settings.NotificationSettings</class>
+        <!-- the core -->
+        <class>com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Joi</class>
+        <class>com.github.enerccio.joi.domain.model.impl.ChatMessage</class>
+        <class>com.github.enerccio.joi.domain.model.impl.MessagePrompt</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Summary</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Memory</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Model</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Body</class>
+        <class>com.github.enerccio.joi.domain.model.impl.AnimationPack</class>
+        <class>com.github.enerccio.joi.domain.model.impl.Animation</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <property name="hibernate.dialect" value="com.github.enerccio.llm.commons.SaneSQLiteDialect" />
+            <property name="hibernate.hbm2ddl.auto" value="validate" />
+            <!-- the default (grouped) asks the SQLite driver for the columns of all tables in one compound SELECT,
+                 which SQLite refuses above 500 terms (columns of all tables together); the schema passed it -->
+            <property name="hibernate.hbm2ddl.jdbc_metadata_extraction_strategy" value="individually" />
+        </properties>
+    </persistence-unit>
+</persistence>

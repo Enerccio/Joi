@@ -54,6 +54,15 @@ class JoiContextTest extends PlatformTestBase {
     }
 
     @Test
+    void thePlatformTextsSayJoi() {
+        assertThat(loc.getValue(L.LABEL_USED_OUTSIDE_THIS_APPLICATION)).isEqualTo("Also used outside Joi");
+        assertThat(loc.getValue(L.HELP_GPU_USED_OUTSIDE)).contains("Joi").doesNotContain("Marginalia");
+        // the Update tab: Joi has extensions, not plugins
+        assertThat(loc.getValue(L.HELP_UPDATE)).contains("Joi", "extensions").doesNotContain("Marginalia", "plugins");
+        assertThat(loc.getValue(L.MSG_UPDATE_UP_TO_DATE)).isEqualTo("Joi is up to date.");
+    }
+
+    @Test
     void everyKeyOfTheCoreAndOfTheAssistantHasAText() {
         assertThat(J_L.values()).allSatisfy(key -> assertThat(new JoiLocalizationBundleEN().getValue(key)).isNotBlank());
         assertThat(A_L.values()).allSatisfy(key -> assertThat(new AssistantLocalizationBundleEN().getValue(key)).isNotBlank());

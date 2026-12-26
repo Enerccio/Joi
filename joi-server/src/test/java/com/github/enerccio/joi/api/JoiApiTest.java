@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.api;
 
+import com.github.enerccio.joi.api.ApiFixtures.Answer;
 import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
@@ -25,10 +26,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SpecificationVersion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +35,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+import static com.github.enerccio.joi.api.ApiFixtures.JOI_ACCESS;
+import static com.github.enerccio.joi.api.ApiFixtures.valid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -47,12 +46,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * and streamed. Every answer is checked against the schemas of joi-protocol.
  */
 class JoiApiTest extends PlatformTestBase {
-
-    static final String BASE = "https://github.com/Enerccio/joi/protocol/v1/";
-    /** The base of the platform's schemas (the login of clients), which Joi's refer to. */
-    static final String PLATFORM_BASE = "https://github.com/Enerccio/llm-vaadin-commons/protocol/v1/";
-    /** Joi's API access as its Spring configuration sets the defaults: keys, the device login, everyone. */
-    static final ApiAccess JOI_ACCESS = new ApiAccess(true, true, true, 60, 90);
 
     @Autowired
     private com.github.enerccio.llm.commons.domain.service.InferenceServices inferenceServices;
@@ -83,10 +76,6 @@ class JoiApiTest extends PlatformTestBase {
     @Autowired
     private com.github.enerccio.joi.domain.chat.ChatService chatService;
 
-    private final SchemaRegistry schemas = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
-            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")
-                    .mapPrefix(PLATFORM_BASE, "classpath:llm-commons-protocol/schemas/")));
-
     private User user;
     private Joi joi;
     private String token;
@@ -109,65 +98,6 @@ class JoiApiTest extends PlatformTestBase {
 
     // ----------------------------------------------------------------------------------------------------------------
 
-    /** What the API answered. */
-    static final class Answer implements ApiSink {
-        int status;
-        String contentType;
-        String body;
-        Map<String, String> headers = Map.of();
-        final List<String[]> events = new ArrayList<>();
-        int comments;
-
-        @Override
-        public void respond(int status, String contentType, byte[] body, Map<String, String> headers) {
-            this.status = status;
-            this.contentType = contentType;
-            this.body = new String(body, StandardCharsets.UTF_8);
-            this.headers = headers;
-        }
-
-        /** The file answered, null when none. */
-        java.io.File file;
-
-        @Override
-        public void file(int status, String contentType, java.io.File file, Map<String, String> headers) {
-            this.status = status;
-            this.contentType = contentType;
-            this.file = file;
-            this.headers = headers;
-        }
-
-        @Override
-        public EventStream events() {
-            status = 200;
-            contentType = JoiProtocol.EVENT_STREAM;
-            return new EventStream() {
-                @Override
-                public synchronized void send(String event, String json) {
-                    events.add(new String[]{event, json});
-                }
-
-                @Override
-                public synchronized void comment(String text) {
-                    comments++;
-                }
-            };
-        }
-
-        JsonObject json() {
-            return JsonParser.parseString(body).getAsJsonObject();
-        }
-
-        List<String> eventNames() {
-            return events.stream().map(e -> e[0]).toList();
-        }
-
-        JsonObject event(String name) {
-            return events.stream().filter(e -> e[0].equals(name)).map(e -> JsonParser.parseString(e[1]).getAsJsonObject())
-                    .findFirst().orElseThrow();
-        }
-    }
-
     private Answer call(String method, String path, String authorization, String body, String... headers) throws IOException {
         Map<String, String> map = new HashMap<>();
         if (authorization != null) {
@@ -186,11 +116,6 @@ class JoiApiTest extends PlatformTestBase {
 
     private Answer get(String path) throws IOException {
         return call("GET", path, "Bearer " + token, null);
-    }
-
-    private void valid(String schema, String json) {
-        assertThat(schemas.getSchema(SchemaLocation.of(BASE + schema + ".schema.json")).validate(json, InputFormat.JSON))
-                .as(schema + ": " + json).isEmpty();
     }
 
     private void useModel() throws Exception {

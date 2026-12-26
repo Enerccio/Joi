@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An application on the core: the core's two files and what every application on it has to bring (the database with its persistence unit and
+     migrations, the localization, the configuration, the session beans). It is the example of the smallest one. Its DefaultsProvider is in the
+     two files that import this one: roleplay-application-config.xml (CoreApplicationTest) and test-application-config.xml (the other tests). -->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:aop="http://www.springframework.org/schema/aop" xmlns:task="http://www.springframework.org/schema/task"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd http://www.springframework.org/schema/context https://www.springframework.org/schema/context/spring-context.xsd http://www.springframework.org/schema/aop https://www.springframework.org/schema/aop/spring-aop.xsd http://www.springframework.org/schema/task http://www.springframework.org/schema/task/spring-task.xsd http://www.springframework.org/schema/tx http://www.springframework.org/schema/tx/spring-tx.xsd">
+
+    <context:property-placeholder ignore-unresolvable="true" />
+    <context:annotation-config/>
+    <context:spring-configured/>
+    <task:annotation-driven/>
+    <aop:aspectj-autoproxy proxy-target-class="true"/>
+
+    <import resource="classpath:META-INF/spring/joi-core-platform.xml" />
+    <import resource="classpath:META-INF/spring/joi-core-services.xml" />
+
+    <bean name="localization" class="com.github.enerccio.llm.commons.loc.LocalizationImpl">
+        <property name="bundles">
+            <list>
+                <bean class="com.github.enerccio.llm.commons.loc.LocalizationBundleEN" />
+            </list>
+        </property>
+        <property name="texts">
+            <list>
+                <bean class="com.github.enerccio.joi.loc.JoiLocalizationBundleEN" />
+            </list>
+        </property>
+    </bean>
+
+    <bean name="configuration" class="com.github.enerccio.llm.commons.Configuration">
+        <property name="defaultFolderName" value=".joi-core-test" />
+        <property name="databaseSchema">
+            <bean class="com.github.enerccio.llm.commons.DatabaseCheck$Schema">
+                <constructor-arg index="0" value="classpath:core-test-migration" />
+                <constructor-arg index="1" value="#{T(com.github.enerccio.llm.commons.DatabaseCheck$Schema).PLATFORM.coreTables()}" />
+            </bean>
+        </property>
+    </bean>
+    <bean name="apiConfiguration" class="com.github.enerccio.llm.commons.api.ApiConfiguration" />
+    <bean name="applicationPoint" class="com.github.enerccio.llm.commons.bound.ApplicationPoint" />
+    <bean name="sessionManager" class="com.github.enerccio.llm.commons.bound.SessionManager" />
+    <bean name="sessionPoint" class="com.github.enerccio.llm.commons.bound.SessionPoint" scope="session">
+        <aop:scoped-proxy />
+    </bean>
+    <bean name="user" class="com.github.enerccio.llm.commons.domain.security.model.User" scope="session">
+        <aop:scoped-proxy />
+    </bean>
+    <bean name="applicationInitializer" class="com.github.enerccio.llm.commons.bound.ApplicationInitializer">
+        <property name="appVersion" value="1" />
+        <property name="dbVersion" value="1" />
+    </bean>
+
+    <!-- the database: SQLite in the data folder, Flyway, Hibernate that only validates -->
+    <bean id="dataSource" class="org.apache.commons.dbcp.BasicDataSource" destroy-method="close" depends-on="configuration" >
+        <property name="driverClassName" value="org.sqlite.JDBC"/>
+        <property name="url" value="#{configuration.resolveDb('core.sqlite')}"/>
+        <property name="username" value="" />
+        <property name="password" value="" />
+        <property name="testOnBorrow" value="true"/>
+        <property name="testOnReturn" value="true"/>
+        <property name="testWhileIdle" value="true"/>
+        <property name="timeBetweenEvictionRunsMillis" value="1800000"/>
+        <property name="numTestsPerEvictionRun" value="3"/>
+        <property name="minEvictableIdleTimeMillis" value="1800000"/>
+        <property name="validationQuery" value="SELECT 1"/>
+        <property name="initialSize" value="4" />
+        <property name="maxActive" value="20" />
+    </bean>
+
+    <!-- the connections of read-write transactions begin with the write lock, see ReadWriteRoutingDataSource -->
+    <bean id="writeDataSource" parent="dataSource" depends-on="configuration,dataSource">
+        <property name="url" value="#{configuration.resolveWriteDb()}"/>
+        <property name="initialSize" value="2" />
+    </bean>
+
+    <bean id="routingDataSource" class="com.github.enerccio.llm.commons.ReadWriteRoutingDataSource">
+        <constructor-arg index="0" ref="dataSource"/>
+        <constructor-arg index="1" ref="writeDataSource"/>
+    </bean>
+
+    <!-- the migrations of Configuration.databaseSchema; shared with the restore on start -->
+    <bean id="flywayConfiguration" factory-bean="configuration" factory-method="flywayConfiguration">
+        <constructor-arg index="0" ref="dataSource"/>
+    </bean>
+
+    <bean id="flyway" class="org.flywaydb.core.Flyway" init-method="migrate" >
+        <constructor-arg index="0" ref="flywayConfiguration" />
+    </bean>
+
+    <bean id="jdbcTemplate" class="org.springframework.jdbc.core.JdbcTemplate">
+        <property name="dataSource" ref="ds"/>
+    </bean>
+
+    <bean id="emf" class="org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean" depends-on="flyway">
+        <property name="persistenceUnitName" value="PU"/>
+        <property name="persistenceXmlLocation" value="classpath:core-test/persistence.xml" />
+        <property name="dataSource" ref="ds"/>
+        <property name="jpaPropertyMap">
+            <map>
+                <!-- lets Spring create (and autowire) JPA converters, e.g. EncryptedStringConverter -->
+                <entry key="hibernate.resource.beans.container">
+                    <bean class="org.springframework.orm.jpa.hibernate.SpringBeanContainer" autowire="constructor" />
+                </entry>
+            </map>
+        </property>
+    </bean>
+
+    <bean id="ds" class="org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy">
+        <constructor-arg ref="routingDataSource" />
+    </bean>
+
+    <bean id="em" class="org.springframework.orm.jpa.support.SharedEntityManagerBean">
+        <property name = "entityManagerFactory" ref="emf"/>
+    </bean>
+
+    <tx:annotation-driven/>
+
+    <bean id="jpaDialect" class="com.github.enerccio.llm.commons.ReadWriteRoutingDataSource$Dialect" />
+
+    <bean id="transactionManager" class="org.springframework.orm.jpa.JpaTransactionManager" >
+        <property name="entityManagerFactory" ref="emf"/>
+        <property name="jpaDialect" ref="jpaDialect"/>
+        <qualifier value="common" />
+    </bean>
+
+    <!-- the test adaptations of the platform: a fresh data folder per context, cheap password hashes -->
+    <bean class="com.github.enerccio.llm.commons.test.TestContextPostProcessor" />
+
+</beans>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The context of joi-core's tests, started by the platform's PlatformTestBase: the smallest application on the core with the core's built-in texts
+     as they are, an event sink and a stage that record what the core tells them. It is left out of the test-jar: joi-server's tests have a file of
+     this name with Joi's wiring. -->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <import resource="classpath:META-INF/spring/core-application-config.xml" />
+
+    <bean class="com.github.enerccio.joi.defaults.CoreDefaultsProvider" />
+    <bean class="com.github.enerccio.joi.domain.events.RecordingEventSink" />
+    <bean class="com.github.enerccio.joi.domain.bodies.RecordingStage" />
+
+</beans>
