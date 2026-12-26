@@ -94,6 +94,14 @@ The same avatar tells how the shape keys of each mesh stand (`weights`, by their
 FBX). `set_shape_keys` sets them before any key is removed, and `prune_shape_keys` bakes what a removed key did into the mesh (`bake_weight`): authors fit a body to its
 clothes with them. An expression's key is baked too, up to its weight, since the viewer resets it; a toggle keeps its weight as its default.
 
+It also tells which meshes are switched off (the object, one above it or the renderer; an unpacked avatar may also have a mesh deleted, an instance a component removed).
+They stay in the VRM: `mark_hidden` puts `joi_hidden` in the extras of their nodes, and `ModelCapabilities` reads such a mesh as a toggle that is not shown as the model comes,
+so the user's default state still wins. The root's own switch does not count, since a scene keeps its other avatars off.
+
+A toggle the user removes (`Model.removedToggles`) stays in the VRM and in `ModelCapabilities`. `Model.kept(capabilities)` is what is left, without what is part of a removed
+one: every list of parts (the described parts, the outfit's boxes, the groups, the lines of the appearance prompt) goes over it. The state sent to a renderer has every toggle, the
+removed ones hidden (`BodyState.toggles`, `Model.defaultShown`, `AppearancePanel.toggles`), since the renderer has to hide them.
+
 The report says which: `by` is `avatar`, `meta` or `name`. A prefab made of another prefab, and a file Unity saved as binary, tell nothing. The material's `_Color` tints its
 texture, and its `_Mode` makes it cut out or see-through. Poiyomi's TransClipping (mode 9) is a cut-out:
 it hides what is behind it, and as a glTF blend, which writes no depth, a face would show the inside of the head. lilToon has a shader for each kind of transparency:

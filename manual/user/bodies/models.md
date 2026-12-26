@@ -50,7 +50,8 @@ What is left out is your choice, nothing is filtered on its own:
 
 **Convert to VRM** starts it; **Convert again** after a change. The converter uses the humanoid rig of the Unity metadata (else
 the add-on guesses), gives each mesh the materials it wears on the avatar in the package (its prefab or scene; else it matches them by name) and keeps the shapes the author set there,
-such as a body made to fit its clothes, maps visemes and blinking from VRChat names, and the moods from the names of the face keys. The report
+such as a body made to fit its clothes. What the author has switched off there (another outfit, other hair) starts hidden: tick its box in the
+toggles to have it shown. It also maps visemes and blinking from VRChat names, and the moods from the names of the face keys. The report
 (meshes, materials and how they matched, expressions, missing bones, warnings) is kept. The preview switches between the
 **Uploaded** file and the **Converted VRM**.
 
@@ -64,7 +65,12 @@ Read from the VRM, under **What it can do**:
 - **Toggles**: every mesh, and every shape key named hide, remove, off or toggle. Each has a box that shows or hides it on the
   preview, and a name (**What she calls it**, "Hide Halo" becomes "halo") that you can change. The names are kept when you
   convert again. The boxes of a toggle row say whether it is shown by default, and whether to **Describe** it and whether it is
-  an **Auto description** layer: see [Appearance](appearance.md).
+  an **Auto description** layer: see [Appearance](appearance.md). A part that is not shown is still listed there while its
+  **Describe** box is ticked, since she can put it on; untick **Describe** to have it switched by you only.
+- **Remove** on a toggle row takes a part off the model for good, such as the ears, tail and fangs of a character you want as a plain
+  human: it is never shown, and it is in no list, outfit or group, so she does not know of it. What is part of it goes with it. No
+  conversion is needed, and a click on it under **Removed parts** puts it back as it was. To make the file smaller too, uncheck the mesh
+  in the conversion settings and convert again.
 - **Bones**: the humanoid bones, with the required ones that are missing.
 
 A toggle can be **part of** another: a shape key is part of the toggle of its mesh unless you say otherwise. A part is seen

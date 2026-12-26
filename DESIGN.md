@@ -584,11 +584,10 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
       that were current stay current. "Sway her" turns the preview from side to side to see them move.
     - The chains are stored on the model by the bones' names, so a new conversion keeps the user's chains.
     - Only a converted VRM 1.0 gets them; an uploaded VRM keeps its own.
-    - **Only the materials come from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
+    - **The materials, the shape and the starting outfit come from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
       table to their names. Meshes and materials hash as xxHash64 of `"Type:<type>-><name><n>"`, the renderers as that of
-      `"Type:<type>->//RootNode/root/<path>/<type>0"`, which is how the materials of a mesh are found. The PhysBones and the starting
-      toggles are not read from it: the starting toggles are the model's default state (the FBX's own weights,
-      then the user's choice), and the guessed chains with presets replace the PhysBones' exact values, which don't
+      `"Type:<type>->//RootNode/root/<path>/<type>0"`, which is how the materials of a mesh are found. The meshes the author has switched off
+      or deleted there start hidden (marked in the VRM), which the user's default state can change. The PhysBones are not read from it: the guessed chains with presets replace the PhysBones' exact values, which don't
       carry over to VRM one to one anyway.
   - **Export and import of a processed model (built):** one file in a unified format, for easy sharing: the
     converted VRM with what was decided on it (the toggle names, the capabilities, the description and the sentences
@@ -1737,6 +1736,9 @@ UI — nothing is deleted):
       shown by default (stored on the model; a toggle not set is as the model comes). The preview shows the model so,
       the shots are taken so (each close-up switches only its part, the rest stays as by default), and a new body
       will come so. Changing it calls for new snapshots.
+    - **Removed parts (built):** what is in a model is known only once it is converted, so *Remove* on a toggle row takes a part off the
+      converted model (`Model.removedToggles`, in the `.joim`): never shown, whatever a group, an outfit or a body says, and in no list, so she
+      does not know of it. What is part of it goes with it. The VRM keeps it, so it can be put back with no conversion.
     - **Groups (built):** in the model dialog's *Groups*, the user groups toggles and names the states of a group
       ("eyes": "blindfold" with the band shown, "bare" with the band hidden and the iris and pupil shown), each with a
       box per toggle and a button that shows it on the preview (`ToggleGroup`, `ui/bodies/ToggleGroupsPanel`). Each
@@ -1768,8 +1770,7 @@ UI — nothing is deleted):
       is **one event**: the part, its state's sentence, and what went with it: "With it, golden halo is gone from
       sight too." (the parts under it now out of sight), "... is in sight again.", or, for a part switched while what
       it is under is hidden, "It is not seen while hat is hidden." Not built: reading the tree from the original
-      (the prefab's hierarchy, the toggle clips and menus of a VRChat package, which also give groups and default
-      states).
+      (the prefab's hierarchy, the toggle clips and menus of a VRChat package, which also give groups).
     - **The default is the baseline.** The shots show the model by default, so the description of what never
       changes has each part in its default state (the blindfold on, if that is the default). A part's other states
       are **news**, what changed ("The blindfold is gone: your eyes are vibrant red."). Her look is the description
