@@ -1,0 +1,109 @@
+# What core classes still name of the assistant (CoreBoundaryTest): the core class, then indented the assistant classes it uses.
+# The list only shrinks: a reference that is not here fails the test, and so does a line here whose reference is gone.
+
+api/JoiApi
+    domain/collections/JoiTaskStatus
+    domain/extensions/JoiExtensionLoader
+    domain/model/impl/JoiTask
+    domain/model/impl/JoiTaskMessage
+    domain/node/FileOffers
+    domain/service/JoiTaskMessageService
+    domain/service/JoiWorkspaceService
+    domain/service/WebTaskService
+    domain/tools/ApprovableTool
+    domain/web/TaskInfos
+    extensions/ExtensionHook
+
+domain/chat/AnimationTools
+    domain/service/NodeService
+
+domain/chat/ChatServiceImpl
+    domain/model/impl/QueuedEvent
+    domain/service/QueuedEventService
+
+domain/chat/ExpressionTools
+    domain/service/NodeService
+
+domain/chat/ToolEffects
+    domain/chat/DirectWebTools
+    domain/chat/WebResultTools
+    domain/chat/WorkspaceTools
+
+domain/chat/WebResults
+    domain/chat/WebResultTools
+    domain/collections/WebResultKind
+    domain/model/impl/WebResult
+
+domain/chat/turn/impl/CallToolsStep
+    domain/service/JoiWorkspaceService
+
+domain/persona/JoiPromptField
+    domain/templates/AlertEventTemplateData
+    domain/templates/ExtensionEventTemplateData
+    domain/templates/ExtensionTaskTemplateData
+    domain/templates/NodeEventTemplateData
+    domain/templates/TaskEventTemplateData
+    domain/templates/WebPromptTemplateData
+    domain/templates/WebTaskTemplateData
+
+domain/service/AppearanceService
+    domain/model/impl/QueuedEvent
+
+domain/service/BodyService
+    domain/model/impl/QueuedEvent
+
+domain/service/JoiService
+    domain/model/impl/QueuedEvent
+
+domain/service/impl/AppearanceServiceImpl
+    domain/model/impl/QueuedEvent
+
+domain/service/impl/BodyServiceImpl
+    domain/model/impl/QueuedEvent
+    domain/service/NodeService
+    domain/service/QueuedEventService
+
+domain/service/impl/JoiServiceImpl
+    domain/model/impl/QueuedEvent
+    domain/service/QueuedEventService
+
+domain/service/impl/PrivacyServiceImpl
+    domain/service/NodeService
+
+domain/service/impl/StanceServiceImpl
+    domain/model/impl/QueuedEvent
+    domain/service/NodeService
+    domain/service/QueuedEventService
+
+domain/service/impl/SummarizerServiceImpl
+    domain/collections/JoiTaskStatus
+    domain/model/impl/QueuedEvent
+    domain/service/JoiTaskService
+    domain/service/NodeService
+    domain/service/QueuedEventService
+    domain/service/impl/NodeServiceImpl
+
+ui/dialogs/JoiDialog
+    domain/model/impl/QueuedEvent
+    ui/dialogs/joi/JoiEventsPart
+    ui/dialogs/joi/JoiFilesPart
+    ui/dialogs/joi/JoiProfilesPart
+    ui/dialogs/joi/JoiTasksPart
+
+ui/jobs/AssistantsRunsGrid
+    domain/collections/JoiTaskStatus
+    domain/model/impl/JoiTask
+    domain/service/JoiTaskService
+
+ui/workspace/JoiWorkspace
+    domain/extensions/JoiExtensions
+    ui/workspace/ExtensionTab
+
+ui/workspace/parts/AdminPart
+    domain/tools/ToolScope
+    ui/tools/ToolsPanel
+
+ui/workspace/parts/UserSettingsPart
+    domain/service/NodeService
+    domain/tools/ToolScope
+    ui/tools/ToolsPanel

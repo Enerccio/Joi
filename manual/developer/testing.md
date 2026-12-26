@@ -39,6 +39,36 @@ Tests extend the platform's `PlatformTestBase` (from llm-vaadin-commons' test-ja
 A test of a chat turn creates an assistant (`joiService.create`), gives her a chat model from `createAI()`, queues replies and calls `chatService.chat`. Listeners
 registered on the turn must be unregistered after the test: the chat service is shared.
 
+## The two guards of the split
+
+The server is being split into a core and the assistant (`DESIGN.md`, *Core and assistant*). Two tests watch over it. Their files are in
+`joi-server/src/test/resources/com/github/enerccio/joi`.
+
+```bash
+mvn test -pl joi-server -Dtest=CoreBoundaryTest,ToolsGoldenTest
+```
+
+**`CoreBoundaryTest`** keeps the core from naming assistant classes. It reads the sources without comments and texts, so it also sees a class of the
+same package, a full name and an inlined constant. It does not see a type that is used without being named (`var`, a chained call). It needs no Spring context.
+
+- `boundary/classification.txt` says which side a class is on: `core`, `assistant`, or `split` (parts of both, counts as core). A package of one side is one
+  line (`core tts/*`); a package of both names its classes. The test fails for a class that is on no side: add its name to the side it belongs
+  to, or a line for a new package. A new class in a package of one side is on that side.
+- `boundary/violations.txt` lists the assistant classes that core classes still name. A new one fails the test: use an extension point of the core
+  instead of adding it to the list. A line whose reference is gone fails too: delete the line.
+
+**`ToolsGoldenTest`** keeps the functions the model is given as they are, since they stand first in the prompt the model server caches. It runs a turn with
+every source of functions on (a node, the workspace, an extension's function and task, her body, the web, ...) and compares their order and their full
+definitions with `domain/chat/tools-golden.json`; a second turn at another time has to give the same. After a change that is meant, write the
+file again and read its diff:
+
+```bash
+mvn test -pl joi-server -Dtest=ToolsGoldenTest -Djoi.golden.write=true
+```
+
+That run fails on purpose, so the test never passes by writing. Run it again without the property. The test sets the zone of the alerts to
+Europe/Prague, because `set_alert` names the server's zone. A new source of functions is switched on in the test's `setUp`.
+
 ## What is tested where
 
 | Folder | What |
