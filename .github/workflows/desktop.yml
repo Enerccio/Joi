@@ -24,11 +24,12 @@ on:
     paths:
       - 'joi-desktop/**'
       - 'joi-node/**'
-      - 'joi-core/**'
+      - 'joi-core'
       - 'joi-server/**'
       - 'joi-protocol/**'
       - 'llm-vaadin-commons'
       - 'pom.xml'
+      - '.mvn/**'
       - 'tools/version_from_tag.sh'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
@@ -66,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # the platform is the llm-vaadin-commons submodule
+          # the platform and the core are submodules (llm-vaadin-commons, joi-core)
           submodules: recursive
 
       - uses: actions/setup-java@v4

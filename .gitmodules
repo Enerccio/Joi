@@ -4,3 +4,6 @@
 [submodule "llm-vaadin-commons-extensions"]
 	path = llm-vaadin-commons-extensions
 	url = ../llm-vaadin-commons-extensions
+[submodule "joi-core"]
+	path = joi-core
+	url = ../joi-core

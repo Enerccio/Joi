@@ -21,12 +21,13 @@ on:
   pull_request:
     paths:
       - 'joi-protocol/**'
-      - 'joi-core/**'
+      - 'joi-core'
       - 'joi-server/**'
       - 'joi-extensions/**'
       - 'llm-vaadin-commons'
       - 'llm-vaadin-commons-extensions'
       - 'pom.xml'
+      - '.mvn/**'
       - 'Dockerfile'
       - 'docker-entrypoint.sh'
       - '.dockerignore'
@@ -52,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # the platform is the llm-vaadin-commons submodule
+          # the platform and the core are submodules (llm-vaadin-commons, joi-core)
           submodules: recursive
 
       - uses: actions/setup-java@v4

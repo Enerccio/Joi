@@ -85,7 +85,7 @@ if [ "$(git rev-parse HEAD:rebuild.sh)" != "$OLD_SCRIPT" ]; then
     echo "rebuild.sh changed, restarting it"
     exec bash ./rebuild.sh "$@"
 fi
-# The llm-vaadin-commons submodule (the platform) is built into the image: bring it to the commit the new checkout pins
+# The submodules (llm-vaadin-commons, the platform, and joi-core) are built into the image: bring them to the commits the new checkout pins
 git submodule update --init || fail "Git submodule update failed"
 
 # Build the extensions in a container (compose file in joi-extensions, jars end up in its build folder)

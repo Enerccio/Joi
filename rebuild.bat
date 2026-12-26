@@ -74,7 +74,7 @@ for /f %%i in ('git rev-parse HEAD:rebuild.bat') do set OLD_SCRIPT=%%i
         "%~f0" %*
     )
 )
-rem The llm-vaadin-commons submodule (the platform) is built into the image: bring it to the commit the new checkout pins
+rem The submodules (llm-vaadin-commons, the platform, and joi-core) are built into the image: bring them to the commits the new checkout pins
 git submodule update --init || goto :fail_submodule
 
 rem Build the extensions in a container (compose file in joi-extensions, jars end up in its build folder)

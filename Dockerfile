@@ -1,5 +1,5 @@
-# Stages: poms (the POMs alone, for the cache of the libraries), builder (the platform from the llm-vaadin-commons submodule, the
-# protocol, the core and the server, built into the WAR with the production frontend bundle), extensions-build and extensions (the extensions that
+# Stages: poms (the POMs alone, for the cache of the libraries), builder (the platform and the core from their submodules, the
+# protocol and the server, built into the WAR with the production frontend bundle), extensions-build and extensions (the extensions that
 # come with Joi, as JARs) and runtime (the image, the default target, so it must stay the last stage). The node is not part of the image:
 # it runs on the user's machines. Build from the repository root, with the submodules checked out (git clone --recurse-submodules, or
 # git submodule update --init).
@@ -29,8 +29,10 @@ WORKDIR /build
 # Cache dependencies: everything the root reactor needs (the libraries and Maven plugins of the platform, the protocol, the core, the server and
 # the extensions), its own modules left out; joi-sherpa and joi-node are not built here, so their libraries are not fetched. What
 # go-offline can't see (what a Maven plugin loads while it runs, Node.js and the npm packages of the frontend) is downloaded by the
-# builds below. An empty llm-vaadin-commons means the submodule was not checked out.
+# builds below. An empty llm-vaadin-commons or joi-core means the submodules were not checked out.
 COPY --from=poms /build /build
+# the version of joi-protocol for the core's POM (Joi's version; the core has no parent POM)
+COPY .mvn /build/.mvn
 RUN mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node'
 
 # The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the protocol,
