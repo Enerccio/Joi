@@ -61,7 +61,10 @@ jobs:
         with:
           node-version: '22'
 
+      # its default asks for the package `tools` too, which Google's repository does not have; Gradle installs the platform and the build tools
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - uses: gradle/actions/setup-gradle@v4
 
