@@ -356,7 +356,8 @@ Rules of the split:
   tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` (the
   assistant's own prompt templates), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in
   her dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
-  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
+  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` and
+  `JoiApiOpenRoute` (more calls of the HTTP API, after the authentication and without one; built, `AssistantApi`). A test reads the sources and fails when a core class names an
   assistant class.
 - **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
   style constants and sheet, next to the core's.
@@ -1259,7 +1260,7 @@ the number of files, the size of an image and of an archive; an empty value is t
   task downloaded, a table she wrote) on a device that takes files: the desktop node, the iOS and Android apps (the node tool
   `offer_file`, see The node protocol). The server makes an offer (`FileOffers`: a random id for the file, kept in memory, valid for
   the administrator's *File offers last*, 24 hours), and the node shows its name, size and her note; the user saves it where they
-  choose (a file dialog, the phone's share sheet or file picker) or dismisses it. The download (`JoiApi`, streamed from a temporary copy)
+  choose (a file dialog, the phone's share sheet or file picker) or dismisses it. The download (`AssistantApi`, streamed from a temporary copy)
   reads her workspace as the turn did: a private file only when it was offered in a private turn. Offered in every turn; it fails with a
   reason when no device that takes files is connected.
 - **Documents read as text (built):** her workspace holds files of any kind (`VirtualFileSystem.writeFile` copies a file of the disk

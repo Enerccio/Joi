@@ -12,11 +12,9 @@
 assistant ./*
 
 core api:
-    ApiCall ApiSink JoiAdminApi JoiApiServlet
-split api:
-    JoiApi
+    ApiCall ApiSink JoiAdminApi JoiApi JoiApiOpenRoute JoiApiRoute JoiApiRoutes JoiApiServlet
 assistant api:
-    NodeEndpoint
+    AssistantApi NodeEndpoint
 
 core defaults:
     MoodDefault PersonalityDefault

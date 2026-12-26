@@ -145,7 +145,7 @@ Secret fields have `autocomplete="new-password"`: the browser fills a saved pass
 `addHook(hook)` gives the extension an address that another application calls, one per assistant:
 `<server>/api/v1/hooks/<symbolic name>/<hook name>/<her uuid>` (`JoiExtensions.hookPath`; `context.hookPath(joi, name)` gives the path). The
 server's address in her dialog is the API's public address (`joi.api.public-url`, Administration → API), else the one the browser used.
-`JoiApi.handle` routes `/api/v1/hooks/...` before the authentication: no credentials, the hook checks the call itself (a signature with a secret
+`JoiApi.handle` hands `/api/v1/hooks/...` to `AssistantApi`, a `JoiApiOpenRoute`, before the authentication: no credentials, the hook checks the call itself (a signature with a secret
 of its settings). `JoiExtensionLoader.callHook` finds the hook (`JoiExtensions.hook(owner, name)`) and the assistant (`JoiService.find(uuid)`, not
 deleted; any user's), and runs `handle` in the scope of her user (`asUserOf`), so `settings(joi)`, `data` and `tell` work there. No hook, no
 assistant, a path of other than three parts, her user gone: 404 alike. A hook that throws: logged in the extension's log, answered 500 with no

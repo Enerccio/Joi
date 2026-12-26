@@ -41,6 +41,8 @@ public class JoiAdminApi {
 
     private static final Logger log = LoggerFactory.getLogger(JoiAdminApi.class);
 
+    /** The first segment of its paths. */
+    static final String ROOT = "admin";
     static final String JSON = "application/json;charset=UTF-8";
     static final String TEXT = "text/plain;charset=UTF-8";
     static final long MAX_EXTENSION_BYTES = 256L * 1024 * 1024;

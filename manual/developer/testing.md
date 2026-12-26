@@ -58,7 +58,7 @@ same package, a full name and an inlined constant. It does not see a type that i
   instead of adding it to the list. A line whose reference is gone fails too: delete the line.
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
-`CharacterStagesTest`, `TabContributorsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
+`CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
 
 **`ToolsGoldenTest`** keeps the functions the model is given as they are, since they stand first in the prompt the model server caches. It runs a turn with
 every source of functions on (a node, the workspace, an extension's function and task, her body, the web, ...) and compares their order and their full
@@ -71,6 +71,9 @@ mvn test -pl joi-server -Dtest=ToolsGoldenTest -Djoi.golden.write=true
 
 That run fails on purpose, so the test never passes by writing. Run it again without the property. The test sets the zone of the alerts to
 Europe/Prague, because `set_alert` names the server's zone. A new source of functions (a `TurnToolProvider`) is switched on in the test's `setUp`.
+
+**`JoiApiTest.everyCallIsAnsweredByItsRouteOrIsNotFound`** has what the API says to every call of the core and the assistant and to calls that do not exist (`api/api-routes.txt`),
+with a key that writes, one that only reads and without credentials.
 
 **`TabOrderTest`** has the captions of the tabs of her dialog, the workspace (with an extension's), the administration and User Settings, in their order.
 

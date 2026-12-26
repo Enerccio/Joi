@@ -1,19 +1,6 @@
 # What core classes still name of the assistant (CoreBoundaryTest): the core class, then indented the assistant classes it uses.
 # The list only shrinks: a reference that is not here fails the test, and so does a line here whose reference is gone.
 
-api/JoiApi
-    domain/collections/JoiTaskStatus
-    domain/extensions/JoiExtensionLoader
-    domain/model/impl/JoiTask
-    domain/model/impl/JoiTaskMessage
-    domain/node/FileOffers
-    domain/service/JoiTaskMessageService
-    domain/service/JoiWorkspaceService
-    domain/service/WebTaskService
-    domain/tools/ApprovableTool
-    domain/web/TaskInfos
-    extensions/ExtensionHook
-
 domain/persona/JoiPromptField
     domain/templates/AlertEventTemplateData
     domain/templates/ExtensionEventTemplateData

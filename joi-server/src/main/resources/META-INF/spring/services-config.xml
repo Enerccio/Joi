@@ -368,7 +368,10 @@
             </list>
         </property>
     </bean>
+    <!-- who answers the calls of the API: every bean that is a JoiApiRoute (JoiApi with the core's calls) or a JoiApiOpenRoute (no credentials) -->
+    <bean class="com.github.enerccio.joi.api.JoiApiRoutes" />
     <bean class="com.github.enerccio.joi.api.JoiApi" />
+    <bean class="com.github.enerccio.joi.api.AssistantApi" />
     <bean class="com.github.enerccio.joi.api.JoiAdminApi" />
     <!-- the nodes connected over the WebSocket (api/NodeEndpoint): their tools, turns and calls -->
     <bean class="com.github.enerccio.joi.domain.service.impl.NodeServiceImpl" />

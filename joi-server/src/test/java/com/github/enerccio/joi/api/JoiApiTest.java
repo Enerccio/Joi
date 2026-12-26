@@ -315,6 +315,45 @@ class JoiApiTest extends PlatformTestBase {
         assertThat(get("/api/v1/nothing").status).isEqualTo(404);
     }
 
+    /**
+     * Which calls there are, of the core and of the assistant, with the fields they answer, and what every other one is told ({@code api-routes.txt}):
+     * for a key that may read and write, for one that only reads, and without credentials.
+     */
+    @Test
+    void everyCallIsAnsweredByItsRouteOrIsNotFound() throws Exception {
+        String readOnly = apiKeyService.create("reader", Set.of(ApiScope.READ), null).token();
+        String her = "/api/v1/jois/" + joi.getUuid();
+        List<String> calls = List.of("GET /me", "get /me/", "POST /me", "GET /jois", "POST /jois", "GET /jois/", "GET /jois/nobody", "DELETE HER",
+                "GET HER/chat", "GET /jois/nobody/chat", "PUT HER/chat", "POST HER/chat", "GET HER/images", "POST /jois/nobody/images", "GET /images/none",
+                "GET /images", "GET HER/body", "GET /jois/nobody/body", "GET /models/none/joim", "GET /models/none", "GET /bodies/none/joia", "GET /bodies/none/joim",
+                "GET HER/tasks", "GET /jois/nobody/tasks", "GET HER/tasks?status=lost", "POST HER/tasks", "GET HER/tasks/none", "POST HER/tasks/none", "GET /jois/nobody/tasks/none",
+                "POST HER/tasks/none/approve", "GET HER/tasks/none/approve", "POST /jois/nobody/tasks/none/approve",
+                "GET HER/auto-approved", "GET /jois/nobody/auto-approved", "PUT HER/auto-approved", "PUT HER/auto-approved/no_tool", "DELETE HER/auto-approved/no_tool",
+                "DELETE /jois/nobody/auto-approved/web_search", "POST HER/auto-approved/web_search", "GET HER/auto-approved/web_search",
+                "GET HER/offers", "GET HER/offers/none", "GET /jois/nobody/offers/none", "POST HER/offers/none",
+                "GET /hooks", "GET /hooks/", "GET /hooks/ext", "POST /hooks/ext/name/HER", "POST /hooks/ext/name/her/more",
+                "GET /admin", "GET /admin/update", "GET /nothing", "GET HER/nothing", "GET HER/chat/more");
+        StringBuilder answers = new StringBuilder();
+        for (String credentials : new String[] {"Bearer " + token, "Bearer " + readOnly, null}) {
+            for (String call : calls) {
+                String[] parts = call.split(" ");
+                Answer answer = call(parts[0], (parts[1].startsWith("HER") ? "" : "/api/v1") + parts[1].replace("HER", parts[1].startsWith("HER") ? her : "her"),
+                        credentials, null);
+                if (credentials == null && answer.status == 401) {
+                    // so what is left at the end are the calls that need no credentials
+                    continue;
+                }
+                boolean failed = answer.status >= 400;
+                answers.append(call).append(" -> ").append(answer.status).append(' ').append(!failed ? String.join(",", answer.json().keySet())
+                        : answer.json().get("code").getAsString() + ": " + answer.json().get("message").getAsString().replace(joi.getUuid(), "HER")).append('\n');
+            }
+            answers.append('\n');
+        }
+        try (var expected = getClass().getResourceAsStream("api-routes.txt")) {
+            assertThat(answers.toString().strip()).isEqualTo(new String(expected.readAllBytes(), StandardCharsets.UTF_8).strip());
+        }
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
     // chat
     // ----------------------------------------------------------------------------------------------------------------

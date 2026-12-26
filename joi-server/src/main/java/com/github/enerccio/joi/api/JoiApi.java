@@ -12,11 +12,8 @@ import com.github.enerccio.joi.domain.chat.ChatService.NoModelException;
 import com.github.enerccio.joi.domain.chat.ChatService.NoVisionException;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
-import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.*;
 import com.github.enerccio.joi.domain.service.*;
-import com.github.enerccio.joi.domain.tools.ApprovableTool;
-import com.github.enerccio.joi.domain.web.TaskInfos;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.protocol.http.*;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
@@ -64,9 +61,10 @@ import java.util.concurrent.*;
  * OAuth endpoints are the platform's {@code OAuthServlet}), makes the request context of its user
  * ({@link ApiRequestAttributes}, no session of the container) and answers. The assistants, one of them, chat with
  * her, whole or streamed as server-sent events, and the body she is in with its files ({@code .joim}, {@code .joia}),
- * streamed from the disk. The administration ({@code /api/v1/admin}) is {@link JoiAdminApi}.
+ * streamed from the disk. The administration ({@code /api/v1/admin}) is {@link JoiAdminApi}; the application adds its own calls
+ * ({@link JoiApiRoute}, {@link JoiApiOpenRoute}).
  */
-public class JoiApi implements DisposableBean {
+public class JoiApi implements JoiApiRoute, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(JoiApi.class);
 
@@ -101,12 +99,6 @@ public class JoiApi implements DisposableBean {
     private ChatImageService chatImageService;
 
     @Autowired
-    private WebTaskService webTaskService;
-
-    @Autowired
-    private JoiTaskMessageService joiTaskMessageService;
-
-    @Autowired
     private BodyService bodyService;
 
     @Autowired
@@ -125,19 +117,13 @@ public class JoiApi implements DisposableBean {
     private JoiaService joiaService;
 
     @Autowired
-    private com.github.enerccio.joi.domain.node.FileOffers fileOffers;
-
-    @Autowired
-    private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
-
-    @Autowired
     private ResourceService resourceService;
 
     @Autowired
     private JoiAdminApi adminApi;
 
     @Autowired
-    private com.github.enerccio.joi.domain.extensions.JoiExtensionLoader extensionLoader;
+    private JoiApiRoutes routes;
 
     /** Nulls written out: a client sees every field of the schema. */
     private final Gson gson = new GsonBuilder().serializeNulls().create();
@@ -149,11 +135,11 @@ public class JoiApi implements DisposableBean {
     });
 
     /** A call that ends in an error answer. */
-    static final class ApiException extends Exception {
+    public static final class ApiException extends Exception {
         final int status;
         final String code;
 
-        ApiException(int status, String code, String message) {
+        public ApiException(int status, String code, String message) {
             super(message);
             this.status = status;
             this.code = code;
@@ -176,10 +162,14 @@ public class JoiApi implements DisposableBean {
                 } else {
                     json(sink, 200, serverInfo(call));
                 }
-            } else if (path.startsWith(JoiProtocol.API + "/hooks/")) {
-                hook(call, path.substring((JoiProtocol.API + "/hooks/").length()), sink);
             } else if (path.startsWith(JoiProtocol.API + "/")) {
-                api(call, path.substring(JoiProtocol.API.length() + 1), sink);
+                String below = path.substring(JoiProtocol.API.length() + 1);
+                JoiApiOpenRoute open = below.contains("/") ? routes.open(StringUtils.substringBefore(below, "/")) : null;
+                if (open != null) {
+                    open.handle(call, StringUtils.substringAfter(below, "/"), sink);
+                } else {
+                    api(call, below, sink);
+                }
             } else {
                 error(sink, 404, "not_found", "Not found: " + call.path());
             }
@@ -189,23 +179,6 @@ public class JoiApi implements DisposableBean {
             log.error("API: {} {} failed", call.method(), call.path(), e);
             error(sink, 500, "internal", "Internal error");
         }
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // the hooks of the extensions (webhooks): no credentials, the hook checks the call itself
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /** {@code /api/v1/hooks/<extension>/<name>/<her uuid>}: handed to the extension's hook, 404 for no hook or no assistant. */
-    private void hook(ApiCall call, String path, ApiSink sink) throws Exception {
-        String[] segments = path.split("/");
-        com.github.enerccio.joi.extensions.ExtensionHook.Answer answer = segments.length != 3 ? null
-                : extensionLoader.callHook(segments[0], segments[1], segments[2],
-                new com.github.enerccio.joi.extensions.ExtensionHook.Call(call.method(), call.headers(), call.query(), call.body()));
-        if (answer == null) {
-            error(sink, 404, "not_found", "Not found: " + call.path());
-            return;
-        }
-        sink.respond(answer.status(), "text/plain;charset=UTF-8", answer.text().getBytes(StandardCharsets.UTF_8), Map.of());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -245,64 +218,47 @@ public class JoiApi implements DisposableBean {
 
     private void route(ApiCall call, List<String> path, Principal principal, ApiSink sink) throws Exception {
         boolean get = "GET".equalsIgnoreCase(call.method());
-        boolean post = "POST".equalsIgnoreCase(call.method());
         // the administration has scopes of its own; any other call reads (GET, needs READ) or changes something (needs WRITE)
-        if (!path.getFirst().equals("admin") && !path.equals(List.of("me"))) {
+        if (!path.getFirst().equals(JoiAdminApi.ROOT) && !path.equals(List.of("me"))) {
             ApiScope needed = get ? ApiScope.READ : ApiScope.WRITE;
             if (!principal.has(needed)) {
                 throw new ApiException(403, "forbidden", "The token does not have the scope " + needed.name());
             }
         }
-        if (get && path.equals(List.of("me"))) {
-            User user = principal.user();
-            json(sink, 200, new Me(user.getLogin(), StringUtils.defaultIfBlank(user.getFullName(), user.getLogin()), principal.method(),
-                    ApiScopes.sorted(principal.scopes()).stream().map(ApiScope::name).toList()));
-        } else if (path.getFirst().equals("admin")) {
+        if (path.getFirst().equals(JoiAdminApi.ROOT)) {
             adminApi.handle(call, path, principal, sink);
-        } else if (get && path.equals(List.of("jois"))) {
-            json(sink, 200, jois());
-        } else if (get && path.size() == 2 && path.getFirst().equals("jois")) {
-            json(sink, 200, info(joi(path.get(1))));
-        } else if (get && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("chat")) {
-            json(sink, 200, history(call, joi(path.get(1))));
-        } else if (post && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("chat")) {
-            chat(call, joi(path.get(1)), sink);
-        } else if (post && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("images")) {
-            joi(path.get(1));
-            json(sink, 200, upload(call));
-        } else if (get && path.size() == 2 && path.getFirst().equals("images")) {
-            image(call, path.get(1), sink);
-        } else if (get && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("body")) {
-            json(sink, 200, bodyInfo(call, joi(path.get(1))));
-        } else if (get && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("auto-approved")) {
-            json(sink, 200, autoApproved(joi(path.get(1))));
-        } else if (("DELETE".equalsIgnoreCase(call.method()) || "PUT".equalsIgnoreCase(call.method())) && path.size() == 4
-                && path.getFirst().equals("jois") && path.get(2).equals("auto-approved")) {
-            Joi joi = joi(path.get(1));
-            ApprovableTool tool = webTaskService.tool(path.get(3));
-            if (tool == null) {
-                throw new ApiException(404, "not_found", "No tool " + path.get(3));
-            }
-            boolean on = "PUT".equalsIgnoreCase(call.method());
-            if (on != webTaskService.autoApproves(joi, tool)) {
-                webTaskService.autoApprove(joi, tool, on);
-            }
-            json(sink, 200, autoApproved(joi));
-        } else if (get && path.size() == 3 && path.getFirst().equals("jois") && path.get(2).equals("tasks")) {
-            json(sink, 200, tasks(call, joi(path.get(1))));
-        } else if (get && path.size() == 4 && path.getFirst().equals("jois") && path.get(2).equals("tasks")) {
-            json(sink, 200, taskInfo(task(joi(path.get(1)), path.get(3)), true));
-        } else if (post && path.size() == 5 && path.getFirst().equals("jois") && path.get(2).equals("tasks")) {
-            json(sink, 200, taskCall(call, task(joi(path.get(1)), path.get(3)), path.get(4)));
-        } else if (get && path.size() == 4 && path.getFirst().equals("jois") && path.get(2).equals("offers")) {
-            offeredFile(joi(path.get(1)), path.get(3), sink);
-        } else if (get && path.size() == 3 && path.getFirst().equals("models") && path.get(2).equals("joim")) {
-            joim(call, path.get(1), sink);
-        } else if (get && path.size() == 3 && path.getFirst().equals("bodies") && path.get(2).equals("joia")) {
-            joia(call, path.get(1), sink);
-        } else {
+            return;
+        }
+        JoiApiRoute.Handler handler = routes.find(call.method(), path);
+        if (handler == null) {
             throw new ApiException(404, "not_found", "Not found: " + call.method() + " " + call.path());
         }
+        handler.handle(call, path, principal, sink);
+    }
+
+    /** The core's own calls. */
+    @Override
+    public List<Endpoint> endpoints() {
+        return List.of(
+                new Endpoint("GET", "me", (_, _, principal, sink) -> json(sink, 200, me(principal))),
+                new Endpoint("GET", "jois", (_, _, _, sink) -> json(sink, 200, jois())),
+                new Endpoint("GET", "jois/*", (_, path, _, sink) -> json(sink, 200, info(joi(path.get(1))))),
+                new Endpoint("GET", "jois/*/chat", (call, path, _, sink) -> json(sink, 200, history(call, joi(path.get(1))))),
+                new Endpoint("POST", "jois/*/chat", (call, path, _, sink) -> chat(call, joi(path.get(1)), sink)),
+                new Endpoint("POST", "jois/*/images", (call, path, _, sink) -> {
+                    joi(path.get(1));
+                    json(sink, 200, upload(call));
+                }),
+                new Endpoint("GET", "images/*", (call, path, _, sink) -> image(call, path.get(1), sink)),
+                new Endpoint("GET", "jois/*/body", (call, path, _, sink) -> json(sink, 200, bodyInfo(call, joi(path.get(1))))),
+                new Endpoint("GET", "models/*/joim", (call, path, _, sink) -> joim(call, path.get(1), sink)),
+                new Endpoint("GET", "bodies/*/joia", (call, path, _, sink) -> joia(call, path.get(1), sink)));
+    }
+
+    private static Me me(Principal principal) {
+        User user = principal.user();
+        return new Me(user.getLogin(), StringUtils.defaultIfBlank(user.getFullName(), user.getLogin()), principal.method(),
+                ApiScopes.sorted(principal.scopes()).stream().map(ApiScope::name).toList());
     }
 
     private JoiList jois() throws Exception {
@@ -373,74 +329,6 @@ public class JoiApi implements DisposableBean {
                     message.getSentAt().before(covered) ? Boolean.TRUE : null));
         }
         return new ChatHistory(entries, more);
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // tasks
-    // ----------------------------------------------------------------------------------------------------------------
-
-    private TaskList tasks(ApiCall call, Joi joi) throws Exception {
-        String asked = call.query().get("status");
-        JoiTaskStatus status = null;
-        if (StringUtils.isNotBlank(asked)) {
-            try {
-                status = JoiTaskStatus.valueOf(asked.strip().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("status is not one of queued, running, waiting, done, failed, cancelled: " + asked);
-            }
-        }
-        List<TaskInfo> list = new ArrayList<>();
-        for (JoiTask task : webTaskService.tasks(joi)) {
-            if (status == null || task.getStatus() == status) {
-                list.add(taskInfo(task, false));
-            }
-        }
-        return new TaskList(list);
-    }
-
-    private AutoApprovalList autoApproved(Joi joi) throws Exception {
-        List<AutoApproval> tools = new ArrayList<>();
-        for (ApprovableTool tool : webTaskService.autoApproved(joi)) {
-            tools.add(new AutoApproval(tool.function(), tool.function(), tool.description()));
-        }
-        return new AutoApprovalList(tools);
-    }
-
-    /** The task of the assistant; a task of another assistant or user is not found. */
-    private JoiTask task(Joi joi, String uuid) throws Exception {
-        JoiTask task = webTaskService.find(uuid);
-        if (task == null || !task.getJoi().getId().equals(joi.getId())) {
-            throw new ApiException(404, "not_found", "No task " + uuid);
-        }
-        return task;
-    }
-
-    private TaskInfo taskCall(ApiCall call, JoiTask task, String action) throws Exception {
-        JoiTask done = switch (action) {
-            case "approve" -> {
-                TaskApproval approval = call.body().length == 0 ? null : gson.fromJson(call.text(), TaskApproval.class);
-                yield webTaskService.approve(task, approval != null && Boolean.TRUE.equals(approval.always()));
-            }
-            case "deny" -> {
-                TaskDenial denial = call.body().length == 0 ? null : gson.fromJson(call.text(), TaskDenial.class);
-                yield webTaskService.deny(task, denial == null ? null : StringUtils.trimToNull(denial.reason()));
-            }
-            case "cancel" -> webTaskService.cancel(task);
-            default -> throw new ApiException(404, "not_found", "Not found: " + call.method() + " " + call.path());
-        };
-        return taskInfo(done, false);
-    }
-
-    private TaskInfo taskInfo(JoiTask task, boolean steps) throws Exception {
-        List<TaskStep> transcript = null;
-        if (steps) {
-            transcript = new ArrayList<>();
-            for (JoiTaskMessage message : joiTaskMessageService.findByTask(task)) {
-                transcript.add(new TaskStep(message.getRole().name().toLowerCase(Locale.ROOT),
-                        StringUtils.defaultIfEmpty(message.getContent(), null), StringUtils.defaultIfEmpty(message.getToolCalls(), null)));
-            }
-        }
-        return TaskInfos.of(task, transcript);
     }
 
     /** The animations she plays in her states, the ones still in the user's library. */
@@ -566,37 +454,6 @@ public class JoiApi implements DisposableBean {
             throw new ApiException(404, "not_found", "The body has no .joia: it is written when its dialog is exited, when it has animations");
         }
         file(call, sink, file, hash, JoiaFile.CONTENT_TYPE, JoiaFile.fileName(body.getName()));
-    }
-
-    /**
-     * A file she offered ({@code offer_file}): read from her workspace as she saw it when she offered it (her private files only when it
-     * was offered in a private turn), copied to a temporary file and streamed from it.
-     */
-    private void offeredFile(Joi joi, String id, ApiSink sink) throws Exception {
-        com.github.enerccio.joi.domain.node.FileOffers.Offer offer = fileOffers.find(joi.getUuid(), id, java.time.Instant.now());
-        if (offer == null) {
-            throw new ApiException(404, "not_found", "No such offer, or it expired: ask her to offer the file again");
-        }
-        var files = workspaceService.open(joi, offer.privateTurn() ? com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access.ALL
-                : com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access.PUBLIC);
-        var file = files.parse(offer.path());
-        var entry = files.stat(file);
-        if (entry == null || entry.directory()) {
-            throw new ApiException(404, "not_found", "The file " + offer.path() + " is gone from her workspace");
-        }
-        java.nio.file.Path temp = Files.createTempFile("joi-offer-", ".tmp");
-        try {
-            try (InputStream in = files.open(file)) {
-                Files.copy(in, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
-            String name = file.getName();
-            String ascii = name.replaceAll("[^\\x20-\\x7e]|\"", "_");
-            String type = StringUtils.defaultIfBlank(java.net.URLConnection.guessContentTypeFromName(name), "application/octet-stream");
-            sink.file(200, type, temp.toFile(), Map.of("Cache-Control", "private, no-store", "Content-Disposition",
-                    "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20")));
-        } finally {
-            Files.deleteIfExists(temp);
-        }
     }
 
     /** The file with its hash as the ETag; 304 when the client has it already. */
@@ -760,7 +617,8 @@ public class JoiApi implements DisposableBean {
                 message.getMood(), message.getModelUsed(), audio, speechError, usage);
     }
 
-    private Joi joi(String uuid) throws Exception {
+    /** The assistant of the user, by her uuid; one of somebody else is not found. */
+    public Joi joi(String uuid) throws Exception {
         Joi joi = joiService.findForUser(uuid);
         if (joi == null || joi.isDeleted()) {
             throw new ApiException(404, "not_found", "No assistant " + uuid);
@@ -798,7 +656,8 @@ public class JoiApi implements DisposableBean {
         events.send(event.eventName(), gson.toJson(data));
     }
 
-    private void json(ApiSink sink, int status, Object value) throws IOException {
+    /** Answers a record of the protocol, with the fields that are null. */
+    public void json(ApiSink sink, int status, Object value) throws IOException {
         sink.respond(status, JSON, body(value), Map.of());
     }
 

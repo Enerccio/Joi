@@ -11,6 +11,10 @@ covers:
   - joi-ios/Packages/JoiProtocol
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiAdminApi.java
   - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
+  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiRoute.java
+  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiOpenRoute.java
+  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiRoutes.java
+  - joi-server/src/main/java/com/github/enerccio/joi/api/AssistantApi.java
 verified: d14f979
 ---
 
@@ -67,6 +71,14 @@ generators read both folders (`AuthProtocolInfo` is the Kotlin and Swift form of
 builds `ServerInfo.auth` with `OAuthEndpoint.authInfo`. `/api/v1` itself and the extensions' hooks (`/api/v1/hooks/...`, routed first) need no
 credentials. See the platform's manual, *The HTTP API*.
 
+**Who answers a call.** `JoiApi` reads the credentials, opens the request scope of the user, checks the scope of the key and then asks `JoiApiRoutes` for the
+endpoint of the method and the path. An endpoint comes from a bean of the type `JoiApiRoute`: `endpoints()` gives each as a method, a path after `/api/v1/` where `*` is any one
+segment, and its handler. `JoiApi` has the core's own (`me`, the assistants, chat, images, her body and its files), `AssistantApi` the assistant's (tasks, tools approved ahead of time,
+offered files). A handler finds the assistant with `JoiApi.joi(uuid)` (404 for somebody else's), answers with `JoiApi.json` and refuses with a `JoiApi.ApiException`. Calls without
+credentials come from a `JoiApiOpenRoute`, which has everything below one first segment and is asked before the credentials are read: `AssistantApi` with `hooks`. The server does not start when two endpoints could
+answer the same call, or when a route takes `admin` (`JoiAdminApi`) or the segment of an open route. `JoiApiRoutesTest` has these rules, `JoiApiTest` with `api-routes.txt` the
+calls there are and what the others are told.
+
 The administrator chooses (Administration → API access, the platform's `ApiAccessView`) whether keys and the device login are offered and
 whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `services-config.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**
 is the device grant (RFC 8628): the device asks `/oauth/device_authorization` for a code like `WDJB-MJHT`, the user approves it in the UI, the device polls
@@ -87,7 +99,7 @@ node older than 1.20 sends none. See [Server tools → Private tools](tools.md#p
 
 **A file for the user (1.22).** The well-known node tool `offer_file` takes a `FileOffer` (`protocol/node/FileOffer`, `FileOffer.TOOL`):
 the server calls it for her function `offer_file` and the node answers at once. The node downloads `FileOffer.path`
-(`GET /api/v1/jois/{id}/offers/{offer}`, `JoiApi.offeredFile`) with its own credentials when the user saves the file; the server
+(`GET /api/v1/jois/{id}/offers/{offer}`, `AssistantApi.offeredFile`) with its own credentials when the user saves the file; the server
 copies the workspace file to a temporary file and streams it with `Content-Disposition`. An unknown or expired offer is 404 `not_found`.
 
 **Kept tool results (1.18).** A tool of the manifest may have `keepResult` (`ToolDefinition.keepResult`, `isKeepResult()`; leave it out for
