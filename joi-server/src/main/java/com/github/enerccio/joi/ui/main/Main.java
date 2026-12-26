@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.ui.main;
 
+import org.apache.commons.lang3.StringUtils;
 import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
 import com.github.enerccio.llm.commons.ui.dialogs.DeviceApprovalDialog;
 import com.github.enerccio.llm.commons.utils.BuildInfo;
@@ -108,7 +109,10 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
             sessionManager.userLoggedIn(user, VaadinSession.getCurrent());
 
             BaseUserSetting setting = settingService.getUserSetting();
-            sessionPoint.setLanguage(loc.resolveLanguage(setting.getLanguage()));
+            // a user who never chose a language keeps the one the login page took from the browser
+            if (StringUtils.isNotBlank(setting.getLanguage()) || sessionPoint.getLanguage() == null) {
+                sessionPoint.setLanguage(loc.resolveLanguage(setting.getLanguage()));
+            }
             ThemeSwitch.apply(setting.getThemeMode());
 
             JoiWorkspace workspace = new JoiWorkspace();

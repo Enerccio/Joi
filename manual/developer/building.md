@@ -3,6 +3,7 @@ label: Building
 icon: tools
 order: 780
 covers:
+  - joi-core/protocol/pom.xml
   - pom.xml
   - joi-node/pom.xml
   - joi-desktop/pom.xml
@@ -33,15 +34,17 @@ JDK, set `JAVA_HOME` to a 25+ one. Maven downloads the dependencies on the first
 
 ## The reactor
 
-The root is `joi-parent`: `llm-vaadin-commons/protocol` (the platform's wire format of the login of clients, plain Java and Gson), `llm-vaadin-commons` (the platform, from the submodule), `joi-protocol`, `joi-sherpa`, `joi-server` and `joi-node`.
+The root is `joi-parent`: `llm-vaadin-commons/protocol` (the platform's wire format of the login of clients, plain Java and Gson), `llm-vaadin-commons` (the platform, from the submodule), `joi-core/protocol` (the core's wire format, from its submodule), `joi-protocol`, `joi-sherpa`, `joi-core` (the core of the server, a JAR, from the submodule), `joi-server` (the WAR), `joi-node` and `joi-extensions`.
 
 ```bash
-git submodule update --init                                   # the llm-vaadin-commons submodule, if not cloned with it
+git submodule update --init                                   # the submodules (the platform, its extensions and joi-core), if not cloned with them
 mvn -N install                                                # Joi's parent POM into ~/.m2
-mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa   # the platform (and its test-jar), the protocol and sherpa-onnx, after each submodule bump
+mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-core/protocol,joi-protocol,joi-sherpa,joi-core   # the platform (and its test-jar), the core's protocol, Joi's, sherpa-onnx and the core, after each submodule bump
+mvn install -DskipTests -pl joi-core                          # after each change in the core (and its tests) or a bump of its submodule, before jetty:run and the server's tests
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
-mvn test -pl joi-server -Dtest=JoiContextTest                 # the classes you touched
+mvn test -pl joi-core -Dtest=ChatTurnTest                     # the core's tests, which are in the submodule: the classes you touched
+mvn test -pl joi-server -Dtest=JoiContextTest                 # the server's
 mvn test -pl joi-node                                         # the node's core and its terminal client
 ```
 
@@ -50,8 +53,11 @@ release, so this module downloads the two jars of the release (the SHA-256 of ea
 into its own jar and nothing is checked into Git. The natives of the machine come with a profile of the OS and architecture (macOS arm64 is the default);
 the node depends on the module like on any other, so after a change of the version `mvn install -pl joi-sherpa` comes before a build of `joi-node` alone.
 
-On a new machine the two parent POMs come first: without Marginalia's (`marginalia-parent`) in `~/.m2`, Maven cannot
-resolve the installed platform. The workflows do the same.
+On a new machine Joi's parent POM comes first (`mvn -N install`): the installed modules refer to it. The platform and the core have no parent POM. The
+workflows do the same.
+
+`joi-server` built alone takes `joi-core` from `~/.m2`, and its tests take the core's fixtures from the core's test-jar there: see [The core](core.md#working-on-it), also for a change of the core, which is a
+commit in its submodule and then one of the pointer. Neither of the core's modules needs one of Joi's.
 
 `-pl joi-server -am` also builds the platform first; its tests are skipped by `-Dtest=...` with
 `-Dsurefire.failIfNoSpecifiedTests=false`. The platform's own tests belong to Marginalia: do not run them from here.
@@ -67,13 +73,13 @@ filled. Compiling with plain `javac` leaves them `null`.
 ## The image
 
 The `Dockerfile` in the root builds the server, nothing else (the node runs on the user's machines). Its first stage, `poms`, copies the
-root POM and the module folders the root POM lists (the platform and its protocol, `joi-protocol`, `joi-sherpa`, `joi-server`, `joi-node`,
+root POM and the module folders the root POM lists (the platform and its protocol, `joi-core` with its protocol, `joi-protocol`, `joi-sherpa`, `joi-server`, `joi-node`,
 `joi-extensions` and the submodule `llm-vaadin-commons-extensions`) and deletes everything in them but the POMs. The builder copies that
 tree and runs `mvn dependency:go-offline` over the root reactor (without `joi-sherpa` and `joi-node`, which are not built there) before it
 copies any source, so the libraries are downloaded again only when a POM changes; a source change starts at the build itself. A new
 module of the reactor needs its folder in the `poms` stage, or the image fails with *Child module ... does not exist*. The builder copies
 the sources and `.git` (for the commit that Administration shows) and runs one build of the root reactor, `mvn install -Pproduction -pl
-joi-server -am`: the parent POM, the platform's protocol, the platform, `joi-protocol` and `joi-server`. The WAR has the production frontend bundle; a Jetty 12
+joi-server -am`: the parent POM, the platform's protocol, the platform, the core's protocol, `joi-protocol`, `joi-core` and `joi-server`. The WAR has the production frontend bundle; a Jetty 12
 stage runs it, started by `docker-entrypoint.sh` (it hands the data folder to the `jetty` user, then drops root). The data folder is `JOI_DATA`
 (`/var/joi/data`, the volume of `docker-compose.yml`), the health check is `/health`. The image has ffmpeg and headless Blender 5.2.1 with the VRM add-on (the official x86-64 build, checked against its sha256, in
 `/opt/blender`, the add-on in `BLENDER_USER_RESOURCES` (the name Blender reads; the build checks, as `jetty`, that Blender uses that folder and loads the add-on); on another architecture it is left out with a warning, since blender.org has no ARM Linux build;
@@ -83,9 +89,9 @@ stage runs it, started by `docker-entrypoint.sh` (it hands the data folder to th
 docker compose up -d --build
 ```
 
-The version the login footer and `GET /api/v1/version` show is `joi-version` in `joi-server/src/main/resources/META-INF/build-info/build-info.properties`,
+The version the login footer and `GET /api/v1` show is `joi-version` in `joi-server/src/main/resources/META-INF/build-info/build-info.properties`,
 which the pom filters to `${project.version}` (the one file filtered); `JoiApplicationInitializer` installs it as the platform's `BuildInfo`. A bump of
-the `llm-vaadin-commons` submodule is a commit of its own pointer: build the platform again (`mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-protocol,joi-sherpa`).
+the `llm-vaadin-commons` submodule is a commit of its own pointer: build the platform again (`mvn install -DskipTests -pl llm-vaadin-commons/protocol,llm-vaadin-commons,joi-core/protocol,joi-protocol,joi-sherpa,joi-core`).
 The same file names Joi to the platform: `application-name=Joi`, `application-id=joi` (the prefix of the platform's settings, data folder,
 cookies and backups) and `application-manual` (the published manual).
 
@@ -93,7 +99,7 @@ cookies and backups) and `application-manual` (the published manual).
 
 The extensions that come with Joi are the model providers (`anthropic`, `google-genai`, `grok`) and the prompt history (`prompt-history`) of the
 submodule `llm-vaadin-commons-extensions/` (OSGi bundles built against the platform only, version 2.0.0 of their own; `joi-extensions/pom.xml` lists
-them as modules), and `marginalia-books`, `lingollm-usage` and `nomd` in `joi-extensions/`, extensions of Joi built against the server's classes JAR, so `mvn install -DskipTests -pl joi-server` comes first
+them as modules), and `marginalia-books`, `lingollm-usage` and `nomd` in `joi-extensions/`, extensions of Joi built against `joi-core` and the server's classes JAR, so `mvn install -DskipTests -pl joi-core,joi-server` comes first
 (see [Extensions](extensions.md)). They are in the reactor but not in the server's image: build them with Maven, or in Docker (needs the Dockerfile's
 `extensions` stage, the platform comes from the server's build; one Maven run builds all of them, tests not compiled, never with `-T`:
 it saves no time and the AspectJ weaving of a thread per CPU runs out of heap):
@@ -113,9 +119,9 @@ Five workflows in `.github/workflows` (as Marginalia's) and Dependabot, besides 
 
 | Workflow | When | What |
 |---|---|---|
-| `test.yml` | every push and pull request | Builds the platform (no tests of its own), the protocol and `joi-sherpa`, then runs the tests of `joi-protocol`, `joi-server` and `joi-node` (not the JavaFX part: without `-Pfx` the pom leaves its main and test classes out). Reports are an artifact when it fails. |
-| `server.yml` | master, `v*` tags, pull requests that touch the server, extensions or Docker files | The WAR (`-Pproduction`) and the four extension JARs as the artifact `joi-server`; the Docker image for `linux/amd64` and `linux/arm64`, each built on a native runner and smoke-tested (`/health` answers 200) before it is pushed. |
-| `desktop.yml` | master, `v*` tags, pull requests that touch the desktop app, node, server or protocol | The desktop app (`-Pfx,production,desktop`, see [The desktop app](desktop.md)) on Linux x64 and arm64, Windows x64 and macOS arm64 and x64, with its installers, smoke-tested (the server starts, the API socket answers `POST /oauth/local` with 409 while the port answers 404, both programs and the `.deb` are there). The files are an artifact per platform and, for a `v*` tag, attached to the release. |
+| `test.yml` | every push and pull request | Builds the platform (no tests of its own), the protocols, `joi-sherpa` and `joi-core`, then runs the tests of `joi-core/protocol`, `joi-protocol`, `joi-core`, `joi-server` and `joi-node` (not the JavaFX part: without `-Pfx` the pom leaves its main and test classes out). Reports are an artifact when it fails. |
+| `server.yml` | master, `v*` tags, pull requests that touch the core, server, protocol, extensions or Docker files | The WAR (`-Pproduction`) and the seven extension JARs as the artifact `joi-server`; the Docker image for `linux/amd64` and `linux/arm64`, each built on a native runner and smoke-tested (`/health` answers 200) before it is pushed. |
+| `desktop.yml` | master, `v*` tags, pull requests that touch the desktop app, node, core, server or protocol | The desktop app (`-Pfx,production,desktop`, see [The desktop app](desktop.md)) on Linux x64 and arm64, Windows x64 and macOS arm64 and x64, with its installers, smoke-tested (the server starts, the API socket answers `POST /oauth/local` with 409 while the port answers 404, both programs and the `.deb` are there). The files are an artifact per platform and, for a `v*` tag, attached to the release. |
 | `android.yml` | master, `v*` tags, pull requests that touch the Android app, the protocol or the renderer page | `mvn -Pandroid verify -pl joi-android -am` with JDK 21 and 25, the Android SDK and Node: `KotlinGeneratorTest`, Gradle's tests of the three modules and the debug APK as the artifact `joi-android-debug` (see [The Android app](android-app.md)). |
 | `manual.yml` | master, pull requests that touch the manual | The manual to GitHub Pages. |
 
@@ -123,7 +129,7 @@ The image goes to `ghcr.io/<owner>/joi`: `edge` from master, and `<version>`, `<
 build. A `v*` tag also attaches `joi-server-<version>.war` and `joi-extension-<name>-<version>.jar` to its GitHub release. The image holds no
 extensions, as above: they are loaded from the data folder. The `linux/arm64` image has no Blender.
 
-The release version is the tag: `tools/version_from_tag.sh` rewrites Joi's own POMs (not the platform's, whose version is Marginalia's) to
+The release version is the tag: `tools/version_from_tag.sh` rewrites Joi's own POMs (not the POMs of the platform and the core, whose versions are their own) to
 `1.2.3` for `v1.2.3` before every build. Other builds keep the version of `pom.xml`. To try it on a copy of the POMs:
 `JOI_ROOT=<copy> GITHUB_REF=refs/tags/v1.2.3 tools/version_from_tag.sh`. `.github/dependabot.yml` opens grouped weekly pull requests for Maven,
 the actions and the Docker base images. `test.yml` and `server.yml` do not build the node's JavaFX app; `desktop.yml` does, on each platform, with the natives of that platform
@@ -186,6 +192,10 @@ comes with Marginalia's own migration, and Joi adds the same columns in its own 
 `V33__resource_extended.sql`, when `Resource` became an `ExtendableEntity`; `V4__gpu_card_arbiter.sql` adds the columns of the platform's
 card arbiter in 1.1.0, as Marginalia's `V34`). The platform's CHANGELOG says when an application needs such a migration.
 
+A migration that changes a table of the platform or the core changes the database of the core's tests too: write it again with
+`mvn test -pl joi-server -Dtest=CoreSchemaTest -Djoi.core-schema.write=true` (that run fails on purpose), read its diff, commit it in the submodule and install `joi-core`
+(see [Testing](testing.md#the-core-and-the-assistant)).
+
 A column that refers to another entity (an owner such as `joi_id`, too) stays nullable in SQL, even when the entity says
 `nullable = false`: the administrator's cleanup sets the references of the purged rows to null before it removes them, and a `NOT NULL`
 there fails the purge (`JoiCleanupTest`).
@@ -204,10 +214,10 @@ A device archive (`-Dios.skipArchive=false -Dios.team=<team id> -Dios.marketingV
 ## The protocol in Swift
 
 A change of a JSON Schema (or of `asyncapi.yaml`) also changes the generated Swift package of the iOS app, which is in Git: run
-`mvn -Pswift process-test-classes -pl joi-protocol` and commit what it writes, else `SwiftGeneratorTest` fails. See
+`mvn -Pswift process-test-classes -pl joi-core/protocol,joi-protocol` and commit what it writes, else `SwiftGeneratorTest` fails. See
 [The protocol](protocol.md#the-swift-package).
 
-The same goes for the Android app's Kotlin module: run `mvn -Pkotlin process-test-classes -pl joi-protocol`, else `KotlinGeneratorTest` fails.
+The same goes for the Android app's Kotlin module: run `mvn -Pkotlin process-test-classes -pl joi-core/protocol,joi-protocol`, else `KotlinGeneratorTest` fails.
 
 ## The Android app
 
@@ -221,5 +231,7 @@ needs ffmpeg (`JOI_FFMPEG`, else the path). Tests do not need either.
 
 ## The manual
 
-`tools/retype_build.sh` builds this manual into `docs/` (needs `retype`). See
+`tools/retype_build.sh` builds this manual into `docs/` (needs `retype`). It runs Retype on one processor (`DOTNET_PROCESSOR_COUNT=1`)
+and tries a failed build again, up to 3 times: Retype 4.6.0 writes pages in parallel into a collection that is not thread-safe, and a
+build now and then fails with *Failed to deploy* for random pages. See
 [Screenshots and the manual](screenshots-and-manual.md).
