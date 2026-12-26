@@ -546,6 +546,8 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
       `.meta` maps each FBX material to its `.mat` (`externalObjects`); without metas the materials match by name.
       Before both comes what each mesh wears on the avatar its author put together, read from the package's prefabs, else its scenes
       (`UnityRenderers`): the FBX itself often does not know its materials.
+      The weights of the shape keys come from there too; what a removed key did at its weight is baked into the mesh (a body fitted to
+      its clothes).
       The humanoid rig comes from the `.meta` (else the add-on guesses), visemes and blink from the VRChat names,
       the moods by the names of the face keys. Spring bones are not made by the converter (see below).
     - **What is left out is the user's choice**, nothing is filtered on its own: the avatar FBX (when there are

@@ -90,8 +90,14 @@ Which Unity material a part of the avatar gets is decided in this order:
 2. The remapping in the FBX's `.meta` (`ConversionSource.materialMap`).
 3. The names (`match_by_name`).
 
+The same avatar tells how the shape keys of each mesh stand (`weights`, by their number in the FBX; an unpacked one all of them, an instance only what differs from the
+FBX). `set_shape_keys` sets them before any key is removed, and `prune_shape_keys` bakes what a removed key did into the mesh (`bake_weight`): authors fit a body to its
+clothes with them. An expression's key is baked too, up to its weight, since the viewer resets it; a toggle keeps its weight as its default.
+
 The report says which: `by` is `avatar`, `meta` or `name`. A prefab made of another prefab, and a file Unity saved as binary, tell nothing. The material's `_Color` tints its
-texture, and its `_Mode` makes it cut out or see-through. The VRM's materials are plain glTF ones: the add-on's operator sets the MToon values but does not switch MToon on, so
+texture, and its `_Mode` makes it cut out or see-through. Poiyomi's TransClipping (mode 9) is a cut-out:
+it hides what is behind it, and as a glTF blend, which writes no depth, a face would show the inside of the head. lilToon has a shader for each kind of transparency:
+`UnityMaterial` knows them by GUID and says them as a `_Mode`. An `_AlphaMask` is multiplied into the alpha of a copy of the texture (`masked_image`). The VRM's materials are plain glTF ones: the add-on's operator sets the MToon values but does not switch MToon on, so
 `tint_nodes` puts the tint where the glTF exporter reads it.
 
 VRM 1.0 allows no negative scale, so `apply_negative_scales` puts the scale of a mirrored mesh into the mesh, with its shape keys and normals. When the add-on refuses an export it
