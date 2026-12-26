@@ -3,7 +3,6 @@ label: Testing
 icon: beaker
 order: 690
 covers:
-  - joi-core/pom.xml
   - joi-server/src/test
   - joi-node/src/test
 verified: 45ec37b
@@ -34,7 +33,7 @@ in alphabetical order to find such tests (`mvn test -pl joi-server -Dsurefire.ru
 ## The base class
 
 Tests extend the platform's `PlatformTestBase` (from llm-vaadin-commons' test-jar, so install it after each submodule bump) and start
-`src/test/resources/META-INF/spring/test-application-config.xml`. It gives `login()`, `loginAdmin()`, `createUser()`, `loginAs(user)`, `createAI()`, and
+`joi-server/src/test/resources/META-INF/spring/test-application-config.xml`. It gives `login()`, `loginAdmin()`, `createUser()`, `loginAs(user)`, `createAI()`, and
 `llm`, a `MockLLMScenario`: queue the replies the fake model sends with `MockLLMResponse` (text, reasoning, tool calls) and read what it was sent with
 `MockLLMRequest`.
 
@@ -43,13 +42,7 @@ registered on the turn must be unregistered after the test: the chat service is 
 
 ## The core and the assistant
 
-The server is two modules, `joi-core` and `joi-server` (see [The core](core.md)); the tests of both are in `joi-server`. The compiler keeps the core from naming a class of the
-assistant, since `joi-core` is built without `joi-server`. Install the core before you run a test after a change of it:
-
-```bash
-mvn install -DskipTests -pl joi-core
-mvn test -pl joi-server -Dtest=CoreApplicationTest,ToolsGoldenTest
-```
+The tests of both modules of the server are in `joi-server` (see [The core](core.md)). After a change that touches the border between them, run `CoreApplicationTest` and `ToolsGoldenTest`.
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
 `CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, `PromptFieldsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.

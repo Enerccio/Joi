@@ -54,8 +54,8 @@ expression, the server calls one of her functions with the arguments she gave an
 turn: her chat model, the private one in privacy mode; `TurnProperties.PRIVATE` from her privacy mode; a `TurnInput` of the kind
 `alert.went_off` in the profile she was in last; `TurnProperties.ALERT` set), each waited for up to 30 seconds. So an alert sees what her turn
 would: the chain of permissions, the extensions loaded now, her settings. `NodeServiceImpl` and `AlertTools` offer nothing when
-`TurnProperties.alert(...)` is set. A task function (`web_search`, an extension's task) starts its task: its result is a `task.*` event of
-its own.
+`TurnProperties.alert(...)` is set. A task function (`web_search`, an extension's task) starts its task: its result is an event of its own
+(`task.ended`).
 
 `AlertTools` offers `set_alert(when, note, function?, arguments?)`, `list_alerts` and `remove_alert(id)` to every turn; the description
 of `set_alert` carries the server's zone, never the time now (it would change her prompt every minute and break the model server's cache:

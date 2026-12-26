@@ -6,7 +6,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/extensions
   - joi-server/src/main/java/com/github/enerccio/joi/domain/extensions
   - joi-core/src/main/java/com/github/enerccio/joi/ui/extensions
-  - joi-server/src/main/java/com/github/enerccio/joi/ui/extensions
+  - joi-server/src/main/java/com/github/enerccio/joi/api/AssistantApi.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTab.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/workspace/ExtensionTabs.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/tools/ExtensionSettingsPanel.java
@@ -44,12 +44,10 @@ The model providers (`anthropic`, `google-genai`, `grok`) and the prompt history
 **llm-vaadin-commons-extensions**, a submodule of Joi (`llm-vaadin-commons-extensions/`, packages `com.github.enerccio.llmc.extensions.*`, version 2.0.0).
 They use the platform only, never Joi's classes, so one JAR works in any application on the same platform. Each is a Maven module of packaging
 `bundle` (`maven-bundle-plugin`: the activator, `Embed-Dependency` for the provider's SDK); `joi-extensions/pom.xml` lists the ones Joi ships as
-modules. Their symbolic names and extension ids are those of the copies Joi had (0.1.0), so an installation keeps its AIs and the 2.0.0 JARs
-replace the old ones. Never edit them from here: bump the submodule. `mvn package -pl llm-vaadin-commons-extensions/anthropic` builds one (and runs
+modules. Never edit them from here: bump the submodule. `mvn package -pl llm-vaadin-commons-extensions/anthropic` builds one (and runs
 its tests); the submodule has more (`gemma4toolsfix`, `name-generator`, `name-provider`, `place-provider`, `chinese-localization`), which Joi does
-not ship but can load. An extension is compiled against the platform of its submodule: after a bump that changes the platform's API (in
-the audit of November 2026 `ExtensionService` moved from `domain.service` to `extensions`), the JARs already in an installation's
-extensions folder no longer load and are installed again from the new build. The Docker build makes the ones Joi ships (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
+not ship but can load. An extension is compiled against the platform of its submodule: after a bump that changes the platform's API, the JARs in an installation's
+extensions folder do not load and are installed again from the new build. The Docker build makes the ones Joi ships (`docker compose -f joi-extensions/docker-compose.yml run --rm extensions`, see [Building](building.md)).
 
 A provider is an `ApplicationExtension` that registers an `ExtensionAIFactory` with `InferenceServices.registerExtensionFactory`: the AI dialog then
 offers the type *Extension* (`ExtensionAI`), see the platform's `extensions` package.
@@ -70,10 +68,10 @@ as the API's turns do, which have no browser session (the extension then logs "T
 requests the page makes on its own thread are listed. What was sent for each of her messages is stored with it anyway
 (`MessagePrompt`) and shown by Joi itself: see [the Chats tab](ui.md).
 
-The fourth, `marginalia-books`, is an extension of Joi (see [below](#marginalias-books)). It compiles against the server: `joi-core`, a JAR, and `joi-server`, which attaches its
+`marginalia-books`, `lingollm-usage` and `nomd` are extensions of Joi (see [below](#marginalias-books)). They compile against the server: `joi-core`, a JAR, and `joi-server`, which attaches its
 classes as `joi-server-<version>-classes.jar` (`attachClasses` of the WAR plugin), which `mvn install -pl joi-server` puts into the local
-repository, and the module takes both as `provided` dependencies (the second with the classifier `classes`). So build it after installing them:
-`mvn install -DskipTests -pl joi-core,joi-server && mvn package -pl joi-extensions/marginalia-books`. The Docker build and `server.yml` do that order.
+repository, and each module takes both as `provided` dependencies (the second with the classifier `classes`). So build them after installing those:
+`mvn install -DskipTests -pl joi-core,joi-server && mvn package -pl joi-extensions/marginalia-books`. The Docker build and `server.yml` keep that order.
 
 ## The API of Joi's extensions
 
@@ -208,8 +206,8 @@ Writing (`WRITE`) is not built: the plugin never runs a command that is not `rea
 `joi-extensions/lingollm-usage` (`com.github.enerccio.joi.extensions.lingollm`, symbolic name `lingollm-usage`; user side in
 [LingoLLM](../user/extensions/lingollm-usage.md)). It reads LingoLLM's HTTP API (its manual → HTTP API: `GET languages`, `GET usage?days=`,
 `GET languages/<uuid>/usage?days=`, the notes under `languages/<uuid>/notes`) with a key of scope `READ`, and `WRITE` for writing notes;
-it embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson, the
-nothing of Spring.
+it embeds nothing: the JDK's `HttpClient`, the server's Gson and Jackson,
+and nothing of Spring.
 
 - `LingoUsageExtension.onJoiLoad`: the settings (`url`, the secret `apiKey`, caption *LingoLLM*), the tools `lingollm_profiles`,
   `lingollm_usage`, `lingollm_notes` and `lingollm_write_note` (all Allow) with a `ToolProvider` that offers them only when both settings are set,

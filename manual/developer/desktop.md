@@ -117,7 +117,7 @@ mvn -B -DskipTests -Pfx,client package -pl joi-client -am     # joi-client/targe
 ## Tests and what is not tested
 
 `UnixSocketTest` (joi-node) runs `UnixHttp` and `UnixWebSocket` against a server of its own on a Unix socket (bodies of every kind, errors and timeouts, header injection, a
-WebSocket exchange with fragments, ping, long frames, the close handshake); `JoiApiTest` covers `/oauth/local` and `isLocalSocket`. Tried by hand on macOS arm64 against the
+WebSocket exchange with fragments, ping, long frames, the close handshake); the platform's `OAuthEndpointTest` covers `/oauth/local` and `isLocalSocket`. Tried by hand on macOS arm64 against the
 built portable folder: the server starts with both connectors, the socket answers `409 no_user` before the first account and a token after it, TCP answers 404,
 `JoiNodeCli unix:...` logs in and connects its WebSocket through Jetty, the launcher starts the JavaFX node, which signs in over the socket. The Windows builds are made and
 smoke-tested by `desktop.yml` only (the server starts, the socket and the port answer as above, both programs are in the image, the `.deb` installs and starts). The Linux node was also run by hand on Kubuntu 26.04 arm64 (KDE Plasma on Wayland, a UTM virtual machine with virgl): built from source (`-Pfx` and the client's app-image), connected to a server on the host, her body shown and animated through SwiftShader, no Terms of Service window. The desktop app (server and node) was not run there.

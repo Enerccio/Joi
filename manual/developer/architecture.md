@@ -25,7 +25,7 @@ joi-server ("brain")                                joi-node ("ears, hands, face
 
 ## The server
 
-A Java 25 WAR on the platform llm-vaadin-commons (split out of Marginalia, see `MARGINALIA.md`): Spring wired in XML with no Spring Boot, Hibernate on SQLite with Flyway,
+A Java 25 WAR on the platform llm-vaadin-commons (see [below](#the-platform-underneath)): Spring wired in XML with no Spring Boot, Hibernate on SQLite with Flyway,
 and Vaadin Flow for the UI with no separate REST API for it. It owns everything: the conversation, her memories and summaries, her bodies, the
 converted models, animations, speech, and the permission to use tools. It runs the model calls, so the same server serves any
 number of nodes.
@@ -40,8 +40,8 @@ are functions the turn offers; the nodes' tools join each turn (`NodeServiceImpl
 
 A node is any client of the node WebSocket (`/api/v1/node`). The reference node is Java, so it runs on macOS, Windows and Linux. It
 holds no brain: it downloads her body (`.joim` and `.joia`) by hash, draws it, plays her speech, offers its tools, and asks the user
-about the tasks that wait. Its harness (files and the shell of its machine) is decided on the node alone, under a policy the server cannot change. A Firefox extension (`joi-browser/`) reaches the node on its machine through native messaging, so her tools can work in the user's browser. See [Writing a node](nodes.md). A phone is planned as another node, a native Swift app (`joi-ios`) whose protocol types are generated from the
-schemas (see [The protocol](protocol.md#the-swift-package)); it cannot be Java, and it brings the OS's own tools (Shortcuts, App Intents).
+about the tasks that wait. Its harness (files and the shell of its machine) is decided on the node alone, under a policy the server cannot change. A Firefox extension (`joi-browser/`) reaches the node on its machine through native messaging, so her tools can work in the user's browser. See [Writing a node](nodes.md). The phone apps are nodes too: a native Swift app
+([The iOS app](ios-app.md)) and a native Kotlin app ([The Android app](android-app.md)), whose protocol types are generated from the schemas (see [The protocol](protocol.md#the-swift-package)).
 
 ## The renderer
 
@@ -57,14 +57,14 @@ them (see [The protocol](protocol.md)). The server treats every node the same.
 
 ## The platform underneath
 
-Joi is built on llm-vaadin-commons, the platform layer that was split out of Marginalia: entity base classes, users and permissions, the AI / inference layer and its OpenAI
+Joi is built on llm-vaadin-commons, the platform layer it shares with Marginalia: entity base classes, users and permissions, the AI / inference layer and its OpenAI
 compatible implementation, function and tool definitions, templates, GPU locks, jobs, trash, backups, the login of clients of the HTTP API
 (keys, the OAuth device login, the local socket; its wire format the module `llm-vaadin-commons/protocol`) and the generic UI widgets.
 It is the submodule `llm-vaadin-commons/`, pinned at a commit (packages `com.github.enerccio.llm.commons`). Bump it on purpose and
 never edit it from this repository. Joi names itself to it in `build-info.properties`: the name `Joi` and the id `joi`, the prefix
 of the platform's settings (`joi.*`, `JOI_*`), the data folder `~/.joi`, the browser keys, the saved-login cookies and the
-backups (`joi-*.sqlite`). The label of the derived secret keys stays `marginalia` (`secretLabel` on the `configuration` bean), so
-what an installation derived before the move still matches.
+backups (`joi-*.sqlite`). The label of the derived secret keys is `marginalia` (`secretLabel` on the `configuration` bean) and never
+changes: what an installation has stored was derived with it.
 `MARGINALIA.md` lists what Joi uses and what it provides itself.
 
 ## Data

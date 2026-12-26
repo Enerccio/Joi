@@ -9,7 +9,7 @@ verified: c3b5e53
 
 # The Android app
 
-The Android app is a native Kotlin node (`joi-android/`), the same app as [the iOS app](ios-app.md) feature for feature, planned and described in `DESIGN.md` →
+The Android app is a native Kotlin node (`joi-android/`), the same app as [the iOS app](ios-app.md) feature for feature, described in `DESIGN.md` →
 *The Android app*. It is a client of the public protocol like any other node: the server does not change for it. It is a Gradle project of three modules,
 built by Maven through the root POM's profile `android`.
 
@@ -148,16 +148,16 @@ The APK is named after the version (`base.archivesName` in `app/build.gradle.kts
 
 The emulator reaches the Mac at `10.0.2.2`: a development server on 8091 (see `CLAUDE.md`'s notes on a test instance) is `http://10.0.2.2:8091`. A pairing link can be
 opened with `adb shell am start -a android.intent.action.VIEW -d 'joi://pair?server=...&offer=...'`, and *Talk* with `-d joi://talk`. Her body needs the emulator's
-WebGL: `-gpu host`, or `-gpu swiftshader_indirect` (slower) when the host GPU hangs the boot, as it did once after the emulator crashed.
+WebGL: `-gpu host`, or `-gpu swiftshader_indirect` (slower) when the host GPU hangs the boot.
 
 What the emulator cannot show: the voice. Its image (`google_apis_playstore`, API 36.1) has no on-device recognizer for English, so the microphone ends with *The phone
-cannot recognize English on the device* (which is how the app should answer there). Opening the microphone with the host's audio once crashed the emulator on macOS;
+cannot recognize English on the device* (which is how the app should answer there). Opening the microphone with the host's audio can crash the emulator on macOS;
 `-no-audio` avoids that. The voice is tried by the JVM tests and on a real phone.
 
 ## Tests
 
 `./gradlew test`: `protocol` (the fixtures and round trips), `client` (`JoiClientTest`, `NodeConnectionTest` with `FakeHttp` and `FakeServer`, `BodyTest`) and `app`
-(`ChatModelTest`, `TaskQuestionTest`, `AvatarDirectorTest`, `BodyTest`, `VoiceInputTest`, `WakeWordTest`, `AppModelTest`), the iOS app's tests ported one by one. The
+(`ChatModelTest`, `TaskQuestionTest`, `FileOfferTest`, `AvatarDirectorTest`, `BodyTest`, `VoiceInputTest`, `WakeWordTest`, `AppModelTest`), the iOS app's tests ported one by one. The
 app's tests run the models on `runTest`'s virtual clock (`until`, `sleep` in `VoiceInputTest.kt`), so a timer of 30 s takes no time. Test methods return `Unit`
 (`= runBlocking<Unit> { }` in the client: JUnit 5 skips a test method that returns a value, silently).
 

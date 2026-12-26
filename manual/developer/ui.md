@@ -81,8 +81,8 @@ writes only those, so one part never erases the other's. `AppSettingsPartsTest` 
   under the form, `getAppAdditionalInformation()`, its name and version; the saved-login cookies start with `joi` (`joi.cookie-namespace`) and the session cookie is
   `JOISESSIONID`, so Joi and Marginalia on one host do not log each other out.
 - Styles are CSS classes: the core's in `frontend/styles/joi-styles.css` with `JoiCssStyles`, the assistant's in `frontend/styles/assistant-styles.css` with `AssistantCssStyles`.
-  The core's sheet imports the platform's, and `JoiAppShell` loads the core's and then the assistant's, so the assistant's rules come last. No inline styles. The core's scripts and styles are in
-  `joi-core/src/main/resources/META-INF/frontend` (see [The core](core.md)): install `joi-core` to see a change of them.
+  The core's sheet imports the platform's, and the assistant's is loaded after it. No inline styles. Where the core's scripts and styles are, and how a change of them is seen, is in
+  [The core](core.md#working-on-it).
 - Scripts are in one JavaScript library class, `ui/JoiJavascriptLibrary`.
 - Dialogs have focus and keyboard submit. Text areas for prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`).
 - The model and body dialogs split the editing side and a 3D preview with `ui/widgets/EditorSplit`; where the divider is left is kept in the
@@ -141,8 +141,7 @@ apart, so one can stand between two of the core), and the server does not start 
 names of the enums' constants. `PromptTemplatesTest` has the attributes with their labels in the order of the tabs, `PromptFieldsTest` the numbers.
 
 The built-in texts and values come from the application's `DefaultsProvider`, a bean that `PersonaService.defaults()` asks for those of the user's prompt language. Joi's is
-`JoiDefaultsProvider`, which gives `JoiDefaults` as they are. Another application gives a subclass of `JoiDefaults` with its own master template, name of a new
-assistant, personalities, moods and texts.
+`JoiDefaultsProvider`, which gives `JoiDefaults` as they are.
 
 `PromptAreas.showDefault(loc, area, dataClass, parent)` is given what an empty area stands for (the parent in the chain: for
 User Settings `TemplateOverride.parentOfUser`, the default; for her Templates tab `PersonaService.resolve(field)`, the

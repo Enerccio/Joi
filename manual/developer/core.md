@@ -46,36 +46,44 @@ mvn jetty:run -pl joi-server                                  # restart it to se
 
 ## The extension points
 
-A bean of the application that implements one of these interfaces is found by its type. All but `DefaultsProvider` are optional.
+A bean of the application that implements one of these interfaces is found by its type. All but `DefaultsProvider` are optional. There is one `DefaultsProvider` and at most one
+`EventSink`; of the others there can be several. What has a place (a function source, a tab, a template) says it with a number, and the application does not start when two have the same one.
 
 | Interface | What it adds |
 |---|---|
 | `defaults.DefaultsProvider` | the built-in texts and values: the master template, the prompts, the personalities and moods. Every application has one |
-| `domain.chat.turn.TurnToolProvider` | functions offered in a turn, at a place given by a number (see [A chat turn](chat-turn.md)) |
-| `domain.events.EventSink` | takes what happened around her and decides when she is told (see [Events](events.md)) |
-| `domain.bodies.CharacterStage` | shows her: animations, expressions, a body that changed, mood, stance, privacy |
-| `domain.summary.ConversationHold` | says that something in a conversation is still open, so a pause is not summarized yet |
-| `domain.persona.PromptFieldContributor` | more prompt templates, in both Templates tabs |
-| `ui.tabs.JoiDialogContributor` | tabs of her dialog |
+| `domain.chat.turn.TurnToolProvider` | functions offered in a turn, at a place among the others (see [A chat turn](chat-turn.md#who-offers-her-functions)) |
+| `domain.events.EventSink` | takes what happened around her and decides when she is told (see [Events](events.md#reporting-an-event)) |
+| `domain.bodies.CharacterStage` | shows her: animations, expressions, a body that changed, mood, stance, privacy (see [Bodies and models](bodies.md#where-she-is-shown)) |
+| `domain.summary.ConversationHold` | says that something in a conversation is still open, so a pause is not summarized yet (see [Summaries](summaries.md#the-rules-of-summaryplan)) |
+| `domain.persona.PromptFieldContributor` | more prompt templates, in both Templates tabs (see [The UI](ui.md#prompts)) |
+| `ui.tabs.JoiDialogContributor` | tabs of her dialog (see [The UI](ui.md#the-tabs-an-application-adds), for the next three too) |
 | `ui.tabs.WorkspaceContributor` | tabs of the workspace |
 | `ui.tabs.SettingsTabContributor` | tabs of the administration and of User Settings |
 | `ui.tabs.SettingsFieldsContributor` | fields among the core's in App settings and in User Settings |
-| `ui.jobs.RunsContributor` | what else she does now, on `/jobs` |
-| `api.JoiApiRoute` | more calls of the HTTP API, after the authentication |
+| `ui.jobs.RunsContributor` | what else she does now, in the list of `/jobs` (see [Jobs](jobs.md)) |
+| `api.JoiApiRoute` | more calls of the HTTP API, after the authentication (see [The protocol](protocol.md#authentication)) |
 | `api.JoiApiOpenRoute` | calls that need no credentials |
 
 ## A new application
 
 An application on the core is a WAR that depends on `joi-core` (which brings the platform and `joi-protocol`) and brings:
 
-- **its shell:** a `WebApplicationInitializer` that starts the Spring context and maps `JoiApiServlet`, a `VaadinServlet`, an `AppShellConfigurator` with the style sheets, and the login route
-  that shows `JoiWorkspace`. Joi's are in `ui/main`;
-- **its Spring files:** they import the two of the core and add the data source, Flyway and the entity manager, the localization with `JoiLocalizationBundleEN` among its `texts` (its own bundle after it), the platform's
-  `Configuration`, `ApiConfiguration`, `ApplicationPoint`, `SessionManager` and the session beans, and `ApplicationInitializer`. The smallest set is `core-application-config.xml` in the test resources of `joi-server`;
+- **its shell:** a `WebApplicationInitializer`, a `VaadinServlet`, an `AppShellConfigurator` with `@Push` and the style sheets, and the login route that shows `JoiWorkspace`. The initializer installs the
+  `BuildInfo`, starts the Spring context, adds Spring's `RequestContextListener` (the session beans need it) and the platform's `SessionTrackingListener`, and maps `JoiApiServlet` to `/api/*` and the platform's
+  `OAuthServlet` (the login of clients) and `HealthServlet`. The list on `/jobs` is a route of the application too, with `AssistantsRunsGrid` in it. Joi's are in `ui/main`;
+- **its Spring files:** they import the two of the core and add
+  - `annotation-config`, `spring-configured` (without it the `@Configurable` UI classes get no beans), `task:annotation-driven`, `aspectj-autoproxy` with `proxy-target-class` and a property placeholder (the core reads `joi.blender`);
+  - the database: the data source, Flyway, the entity manager with the id `em`, and the transaction manager with the qualifier `common` (`datasources-config.xml` is Joi's);
+  - the localization, with `JoiLocalizationBundleEN` among its `texts` and its own bundle after it;
+  - the platform's `Configuration` with its `databaseSchema` (Joi's is `JoiDatabase.SCHEMA`), `ApiConfiguration`, `ApplicationPoint`, `SessionManager`, `ApplicationInitializer`, and the session scoped `SessionPoint` and `User`;
+  - `OsgiServiceImpl`, when it loads extensions (the model providers): Administration → Extensions is empty without it.
+
+  The smallest set, without extensions, is `core-application-config.xml` in the test resources of `joi-server`;
 - **its persistence unit and its migrations:** `config/persistence.xml` lists the platform's and the core's entities, and the application's own Flyway history makes their tables, the ones
   `V1__platform.sql` and its followers make in Joi (without the assistant's tables). The core has no migrations: when an entity of the core changes, every application on it adds one;
-- **a `DefaultsProvider`:** a subclass of `JoiDefaults` with its own texts, since Joi's speak of a personal assistant;
+- **a `DefaultsProvider`:** it gives a subclass of `JoiDefaults` with the application's own texts, since Joi's speak of a personal assistant;
 - **its name:** `META-INF/build-info/build-info.properties` (the name and the id, from which the data folder and the prefix of the settings come);
 - **the build:** the AspectJ, Vaadin and WAR plugins as in `joi-server/pom.xml`.
 
-`CoreApplicationTest` runs such an application, without a WAR: a character with a body answers a turn, and the core's dialogs and pages open.
+`CoreApplicationTest` runs such an application, without a WAR, on Joi's database (see [Testing](testing.md#the-core-and-the-assistant)).

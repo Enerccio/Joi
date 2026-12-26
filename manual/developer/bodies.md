@@ -4,9 +4,7 @@ icon: apps
 order: 720
 covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/bodies
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/bodies
   - joi-core/src/main/java/com/github/enerccio/joi/domain/animations
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/animations
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/BodyServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ProfileServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/StanceServiceImpl.java
@@ -42,7 +40,7 @@ body of hers is active. Her bodies have different names, case aside (she switche
 A profile (home, work) is the state of an assistant's bodies in one place: the body she is in and the state of its parts and outfit
 (`domain/bodies/Profiles`, kept by `ProfileService` as one JSON extended attribute of the `Joi`, `Joi.profiles`, no migration). The
 **default profile** is not stored there: it is what the bodies keep themselves (`Body.active`, `Body.partStates`), so an assistant
-without profiles works as before and the existing state is the default profile. Another profile keeps its active body's uuid and, for each
+without other profiles has only what is on her bodies. Another profile keeps its active body's uuid and, for each
 body, its part states (a new one starts as a copy of the default's). `Profiles` also has the nodes' assignment (node id → profile),
 the names of the nodes that connected (`seen`, at hello, so a node can be assigned while it is away) and what each said it is (`devices`: `hello.kind` and `software`, `NodeServiceImpl.device`, the Profiles tab's Device column, so two nodes of the same name are told apart) and the profile of her last turn
 (`last`).

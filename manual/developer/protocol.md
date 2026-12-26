@@ -37,7 +37,7 @@ changes the schema, the record and the docs together with the code.**
 
 ## Versioning
 
-`JoiProtocol.VERSION` is `major.minor` (now 1.20), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
+`JoiProtocol.VERSION` is `major.minor` (now 1.22), sent in the handshake. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
 ## The HTTP API
@@ -53,6 +53,7 @@ do not know. The server supports at least the previous major version and says so
 | `GET /api/v1/models/{id}/joim`, `GET /api/v1/bodies/{id}/joia` | stream the files from disk, with the hash as the ETag (304 to `If-None-Match`) |
 | `GET .../tasks`, `.../tasks/{task}`, `POST .../approve`, `.../deny`, `.../cancel` | her tasks; answer one (`approve` with `{always: true}` is the standing approval) |
 | `GET/PUT/DELETE .../auto-approved[/{tool}]` | the standing approvals |
+| `GET .../offers/{offer}` | a file she offered (1.22, see below) |
 | `GET/POST /api/v1/admin/update`, `GET .../update/log` | the update of the installation (1.13, scope `update`) |
 | `GET /api/v1/admin/extensions[/{jar}]`, `PUT/DELETE .../{jar}`, `POST .../{jar}/stop`, `.../start`, `GET .../{jar}/log` | the extensions (1.13, scope `extensions`): list, install or replace (the JAR as the body), remove, stop, start, the log |
 | `* /api/v1/hooks/{extension}/{hook}/{id}` | an extension's hook for an assistant, called by another application (a webhook, nomd's): no credentials, the extension checks the call; not a client call, so added without a new version. See [Extensions → Hooks](extensions.md#hooks-webhooks) |
@@ -104,7 +105,7 @@ copies the workspace file to a temporary file and streams it with `Content-Dispo
 
 **Kept tool results (1.18).** A tool of the manifest may have `keepResult` (`ToolDefinition.keepResult`, `isKeepResult()`; leave it out for
 no). `NodeServiceImpl` marks its function (`<node>__<tool>`) as kept while the tools of a turn are collected (`TurnProperties.keep`), so her
-calls of it that worked and what they answered stay in her history (see Chat turn). The reference node keeps `read_file` and `read_page`.
+calls of it that worked and what they answered stay in her history (see [A chat turn](chat-turn.md)). The reference node keeps `read_file` and `read_page`.
 
 **Her stance (1.17).** The node frame `stance` (`StanceState`: the `animation` uuid and its `name`, both null for none) is the animation she
 holds: sent after the manifest (`NodeServiceImpl.sendStance`) and each time it changes (`NodeServiceImpl.stance`, called by `StanceServiceImpl` through `CharacterStages`
@@ -129,7 +130,7 @@ user's image is skipped. A node older than 1.14 sends no `images`.
 
 **The history window and what is summarized (1.16).** `JoiApi.history` gives the latest 500 messages by default (`DEFAULT_HISTORY`;
 `limit` 1 to 1000, `MAX_HISTORY`), and `before` (the first id given) slides the window back. Each entry has `summarized` when it was sent
-before `SummarizerService.coveredUpTo` (the prompt's history starts there, see [The chat turn](chat-turn.md)), null otherwise, and
+before `SummarizerService.coveredUpTo` (the prompt's history starts there, see [A chat turn](chat-turn.md)), null otherwise, and
 `toolImages` from `ChatMessage.toolImageUuids`. The JavaFX node (`ChatPane.drawPast`) draws a line after the last summarized entry and
 pictures with `ServerClient.image` (cached in `<home>/cache/images`), "Show earlier messages" when `more`, and a Copy menu on every
 line; the app (`ChatModel.messages(of:)`) adds a `.summaryBreak` row and counts the pictures.
@@ -175,7 +176,7 @@ A client that wants to use the socket needs HTTP/1.1 and WebSocket over it: see 
 
 ## The Swift package
 
-The iOS app (planned, see `DESIGN.md` → *The iOS app*) does not copy the protocol by hand: `joi-ios/Packages/JoiProtocol` is a Swift package whose types are
+The [iOS app](ios-app.md) does not copy the protocol by hand: `joi-ios/Packages/JoiProtocol` is a Swift package whose types are
 **generated from the schemas**, not from the Java records, so it cannot drift from the source of truth.
 
 - `SwiftGenerator` (`joi-protocol/src/test`, plain Java and Gson, Jackson YAML for `asyncapi.yaml`) writes into the package's two `Generated` folders:

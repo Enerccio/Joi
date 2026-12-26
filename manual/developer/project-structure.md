@@ -7,6 +7,7 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain
   - joi-core/src/main/resources/META-INF/spring
   - joi-server/src/main/resources/META-INF/spring
+  - joi-server/src/main/webapp/config/persistence.xml
 verified: 45ec37b
 ---
 
@@ -31,7 +32,8 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.templates` | the data of every prompt template (`*TemplateData`) |
 | `domain.components` | small helpers kept on platform entities, e.g. `TextModelTypes` and `PrivateModel` (the Private mark of a text model) in the AI's attributes |
 | `domain.bodies`, `.animations` | models, capabilities, appearance, outfits, profiles (`Profiles`, kept by `ProfileService`), where she is shown (`CharacterStage`, `CharacterStages`), spring bones, animation steps (`StepRotation`, `StepTranslation`), the folders of the library (`AnimationFolder`, `AnimationFolders`), the ledger of her recent stances (`StanceLog`) |
-| `domain.tools`, `domain.web` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading |
+| `domain.tools`, `domain.web`, `domain.documents` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading; the text of a PDF |
+| `domain.settings` | the settings of the installation: `JoiAppSettings` (the core's part) and `AssistantAppSettings` (see [The UI](ui.md#the-settings-of-the-installation)) |
 | `domain.events`, `domain.node` | what the core reports (`EventSinks`, `EventSink`), queued events and their merge (see [Events](events.md)); a node's session |
 | `domain.alerts` | her alerts: `Alert`, `Alerts` (the JSON on her), `AlertTime` (when); timed by `AlertServiceImpl` (see [Alerts](alerts.md)) |
 | `extensions`, `domain.extensions` | the API of Joi's extensions, what they registered, their settings, their tasks and their hooks (webhooks; see [Extensions](extensions.md)) |
@@ -59,10 +61,12 @@ All are owned by the user, and each belongs to an assistant where it makes sense
 | `Model`, `Body` | a 3D model and a body made of models |
 | `Animation`, `AnimationPack` | a clip and an animation (steps of clips) |
 | `ToolMetadata` | the settings of one tool in one place of the chain |
+| `WebResult` | what a search, a page or a research brought back, kept for 30 days (see [Server tools](tools.md#kept-results-the-cache-and-recall_web_result)) |
+| `JoiUserSetting` | the settings of a user: the defaults of their assistants, prompts, personalities, moods, voices |
 
 ## Wiring
 
-Spring XML in `src/main/resources/META-INF/spring`, in `joi-server`: `application-config.xml`, `container-config.xml` (the localization with `JoiLocalizationOverride`, the configuration with its cookie namespace and the secret label `marginalia`, the API),
+Spring XML in `src/main/resources/META-INF/spring`. In `joi-server`: `application-config.xml`, `container-config.xml` (the localization with `JoiLocalizationOverride`, the configuration with its cookie namespace and the secret label `marginalia`, the API),
 `datasources-config.xml`, `extensions-config.xml` (the OSGi framework) and the services in three files:
 
 | File | What is in it |
@@ -71,8 +75,7 @@ Spring XML in `src/main/resources/META-INF/spring`, in `joi-server`: `applicatio
 | `joi-core-services.xml` (in `joi-core`) | the core's services and repositories |
 | `services-config.xml` | the assistant's services, and what it adds to the core's extension points |
 
-The two core files name no class of the assistant and are imported from the class path, so an application on the core imports them and adds its own (see [The core](core.md#a-new-application)). It brings the database (the data source, Flyway, the persistence unit), the localization with `JoiLocalizationBundleEN`, the platform's `Configuration`,
-`ApiConfiguration` and session beans, and a `DefaultsProvider`. In `config/persistence.xml` the core's entities stand together, before the assistant's.
+The two core files name no class of the assistant and are imported from the class path; what another application on them brings is in [The core](core.md#a-new-application). In `config/persistence.xml` the core's entities stand together, before the assistant's.
 A new service or repository needs its bean in the file of its side. Transactions are `@CommonTx` and
 `@CommonTxReadOnly`. Ownership is checked through `findForUser`, never by raw ids.
 

@@ -11,13 +11,18 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/PrivateFiles.java
   - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiFilesPart.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WorkspaceTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/DirectWebTools.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResearch.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/TaskLoop.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebLookup.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/chat/ResultBlocks.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResults.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/chat/WebResultTools.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/WebResult.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebResultServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebTaskServiceImpl.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/WebToolSettingsServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/ToolPermissionService.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/ToolPermissionServiceImpl.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/model/impl/ToolMetadata.java
@@ -89,7 +94,7 @@ API. `DENY` makes no task. A standing approval is the server's: a task of that t
 automatic; it is marked `autoApproved` and a note says so. A `DENY` at any level still wins. States: `QUEUED`, `RUNNING`, `WAITING`, `DONE`, `FAILED`,
 `CANCELLED`. Tasks left `RUNNING` by a restart become `FAILED`.
 
-The task's result comes back as one event (`task.finished`, `task.failed`, `task.denied`); with no node connected it waits as a `QueuedEvent`.
+The task's result comes back as one event; with no node connected it waits as a `QueuedEvent` of the kind `task.ended` (its payload has the `status`).
 
 ## Web search and pages
 
@@ -176,7 +181,7 @@ Every view but the user's is opened with an `Access` (see [Private files](#priva
 `WorkspaceTools` is hers: `collect` adds `fileTools(joi, access)` (the access of `event.getAi()` and `TurnProperties.PRIVATE`), `list_chat_images`, `save_chat_image(path, image?)`, `offer_file(path, note?, node?)` (a file of any kind: an offer in `FileOffers` and a call of the
 node tool `offer_file` with a `FileOffer`, see [Nodes](nodes.md)) and `offer_file_to_clipboard(path, node?)`, which reads the file from the workspace and calls
 the node's `offer_to_clipboard` (`NodeService.callTool`) with the text, so the text does not pass through her turn. All are offered in every turn (a tool that
-comes and goes moves the server's cache of the prompt, see `chat-turn.md`); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
+comes and goes moves the server's cache of the prompt, see [A chat turn](chat-turn.md#who-offers-her-functions)); with no node that has `offer_to_clipboard` the offer fails and says so. None is a
 `ServerTool`: they touch only her own files, so the chain has nothing to decide; the user's decision is on the node. `WorkspaceTools.readOnly` is true for
 `WorkspaceTools.READ_ONLY` (`list_files`, `read_file`, `grep_files`, `list_chat_images`, `view_image`); the others change the workspace or the user's machine, so a turn that did one is finished.
 

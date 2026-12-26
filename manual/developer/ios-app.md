@@ -11,10 +11,10 @@ verified: 45ec37b
 
 # The iOS app
 
-The iOS app is a native Swift node (`joi-ios/`), planned in `DESIGN.md` → *The iOS app*. It is a client of the public protocol like any other node: the
+The iOS app is a native Swift node (`joi-ios/`), described in `DESIGN.md` → *The iOS app*. It is a client of the public protocol like any other node: the
 server does not change for it. It is three Swift packages and a thin Xcode project around them; the packages are plain SwiftPM, run by `swift test` on the
-Mac (Swift 6, so Xcode 16 or later). What the app does so far (stage 1): it asks for the server, pairs, shows her history, shows her body in the upper half of the screen, and chats with
-her answer written as it streams and her voice played.
+Mac (Swift 6, so Xcode 16 or later). The app asks for the server, pairs, shows her history and her body, and chats with
+her answer written as it streams and her voice played; the user talks to her by push-to-talk or the wake word.
 
 ## `JoiProtocol`
 
@@ -32,7 +32,7 @@ The client of a server, on `JoiProtocol`. It has no UI and uses only Foundation 
   second one would use the refresh token the first one replaced, which ends the pairing; a refresh the server refuses clears the credentials, so the user pairs
   again. A server on a path (`https://example.com/joi`) is allowed. Errors are `ServerError` (the API's `code`, OAuth's `error`, else `http_<status>`).
 - **Redirects** (`RedirectKeeper` of `URLSessionTransport`): a redirect is followed with the same request (method, body, headers; the `Authorization` only to
-  the same host). URLSession turns a POST into a GET without its body on a 301 or 302, so an address that redirects (`http://` to `https://` at a proxy) broke the
+  the same host). URLSession turns a POST into a GET without its body on a 301 or 302, so an address that redirects (`http://` to `https://` at a proxy) would break the
   login and the pairing with the server's "Use POST".
 - **`uploadImage(_:file:)`** (1.11): the image as the body of `POST .../images`, streamed from the file (`HTTPTransport.upload`, `URLSession.upload(for:fromFile:)`; a fake gets the file as
   `httpBody`), with the refresh after a 401 like every call; the answer is an `ImageUpload`. `NodeConnection.say` has `images`.
@@ -88,7 +88,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   away by the button over it (`inputAccessoryView`, a `UIToolbar`), a tap on her messages, or the scroll. `project.yml` has `NSCameraUsageDescription`; the library needs no string. The camera and the picker are
   only built for iOS, so `swift test` on the Mac covers `ImagePreparer` and `ChatModel`, and `mvn -Pswift,ios verify` the views.
 - **Push-to-talk** (`VoiceInput.swift`, `AppleDictation.swift`). The microphone button in the chat's input row: tap to talk, tap again to send what was said at once, the cross in the strip over the field
-  cancels (nothing is sent). `VoiceInput` (`@Observable`, a state of `idle`, `starting`, `listening`, `finishing`) is the logic and has no audio in it: it is given a `Dictating` (`begin()`
+  cancels (nothing is sent). `VoiceInput` (`@Observable`, a state of `idle`, `waiting`, `starting`, `listening`, `finishing`, `holding`) is the logic and has no audio in it: it is given a `Dictating` (`begin()`
   returns an `AsyncStream<DictationEvent>` of `partial` / `final` / `failed`, `endAudio()`, `cancel()`) and the closures `send` and `beforeListening`; `ChatModel` makes it when it is given a
   `dictation` (`AppModel.makeDictation()`), sending through `sendWithPending(_:)` (the images that wait go with the words) and stopping her voice first (`stopSpeaking()`: talking over her is barge-in, as the Stop of the other nodes). The talk ends
   at a pause of 1.2 s after words (a timer started again by each partial result: Apple's recognizer has no end of speech of its own), when the user taps, after 60 s at most, and gives up after 8 s with
@@ -145,7 +145,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   (its console and errors go to `NSLog`: `xcrun simctl spawn booted log show --predicate 'process == "Joi"'`). When iOS ends the page's process (the phone ran short of memory: her model is large) the
   view is left empty and dark; `AvatarView.Coordinator` is its `WKNavigationDelegate` and loads the page again in `webViewWebContentProcessDidTerminate`, which says `ready`, so the bridge sends her model
   and the rest again ("Drawing her" shows meanwhile). In the native mode the page shrinks her textures to 1024 pixels (`max-texture-size`, see [Bodies and models](bodies.md#the-viewer)): at 2048 a
-  model can need more memory than the web view may have, and she was drawn as a black figure without her hair or clothes. The part with no WebKit is `RendererBridge`: it makes the
+  model can need more memory than the web view may have, and she is then drawn as a black figure without her hair or clothes. The part with no WebKit is `RendererBridge`: it makes the
   messages from her animations (a clip of two steps is sent once; one that plays once has no step that loops), keeps the last model, toggles, play and offline messages for a page
   that opens later (SwiftUI can make a new `AvatarView` before it takes the old one down: `sendOwner` names the web view that sends, and only that one's `detach` clears `send`), remembers the looping animation she was asked for before her body came, and ends an animation that does not loop by itself when the page does not tell within its
   length and 3 s, as the node's `RendererServer` does. The full model is shown, not the lighter one for the Looking Glass; if a phone runs out of memory on a large one, that is the place to change.

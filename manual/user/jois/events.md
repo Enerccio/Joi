@@ -19,7 +19,7 @@ its kind. She reads it as something that happened, and may answer in her own wor
 | `body.outfit_changed` | you put an outfit on her |
 | `body.added` | a new body or outfit exists (told once, when you close the body dialog) |
 | `body.described` | you used a new description for a model of hers |
-| `task.finished`, `task.failed`, `task.denied` | a task she started ended |
+| `node.task_ended`, `task.ended` | a task she started ended: done, failed, denied or cancelled (`task.ended` while it waits for a node) |
 | `node.first_boot` | she woke up for the first time on a node |
 | `node.connected` | you came back to her on a node |
 | `node.looking_glass_entered`, `node.looking_glass_exited` | you moved her onto the Looking Glass or back |

@@ -68,6 +68,9 @@ speech and the steps after the store still run.
 
 `AFTER_CLEANUP` comes for every turn with its outcome (`TurnOutcome`).
 
+Who hooks in: `WebTools` writes her section about the web at `AFTER_TEMPLATE_DATA` (only when she can search), an extension listens to the events it names (`onTurnEvent`, see
+[Extensions](extensions.md)), and the summarizer and the tasks watch `AFTER_CLEANUP`. Her functions come from the [providers](#who-offers-her-functions), not from listeners.
+
 ## A turn that fails after some rounds
 
 A round can fail (the model's server answers an error, a round uses its whole token budget without a word) after earlier rounds answered and called functions. Those
@@ -76,9 +79,6 @@ words or calls to `STORE` once (never one that was stopped, or failed before it 
 `TurnProperties.PARTIAL` is set, the speech is skipped (`StoreStep` goes to `CLEANUP`), and a note of the type `LOG` and the kind `turn.failed` carries the reason into the
 conversation: the web chat and the nodes (as a `log` frame) show it and the model never sees it. The turn still ends as a failure: the caller's future fails, the node gets `error`,
 the job and the outcome are `FAILED`. `ChatTurnTest` has the case (the second round uses its budget after a call).
-
-Who hooks in: her memories in the prompt, her section about the web (`WebTools` at `AFTER_TEMPLATE_DATA`, only when she can search), the server tools (`remember`, `recall`, `play_animation`, `set_stance`, `end_stance`, `set_expression`, `set_mood`, `change_body_part`, `list_outfits`,
-`set_outfit`, `list_bodies`, `switch_body`, `web_search`, `fetch_page`, `search_web_now`, `read_web_page_now`, `list_files` and the other file functions, `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`, `set_alert`, `list_alerts`, `remove_alert`) and the nodes' tools and approvals.
 
 ## Who offers her functions
 
@@ -104,19 +104,19 @@ assistant's in `AssistantToolOrder` (`domain/tools`); they are 100 apart, so a n
 | Order | Provider | Side |
 |---|---|---|
 | 100 | `NodeServiceImpl`: the nodes' tools, `decide_part_change` | assistant |
-| 200 | `WorkspaceTools` | assistant |
+| 200 | `WorkspaceTools`: `list_files` and the other file functions, `view_image`, `list_chat_images`, `save_chat_image`, `offer_file`, `offer_file_to_clipboard` | assistant |
 | 300 | `JoiExtensions`: the functions of the extensions | assistant |
 | 400 | `ExtensionTasks`: their functions that run as tasks | assistant |
-| 500 | `BodyTools` | core |
-| 600 | `AnimationTools` | core |
-| 700 | `MoodTools` | core |
-| 800 | `ExpressionTools` | core |
-| 900 | `MemoryTools` | core |
-| 1000 | `AlertTools` | assistant |
-| 1100 | `PrivacyTools` | core |
-| 1200 | `WebTools` | assistant |
-| 1300 | `DirectWebTools` | assistant |
-| 1400 | `WebResultTools` | assistant |
+| 500 | `BodyTools`: `change_body_part`, `list_outfits`, `set_outfit`, `list_bodies`, `switch_body` | core |
+| 600 | `AnimationTools`: `play_animation`, `set_stance`, `end_stance` | core |
+| 700 | `MoodTools`: `set_mood` | core |
+| 800 | `ExpressionTools`: `set_expression` | core |
+| 900 | `MemoryTools`: `remember`, `recall` | core |
+| 1000 | `AlertTools`: `set_alert`, `list_alerts`, `remove_alert` | assistant |
+| 1100 | `PrivacyTools`: `set_privacy_mode` | core |
+| 1200 | `WebTools`: `web_search`, `fetch_page` | assistant |
+| 1300 | `DirectWebTools`: `search_web_now`, `read_web_page_now` | assistant |
+| 1400 | `WebResultTools`: `recall_web_result` | assistant |
 
 `ToolEffects` (a bean) asks every provider: `changesState(function)` is true unless one says `readOnly` (a node whose connection is lost lets a turn finish that has
 changed something), `needsNoAnswer(function)` when one says `noAnswer`. Both take any name, also one that is not offered now. `ToolsGoldenTest` records the functions and their order (see [Testing](testing.md)),
