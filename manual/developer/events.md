@@ -13,7 +13,32 @@ verified: 2eecf8c
 # Events
 
 Everything that changes around her reaches her as an event. An edit made in the UI is stored as a `QueuedEvent` (kind, time, text, data) and waits;
-`JoiEvents` is where events are made. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
+`JoiEvents` has the kinds. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
+
+## Reporting an event
+
+The core (see `DESIGN.md`, Core and assistant) only says that something happened; the application decides how she is told. All of it is in `domain/events`:
+
+| Class | Side | What it is |
+|---|---|---|
+| `NewEvent` | core | what happened: whom it is about, the kind, when, the text she is told (rendered already) and the payload; `NewEvent.change` for a value that went `from` one `to` another |
+| `EventSinks` | core | the bean the core reports to: `report(event)` hands it to the sink and returns the `CharacterEvent` that is kept, empty for none |
+| `EventSink` | core | the extension point: `happened(event)`. An application has one bean of it, found by its type at each report, or none: then nothing is kept and she is not told |
+| `CharacterEvent` | core | an event as it is kept: its kind and text |
+| `QueuedEventSink` | assistant | Joi's sink; the `CharacterEvent` it returns is the `QueuedEvent` |
+
+`report` runs in the caller's thread and transaction, so an event is undone with the change it is about. Who reports: `JoiServiceImpl.saveAbout`, `BodyServiceImpl` (the
+switch of a body, a part or an outfit, a new description, what is new), `ChatServiceImpl.changeMood`, `StanceServiceImpl.end`, `SummarizerServiceImpl`. They decide whether there is anything to tell (she has
+chatted, it changed, it is in the profile she is in).
+
+The services of her body and `JoiService.saveAbout` return the kept events, for a caller that tells her himself: a part or an outfit switched on a node is told in the turn that node
+starts, so `NodeServiceImpl.takeOut` marks its event delivered, or she would be told twice.
+
+`QueuedEventSink` queues an event as it is, but for two kinds. `summary.created` is told at once when a node is connected (`NodeService.tell`, nothing is kept) and queued when none is.
+`body.added` is added to the event of its kind that waits already: the text on a line of its own, the lists of the payload joined. The assistant's own services (tasks, alerts, extensions) tell her through
+`NodeService.tell` and queue what no node took.
+
+`EventSinksTest` has the core's side, `QueuedEventSinkTest` the assistant's, `NodeServiceTest` what is told while a node is connected.
 
 ## Queued events
 

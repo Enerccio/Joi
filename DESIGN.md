@@ -349,7 +349,7 @@ Rules of the split:
 
 - **Core never refers to the assistant.** The assistant plugs into extension points of the core, which collects them
   by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `EventSink` (something happened that
-  she should be told), `CharacterStage` (what shows her: animations, expressions, mood, stance, privacy),
+  she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, mood, stance, privacy),
   `PromptField` (the assistant's own prompt templates), contributors of tabs to her dialog, the workspace and the
   settings, `JoiApiRoute` (more routes of the HTTP API). A test reads the sources and fails when a core class names an
   assistant class.
@@ -2109,6 +2109,12 @@ event ("a new body 'Ryuu' with outfits street / armor and 12 toggles; animation 
 Rapid user actions coalesce too (toggling the halo five times = one event with the final state), and reactions are
 rate-limited so she comments when it's interesting, not on every click. Events that arrive while nobody is talking wait
 for the next interaction (or are dropped, if transient and stale).
+
+**Who reports and who tells (built: `EventSink`).** The core reports what happened (`EventSinks.report`, a `NewEvent` with
+the kind, the text and the data) and the application's `EventSink` decides how she is told; without one nothing is told.
+The report runs in the transaction of the change and returns the event that is kept, so a node that tells her of its
+own switch takes it out and she is not told twice. Joi's is `QueuedEventSink`: a summary is told at once through a
+connected node, everything else is queued.
 
 **Queued events (built: `QueuedEvent`, `QueuedEventPlan`).** An event that happens while she can't take it (no node is
 connected: every node is shut down and you add a model in the UI) is stored with its kind, time, text and data and waits.

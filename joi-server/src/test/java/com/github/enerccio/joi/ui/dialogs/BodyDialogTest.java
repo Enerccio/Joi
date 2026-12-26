@@ -5,6 +5,7 @@ import com.github.enerccio.joi.domain.bodies.UnityFixtures;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
 import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.ComponentUtil;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
@@ -162,13 +163,13 @@ class BodyDialogTest extends PlatformTestBase {
 
         chatted();
         assertThat(bodyService.activate(joi, armor)).isEmpty();
-        List<QueuedEvent> events = bodyService.activate(joi, bodyService.find(street.getId()));
+        List<CharacterEvent> events = bodyService.activate(joi, bodyService.find(street.getId()));
         assertThat(events).hasSize(1);
         assertThat(events.getFirst().getKind()).isEqualTo(JoiEvents.BODY_SWITCHED);
         assertThat(events.getFirst().getText()).isEqualTo("You were switched from your body Armor to Street.");
 
         events = bodyService.deleteBody(bodyService.find(street.getId()));
-        assertThat(events).extracting(QueuedEvent::getText).containsExactly("You were taken out of your body: nobody can see you for now.");
+        assertThat(events).extracting(CharacterEvent::getText).containsExactly("You were taken out of your body: nobody can see you for now.");
         assertThat(bodyService.active(joi)).isNull();
         assertThat(bodyService.findForJoi(joi)).extracting(Body::getName).containsExactly("Armor");
         assertThat(queuedEventService.findWaiting(joi)).hasSize(2);

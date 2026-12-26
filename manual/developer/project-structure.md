@@ -29,7 +29,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.components` | small helpers kept on platform entities, e.g. `TextModelTypes` and `PrivateModel` (the Private mark of a text model) in the AI's attributes |
 | `domain.bodies`, `.animations` | models, capabilities, appearance, outfits, profiles (`Profiles`, kept by `ProfileService`), spring bones, animation steps (`StepRotation`, `StepTranslation`), the folders of the library (`AnimationFolder`, `AnimationFolders`), the ledger of her recent stances (`StanceLog`) |
 | `domain.tools`, `domain.web` | server tools and their permissions (`ApprovableTool`: a server's or an extension's); web search and page reading |
-| `domain.events`, `domain.node` | queued events and their merge; a node's session |
+| `domain.events`, `domain.node` | what the core reports (`EventSinks`, `EventSink`), queued events and their merge (see [Events](events.md)); a node's session |
 | `domain.alerts` | her alerts: `Alert`, `Alerts` (the JSON on her), `AlertTime` (when); timed by `AlertServiceImpl` (see [Alerts](alerts.md)) |
 | `extensions`, `domain.extensions` | the API of Joi's extensions, what they registered, their settings, their tasks and their hooks (webhooks; see [Extensions](extensions.md)) |
 | `domain.workspace` | tests only for now; the assistant's workspace is `JoiWorkspaceService` in `domain.service` (see [Server tools](tools.md)) |
@@ -52,7 +52,7 @@ All are owned by the user, and each belongs to an assistant where it makes sense
 | `Summary` | a summary of a time: a day, a week, a month or a year, or a part of a day (see [Summaries](summaries.md)) |
 | `Memory` | a fact with importance, keywords, approval and the message it came from |
 | `JoiTask`, `JoiTaskMessage` | a task she started and its transcript |
-| `QueuedEvent` | an event that waits for a connected node |
+| `QueuedEvent` | an event that waits for a connected node (`QueuedEventSink` makes it of what the core reports) |
 | `Model`, `Body` | a 3D model and a body made of models |
 | `Animation`, `AnimationPack` | a clip and an animation (steps of clips) |
 | `ToolMetadata` | the settings of one tool in one place of the chain |

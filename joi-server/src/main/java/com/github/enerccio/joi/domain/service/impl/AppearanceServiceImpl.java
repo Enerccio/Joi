@@ -11,7 +11,7 @@ import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.collections.ProposalStatus;
 import com.github.enerccio.joi.domain.model.impl.Model;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.AppearanceService;
 import com.github.enerccio.joi.domain.service.BodyService;
@@ -518,7 +518,7 @@ public class AppearanceServiceImpl implements AppearanceService, DisposableBean 
     }
 
     @Override
-    public List<QueuedEvent> apply(Model model, String description, Map<String, String> toggleNames,
+    public List<CharacterEvent> apply(Model model, String description, Map<String, String> toggleNames,
                                    Map<String, Map<String, String>> parts) throws Exception {
         Model stored = modelService.find(model.getId());
         stored.setAppearance(StringUtils.defaultIfBlank(StringUtils.strip(description), null));

@@ -3,20 +3,20 @@ package com.github.enerccio.joi.domain.service.impl;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
+import com.github.enerccio.joi.domain.events.EventSinks;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.persona.Personality;
 import com.github.enerccio.joi.domain.repository.JoiRepository;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.PersonaService;
-import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.domain.service.TtsService;
 import com.github.enerccio.joi.tts.model.Actor;
 import com.github.enerccio.llm.commons.domain.service.impl.ExtendableServiceImpl;
 import com.github.enerccio.llm.commons.domain.traits.CommonTx;
 import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
 import com.github.enerccio.llm.commons.utils.AppClock;
-import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -31,7 +31,7 @@ public class JoiServiceImpl extends ExtendableServiceImpl<Joi, JoiRepository> im
     private ChatMessageService chatMessageService;
 
     @Autowired
-    private QueuedEventService queuedEventService;
+    private EventSinks eventSinks;
 
     @Autowired
     private TtsService ttsService;
@@ -101,47 +101,38 @@ public class JoiServiceImpl extends ExtendableServiceImpl<Joi, JoiRepository> im
 
     @Override
     @CommonTx
-    public List<QueuedEvent> saveAbout(Joi joi, Persona before) throws Exception {
+    public List<CharacterEvent> saveAbout(Joi joi, Persona before) throws Exception {
         Joi saved = save(joi);
-        List<QueuedEvent> events = new ArrayList<>();
+        List<CharacterEvent> events = new ArrayList<>();
         if (before == null || !chatMessageService.hasAny(saved)) {
             return events;
         }
         Persona after = persona(saved);
         JoiDefaults defaults = personaService.defaults();
         if (!Objects.equals(before.assistantName(), after.assistantName())) {
-            events.add(queue(saved, JoiEvents.RENAMED, defaults.eventRenamed(before.assistantName(), after.assistantName()),
-                    before.assistantName(), after.assistantName()));
+            report(events, saved, JoiEvents.RENAMED, defaults.eventRenamed(before.assistantName(), after.assistantName()),
+                    before.assistantName(), after.assistantName());
         }
         if (!Objects.equals(before.userName(), after.userName())) {
-            events.add(queue(saved, JoiEvents.USER_RENAMED, defaults.eventUserRenamed(before.userName(), after.userName()),
-                    before.userName(), after.userName()));
+            report(events, saved, JoiEvents.USER_RENAMED, defaults.eventUserRenamed(before.userName(), after.userName()),
+                    before.userName(), after.userName());
         }
         if (!Objects.equals(before.personalityKey(), after.personalityKey())) {
-            events.add(queue(saved, JoiEvents.PERSONALITY_CHANGED,
+            report(events, saved, JoiEvents.PERSONALITY_CHANGED,
                     defaults.eventPersonalityChanged(before.personalityName(), after.personalityName()),
-                    before.personalityKey(), after.personalityKey()));
+                    before.personalityKey(), after.personalityKey());
         }
         if (!Objects.equals(before.voiceActorId(), after.voiceActorId())) {
-            events.add(queue(saved, JoiEvents.VOICE_CHANGED,
+            report(events, saved, JoiEvents.VOICE_CHANGED,
                     defaults.eventVoiceChanged(before.voiceActorName(), after.voiceActorName(), after.voiceDescription()),
-                    before.voiceActorId(), after.voiceActorId()));
+                    before.voiceActorId(), after.voiceActorId());
         }
         // delivered when a node of hers connects; while one is connected the event dispatcher takes them at once (to come
         // with the nodes, see DESIGN.md → Events)
         return events;
     }
 
-    private QueuedEvent queue(Joi joi, String kind, String text, String from, String to) throws Exception {
-        JsonObject payload = new JsonObject();
-        payload.addProperty("from", from);
-        payload.addProperty("to", to);
-        QueuedEvent event = new QueuedEvent();
-        event.setJoi(joi);
-        event.setKind(kind);
-        event.setOccurredAt(AppClock.now());
-        event.setText(text);
-        event.setPayload(payload.toString());
-        return queuedEventService.save(event);
+    private void report(List<CharacterEvent> events, Joi joi, String kind, String text, String from, String to) throws Exception {
+        eventSinks.report(NewEvent.change(joi, kind, AppClock.now(), text, from, to)).ifPresent(events::add);
     }
 }

@@ -22,6 +22,7 @@ import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.web.TaskInfos;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.events.QueuedEventPlan;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
@@ -1187,16 +1188,16 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 }
                 // nothing to decide: it is as it was asked
             } else {
-                List<QueuedEvent> events;
+                List<CharacterEvent> events;
                 try {
                     events = bodyService.switchPart(body, profile, change.part(), change.state());
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Her body has no part " + change.part() + " in the state " + change.state());
                 }
-                QueuedEvent event = events.isEmpty() ? null : events.getFirst();
+                CharacterEvent event = events.isEmpty() ? null : events.getFirst();
                 if (event != null) {
-                    // told in the turn that follows: it does not wait for another delivery
-                    queuedEventService.markDelivered(event, null);
+                    // told in the turn that follows
+                    takeOut(event);
                     if (told) {
                         text = event.getText();
                     }
@@ -1228,15 +1229,15 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             }
             Body body = joi == null ? null : bodyService.active(joi, profile);
             require(body != null, "She is in no body");
-            List<QueuedEvent> events;
+            List<CharacterEvent> events;
             try {
                 events = bodyService.wear(body, profile, change.outfit());
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("Her body has no outfit " + change.outfit());
             }
-            QueuedEvent event = events.isEmpty() ? null : events.getFirst();
+            CharacterEvent event = events.isEmpty() ? null : events.getFirst();
             if (event != null) {
-                queuedEventService.markDelivered(event, null);
+                takeOut(event);
                 if (chatService.chatModel(joi) != null && chatMessageService.hasAny(joi)) {
                     text = event.getText();
                 }
@@ -1244,6 +1245,13 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         }
         if (text != null) {
             pend(session, new NodeSession.Pending(text, null));
+        }
+    }
+
+    /** An event of a change on a node is told by the node's own turn, or not at all: it does not wait for another delivery. */
+    private void takeOut(CharacterEvent event) throws Exception {
+        if (event instanceof QueuedEvent queued) {
+            queuedEventService.markDelivered(queued, null);
         }
     }
 
@@ -1328,8 +1336,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 throw new IllegalArgumentException("She is in no body");
             }
             // she decided on it herself, it is not told to her again
-            for (QueuedEvent event : bodyService.switchPart(body, profile, request.part(), request.state())) {
-                queuedEventService.markDelivered(event, null);
+            for (CharacterEvent event : bodyService.switchPart(body, profile, request.part(), request.state())) {
+                takeOut(event);
             }
         } catch (IllegalArgumentException e) {
             if (request.frameId() != null) {

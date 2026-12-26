@@ -1,11 +1,11 @@
 package com.github.enerccio.joi.api;
 
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.chat.JoiInference;
 import com.github.enerccio.llm.commons.domain.service.InferenceSession;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.tools.ServerTool;
@@ -473,8 +473,8 @@ class JoiApiTest extends PlatformTestBase {
 
         JoiService.Persona before = joiService.persona(joi);
         joi.setVoiceActor(actor.getId());
-        List<QueuedEvent> events = joiService.saveAbout(joi, before);
-        assertThat(events).extracting(QueuedEvent::getKind).containsExactly(JoiEvents.VOICE_CHANGED);
+        List<CharacterEvent> events = joiService.saveAbout(joi, before);
+        assertThat(events).extracting(CharacterEvent::getKind).containsExactly(JoiEvents.VOICE_CHANGED);
         assertThat(events.getFirst().getText()).contains("Hectus").contains("low and warm, a little husky");
         assertThat(queuedEventService.findWaiting(joi)).hasSize(1);
     }

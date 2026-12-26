@@ -5,6 +5,7 @@ import com.github.enerccio.joi.domain.bodies.ModelFiles;
 import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.bodies.UnityFixtures;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
@@ -152,8 +153,8 @@ class BodyOutfitsTest extends PlatformTestBase {
         assertThat(bodyService.appearance(body)).isEqualTo("Pink hair, green eyes. A sailor top, a pleated skirt and a white hat.");
 
         chatted();
-        List<QueuedEvent> events = bodyService.wear(body, casual.id());
-        assertThat(events).extracting(QueuedEvent::getKind, QueuedEvent::getText).containsExactly(org.assertj.core.groups.Tuple.tuple(
+        List<CharacterEvent> events = bodyService.wear(body, casual.id());
+        assertThat(events).extracting(CharacterEvent::getKind, CharacterEvent::getText).containsExactly(org.assertj.core.groups.Tuple.tuple(
                 JoiEvents.OUTFIT_CHANGED, "You were put into the outfit \"Casual\". How you look now: Pink hair, green eyes. A pink hoodie."));
         // the same outfit again is nothing new
         assertThat(bodyService.wear(bodyService.find(body.getId()), casual.id())).isEmpty();
@@ -310,7 +311,7 @@ class BodyOutfitsTest extends PlatformTestBase {
         bodyService.save(cherie);
         bodyService.addOutfit(cherie, "Casual", "A pink hoodie.", null);
         bodyService.addOutfit(cherie, "Sailor", null, shown(false, true, true));
-        List<QueuedEvent> events = bodyService.announce(cherie);
+        List<CharacterEvent> events = bodyService.announce(cherie);
         assertThat(events).hasSize(1);
         assertThat(events.getFirst().getKind()).isEqualTo(JoiEvents.BODY_ADDED);
         assertThat(events.getFirst().getText()).isEqualTo("A new body is yours now: Cherie. A tall girl with pink hair. "

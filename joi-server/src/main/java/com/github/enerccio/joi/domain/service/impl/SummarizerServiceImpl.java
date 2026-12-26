@@ -13,22 +13,21 @@ import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.collections.SummaryType;
+import com.github.enerccio.joi.domain.events.EventSinks;
 import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.memory.SummaryCoverage;
 import com.github.enerccio.joi.domain.jobs.JoiJobs;
 import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.model.impl.Summary;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.JoiTaskService;
-import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
-import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.domain.service.SummarizerService;
 import com.github.enerccio.joi.domain.service.SummaryService;
 import com.github.enerccio.joi.domain.service.SummaryService.Lane;
@@ -97,7 +96,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     static final long TICK_SECONDS = 60;
 
     /** The kind of the stored messages that only answer a summary she was told about: they never make a summary themselves. */
-    static final String NOISE = "node." + NodeServiceImpl.SUMMARY_CREATED;
+    static final String NOISE = JoiEvents.SUMMARY_TOLD;
 
     private static final Date EPOCH = new Date(0);
     private static final Date FAR = new Date(Long.MAX_VALUE / 4);
@@ -123,9 +122,7 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
     @Autowired
     private InferenceServices inferenceServices;
     @Autowired
-    private NodeService nodeService;
-    @Autowired
-    private QueuedEventService queuedEventService;
+    private EventSinks eventSinks;
     @Autowired
     private UserService userService;
     @Autowired
@@ -1100,23 +1097,14 @@ public class SummarizerServiceImpl implements SummarizerService, InitializingBea
         return personaService.render(joi, JoiPromptField.SUMMARY_EVENT, data).strip();
     }
 
-    /** She is told what was summarized, in one event: through a node that is connected, else when one connects. */
+    /** She is told what was summarized, in one event. */
     private void tell(Joi joi, Config config, Summary summary) {
         try {
-            String text = eventText(joi, config, summary);
-            if (!nodeService.tell(joi, text, NodeServiceImpl.SUMMARY_CREATED)) {
-                JsonObject payload = new JsonObject();
-                payload.addProperty("summary", summary.getUuid());
-                payload.addProperty("type", summary.getSummaryType().name().toLowerCase());
-                payload.addProperty("partial", summary.isPartial());
-                QueuedEvent event = new QueuedEvent();
-                event.setJoi(joi);
-                event.setKind(JoiEvents.SUMMARY_CREATED);
-                event.setOccurredAt(AppClock.now());
-                event.setText(text);
-                event.setPayload(payload.toString());
-                queuedEventService.save(event);
-            }
+            JsonObject payload = new JsonObject();
+            payload.addProperty("summary", summary.getUuid());
+            payload.addProperty("type", summary.getSummaryType().name().toLowerCase());
+            payload.addProperty("partial", summary.isPartial());
+            eventSinks.report(new NewEvent(joi, JoiEvents.SUMMARY_CREATED, AppClock.now(), eventText(joi, config, summary), payload));
         } catch (Exception e) {
             log.warn("She was not told that the summary {} was made: {}", summary.getUuid(), e.getMessage(), e);
         }

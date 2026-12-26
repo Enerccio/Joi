@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.repository.JoiRepository;
 import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
@@ -44,7 +44,7 @@ public interface JoiService extends ExtendableService<Joi, JoiRepository> {
      * @param before her persona when the editing began ({@link #persona(Joi)})
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> saveAbout(Joi joi, Persona before) throws Exception;
+    List<CharacterEvent> saveAbout(Joi joi, Persona before) throws Exception;
 
     /**
      * Changes her as stored now: reads her fresh, applies {@code change} and saves her, in one write transaction. The way to

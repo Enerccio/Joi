@@ -1,10 +1,10 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.bodies.AppearanceProposal;
 import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Model;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.llm.commons.domain.model.impl.AI;
 
 import java.util.List;
@@ -65,7 +65,7 @@ public interface AppearanceService {
      * @param parts       the part's id ({@code DescribedPart}) → the state's id → its sentence, the ones the user kept
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> apply(Model model, String description, Map<String, String> toggleNames,
+    List<CharacterEvent> apply(Model model, String description, Map<String, String> toggleNames,
                             Map<String, Map<String, String>> parts) throws Exception;
 
     /** Forgets the proposal; returns the saved model. */

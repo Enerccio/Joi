@@ -47,10 +47,12 @@ assistant domain/collections:
 core domain/components/*
 assistant domain/documents/*
 
+core domain/events:
+    CharacterEvent EventSink EventSinks NewEvent
 split domain/events:
     JoiEvents
 assistant domain/events:
-    QueuedEventPlan
+    QueuedEventPlan QueuedEventSink
 
 assistant domain/extensions/*
 core domain/jobs/*

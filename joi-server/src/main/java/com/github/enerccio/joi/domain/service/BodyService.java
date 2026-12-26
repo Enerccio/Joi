@@ -1,11 +1,11 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Model;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.repository.BodyRepository;
 import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
@@ -48,10 +48,10 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      *
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> activate(Joi joi, Body body) throws Exception;
+    List<CharacterEvent> activate(Joi joi, Body body) throws Exception;
 
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
-    List<QueuedEvent> activate(Joi joi, String profile, Body body) throws Exception;
+    List<CharacterEvent> activate(Joi joi, String profile, Body body) throws Exception;
 
     /**
      * Tells her nodes that the body changed in a way the service did not see (its model or animations chosen in a dialog): they
@@ -67,7 +67,7 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      *
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> deleteBody(Body body) throws Exception;
+    List<CharacterEvent> deleteBody(Body body) throws Exception;
 
     /**
      * How she looks in the body now: its model's description for the state it is in ({@code Appearance}); null when it
@@ -101,10 +101,10 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      * @param stateId the state's id
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> switchPart(Body body, String partId, String stateId) throws Exception;
+    List<CharacterEvent> switchPart(Body body, String partId, String stateId) throws Exception;
 
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
-    List<QueuedEvent> switchPart(Body body, String profile, String partId, String stateId) throws Exception;
+    List<CharacterEvent> switchPart(Body body, String profile, String partId, String stateId) throws Exception;
 
     /**
      * She switches a part of her body herself (the function she is offered): by the names she knows (the part's, the
@@ -161,7 +161,7 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      *
      * @return the events queued, empty when none
      */
-    List<QueuedEvent> modelDescribed(Model model) throws Exception;
+    List<CharacterEvent> modelDescribed(Model model) throws Exception;
 
     /**
      * The section of her system prompt about her body ({@code {{#body}}}, a template): what stays the same while she is in it, its
@@ -257,10 +257,10 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      * @return the events queued, empty when none
      * @throws IllegalArgumentException when the body has no such outfit
      */
-    List<QueuedEvent> wear(Body body, String outfitId) throws Exception;
+    List<CharacterEvent> wear(Body body, String outfitId) throws Exception;
 
     /** As above in the profile (null for the default one; see {@code ProfileService}). */
-    List<QueuedEvent> wear(Body body, String profile, String outfitId) throws Exception;
+    List<CharacterEvent> wear(Body body, String profile, String outfitId) throws Exception;
 
     /**
      * She puts an outfit on herself (the function she is offered), by its name (case aside). It is kept like the
@@ -294,7 +294,7 @@ public interface BodyService extends ExtendableService<Body, BodyRepository> {
      *
      * @return the events queued or added to, empty when nothing is new
      */
-    List<QueuedEvent> announce(Body body) throws Exception;
+    List<CharacterEvent> announce(Body body) throws Exception;
 
     // ----------------------------------------------------------------------------------------------------------------
     // her list of bodies and what she does with it

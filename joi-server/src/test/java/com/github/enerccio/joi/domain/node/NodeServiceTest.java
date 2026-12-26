@@ -5,7 +5,9 @@ import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
 import java.util.Set;
 import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
+import com.github.enerccio.joi.domain.events.EventSinks;
 import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.model.impl.Memory;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.bodies.ModelFiles;
@@ -89,6 +91,8 @@ class NodeServiceTest extends PlatformTestBase {
     private com.github.enerccio.llm.commons.domain.service.SettingService settingService;
     @Autowired
     private QueuedEventService queuedEventService;
+    @Autowired
+    private EventSinks eventSinks;
     @Autowired
     private WebTaskService webTaskService;
     @Autowired
@@ -1087,6 +1091,8 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(told.getType()).isEqualTo(ChatMessageType.EVENT);
         assertThat(told.getEventKind()).isEqualTo("node.part_switched");
         assertThat(told.getInput()).contains("golden halo").contains("Nothing floats above you now.");
+        // told in that turn, so not again when a node connects
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
 
         // a part or a state the body does not have
         node.frame("part", null, "{\"part\": \"key:Headgear/Nope\", \"state\": \"hidden\"}");
@@ -2041,7 +2047,22 @@ class NodeServiceTest extends PlatformTestBase {
         node.next("done");
         // the stored message is marked, which is how the next summary knows it only answers one
         ChatMessage told = chatMessageService.findLatest(joi, 1).getFirst();
-        assertThat(told.getEventKind()).isEqualTo("node.summary_created");
+        assertThat(told.getEventKind()).isEqualTo("node.summary_created").isEqualTo(JoiEvents.SUMMARY_TOLD);
+    }
+
+    @Test
+    void aSummaryTheCoreReportsIsToldAtOnceWhileANodeIsConnected() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Noted, thank you."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.5");
+        node.next("welcome");
+        node.manifest(1);
+        assertThat(eventSinks.report(new NewEvent(joi, JoiEvents.SUMMARY_CREATED, new java.util.Date(), "[Memory] the day was summarized.",
+                new JsonObject()))).isEmpty();
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("summary_created");
+        node.next("done");
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getInput()).contains("[Memory] the day was summarized.");
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
     }
 
     @Test

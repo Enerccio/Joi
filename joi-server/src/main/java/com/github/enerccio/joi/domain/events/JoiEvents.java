@@ -52,6 +52,12 @@ public final class JoiEvents {
     public static final String SUMMARY_CREATED = "summary.created";
 
     /**
+     * The kind of the message of a turn in which she was only told of summaries ({@code ChatMessage.eventKind}): such a turn makes no
+     * summary of its own. An application that starts such turns stores them with this kind.
+     */
+    public static final String SUMMARY_TOLD = "node.summary_created";
+
+    /**
      * The user changed her mood in her dialog (payload: {@code from}, {@code to}, the keys of the moods). She may react;
      * what she chose herself with {@code set_mood} is not an event.
      */

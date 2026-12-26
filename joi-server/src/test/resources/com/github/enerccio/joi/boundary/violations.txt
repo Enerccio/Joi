@@ -17,10 +17,6 @@ api/JoiApi
 domain/chat/AnimationTools
     domain/service/NodeService
 
-domain/chat/ChatServiceImpl
-    domain/model/impl/QueuedEvent
-    domain/service/QueuedEventService
-
 domain/chat/ExpressionTools
     domain/service/NodeService
 
@@ -38,45 +34,20 @@ domain/persona/JoiPromptField
     domain/templates/WebPromptTemplateData
     domain/templates/WebTaskTemplateData
 
-domain/service/AppearanceService
-    domain/model/impl/QueuedEvent
-
-domain/service/BodyService
-    domain/model/impl/QueuedEvent
-
-domain/service/JoiService
-    domain/model/impl/QueuedEvent
-
-domain/service/impl/AppearanceServiceImpl
-    domain/model/impl/QueuedEvent
-
 domain/service/impl/BodyServiceImpl
-    domain/model/impl/QueuedEvent
     domain/service/NodeService
-    domain/service/QueuedEventService
-
-domain/service/impl/JoiServiceImpl
-    domain/model/impl/QueuedEvent
-    domain/service/QueuedEventService
 
 domain/service/impl/PrivacyServiceImpl
     domain/service/NodeService
 
 domain/service/impl/StanceServiceImpl
-    domain/model/impl/QueuedEvent
     domain/service/NodeService
-    domain/service/QueuedEventService
 
 domain/service/impl/SummarizerServiceImpl
     domain/collections/JoiTaskStatus
-    domain/model/impl/QueuedEvent
     domain/service/JoiTaskService
-    domain/service/NodeService
-    domain/service/QueuedEventService
-    domain/service/impl/NodeServiceImpl
 
 ui/dialogs/JoiDialog
-    domain/model/impl/QueuedEvent
     ui/dialogs/joi/JoiEventsPart
     ui/dialogs/joi/JoiFilesPart
     ui/dialogs/joi/JoiProfilesPart

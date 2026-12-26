@@ -5,13 +5,13 @@ import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.events.EventSinks;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.service.AnimationPackService;
 import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.PersonaService;
-import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.domain.service.StanceService;
 import com.github.enerccio.llm.commons.utils.AppClock;
 import com.google.gson.JsonObject;
@@ -44,7 +44,7 @@ public class StanceServiceImpl implements StanceService {
     private ChatMessageService chatMessageService;
 
     @Autowired
-    private QueuedEventService queuedEventService;
+    private EventSinks eventSinks;
 
     @Autowired
     private PersonaService personaService;
@@ -85,13 +85,7 @@ public class StanceServiceImpl implements StanceService {
         if (byUser && before != null && chatMessageService.hasAny(joi)) {
             JsonObject payload = new JsonObject();
             payload.addProperty("from", uuid);
-            QueuedEvent event = new QueuedEvent();
-            event.setJoi(joi);
-            event.setKind(JoiEvents.STANCE_ENDED);
-            event.setOccurredAt(now);
-            event.setText(personaService.defaults().eventStanceEnded(name));
-            event.setPayload(payload.toString());
-            queuedEventService.save(event);
+            eventSinks.report(new NewEvent(joi, JoiEvents.STANCE_ENDED, now, personaService.defaults().eventStanceEnded(name), payload));
         }
         nodeService.stance(joi);
         return before;

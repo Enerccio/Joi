@@ -9,6 +9,7 @@ import com.github.enerccio.joi.domain.bodies.ModelFiles;
 import com.github.enerccio.joi.domain.bodies.UnityFixtures;
 import com.github.enerccio.joi.domain.collections.ChatMessageType;
 import com.github.enerccio.joi.domain.collections.ProposalStatus;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
@@ -305,7 +306,7 @@ class ModelAppearanceTest extends PlatformTestBase {
         assertThat(bodyService.changePart(street, null, bodyService.partOptions(street).getFirst().part(), "hidden", true))
                 .contains("scar");
         bodyService.switchPart(street, HALO, DescribedPart.SHOWN);
-        List<QueuedEvent> events = bodyService.switchPart(street, HALO, DescribedPart.HIDDEN);
+        List<CharacterEvent> events = bodyService.switchPart(street, HALO, DescribedPart.HIDDEN);
         assertThat(events).isNotEmpty();
         assertThat(events.getLast().getText()).contains("Nothing floats above your head.").doesNotContain("scar");
 

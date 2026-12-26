@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.ui.dialogs;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiAboutPart;
@@ -154,10 +154,10 @@ public class JoiDialog extends Dialog {
      * Stores a change of her About like {@link #save}, queuing an event for each change of her persona (see
      * {@link JoiService#saveAbout}).
      */
-    public List<QueuedEvent> saveAbout(JoiService.Persona before, Consumer<Joi> change) {
+    public List<CharacterEvent> saveAbout(JoiService.Persona before, Consumer<Joi> change) {
         try {
             joi = joiService.update(joi, change);
-            List<QueuedEvent> events = joiService.saveAbout(joi, before);
+            List<CharacterEvent> events = joiService.saveAbout(joi, before);
             reload();
             return events;
         } catch (Exception e) {

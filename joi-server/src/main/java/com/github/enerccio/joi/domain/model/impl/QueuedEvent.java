@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.model.impl;
 
+import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.llm.commons.domain.model.ExtendableEntity;
 import com.github.enerccio.llm.commons.domain.traits.CleanupReference;
 import com.github.enerccio.llm.commons.domain.traits.CleanupReference.Policy;
@@ -16,7 +17,7 @@ import java.util.Date;
  */
 @Entity
 @Table(name = "queued_events")
-public class QueuedEvent extends ExtendableEntity {
+public class QueuedEvent extends ExtendableEntity implements CharacterEvent {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "joi_id", nullable = false)
@@ -58,6 +59,7 @@ public class QueuedEvent extends ExtendableEntity {
         this.joi = joi;
     }
 
+    @Override
     public String getKind() {
         return kind;
     }
@@ -90,6 +92,7 @@ public class QueuedEvent extends ExtendableEntity {
         this.handled = handled;
     }
 
+    @Override
     public String getText() {
         return text;
     }

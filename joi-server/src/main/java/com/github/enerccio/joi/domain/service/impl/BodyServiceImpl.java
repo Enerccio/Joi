@@ -8,13 +8,15 @@ import com.github.enerccio.joi.domain.bodies.ModelCapabilities;
 import com.github.enerccio.joi.domain.bodies.Outfit;
 import com.github.enerccio.joi.domain.bodies.Profiles;
 import com.github.enerccio.joi.domain.bodies.ToggleTree;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
+import com.github.enerccio.joi.domain.events.EventSinks;
 import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.animations.StanceLog;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.Model;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.persona.JoiPromptField;
 import com.github.enerccio.joi.domain.templates.BodyTemplateData;
 import com.github.enerccio.joi.domain.repository.BodyRepository;
@@ -26,7 +28,6 @@ import com.github.enerccio.joi.domain.service.ProfileService;
 import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.ModelService;
 import com.github.enerccio.joi.domain.service.PersonaService;
-import com.github.enerccio.joi.domain.service.QueuedEventService;
 import com.github.enerccio.joi.protocol.joia.JoiaFile;
 import com.github.enerccio.llm.commons.domain.model.impl.Resource;
 import com.github.enerccio.llm.commons.domain.service.ResourceService;
@@ -60,7 +61,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     private ChatMessageService chatMessageService;
 
     @Autowired
-    private QueuedEventService queuedEventService;
+    private EventSinks eventSinks;
 
     @Autowired
     private PersonaService personaService;
@@ -119,7 +120,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> activate(Joi joi, Body body) throws Exception {
+    public List<CharacterEvent> activate(Joi joi, Body body) throws Exception {
         return activate(joi, null, body);
     }
 
@@ -137,7 +138,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> switchPart(Body body, String partId, String stateId) throws Exception {
+    public List<CharacterEvent> switchPart(Body body, String partId, String stateId) throws Exception {
         return switchPart(body, null, partId, stateId);
     }
 
@@ -173,7 +174,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> wear(Body body, String outfitId) throws Exception {
+    public List<CharacterEvent> wear(Body body, String outfitId) throws Exception {
         return wear(body, null, outfitId);
     }
 
@@ -292,7 +293,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> activate(Joi joi, String profile, Body body) throws Exception {
+    public List<CharacterEvent> activate(Joi joi, String profile, Body body) throws Exception {
         Body before = active(joi, profile);
         if (body != null && !body.getJoi().getId().equals(joi.getId())) {
             throw new IllegalArgumentException("not a body of hers");
@@ -320,7 +321,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> deleteBody(Body body) throws Exception {
+    public List<CharacterEvent> deleteBody(Body body) throws Exception {
         Body stored = find(body.getId());
         Joi joi = stored.getJoi();
         boolean wasActive = stored.isActive();
@@ -399,35 +400,18 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
     }
 
     /** The event of her switch from one body to another (each may be null), when she has chatted and it changed. */
-    private List<QueuedEvent> switched(Joi joi, String profile, Body from, Body to) throws Exception {
-        List<QueuedEvent> events = new ArrayList<>();
+    private List<CharacterEvent> switched(Joi joi, String profile, Body from, Body to) throws Exception {
+        List<CharacterEvent> events = new ArrayList<>();
         Long fromId = from == null ? null : from.getId();
         Long toId = to == null ? null : to.getId();
         if (Objects.equals(fromId, toId) || !chatMessageService.hasAny(joi) || !isCurrent(joi, profile)) {
             return events;
         }
         JoiDefaults defaults = personaService.defaults();
-        events.add(queue(joi, JoiEvents.BODY_SWITCHED, defaults.eventBodySwitched(from == null ? null : name(from),
-                        to == null ? null : name(to), to == null ? null : appearance(to, profile)),
-                from == null ? null : from.getUuid(), to == null ? null : to.getUuid()));
+        eventSinks.report(NewEvent.change(joi, JoiEvents.BODY_SWITCHED, AppClock.now(),
+                defaults.eventBodySwitched(from == null ? null : name(from), to == null ? null : name(to), to == null ? null : appearance(to, profile)),
+                from == null ? null : from.getUuid(), to == null ? null : to.getUuid())).ifPresent(events::add);
         return events;
-    }
-
-    private QueuedEvent queue(Joi joi, String kind, String text, String from, String to) throws Exception {
-        JsonObject payload = new JsonObject();
-        payload.addProperty("from", from);
-        payload.addProperty("to", to);
-        return queue(joi, kind, text, payload);
-    }
-
-    private QueuedEvent queue(Joi joi, String kind, String text, JsonObject payload) throws Exception {
-        QueuedEvent event = new QueuedEvent();
-        event.setJoi(joi);
-        event.setKind(kind);
-        event.setOccurredAt(AppClock.now());
-        event.setText(text);
-        event.setPayload(payload.toString());
-        return queuedEventService.save(event);
     }
 
     @Override
@@ -470,13 +454,14 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> switchPart(Body body, String profile, String partId, String stateId) throws Exception {
+    public List<CharacterEvent> switchPart(Body body, String profile, String partId, String stateId) throws Exception {
         Switched switched = doSwitch(body, profile, partId, stateId, false);
-        List<QueuedEvent> events = new ArrayList<>();
+        List<CharacterEvent> events = new ArrayList<>();
         if (isActive(switched.stored(), profile) && isCurrent(switched.stored().getJoi(), profile) && switched.changed()
                 && chatMessageService.hasAny(switched.stored().getJoi())) {
             switched.payload().addProperty("by", "user");
-            events.add(queue(switched.stored().getJoi(), JoiEvents.PART_SWITCHED, switched.text(), switched.payload()));
+            eventSinks.report(new NewEvent(switched.stored().getJoi(), JoiEvents.PART_SWITCHED, AppClock.now(), switched.text(), switched.payload()))
+                    .ifPresent(events::add);
         }
         return events;
     }
@@ -636,15 +621,15 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> modelDescribed(Model model) throws Exception {
-        List<QueuedEvent> events = new ArrayList<>();
+    public List<CharacterEvent> modelDescribed(Model model) throws Exception {
+        List<CharacterEvent> events = new ArrayList<>();
         JoiDefaults defaults = personaService.defaults();
         for (Body body : findByModel(model)) {
             String appearance = appearance(body);
             if (body.isActive() && appearance != null && body.getModel() != null && body.getModel().getId().equals(model.getId())
                     && chatMessageService.hasAny(body.getJoi())) {
-                events.add(queue(body.getJoi(), JoiEvents.BODY_DESCRIBED, defaults.eventBodyDescribed(name(body), appearance),
-                        null, body.getUuid()));
+                eventSinks.report(NewEvent.change(body.getJoi(), JoiEvents.BODY_DESCRIBED, AppClock.now(),
+                        defaults.eventBodyDescribed(name(body), appearance), null, body.getUuid())).ifPresent(events::add);
             }
         }
         return events;
@@ -860,7 +845,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> wear(Body body, String profile, String outfitId) throws Exception {
+    public List<CharacterEvent> wear(Body body, String profile, String outfitId) throws Exception {
         Body stored = find(body.getId());
         Outfit outfit = stored.outfitList().stream().filter(candidate -> candidate.id().equals(outfitId)).findFirst().orElse(null);
         if (outfit == null) {
@@ -871,15 +856,15 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         if (isActive(stored, profile)) {
             bodyChanged(stored.getJoi(), profile);
         }
-        List<QueuedEvent> events = new ArrayList<>();
+        List<CharacterEvent> events = new ArrayList<>();
         if (isActive(stored, profile) && isCurrent(stored.getJoi(), profile) && (before == null || !before.id().equals(outfit.id()))
                 && chatMessageService.hasAny(stored.getJoi())) {
             JsonObject payload = new JsonObject();
             payload.addProperty("to", stored.getUuid());
             payload.addProperty("outfit", outfit.id());
             payload.addProperty("by", "user");
-            events.add(queue(stored.getJoi(), JoiEvents.OUTFIT_CHANGED,
-                    personaService.defaults().eventOutfitChanged(outfit.name(), appearance(stored, profile)), payload));
+            eventSinks.report(new NewEvent(stored.getJoi(), JoiEvents.OUTFIT_CHANGED, AppClock.now(),
+                    personaService.defaults().eventOutfitChanged(outfit.name(), appearance(stored, profile)), payload)).ifPresent(events::add);
         }
         return events;
     }
@@ -935,7 +920,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
 
     @Override
     @CommonTx
-    public List<QueuedEvent> announce(Body body) throws Exception {
+    public List<CharacterEvent> announce(Body body) throws Exception {
         Body stored = find(body.getId());
         Joi joi = stored.getJoi();
         Set<String> told = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -975,28 +960,7 @@ public class BodyServiceImpl extends ExtendableServiceImpl<Body, BodyRepository>
         }
         payload.add("bodies", bodies);
         payload.add("outfits", outfitIds);
-        return List.of(appendOrQueue(joi, JoiEvents.BODY_ADDED, String.join(" ", lines), payload));
-    }
-
-    /** The event of the kind that waits for the assistant gets the text added to it (and its payload's lists), else a new one is queued. */
-    private QueuedEvent appendOrQueue(Joi joi, String kind, String text, JsonObject payload) throws Exception {
-        QueuedEvent waiting = queuedEventService.findWaiting(joi).stream().filter(event -> kind.equals(event.getKind()))
-                .reduce((first, second) -> second).orElse(null);
-        if (waiting == null) {
-            return queue(joi, kind, text, payload);
-        }
-        waiting.setText(waiting.getText() + "\n" + text);
-        JsonObject merged = waiting.getPayload() == null ? new JsonObject()
-                : com.google.gson.JsonParser.parseString(waiting.getPayload()).getAsJsonObject();
-        for (Map.Entry<String, com.google.gson.JsonElement> entry : payload.entrySet()) {
-            if (entry.getValue().isJsonArray() && merged.has(entry.getKey()) && merged.get(entry.getKey()).isJsonArray()) {
-                merged.getAsJsonArray(entry.getKey()).addAll(entry.getValue().getAsJsonArray());
-            } else {
-                merged.add(entry.getKey(), entry.getValue());
-            }
-        }
-        waiting.setPayload(merged.toString());
-        return queuedEventService.save(waiting);
+        return eventSinks.report(new NewEvent(joi, JoiEvents.BODY_ADDED, AppClock.now(), String.join(" ", lines), payload)).stream().toList();
     }
 
     @Override

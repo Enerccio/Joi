@@ -253,6 +253,9 @@
     <bean class="com.github.enerccio.joi.domain.service.impl.QueuedEventServiceImpl">
         <property name="repository" ref="queuedEventRepository" />
     </bean>
+    <!-- where the core reports what happened around her, and what the assistant does with it: tells her, or keeps it until a node connects -->
+    <bean class="com.github.enerccio.joi.domain.events.EventSinks" />
+    <bean class="com.github.enerccio.joi.domain.events.QueuedEventSink" />
 
     <!-- the permission and the options of the server's tools, in the places of the chain: the assistant, the user, the administrator -->
     <bean id="toolMetadataRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaToolMetadataRepository">

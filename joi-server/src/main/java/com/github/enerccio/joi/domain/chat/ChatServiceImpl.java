@@ -5,8 +5,9 @@ import com.github.enerccio.joi.domain.chat.turn.*;
 import com.github.enerccio.llm.commons.domain.service.job.JobStatus;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.EventChain;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
+import com.github.enerccio.joi.domain.events.EventSinks;
 import com.github.enerccio.joi.domain.events.JoiEvents;
-import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
@@ -70,7 +71,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
     private com.github.enerccio.joi.domain.service.ChatImageService chatImageService;
 
     @Autowired
-    private com.github.enerccio.joi.domain.service.QueuedEventService queuedEventService;
+    private EventSinks eventSinks;
 
     @Autowired
     private AIService aiService;
@@ -477,16 +478,9 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
                 "Her mood is now " + target.name() + (before == null ? "" : " (was " + before.name() + ")")
                         + (byUser ? ": you changed it." : ": she chose it."));
         if (byUser && chatMessageService.hasAny(joi)) {
-            com.google.gson.JsonObject payload = new com.google.gson.JsonObject();
-            payload.addProperty("from", before == null ? null : before.key());
-            payload.addProperty("to", target.key());
-            QueuedEvent event = new QueuedEvent();
-            event.setJoi(joi);
-            event.setKind(JoiEvents.MOOD_CHANGED);
-            event.setOccurredAt(AppClock.now());
-            event.setText(personaService.defaults().eventMoodChanged(before == null ? null : before.name(), target.name()));
-            event.setPayload(payload.toString());
-            queuedEventService.save(event);
+            eventSinks.report(NewEvent.change(joi, JoiEvents.MOOD_CHANGED, AppClock.now(),
+                    personaService.defaults().eventMoodChanged(before == null ? null : before.name(), target.name()),
+                    before == null ? null : before.key(), target.key()));
         }
         moodChanged(joi);
         return target;

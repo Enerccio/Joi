@@ -111,8 +111,8 @@ shows one or the other. The event tells her the public text. See [Privacy mode](
 
 ## The event
 
-Each summary a model wrote is told to her through `NodeService.tell` with the cause `summary_created` (see [Events](events.md)), or queued as
-`summary.created` when no node is connected. `settle(joi)` queues what is due now and completes when no job of hers waits or runs: a node's
+Each summary a model wrote is reported to `EventSinks` as `summary.created` (see [Events](events.md)): the assistant's sink tells her at once, in a turn with the cause
+`summary_created`, or queues it when no node is connected. The message of that turn has the kind `JoiEvents.SUMMARY_TOLD`, which is how the summarizer knows it. `settle(joi)` queues what is due now and completes when no job of hers waits or runs: a node's
 greeting waits for it, so a summary due as the node connects is told in the greeting's turn (see [Nodes](nodes.md)). A part that only took the whole day, and a week made of one summary, are not new: no event.
 
 ## A summary in the middle of something
