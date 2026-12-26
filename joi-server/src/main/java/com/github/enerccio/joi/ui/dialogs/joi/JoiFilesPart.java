@@ -3,6 +3,7 @@ package com.github.enerccio.joi.ui.dialogs.joi;
 import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
@@ -49,7 +50,7 @@ public class JoiFilesPart implements JoiDialogPart {
 
     @Override
     public Component create() {
-        Span hint = new Span(loc.getValue(J_L.HELP_FILES_TAB));
+        Span hint = new Span(loc.getValue(A_L.HELP_FILES_TAB));
         hint.addClassName(CssStyles.HINT_TEXT);
         // a task may change the files while they are looked at: the file system has a lock, so the browser is never only to look at
         browser = new WorkspaceBrowser(new WorkspaceBrowser.Source() {
@@ -138,7 +139,7 @@ public class JoiFilesPart implements JoiDialogPart {
             icon.addClassName(JoiCssStyles.PRIVATE_LOCK);
         }
         button.setIcon(icon);
-        String text = loc.getValue(inherited ? J_L.LABEL_FILE_PRIVATE_FOLDER : marked ? J_L.LABEL_FILE_MAKE_PUBLIC : J_L.LABEL_FILE_MAKE_PRIVATE);
+        String text = loc.getValue(inherited ? A_L.LABEL_FILE_PRIVATE_FOLDER : marked ? A_L.LABEL_FILE_MAKE_PUBLIC : A_L.LABEL_FILE_MAKE_PRIVATE);
         button.setTooltipText(text);
         button.setAriaLabel(text);
         // a mark of a folder above it is taken away there

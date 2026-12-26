@@ -30,7 +30,7 @@ expression, the server calls one of her functions with the arguments she gave an
 
 `AlertServiceImpl` (bean in `services-config.xml`):
 
-- `add(joi, when, note, function, arguments, check)`: with `check`, the function must be in `ChatService.alertFunctions(joi)` and the
+- `add(joi, when, note, function, arguments, check)`: with `check`, the function must be in `ChatService.alertFunctions(joi, kind)` and the
   arguments must fit its schema (`checkArguments`: the required ones, no unknown one, the JSON types, an `enum`). `JoiExtensionContext.setAlert`
   adds without the check (an extension moving its own alerts over, whose function may not be offered yet). The list is changed in
   `JoiService.update` under the service's lock.
@@ -50,7 +50,7 @@ expression, the server calls one of her functions with the arguments she gave an
 
 ## Her functions outside a turn
 
-`ChatService.alertFunctions(joi)` runs the listeners of `COLLECT_TOOLS` (the first of them asks the providers of her functions, see [A chat turn](chat-turn.md#who-offers-her-functions)) one after another on a `Collector` (a `TurnControllerEvent` with no
+`ChatService.alertFunctions(joi, kind)` runs the listeners of `COLLECT_TOOLS` (the first of them asks the providers of her functions, see [A chat turn](chat-turn.md#who-offers-her-functions)) one after another on a `Collector` (a `TurnControllerEvent` with no
 turn: her chat model, the private one in privacy mode; `TurnProperties.PRIVATE` from her privacy mode; a `TurnInput` of the kind
 `alert.went_off` in the profile she was in last; `TurnProperties.ALERT` set), each waited for up to 30 seconds. So an alert sees what her turn
 would: the chain of permissions, the extensions loaded now, her settings. `NodeServiceImpl` and `AlertTools` offer nothing when

@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.chat;
 
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
@@ -121,7 +121,7 @@ class DirectWebToolsTest extends PlatformTestBase {
     }
 
     private List<QueuedEvent> events() throws Exception {
-        return queuedEvents.findWaiting(joi).stream().filter(event -> JoiEvents.TASK_ENDED.equals(event.getKind())).toList();
+        return queuedEvents.findWaiting(joi).stream().filter(event -> AssistantEvents.TASK_ENDED.equals(event.getKind())).toList();
     }
 
     // ----------------------------------------------------------------------------------------------------------------

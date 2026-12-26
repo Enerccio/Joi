@@ -8,6 +8,10 @@ covers:
   - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptField.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFieldContributor.java
   - joi-server/src/main/java/com/github/enerccio/joi/domain/persona/PromptFields.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/settings
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/JoiAppSettingsService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/defaults
+  - joi-server/src/main/frontend/styles
 verified: 45ec37b
 ---
 
@@ -21,7 +25,7 @@ After the login `ui/workspace/JoiWorkspace` shows tabs of `WorkspacePart`s, with
 `ui/workspace/parts`: `JoisPart`, `BodiesPart`, `AnimationsPart` (Clips), `AnimationPacksPart` (Animations; both list a folder at a time
 through `ui/animations/LibraryFolders`, Marginalia's folder row and actions for the library: the path above the table, the folders as
 the first `FolderRow`s, New folder, rename, move, delete with the choice of the content, Move to a folder), `AIPart` (Models),
-`TrashPart`, `UserSettingsPart` and `AdminPart` (tabs: users, GPUs, app settings (`ui/settings/AppSettingsPanel`: `JoiAppSettings` in the platform's `AppSettings` under `joi_app`, through `JoiAppSettingsService`; local servers, the workspace limits and how long a file offer lasts), API access, tools, extensions (`ui/extensions/ExtensionsPanel`), update (the platform's `UpdatePanel` and `UpdateService`: the application asks by writing `data/update/request`, the watcher `tools/update-watcher/watch.sh` runs `rebuild.sh` and writes `status.properties`; the commit of the build is `git.properties` from the git-commit-id plugin of `joi-server/pom.xml`), jobs (the platform's
+`TrashPart`, `UserSettingsPart` and `AdminPart` (tabs: users, GPUs, app settings (`ui/settings/AppSettingsPanel`: `JoiAppSettings`, local servers, and the assistant's `AssistantAppSettings`, the workspace limits and how long a file offer lasts; see [The settings of the installation](#the-settings-of-the-installation)), API access, tools, extensions (`ui/extensions/ExtensionsPanel`), update (the platform's `UpdatePanel` and `UpdateService`: the application asks by writing `data/update/request`, the watcher `tools/update-watcher/watch.sh` runs `rebuild.sh` and writes `status.properties`; the commit of the build is `git.properties` from the git-commit-id plugin of `joi-server/pom.xml`), jobs (the platform's
 `JobsPanel`), database backups, cleanup, resource files). The tabs the loaded extensions add come after the settings (`ExtensionTabs`, `ExtensionTab`, see
 [Extensions](extensions.md)). `/jobs` is `ui/main/JoiJobsView` with `ui/jobs/AssistantsRunsGrid` (see [Jobs](jobs.md)).
 
@@ -38,25 +42,32 @@ Panels: `ui/bodies` (`AppearancePanel`, `SpringBonesPanel`, `ToggleGroupsPanel`,
 
 ## The tabs an application adds
 
-The core names no tab of the assistant. Three interfaces in `ui/tabs` add them; every bean of a type is found when the dialog or the page is built (`TabContributors`):
+The core names no tab of the assistant. Four interfaces in `ui/tabs` add them, and fields among the core's settings; every bean of a type is found when the dialog or the page is built (`TabContributors`):
 
 | Interface | Adds to | Joi's |
 |---|---|---|
 | `JoiDialogContributor` | her dialog: a `JoiDialogPart`, made for the dialog that opens | `ui/main/AssistantTabs`: Profiles, Tasks, Events, Files |
 | `WorkspaceContributor` | the workspace: a `WorkspacePart` under a key of the stored state, with an icon and a caption; asked again for every workspace | `ui/workspace/ExtensionTabs`: the tabs of the extensions |
 | `SettingsTabContributor` | the administration or User Settings (`TabPlace`): a `Panel` that stores its changes at once; refreshed with the administration, in User Settings each time its tab is selected | `AssistantTabs`: Tools in both |
+| `SettingsFieldsContributor` | fields in Administration → App settings (after the core's, stored by its Save) and in User Settings → General (after the day, stored with the page) | `AssistantTabs`: `ui/settings/WorkspaceLimitFields` and `PhoneReturnField` |
 
 Every tab has a number, the core's in `CoreTab`, 100 apart, so an added tab can stand between two of the core. Two tabs with one number in a place stop the start of the server. All the tabs of a
 `WorkspaceContributor` share its number, since they come and go with the extensions. A part of an added tab is `JoiDialog.part(Class)`. `TabOrderTest` has the captions of the four places in their order,
 `TabContributorsTest` the numbers.
+
+## The settings of the installation
+
+What the administrator decides in App settings is one JSON object in the platform's `AppSettings`, under `joi_app`. The core's part is the record `JoiAppSettings`, the
+assistant's is `AssistantAppSettings`; each names values of its own. `JoiAppSettingsService.part(type, fallback)` reads the values a record names and `savePart(record)`
+writes only those, so one part never erases the other's. `AppSettingsPartsTest` covers both.
 
 ## Rules
 
 - UI classes are created with `new` and are `@Configurable`, with compile-time AspectJ weaving. Plain `javac` leaves the injected fields
   `null`.
 - UI changes from other threads go through `ui.access(...)`. A refresh from another thread that calls services (they find the user in the session) runs in a copy of the page's request: `ThreadCopyRequestAttributes.create()` on the page's thread when the watch starts, then `InRequestScope` inside `ui.access`, as the Summaries and Tasks tabs of the Joi dialog do.
-- Texts are in the localization enum `loc/J_L` with `JoiLocalizationBundleEN`: every key has an English text. Never put a user-visible
-  string in a class. The platform's own texts (`L`) name no application ("this application", "the application"); `loc/JoiLocalizationOverride`, a
+- Texts are in localization enums: the core's in `loc/J_L` with `JoiLocalizationBundleEN`, the assistant's in `loc/A_L` with `AssistantLocalizationBundleEN`. Every key has an
+  English text. A key both sides use is the core's. Never put a user-visible string in a class. The platform's own texts (`L`) name no application ("this application", "the application"); `loc/JoiLocalizationOverride`, a
   `LocalizationOverride` bean of the platform, puts Joi there in English and gives a few texts Joi's own wording; a text of the platform changes there,
   not in a subclass of its bundles. The platform's texts come in the languages of its bundles, each registered in `container-config.xml`
   (Czech and Slovak since llm-vaadin-commons 1.1.0); Joi's own texts are English only, so a page in another language mixes the two.
@@ -64,7 +75,8 @@ Every tab has a number, the core's in `CoreTab`, 100 apart, so an added tab can 
   the id `joi` and the version are in `META-INF/build-info/build-info.properties`). Each login route (`Main`, `JoiJobsView`) gives the line
   under the form, `getAppAdditionalInformation()`, its name and version; the saved-login cookies start with `joi` (`joi.cookie-namespace`) and the session cookie is
   `JOISESSIONID`, so Joi and Marginalia on one host do not log each other out.
-- Styles are CSS classes: `frontend/styles/joi-styles.css` with `JoiCssStyles`. No inline styles.
+- Styles are CSS classes: the core's in `frontend/styles/joi-styles.css` with `JoiCssStyles`, the assistant's in `frontend/styles/assistant-styles.css` with `AssistantCssStyles`.
+  Each sheet imports the one under it (the core's imports the platform's), so the assistant's rules come last; `JoiAppShell` loads the assistant's. No inline styles.
 - Scripts are in one JavaScript library class, `ui/JoiJavascriptLibrary`.
 - Dialogs have focus and keyboard submit. Text areas for prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`).
 - The model and body dialogs split the editing side and a 3D preview with `ui/widgets/EditorSplit`; where the divider is left is kept in the
@@ -112,7 +124,8 @@ images as `Anchor` + `Image` on a `StreamResource` of the stored file (`ChatImag
 ## Prompts
 
 Every prompt sent to a model is a template, so the user can change it: a `PromptField`. Its `Definition` has the attribute on `Joi`, `JoiUserSetting` and
-`PersonaAttributes` it is stored in, the default in `JoiDefaults`, its variables in a `*TemplateData` with `@JoiTemplateDescription`, its label and its number, the place in the tabs. It is
+`PersonaAttributes` it is stored in, the default in `JoiDefaults` (the assistant's in `AssistantDefaults`), its variables in a `*TemplateData` with `@JoiTemplateDescription` (a key of `J_L`) or
+`@AssistantTemplateDescription` (one of `A_L`), its label and its number, the place in the tabs. It is
 shown in both Templates tabs and rendered with `PersonaService.render(joi, field, data)`. Never build a prompt from hard-coded strings in a
 service. Template data extends `JoiTemplateData` (`{{char}}`, `{{user}}`); do not name a variable after a SillyTavern macro (`personality`,
 `persona`, `description`, `scenario`...): the platform swallows it.
@@ -120,6 +133,10 @@ service. Template data extends `JoiTemplateData` (`{{char}}`, `{{user}}`); do no
 The core's templates are the enum `JoiPromptField`, the assistant's are `AssistantPromptField` (`domain/tools`), which a bean of the type `PromptFieldContributor` adds. `PromptFields.all()` gives both by their numbers (100
 apart, so one can stand between two of the core), and the server does not start when two have one number or one name. The texts are stored under the names of the attributes, never under the
 names of the enums' constants. `PromptTemplatesTest` has the attributes with their labels in the order of the tabs, `PromptFieldsTest` the numbers.
+
+The built-in texts and values come from the application's `DefaultsProvider`, a bean that `PersonaService.defaults()` asks for those of the user's prompt language. Joi's is
+`JoiDefaultsProvider`, which gives `JoiDefaults` as they are. Another application gives a subclass of `JoiDefaults` with its own master template, name of a new
+assistant, personalities, moods and texts.
 
 `PromptAreas.showDefault(loc, area, dataClass, parent)` is given what an empty area stands for (the parent in the chain: for
 User Settings `TemplateOverride.parentOfUser`, the default; for her Templates tab `PersonaService.resolve(field)`, the

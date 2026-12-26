@@ -4,8 +4,9 @@ import com.github.enerccio.joi.domain.bodies.Profiles;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.NodeService;
 import com.github.enerccio.joi.domain.service.ProfileService;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.joi.ui.JoiCssStyles;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -64,15 +65,15 @@ public class JoiProfilesPart implements JoiDialogPart {
     }
 
     @Override
-    public J_L caption() {
-        return J_L.LABEL_PROFILES;
+    public A_L caption() {
+        return A_L.LABEL_PROFILES;
     }
 
     @Override
     public Component create() {
-        Span hint = new Span(loc.getValue(J_L.HELP_PROFILES));
+        Span hint = new Span(loc.getValue(A_L.HELP_PROFILES));
         hint.addClassName(CssStyles.HINT_TEXT);
-        Button add = new Button(loc.getValue(J_L.LABEL_ADD_PROFILE), VaadinIcon.PLUS.create(), e -> ask(null));
+        Button add = new Button(loc.getValue(A_L.LABEL_ADD_PROFILE), VaadinIcon.PLUS.create(), e -> ask(null));
         add.setThemeName("primary");
         HorizontalLayout header = new HorizontalLayout(hint, add);
         header.setWidthFull();
@@ -82,25 +83,25 @@ public class JoiProfilesPart implements JoiDialogPart {
         profiles = new Grid<>(String.class, false);
         profiles.setAllRowsVisible(true);
         profiles.addColumn(id -> set.nameOf(id)).setHeader(loc.getValue(L.LABEL_NAME)).setFlexGrow(1);
-        profiles.addColumn(this::nodeNames).setHeader(loc.getValue(J_L.LABEL_PROFILE_NODES)).setFlexGrow(2);
+        profiles.addColumn(this::nodeNames).setHeader(loc.getValue(A_L.LABEL_PROFILE_NODES)).setFlexGrow(2);
         profiles.addComponentColumn(this::actions).setHeader("").setFlexGrow(0).setWidth("120px");
 
-        Span nodesHint = new Span(loc.getValue(J_L.HELP_PROFILE_NODES));
+        Span nodesHint = new Span(loc.getValue(A_L.HELP_PROFILE_NODES));
         nodesHint.addClassName(CssStyles.HINT_TEXT);
-        noNodes = new Span(loc.getValue(J_L.MSG_NO_NODES_YET));
+        noNodes = new Span(loc.getValue(A_L.MSG_NO_NODES_YET));
         noNodes.addClassName(CssStyles.HINT_TEXT);
         nodes = new Grid<>(String.class, false);
         nodes.setAllRowsVisible(true);
         nodes.addColumn(this::nodeName).setHeader(loc.getValue(L.LABEL_NAME)).setFlexGrow(1);
         // two phones may give the same name: what each said it is tells them apart (known from its next connection on)
-        nodes.addColumn(id -> StringUtils.defaultString(set.deviceOf(id))).setHeader(loc.getValue(J_L.LABEL_NODE_DEVICE)).setFlexGrow(1);
-        nodes.addColumn(id -> connected.contains(id) ? "●" : "").setHeader(loc.getValue(J_L.LABEL_NODE_CONNECTED)).setFlexGrow(0)
+        nodes.addColumn(id -> StringUtils.defaultString(set.deviceOf(id))).setHeader(loc.getValue(A_L.LABEL_NODE_DEVICE)).setFlexGrow(1);
+        nodes.addColumn(id -> connected.contains(id) ? "●" : "").setHeader(loc.getValue(A_L.LABEL_NODE_CONNECTED)).setFlexGrow(0)
                 .setWidth("110px");
         nodes.addComponentColumn(this::profileChoice).setHeader(loc.getValue(J_L.LABEL_PROFILE)).setFlexGrow(1);
         nodes.addComponentColumn(this::nodeActions).setHeader("").setFlexGrow(0).setWidth("70px");
 
-        VerticalLayout layout = new VerticalLayout(header, profiles, new H4(loc.getValue(J_L.LABEL_PROFILE_NODES)), nodesHint, noNodes, nodes);
-        layout.addClassName(JoiCssStyles.JOI_PROFILES);
+        VerticalLayout layout = new VerticalLayout(header, profiles, new H4(loc.getValue(A_L.LABEL_PROFILE_NODES)), nodesHint, noNodes, nodes);
+        layout.addClassName(AssistantCssStyles.JOI_PROFILES);
         layout.setSizeFull();
         return layout;
     }
@@ -122,7 +123,7 @@ public class JoiProfilesPart implements JoiDialogPart {
 
     private Component actions(String profile) {
         Button rename = new Button(VaadinIcon.PENCIL.create(), e -> ask(profile));
-        rename.setTooltipText(loc.getValue(J_L.LABEL_RENAME_PROFILE));
+        rename.setTooltipText(loc.getValue(A_L.LABEL_RENAME_PROFILE));
         Button delete = new Button(VaadinIcon.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(L.MSG_CONFIRM_DELETE), () -> {
             try {
                 profileService.delete(joi, profile);
@@ -178,7 +179,7 @@ public class JoiProfilesPart implements JoiDialogPart {
 
     /** Asks for a name: of a new profile (null) or the new name of one. */
     private void ask(String profile) {
-        new TextInputDialog.Builder(loc.getValue(profile == null ? J_L.LABEL_ADD_PROFILE : J_L.LABEL_RENAME_PROFILE), name -> {
+        new TextInputDialog.Builder(loc.getValue(profile == null ? A_L.LABEL_ADD_PROFILE : A_L.LABEL_RENAME_PROFILE), name -> {
             try {
                 if (profile == null) {
                     profileService.create(joi, name);
@@ -187,7 +188,7 @@ public class JoiProfilesPart implements JoiDialogPart {
                 }
                 refresh();
             } catch (IllegalArgumentException e) {
-                UIUtils.showError(loc.getValue(J_L.MSG_PROFILE_NAME_TAKEN), e);
+                UIUtils.showError(loc.getValue(A_L.MSG_PROFILE_NAME_TAKEN), e);
             } catch (Exception e) {
                 UIUtils.internalServerError(loc, e);
             }

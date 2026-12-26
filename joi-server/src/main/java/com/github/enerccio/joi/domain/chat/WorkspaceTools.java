@@ -4,6 +4,7 @@ import com.github.enerccio.joi.domain.chat.turn.TurnController;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.node.FileOffers;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
+import com.github.enerccio.joi.domain.settings.AssistantAppSettings;
 import com.github.enerccio.joi.protocol.node.FileOffer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -187,7 +188,7 @@ public class WorkspaceTools implements TurnToolProvider {
                 continuation.fail((entry == null ? "There is no file " + file : file + " is a folder") + ". Look at your files with list_files");
                 return;
             }
-            int hours = appSettingsService.get().fileOfferHoursOrDefault();
+            int hours = appSettingsService.part(AssistantAppSettings.class, AssistantAppSettings.DEFAULT).fileOfferHoursOrDefault();
             FileOffers.Offer offer = fileOffers.offer(joi.getUuid(), file.toString(), access == Access.PRIVATE_TURN, hours, java.time.Instant.now());
             FileOffer arguments = new FileOffer(offer.id(), file.getName(), entry.size(), java.net.URLConnection.guessContentTypeFromName(file.getName()),
                     "/api/v1/jois/" + joi.getUuid() + "/offers/" + offer.id(), offer.expires().toString(), note);

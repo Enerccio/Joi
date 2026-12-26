@@ -51,7 +51,7 @@ mvn test -pl joi-server -Dtest=CoreBoundaryTest,ToolsGoldenTest
 **`CoreBoundaryTest`** keeps the core from naming assistant classes. It reads the sources without comments and texts, so it also sees a class of the
 same package, a full name and an inlined constant. It does not see a type that is used without being named (`var`, a chained call). It needs no Spring context.
 
-- `boundary/classification.txt` says which side a class is on: `core`, `assistant`, or `split` (parts of both, counts as core). A package of one side is one
+- `boundary/classification.txt` says which side a class is on: `core` or `assistant`. A package of one side is one
   line (`core tts/*`); a package of both names its classes. The test fails for a class that is on no side: add its name to the side it belongs
   to, or a line for a new package. A new class in a package of one side is on that side.
 - `boundary/violations.txt` lists the assistant classes that core classes still name: none. A new one fails the test: use an extension point of the core

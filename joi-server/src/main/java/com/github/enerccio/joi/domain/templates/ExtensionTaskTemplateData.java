@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.templates;
 
-import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.loc.A_L;
 
 /**
  * The data of {@code AssistantPromptField.EXTENSION_TASK_PROMPT}: what the stronger model is told when it does a task of an extension for
@@ -9,19 +9,19 @@ import com.github.enerccio.joi.loc.J_L;
 public class ExtensionTaskTemplateData extends JoiTemplateData {
 
     /** Today's date. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_TODAY)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_TODAY)
     private String today;
 
     /** What she wants. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_QUESTION)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_QUESTION)
     private String question;
 
     /** Her function and what it does. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_EXTENSION_TASK_TOOL)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_EXTENSION_TASK_TOOL)
     private String tool;
 
     /** What the extension says about the task and its functions. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_EXTENSION_TASK_GUIDANCE)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_EXTENSION_TASK_GUIDANCE)
     private String guidance;
 
     public String getToday() {

@@ -290,7 +290,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
     }
 
     @Override
-    public FunctionSet alertFunctions(Joi joi) throws Exception {
+    public FunctionSet alertFunctions(Joi joi, String eventKind) throws Exception {
         Joi fresh = joiService.find(joi.getId());
         if (fresh == null || fresh.isDeleted()) {
             throw new IllegalStateException("The assistant is gone");
@@ -300,7 +300,7 @@ public class ChatServiceImpl implements ChatService, InitializingBean, Disposabl
         Map<String, Object> properties = new ConcurrentHashMap<>();
         properties.put(TurnProperties.PRIVATE, secret);
         properties.put(TurnProperties.ALERT, true);
-        Collector collector = new Collector(fresh, ai, new TurnInput("", null, false, false, JoiEvents.ALERT_WENT_OFF, List.of(),
+        Collector collector = new Collector(fresh, ai, new TurnInput("", null, false, false, eventKind, List.of(),
                 profileService.last(fresh)), properties);
         List<TurnEvent> eventListeners = listeners.getOrDefault(TurnEvents.COLLECT_TOOLS, List.of());
         for (TurnEvent listener : eventListeners) {

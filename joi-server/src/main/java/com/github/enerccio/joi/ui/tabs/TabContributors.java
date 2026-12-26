@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The tabs the application adds to the core's: of every bean of the contributors' types, looked up when a dialog or a page is built. */
+/** The tabs, and the fields of settings, the application adds to the core's: of every bean of the contributors' types, looked up when a dialog or a page is built. */
 public class TabContributors implements SmartInitializingSingleton {
 
     @Autowired
@@ -20,6 +20,9 @@ public class TabContributors implements SmartInitializingSingleton {
 
     @Autowired
     private ObjectProvider<SettingsTabContributor> settings;
+
+    @Autowired
+    private ObjectProvider<SettingsFieldsContributor> fields;
 
     /** Two tabs with one number would stand in the order the beans happen to be made in, or hide each other: the server does not start with them. */
     @Override
@@ -53,5 +56,15 @@ public class TabContributors implements SmartInitializingSingleton {
     /** The tabs added to the administration or to User Settings, in no order. */
     public List<SettingsTabContributor.Tab> settingsTabs(TabPlace place) {
         return settings.stream().flatMap(bean -> bean.settingsTabs().stream()).filter(tab -> tab.place() == place).toList();
+    }
+
+    /** New fields the application adds to an App settings page, in their order. */
+    public List<SettingsFieldsContributor.AppFields> appFields() {
+        return fields.orderedStream().map(SettingsFieldsContributor::appFields).toList();
+    }
+
+    /** New fields the application adds to the General tab of User Settings, in their order. */
+    public List<SettingsFieldsContributor.UserFields> userFields() {
+        return fields.orderedStream().map(SettingsFieldsContributor::userFields).toList();
     }
 }

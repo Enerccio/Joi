@@ -4,7 +4,7 @@ import com.flowingcode.vaadin.addons.fontawesome.FontAwesome.Solid;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.tools.ApprovableTool;
-import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -48,20 +48,20 @@ public class AutoApprovedDialog extends Dialog {
     }
 
     public void create() throws Exception {
-        setHeaderTitle(loc.getValue(J_L.LABEL_AUTO_APPROVED));
+        setHeaderTitle(loc.getValue(A_L.LABEL_AUTO_APPROVED));
         setWidth("min(44em, 95vw)");
-        Span hint = new Span(loc.getValue(J_L.MSG_AUTO_APPROVED_HINT));
+        Span hint = new Span(loc.getValue(A_L.MSG_AUTO_APPROVED_HINT));
         hint.addClassName(CssStyles.HINT_TEXT);
         grid = new Grid<>();
         grid.setAllRowsVisible(true);
         grid.addColumn(ApprovableTool::function).setHeader(loc.getValue(L.LABEL_NAME)).setFlexGrow(0).setWidth("12rem");
         grid.addColumn(ApprovableTool::description).setHeader(loc.getValue(L.LABEL_DESCRIPTION)).setFlexGrow(1);
         grid.addComponentColumn(tool -> {
-            Button remove = new Button(loc.getValue(J_L.LABEL_AUTO_APPROVED_REMOVE), Solid.UNDO.create(), e -> remove(tool));
+            Button remove = new Button(loc.getValue(A_L.LABEL_AUTO_APPROVED_REMOVE), Solid.UNDO.create(), e -> remove(tool));
             remove.setThemeName("tertiary");
             return remove;
         }).setFlexGrow(0).setWidth("11rem");
-        grid.setEmptyStateText(loc.getValue(J_L.MSG_NO_AUTO_APPROVED));
+        grid.setEmptyStateText(loc.getValue(A_L.MSG_NO_AUTO_APPROVED));
         VerticalLayout content = new VerticalLayout(hint, grid);
         content.setPadding(false);
         add(content);

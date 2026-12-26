@@ -5,6 +5,7 @@ import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.llm.commons.ui.components.ApiKeysView;
 import com.github.enerccio.joi.ui.tabs.CoreTab;
 import com.github.enerccio.joi.ui.tabs.OrderedTabs;
+import com.github.enerccio.joi.ui.tabs.SettingsFieldsContributor;
 import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
 import com.github.enerccio.joi.ui.tabs.TabContributors;
 import com.github.enerccio.joi.ui.tabs.TabPlace;
@@ -47,6 +48,7 @@ import com.github.enerccio.llm.commons.ui.widgets.TextAreaPopoverComponent;
 import com.github.enerccio.llm.commons.ui.widgets.UserExtensionAccordion;
 import com.github.enerccio.llm.commons.ui.workspace.BaseWorkspace;
 import com.github.enerccio.llm.commons.utils.UIUtils;
+import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasValue;
 import com.vaadin.flow.component.button.Button;
@@ -60,7 +62,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
-import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.timepicker.TimePicker;
 import org.apache.commons.lang3.StringUtils;
@@ -86,7 +87,7 @@ import java.util.function.Function;
  *     <li>General: the assistant's name and personality, the models of the roles, the voice, the day;</li>
  *     <li>Prompts: the master system template and the other prompts ({@link PromptFields});</li>
  *     <li>Personalities and Moods: the built-in ones (changed or reset) and the user's own;</li>
- *     <li>and what the application adds ({@link SettingsTabContributor}).</li>
+ *     <li>and what the application adds ({@link SettingsTabContributor}, and fields in General: {@link SettingsFieldsContributor}).</li>
  * </ul>
  * General and Prompts are stored by <i>Save</i>; the dialogs of the personalities and moods store at once. A change of
  * General or Prompts not saved yet shows the unsaved hint and freezes the workspace's navigation until it is saved or
@@ -138,7 +139,9 @@ public class UserSettingsPart implements WorkspacePart {
     private Select<TtsModel> ttsModelSelect;
     private Select<Actor> voiceActorSelect;
     private TimePicker dayBoundaryPicker;
-    private IntegerField phoneReturnField;
+    /** The fields of General the application added, and what fills and reads them. */
+    private final List<AbstractField<?, ?>> addedFields = new ArrayList<>();
+    private List<SettingsFieldsContributor.UserFields> added = List.of();
     private SummaryFields summaryFields;
     private final Map<PromptField, TextAreaPopoverComponent> promptAreas = new LinkedHashMap<>();
     private Grid<Personality> personalityGrid;
@@ -242,9 +245,9 @@ public class UserSettingsPart implements WorkspacePart {
     // general
     // ----------------------------------------------------------------------------------------------------------------
 
-    private Component createGeneral() {
+    private Component createGeneral() throws Exception {
         assistantNameField = new TextField(loc.getValue(J_L.LABEL_ASSISTANT_NAME));
-        assistantNameField.setPlaceholder(JoiDefaults.ASSISTANT_NAME);
+        assistantNameField.setPlaceholder(personaService.defaults().assistantName());
         assistantNameField.setHelperText(loc.getValue(J_L.HELP_ASSISTANT_NAME));
 
         userNameField = new TextField(loc.getValue(J_L.LABEL_USER_NAME));
@@ -277,11 +280,8 @@ public class UserSettingsPart implements WorkspacePart {
         dayBoundaryPicker.setPlaceholder(JoiDefaults.DAY_BOUNDARY);
         dayBoundaryPicker.setClearButtonVisible(true);
 
-        phoneReturnField = new IntegerField(loc.getValue(J_L.LABEL_PHONE_RETURN_MINUTES));
-        phoneReturnField.setMin(0);
-        phoneReturnField.setPlaceholder(String.valueOf(JoiDefaults.PHONE_RETURN_MINUTES));
-        phoneReturnField.setHelperText(loc.getValue(J_L.HELP_PHONE_RETURN_MINUTES));
-        phoneReturnField.setClearButtonVisible(true);
+        added = contributors.userFields();
+        added.forEach(fields -> addedFields.addAll(fields.create()));
 
         summaryFields = new SummaryFields().create();
 
@@ -291,7 +291,8 @@ public class UserSettingsPart implements WorkspacePart {
         form.setColspan(personalitySelect, 2);
         // each role beside its model in privacy mode
         modelBoxes.forEach((type, box) -> form.add(box, privateBoxes.get(type)));
-        form.add(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField);
+        form.add(ttsModelSelect, voiceActorSelect, dayBoundaryPicker);
+        addedFields.forEach(form::add);
         summaryFields.addTo(form);
         form.addClassName(CssStyles.FORM_PADDING_BOTTOM);
         return form;
@@ -474,7 +475,8 @@ public class UserSettingsPart implements WorkspacePart {
         List<HasValue<?, ?>> fields = new ArrayList<>(List.of(assistantNameField, userNameField, personalitySelect));
         fields.addAll(modelBoxes.values());
         fields.addAll(privateBoxes.values());
-        fields.addAll(List.of(ttsModelSelect, voiceActorSelect, dayBoundaryPicker, phoneReturnField));
+        fields.addAll(List.of(ttsModelSelect, voiceActorSelect, dayBoundaryPicker));
+        fields.addAll(addedFields);
         fields.addAll(summaryFields.fields());
         fields.addAll(promptAreas.values());
         return fields;
@@ -567,7 +569,7 @@ public class UserSettingsPart implements WorkspacePart {
         voiceActorSelect.setValue(find(actors, Actor::getId, setting.getVoiceActor()));
 
         dayBoundaryPicker.setValue(parseTime(setting.getDayBoundary()));
-        phoneReturnField.setValue(setting.getPhoneReturnMinutes());
+        added.forEach(fields -> fields.load(setting));
         summaryFields.load(setting, null, ais, RoleModels.find(ais, setting.getChatModel()));
 
         for (PromptField field : promptAreas.keySet()) {
@@ -647,7 +649,7 @@ public class UserSettingsPart implements WorkspacePart {
             setting.setTtsModel(ttsModelSelect.getValue() == null ? null : ttsModelSelect.getValue().getId());
             setting.setVoiceActor(voiceActorSelect.getValue() == null ? null : voiceActorSelect.getValue().getId());
             setting.setDayBoundary(dayBoundaryPicker.getValue() == null ? null : dayBoundaryPicker.getValue().toString());
-            setting.setPhoneReturnMinutes(phoneReturnField.getValue() == null ? null : Math.max(0, phoneReturnField.getValue()));
+            added.forEach(fields -> fields.store(setting));
             summaryFields.save(setting);
             for (PromptField field : promptAreas.keySet()) {
                 field.setOfUser(setting, promptAreas.get(field).getValue());

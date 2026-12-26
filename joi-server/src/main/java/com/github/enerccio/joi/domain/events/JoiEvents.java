@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.events;
 
 /**
  * The kinds of the events the server tells an assistant about ({@code QueuedEvent.kind}, {@code ChatMessage.eventKind}).
- * A kind is stored, so it never changes.
+ * A kind is stored, so it never changes. Those of the assistant are {@code AssistantEvents}.
  */
 public final class JoiEvents {
 
@@ -40,12 +40,6 @@ public final class JoiEvents {
     public static final String OUTFIT_CHANGED = "body.outfit_changed";
 
     /**
-     * A task of hers ended (payload: {@code task}, its uuid; {@code status}: {@code done}, {@code failed}, {@code denied} or
-     * {@code cancelled}). The text has what she is told, the result of a search included.
-     */
-    public static final String TASK_ENDED = "task.ended";
-
-    /**
      * A summary was made (payload: {@code summary}, its uuid; {@code type}: {@code day}, {@code week}, {@code month} or
      * {@code year}; {@code partial}: a part of a day made from messages). The text has the summary, so she can react.
      */
@@ -68,17 +62,6 @@ public final class JoiEvents {
      * took or ended herself with {@code set_stance} and {@code end_stance} is not an event.
      */
     public static final String STANCE_ENDED = "stance.ended";
-
-    /**
-     * What an extension told her ({@code JoiExtensionContext.tell}): {@code extension.<symbolic name>.<kind>}, the kind the
-     * extension's own (payload: the extension's).
-     */
-    /** An alert she set went off ({@code AlertService}); payload: {@code alert}, {@code function}. */
-    public static final String ALERT_WENT_OFF = "alert.went_off";
-
-    public static String extension(String owner, String kind) {
-        return "extension." + owner + "." + kind;
-    }
 
     private JoiEvents() {
     }

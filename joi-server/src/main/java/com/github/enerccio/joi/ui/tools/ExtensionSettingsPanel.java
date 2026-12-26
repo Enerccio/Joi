@@ -10,8 +10,9 @@ import com.github.enerccio.joi.extensions.ExtensionHook;
 import com.github.enerccio.joi.extensions.ExtensionConfig;
 import com.github.enerccio.joi.extensions.ExtensionSetting;
 import com.github.enerccio.joi.extensions.ExtensionSettings;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.joi.ui.JoiCssStyles;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -77,7 +78,7 @@ public class ExtensionSettingsPanel {
     public Component create() {
         layout = new VerticalLayout();
         layout.setPadding(false);
-        layout.addClassName(JoiCssStyles.EXTENSION_SETTINGS);
+        layout.addClassName(AssistantCssStyles.EXTENSION_SETTINGS);
         for (Map.Entry<String, ExtensionSettings> entry : extensions.allSettings()) {
             layout.add(section(entry.getKey(), entry.getValue()));
         }
@@ -95,9 +96,9 @@ public class ExtensionSettingsPanel {
             section.add(description);
         }
         Span help = new Span(loc.getValue(switch (scope) {
-            case APP -> J_L.HELP_EXTENSION_SETTINGS_APP;
-            case USER -> J_L.HELP_EXTENSION_SETTINGS_USER;
-            case JOI -> J_L.HELP_EXTENSION_SETTINGS_JOI;
+            case APP -> A_L.HELP_EXTENSION_SETTINGS_APP;
+            case USER -> A_L.HELP_EXTENSION_SETTINGS_USER;
+            case JOI -> A_L.HELP_EXTENSION_SETTINGS_JOI;
         }));
         help.addClassName(CssStyles.HINT_TEXT);
         section.add(help);
@@ -128,8 +129,8 @@ public class ExtensionSettingsPanel {
                 TextField address = new TextField(hook.label());
                 address.setReadOnly(true);
                 address.setWidthFull();
-                address.addClassName(JoiCssStyles.EXTENSION_HOOK);
-                address.setHelperText(hook.description() != null ? hook.description() : loc.getValue(J_L.HELP_EXTENSION_HOOK));
+                address.addClassName(AssistantCssStyles.EXTENSION_HOOK);
+                address.setHelperText(hook.description() != null ? hook.description() : loc.getValue(A_L.HELP_EXTENSION_HOOK));
                 address.addFocusListener(_ -> address.getElement().executeJs("this.inputElement.select()"));
                 addresses.put(hook.name(), address);
                 section.add(address);
@@ -138,7 +139,7 @@ public class ExtensionSettingsPanel {
         }
         Button save = new Button(loc.getValue(L.LABEL_SAVE), Solid.SAVE.create(), _ -> save(owner));
         save.setThemeName("primary");
-        Button remove = new Button(loc.getValue(J_L.LABEL_REMOVE_EXTENSION_SETTINGS), Solid.TRASH.create(),
+        Button remove = new Button(loc.getValue(A_L.LABEL_REMOVE_EXTENSION_SETTINGS), Solid.TRASH.create(),
                 _ -> ConfirmDialog.show(loc.getValue(L.MSG_CONFIRM_DELETE), () -> clear(owner)));
         section.add(form, new HorizontalLayout(save, remove));
         return section;
@@ -189,11 +190,11 @@ public class ExtensionSettingsPanel {
                     boolean secret = setting != null && setting.secret();
                     boolean here = secret ? place.secrets().contains(key) : place.values().containsKey(key);
                     ToolScope from = here ? null : inForce.from().get(key);
-                    String elsewhere = from == ToolScope.USER ? loc.getValue(J_L.HELP_EXTENSION_SETTING_FROM_USER)
-                            : from == ToolScope.APP ? loc.getValue(J_L.HELP_EXTENSION_SETTING_FROM_APP) : null;
+                    String elsewhere = from == ToolScope.USER ? loc.getValue(A_L.HELP_EXTENSION_SETTING_FROM_USER)
+                            : from == ToolScope.APP ? loc.getValue(A_L.HELP_EXTENSION_SETTING_FROM_APP) : null;
                     if (secret) {
                         input.clear();
-                        input.setHelperText(here ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : elsewhere);
+                        input.setHelperText(here ? loc.getValue(A_L.HELP_WEB_PROXY_AUTH_SAVED) : elsewhere);
                     } else {
                         input.setValue(place.values().getOrDefault(key, ""));
                         // the value in force, greyed out, as her About tab shows the user's settings
@@ -212,7 +213,7 @@ public class ExtensionSettingsPanel {
         try {
             ExtensionSettings settings = settingsService.declared(owner);
             if (settings == null) {
-                Notification.error(loc.getValue(J_L.MSG_EXTENSION_NOT_LOADED));
+                Notification.error(loc.getValue(A_L.MSG_EXTENSION_NOT_LOADED));
                 return;
             }
             Map<String, String> values = new LinkedHashMap<>();

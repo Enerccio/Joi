@@ -5,6 +5,7 @@ import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.web.PageConfig;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
+import com.github.enerccio.joi.domain.settings.AssistantAppSettings;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService.Access;
@@ -148,7 +149,7 @@ public class JoiWorkspaceServiceImpl implements JoiWorkspaceService {
     @Override
     @CommonTxReadOnly
     public WorkspaceLimits limits() throws Exception {
-        return appSettingsService.get().workspaceLimits();
+        return appSettingsService.part(AssistantAppSettings.class, AssistantAppSettings.DEFAULT).workspaceLimits();
     }
 
     @Override

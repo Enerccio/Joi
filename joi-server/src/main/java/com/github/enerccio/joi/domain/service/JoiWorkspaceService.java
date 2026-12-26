@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * The workspace of an assistant: a folder of files of her own (notes, drafts, what her tasks write), kept between her turns, behind the
  * platform's {@link VirtualFileSystem} (a model sees virtual paths such as {@code /notes/plot.md}, never the disk). Each assistant has
- * her own; the limits are the administrator's ({@code JoiAppSettings}), the same for all. Her turns and her tasks use the same files
+ * her own; the limits are the administrator's ({@code AssistantAppSettings}), the same for all. Her turns and her tasks use the same files
  * through the same lock.
  * <p>
  * Files and folders can be marked <b>private</b> (see {@code DESIGN.md} → Privacy mode): only a private model ({@code PrivateModel}) in

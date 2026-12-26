@@ -8,8 +8,8 @@ import com.github.enerccio.joi.domain.web.SearchSource;
 import com.github.enerccio.joi.domain.web.SearchSourceType;
 import com.github.enerccio.joi.domain.web.WebException;
 import com.github.enerccio.joi.domain.web.WebSearchConfig;
-import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.joi.ui.JoiCssStyles;
+import com.github.enerccio.joi.loc.A_L;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -89,14 +89,14 @@ public class WebSourceDialog extends Dialog {
     }
 
     public void create() {
-        setHeaderTitle(loc.getValue(J_L.LABEL_SOURCE));
+        setHeaderTitle(loc.getValue(A_L.LABEL_SOURCE));
         setWidth("min(44em, 95vw)");
         setCloseOnOutsideClick(false);
 
         name = new TextField(loc.getValue(L.LABEL_NAME));
         name.setValue(source == null ? "" : StringUtils.defaultString(source.name()));
         type = new Select<>();
-        type.setLabel(loc.getValue(J_L.LABEL_SOURCE_TYPE));
+        type.setLabel(loc.getValue(A_L.LABEL_SOURCE_TYPE));
         type.setItems(SearchSourceType.values());
         type.setItemLabelGenerator(kind -> label(loc, kind));
         type.setWidth("18rem");
@@ -105,42 +105,42 @@ public class WebSourceDialog extends Dialog {
         head.setPadding(false);
         head.setWrap(true);
 
-        enabled = new Checkbox(loc.getValue(J_L.LABEL_SOURCE_ENABLED), source == null || source.enabled());
-        local = new Checkbox(loc.getValue(J_L.LABEL_SOURCE_LOCAL), source != null && source.local());
+        enabled = new Checkbox(loc.getValue(A_L.LABEL_SOURCE_ENABLED), source == null || source.enabled());
+        local = new Checkbox(loc.getValue(A_L.LABEL_SOURCE_LOCAL), source != null && source.local());
         HorizontalLayout flags = new HorizontalLayout(enabled, local);
         flags.setPadding(false);
 
-        url = new TextField(loc.getValue(J_L.LABEL_SOURCE_URL));
+        url = new TextField(loc.getValue(A_L.LABEL_SOURCE_URL));
         url.setValue(source == null ? "" : StringUtils.defaultString(source.url()));
-        url.setHelperText(loc.getValue(J_L.HELP_SOURCE_URL));
+        url.setHelperText(loc.getValue(A_L.HELP_SOURCE_URL));
         url.setWidthFull();
-        key = new PasswordField(loc.getValue(J_L.LABEL_SOURCE_API_KEY));
-        key.setHelperText(keySaved ? loc.getValue(J_L.HELP_SOURCE_KEY_SAVED) : null);
+        key = new PasswordField(loc.getValue(A_L.LABEL_SOURCE_API_KEY));
+        key.setHelperText(keySaved ? loc.getValue(A_L.HELP_SOURCE_KEY_SAVED) : null);
         key.setWidthFull();
         key.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
-        removeKey = new Checkbox(loc.getValue(J_L.LABEL_SOURCE_REMOVE_KEY));
+        removeKey = new Checkbox(loc.getValue(A_L.LABEL_SOURCE_REMOVE_KEY));
         removeKey.setVisible(keySaved);
-        engineId = new TextField(loc.getValue(J_L.LABEL_SOURCE_ENGINE_ID));
+        engineId = new TextField(loc.getValue(A_L.LABEL_SOURCE_ENGINE_ID));
         engineId.setValue(source == null ? "" : StringUtils.defaultString(source.engineId()));
         engineId.setWidthFull();
-        sites = new TextArea(loc.getValue(J_L.LABEL_SOURCE_SITES));
+        sites = new TextArea(loc.getValue(A_L.LABEL_SOURCE_SITES));
         sites.setValue(source == null ? "" : String.join("\n", source.sites()));
-        sites.setHelperText(loc.getValue(J_L.HELP_SOURCE_SITES));
+        sites.setHelperText(loc.getValue(A_L.HELP_SOURCE_SITES));
         sites.setWidthFull();
         sites.setMinRows(2);
-        proxy = new TextField(loc.getValue(J_L.LABEL_SOURCE_PROXY));
+        proxy = new TextField(loc.getValue(A_L.LABEL_SOURCE_PROXY));
         proxy.setValue(source == null ? "" : StringUtils.defaultString(source.proxy()));
         proxy.setWidthFull();
         type.addValueChangeListener(e -> kindChanged());
 
-        query = new TextField(loc.getValue(J_L.LABEL_TEST_QUERY));
+        query = new TextField(loc.getValue(A_L.LABEL_TEST_QUERY));
         query.setValue("Joi assistant");
-        Button test = new Button(loc.getValue(J_L.LABEL_TEST), e -> test());
+        Button test = new Button(loc.getValue(A_L.LABEL_TEST), e -> test());
         HorizontalLayout testRow = new HorizontalLayout(query, test);
         testRow.setPadding(false);
         testRow.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.END);
         result = new Span();
-        result.addClassName(JoiCssStyles.TEST_RESULT);
+        result.addClassName(AssistantCssStyles.TEST_RESULT);
 
         VerticalLayout content = new VerticalLayout(head, flags, url, key, removeKey, engineId, sites, proxy, testRow, result);
         content.setPadding(false);
@@ -183,11 +183,11 @@ public class WebSourceDialog extends Dialog {
                     StringUtils.defaultIfBlank(query.getValue().strip(), "Joi"));
             long ms = (System.nanoTime() - started) / 1_000_000;
             String first = found.hits().isEmpty() ? "-" : found.hits().getFirst().title();
-            result.setText(String.format(loc.getValue(J_L.MSG_TEST_RESULTS), found.hits().size(), ms, first));
+            result.setText(String.format(loc.getValue(A_L.MSG_TEST_RESULTS), found.hits().size(), ms, first));
             result.addClassName(CssStyles.TEXT_SUCCESS);
             result.removeClassName(CssStyles.TEXT_ERROR);
         } catch (WebException e) {
-            result.setText(String.format(loc.getValue(J_L.MSG_TEST_FAILED), e.getMessage()));
+            result.setText(String.format(loc.getValue(A_L.MSG_TEST_FAILED), e.getMessage()));
             result.addClassName(CssStyles.TEXT_ERROR);
             result.removeClassName(CssStyles.TEXT_SUCCESS);
         } catch (Exception e) {
@@ -204,18 +204,18 @@ public class WebSourceDialog extends Dialog {
         SearchSource draft = draft();
         boolean invalid = false;
         if (draft.type() == SearchSourceType.SEARXNG && draft.url() == null) {
-            url.setErrorMessage(loc.getValue(J_L.MSG_SOURCE_NEEDS_URL));
+            url.setErrorMessage(loc.getValue(A_L.MSG_SOURCE_NEEDS_URL));
             url.setInvalid(true);
             invalid = true;
         }
         boolean hasKey = !key.isEmpty() || (keySaved && !removeKey.getValue());
         if (draft.type().needsKey() && !hasKey) {
-            key.setErrorMessage(loc.getValue(J_L.MSG_SOURCE_NEEDS_KEY));
+            key.setErrorMessage(loc.getValue(A_L.MSG_SOURCE_NEEDS_KEY));
             key.setInvalid(true);
             invalid = true;
         }
         if (draft.type() == SearchSourceType.GOOGLE && draft.engineId() == null) {
-            engineId.setErrorMessage(loc.getValue(J_L.MSG_SOURCE_NEEDS_ENGINE));
+            engineId.setErrorMessage(loc.getValue(A_L.MSG_SOURCE_NEEDS_ENGINE));
             engineId.setInvalid(true);
             invalid = true;
         }
@@ -230,12 +230,12 @@ public class WebSourceDialog extends Dialog {
     /** The label of a kind, for the sources grid. */
     public static String label(Localization loc, SearchSourceType kind) {
         return loc.getValue(switch (kind) {
-            case DDGS -> J_L.LABEL_SOURCE_TYPE_DDGS;
-            case SEARXNG -> J_L.LABEL_SOURCE_TYPE_SEARXNG;
-            case GOOGLE -> J_L.LABEL_SOURCE_TYPE_GOOGLE;
-            case BRAVE -> J_L.LABEL_SOURCE_TYPE_BRAVE;
-            case TAVILY -> J_L.LABEL_SOURCE_TYPE_TAVILY;
-            case PERPLEXITY -> J_L.LABEL_SOURCE_TYPE_PERPLEXITY;
+            case DDGS -> A_L.LABEL_SOURCE_TYPE_DDGS;
+            case SEARXNG -> A_L.LABEL_SOURCE_TYPE_SEARXNG;
+            case GOOGLE -> A_L.LABEL_SOURCE_TYPE_GOOGLE;
+            case BRAVE -> A_L.LABEL_SOURCE_TYPE_BRAVE;
+            case TAVILY -> A_L.LABEL_SOURCE_TYPE_TAVILY;
+            case PERPLEXITY -> A_L.LABEL_SOURCE_TYPE_PERPLEXITY;
         });
     }
 }

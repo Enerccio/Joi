@@ -2,7 +2,6 @@
 # read by CoreBoundaryTest).
 #
 #   core       the character, the chat turn, bodies, speech and their UI: never names an assistant class
-#   split      has parts of both and is still to be split; counts as core
 #   assistant  nodes, alerts, the web, tasks, the workspace, events, tools, extensions and the application shell
 #
 # "<side> <package>/*" is every class directly in the package (not in the packages below it). "<side> <package>:" names classes, with
@@ -17,9 +16,9 @@ assistant api:
     AssistantApi NodeEndpoint
 
 core defaults:
-    MoodDefault PersonalityDefault
-split defaults:
-    JoiDefaults
+    DefaultsProvider JoiDefaults MoodDefault PersonalityDefault
+assistant defaults:
+    AssistantDefaults JoiDefaultsProvider
 
 assistant domain/alerts/*
 core domain/animations/*
@@ -45,11 +44,9 @@ core domain/components/*
 assistant domain/documents/*
 
 core domain/events:
-    CharacterEvent EventSink EventSinks NewEvent
-split domain/events:
-    JoiEvents
+    CharacterEvent EventSink EventSinks JoiEvents NewEvent
 assistant domain/events:
-    QueuedEventPlan QueuedEventSink
+    AssistantEvents QueuedEventPlan QueuedEventSink
 
 assistant domain/extensions/*
 core domain/jobs/*
@@ -98,8 +95,10 @@ assistant domain/service/impl:
     QueuedEventServiceImpl ToolMetadataServiceImpl ToolPermissionServiceImpl WebResultServiceImpl WebTaskServiceImpl
     WebToolSettingsServiceImpl
 
-split domain/settings:
+core domain/settings:
     JoiAppSettings
+assistant domain/settings:
+    AssistantAppSettings
 
 core domain/summary/*
 
@@ -109,17 +108,17 @@ core domain/templates:
     OutfitImageTemplateData PartImageTemplateData PartRequestTemplateData PeriodSummaryTemplateData PrivacyTemplateData
     RecalledMemoriesTemplateData SelfImageTemplateData SummaryEventTemplateData SummaryTemplateData ToolImagesTemplateData
 assistant domain/templates:
-    AlertEventTemplateData ExtensionEventTemplateData ExtensionTaskTemplateData NodeEventTemplateData TaskEventTemplateData
-    WebPromptTemplateData WebTaskTemplateData
+    AlertEventTemplateData AssistantTemplateDescription ExtensionEventTemplateData ExtensionTaskTemplateData NodeEventTemplateData
+    TaskEventTemplateData WebPromptTemplateData WebTaskTemplateData
 
 assistant domain/tools/*
 assistant domain/web/*
 assistant extensions/*
 
-split loc:
+core loc:
     J_L JoiLocalizationBundleEN
 assistant loc:
-    JoiLocalizationOverride
+    A_L AssistantLocalizationBundleEN JoiLocalizationOverride
 
 core tts/*
 core tts/audio/*
@@ -129,9 +128,9 @@ core tts/model/*
 core tts/text/*
 
 core ui:
-    JoiJavascriptLibrary
-split ui:
-    JoiCssStyles
+    JoiCssStyles JoiJavascriptLibrary
+assistant ui:
+    AssistantCssStyles
 
 core ui/animations/*
 core ui/bodies/*
@@ -152,8 +151,10 @@ core ui/extensions/*
 core ui/jobs/*
 assistant ui/main/*
 
-split ui/settings:
+core ui/settings:
     AppSettingsPanel
+assistant ui/settings:
+    PhoneReturnField WorkspaceLimitFields
 
 core ui/tabs/*
 assistant ui/tools/*

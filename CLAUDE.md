@@ -124,11 +124,11 @@ with the code.
   `WorkspaceAutosave`; parts in `ui/workspace/parts`). Speech is in `tts/` (servers, voices; copied from Marginalia's
   audiobook plugin, see `MARGINALIA.md`), with `TtsService` keeping the user's TTS models and voice actors as JSON in
   the user setting; ask `AdminGuard`, not the session's `User`, whether someone is an administrator.
-  Built-in texts and values are in `defaults/JoiDefaults` (like Marginalia's `Defaults`); a setting resolves along the
+  Built-in texts and values are in `defaults/JoiDefaults` (like Marginalia's `Defaults`; the assistant's in `AssistantDefaults`; which ones the core uses says the bean `DefaultsProvider`); a setting resolves along the
   chain assistant → `JoiUserSetting` → `JoiDefaults` (`domain/persona/JoiPromptField`, `PersonaService`).
-  **Every prompt sent to a model is such a template**, so the user can change it: a `JoiPromptField` (fields on `Joi`,
-  `JoiUserSetting` and `PersonaAttributes`, the default in `JoiDefaults`, its variables in a `*TemplateData` with
-  `@JoiTemplateDescription`, a label in `PromptAreas`), shown in both Templates tabs and rendered with
+  **Every prompt sent to a model is such a template**, so the user can change it: a `PromptField` (the core's `JoiPromptField`, the assistant's `AssistantPromptField`; fields on `Joi`,
+  `JoiUserSetting` and `PersonaAttributes`, the default in `JoiDefaults` or `AssistantDefaults`, its variables in a `*TemplateData` with
+  `@JoiTemplateDescription` or `@AssistantTemplateDescription`, its label and its number, the place in the tabs), shown in both Templates tabs and rendered with
   `PersonaService.render(joi, field, data)`. Never build a prompt from hard-coded strings in a service.
   The API's configuration is the platform's `ApiConfiguration` (the bean in `container-config.xml`: `joi.api.no-auth`, `joi.api.no-auth-user`,
   `joi.api.public-url`, `joi.api.local-socket`; no auth is on in `jetty:run` through the pom); what the administrator offers is the platform's
@@ -136,7 +136,7 @@ with the code.
   Template data extends `domain/templates/JoiTemplateData` (`{{char}}` / `{{user}}`); don't name a variable after a
   SillyTavern macro (`personality`, `persona`, `description`, `scenario`, `time`, `date`, `weekday`, `summary`, `model`...; the list is the
   platform's `TemplateData`): the platform swallows it. Text areas for
-  prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*`, styles in `frontend/styles/joi-styles.css` + `JoiCssStyles`. Tests
+  prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*` (the assistant's in `loc/A_L` + `AssistantLocalizationBundle*`), styles in `frontend/styles/joi-styles.css` + `JoiCssStyles` (the assistant's in `assistant-styles.css` + `AssistantCssStyles`). A core class never names an assistant class (`CoreBoundaryTest`, `DESIGN.md` → Core and assistant). Tests
   extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml`.
 - `joi-node/` — the reference node (`com.github.enerccio.joi.node`): `ServerClient` (HTTP API, device grant, her
   body's files cached by hash), `NodeSocket` (the node WebSocket), `AvatarDirector` (what her body plays: idle,

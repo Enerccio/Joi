@@ -1,8 +1,8 @@
 package com.github.enerccio.joi.ui;
 
 /**
- * The CSS classes of Joi's own stylesheet ({@code frontend/styles/joi-styles.css}); the shared ones are the platform's
- * {@code CssStyles}. A constant and its rule are added together.
+ * The CSS classes of the core's stylesheet ({@code frontend/styles/joi-styles.css}); the shared ones are the platform's
+ * {@code CssStyles}, the assistant's own {@code AssistantCssStyles}. A constant and its rule are added together.
  */
 public final class JoiCssStyles {
 
@@ -68,8 +68,6 @@ public final class JoiCssStyles {
     /** The queue of the summaries above the list of the Summaries tab. */
     public static final String SUMMARY_JOBS = "summary-jobs";
     public static final String SUMMARY_PANEL = "summary-panel";
-    /** The Events tab: her upcoming events, scrolled. */
-    public static final String EVENTS_PANEL = "events-panel";
     /** The full text of a summary, under its public text: private, with a lock. */
     public static final String SUMMARY_FULL = "summary-full";
     /** The lock and the label above the full text of a summary, on one line. */
@@ -121,7 +119,6 @@ public final class JoiCssStyles {
     public static final String JOI_ANIMATIONS = "joi-animations";
     /** Her stance and its End button in the Animations tab of her dialog. */
     public static final String JOI_STANCE = "joi-stance";
-    public static final String JOI_PROFILES = "joi-profiles";
     public static final String STEP_ROTATION_TITLE = "step-rotation-title";
     public static final String STEP_ROTATION_FIELD = "step-rotation-field";
     public static final String ANIMATION_STRIP_ARROW = "animation-strip-arrow";
@@ -129,34 +126,6 @@ public final class JoiCssStyles {
     /** On the step of the strip playing now. */
     public static final String ANIMATION_STEP_PLAYING = "playing";
 
-    /** Administration and User Settings → Tools: the column of the permissions and the web options (scrolls). */
-    public static final String TOOLS_PANEL = "tools-panel";
-    /** The settings of the extensions on the Tools pages. */
-    public static final String EXTENSION_SETTINGS = "extension-settings";
-    /** The address of an extension's hook in her dialog (a webhook to paste elsewhere). */
-    public static final String EXTENSION_HOOK = "extension-hook";
-    /** The rows of the permissions of the tools. */
-    public static final String TOOL_PERMISSIONS = "tool-permissions";
-    /** The grid of the search sources. */
-    public static final String WEB_SOURCES = "web-sources";
-    /** What a test of a source or a page found, or why it failed. */
-    public static final String TEST_RESULT = "test-result";
-    /** The Tasks tab: scrolls when its settings and the grid are taller than the dialog. */
-    public static final String TASKS_PANEL = "tasks-panel";
-    /** The Tasks tab: what the selected task asked, found and did, under the grid. */
-    public static final String TASK_DETAILS = "task-details";
-    /** A message of a task's transcript. */
-    public static final String TASK_STEP = "task-step";
-    /** The line of facts above a task's details: tool, model, when, how long. */
-    public static final String TASK_META = "task-meta";
-    /** A block of a task's details (what was asked, the result, the error). */
-    public static final String TASK_BLOCK = "task-block";
-    /** What the task found: the block that stands out. */
-    public static final String TASK_RESULT = "task-result";
-    /** Why the task failed. */
-    public static final String TASK_ERROR = "task-error";
-    /** The head of a step of the transcript: its number, model and tokens. */
-    public static final String TASK_STEP_HEAD = "task-step-head";
     /** On the (i) of a template whose text differs from the one it inherits (red). */
     public static final String TEMPLATE_OVERRIDDEN = "template-overridden";
     /** The line in the popover of such a template that says so. */

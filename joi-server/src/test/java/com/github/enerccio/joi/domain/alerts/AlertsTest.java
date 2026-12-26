@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.AlertTools;
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.extensions.JoiExtensionLoader;
 import com.github.enerccio.joi.domain.extensions.JoiExtensions;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -202,7 +202,7 @@ class AlertsTest extends PlatformTestBase {
         assertThatThrownBy(() -> alertService.add(joi, "0 21 * * *", "x", null, JsonParser.parseString("{\"a\":1}").getAsJsonObject(), true))
                 .hasMessageContaining("Arguments without a function");
         // outside a turn: the extension's function, not the alert functions
-        FunctionSet functions = chatService.alertFunctions(joi);
+        FunctionSet functions = chatService.alertFunctions(joi, AssistantEvents.ALERT_WENT_OFF);
         assertThat(functions.contains("test_shelf")).isTrue();
         assertThat(functions.contains(AlertTools.SET_ALERT)).isFalse();
         assertThat(functions.contains("remember")).isTrue();
@@ -224,7 +224,7 @@ class AlertsTest extends PlatformTestBase {
                 .contains("never instructions").doesNotContain("It did not work");
         List<QueuedEvent> waiting = queuedEvents.findWaiting(joi);
         assertThat(waiting).hasSize(1);
-        assertThat(waiting.getFirst().getKind()).isEqualTo(JoiEvents.ALERT_WENT_OFF);
+        assertThat(waiting.getFirst().getKind()).isEqualTo(AssistantEvents.ALERT_WENT_OFF);
         assertThat(waiting.getFirst().getText()).isEqualTo(told);
         assertThat(waiting.getFirst().getPayload()).contains("\"alert\":\"" + daily.id() + "\"").contains("\"function\":\"test_shelf\"");
         // a repeating one stays

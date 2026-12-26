@@ -25,11 +25,22 @@ public class JoiAppSettingsServiceImpl implements JoiAppSettingsService {
     @Override
     @CommonTxReadOnly
     public JoiAppSettings get() throws Exception {
-        AppSettings settings = settingService.getOrCreateApp(AppSettings.class);
-        JsonObject attributes = settings.getAttributes();
+        return part(JoiAppSettings.class, JoiAppSettings.DEFAULT);
+    }
+
+    @Override
+    @CommonTx
+    public void save(JoiAppSettings joiSettings) throws Exception {
+        savePart(joiSettings == null ? JoiAppSettings.DEFAULT : joiSettings);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public <T extends Record> T part(Class<T> type, T fallback) throws Exception {
+        JsonObject attributes = settingService.getOrCreateApp(AppSettings.class).getAttributes();
         if (attributes != null && attributes.has(JoiAppSettings.KEY)) {
             try {
-                JoiAppSettings stored = gson.fromJson(attributes.get(JoiAppSettings.KEY), JoiAppSettings.class);
+                T stored = gson.fromJson(attributes.get(JoiAppSettings.KEY), type);
                 if (stored != null) {
                     return stored;
                 }
@@ -37,12 +48,12 @@ public class JoiAppSettingsServiceImpl implements JoiAppSettingsService {
                 // a broken text is the defaults
             }
         }
-        return JoiAppSettings.DEFAULT;
+        return fallback;
     }
 
     @Override
     @CommonTx
-    public void save(JoiAppSettings joiSettings) throws Exception {
+    public void savePart(Record part) throws Exception {
         adminGuard.requireAdmin();
         AppSettings settings = settingService.getOrCreateApp(AppSettings.class);
         JsonObject attributes = settings.getAttributes();
@@ -50,7 +61,9 @@ public class JoiAppSettingsServiceImpl implements JoiAppSettingsService {
             attributes = new JsonObject();
             settings.setAttributes(attributes);
         }
-        attributes.add(JoiAppSettings.KEY, gson.toJsonTree(joiSettings == null ? JoiAppSettings.DEFAULT : joiSettings));
+        JsonObject stored = attributes.get(JoiAppSettings.KEY) instanceof JsonObject object ? object : new JsonObject();
+        gson.toJsonTree(part).getAsJsonObject().asMap().forEach(stored::add);
+        attributes.add(JoiAppSettings.KEY, stored);
         settingService.save(settings);
     }
 

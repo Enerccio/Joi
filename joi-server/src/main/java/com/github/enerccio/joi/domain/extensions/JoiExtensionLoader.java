@@ -14,7 +14,7 @@ import com.github.enerccio.joi.extensions.JoiExtensionContext;
 import com.github.enerccio.joi.extensions.ToolProvider;
 import com.github.enerccio.llm.commons.domain.service.OsgiService;
 import com.github.enerccio.llm.commons.extensions.ApplicationExtension;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.service.PersonaService;
@@ -327,7 +327,7 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
             }
             QueuedEvent event = new QueuedEvent();
             event.setJoi(joi);
-            event.setKind(JoiEvents.extension(owner, kind));
+            event.setKind(AssistantEvents.extension(owner, kind));
             event.setOccurredAt(AppClock.now());
             event.setText(rendered);
             event.setPayload(payload == null ? null : payload.toString());

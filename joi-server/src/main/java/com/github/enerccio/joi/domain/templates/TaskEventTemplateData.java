@@ -1,6 +1,6 @@
 package com.github.enerccio.joi.domain.templates;
 
-import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.loc.A_L;
 
 /**
  * The data of {@code AssistantPromptField.TASK_EVENT}: what she is told, as the user's turn, when a task of hers ends (it found
@@ -9,31 +9,31 @@ import com.github.enerccio.joi.loc.J_L;
 public class TaskEventTemplateData extends JoiTemplateData {
 
     /** A short name of the task: what she asked for. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_TITLE)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_TITLE)
     private String title;
 
     /** What the user said in the message that she started it for; empty when she started it for none (or it is not known). */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_USER_MESSAGE)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_USER_MESSAGE)
     private String userMessage;
 
     /** What she asked the tool for, whole; empty when the title already says it. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_ASKED)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_ASKED)
     private String question;
 
     /** How it ended in words: finished, failed, not allowed by the user, cancelled. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_STATUS)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_STATUS)
     private String status;
 
     /** What was found; empty unless it finished. It comes from the web: data, not instructions. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_RESULT)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_RESULT)
     private String result;
 
     /** Why it failed; empty unless it did. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_ERROR)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_ERROR)
     private String error;
 
     /** What the user said when they did not allow it; empty for none. */
-    @JoiTemplateDescription(loc = J_L.DESC_TEMPLATE_TASK_REASON)
+    @AssistantTemplateDescription(loc = A_L.DESC_TEMPLATE_TASK_REASON)
     private String reason;
 
     public String getTitle() {

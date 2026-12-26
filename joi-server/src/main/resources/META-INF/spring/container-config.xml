@@ -4,8 +4,8 @@
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:aop="http://www.springframework.org/schema/aop"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd http://www.springframework.org/schema/aop https://www.springframework.org/schema/aop/spring-aop.xsd">
 
-    <!-- the platform's texts (L: its LocalizationBundle*) and Joi's (J_L, JoiLocalizationBundle*); the override below puts Joi's
-         name and wording over a few of them -->
+    <!-- the platform's texts (L: its LocalizationBundle*), the core's (J_L, JoiLocalizationBundle*) and the assistant's (A_L,
+         AssistantLocalizationBundle*); the override below puts Joi's name and wording over a few of them -->
     <bean name="localization" class="com.github.enerccio.llm.commons.loc.LocalizationImpl">
         <property name="defaultLanguageCode" value="${joi.default-language:}" />
         <property name="bundles">
@@ -24,6 +24,7 @@
         <property name="texts">
             <list>
                 <bean class="com.github.enerccio.joi.loc.JoiLocalizationBundleEN" />
+                <bean class="com.github.enerccio.joi.loc.AssistantLocalizationBundleEN" />
             </list>
         </property>
     </bean>

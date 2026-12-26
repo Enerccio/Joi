@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.ui.tools;
 
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.joi.ui.JoiCssStyles;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.joi.ui.tabs.SettingsTabContributor;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -28,7 +28,7 @@ public class ToolsPanel implements SettingsTabContributor.Panel {
         VerticalLayout layout = new VerticalLayout(permissions.create(), webSearch.create(), extensionSettings.create());
         layout.setWidthFull();
         layout.setPadding(true);
-        layout.addClassName(JoiCssStyles.TOOLS_PANEL);
+        layout.addClassName(AssistantCssStyles.TOOLS_PANEL);
         permissions.load(null);
         return layout;
     }

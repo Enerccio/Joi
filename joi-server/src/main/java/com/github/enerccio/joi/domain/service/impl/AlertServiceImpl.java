@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.alerts.Alert;
 import com.github.enerccio.joi.domain.alerts.AlertTime;
 import com.github.enerccio.joi.domain.alerts.Alerts;
 import com.github.enerccio.joi.domain.chat.ChatService;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.tools.AssistantPromptField;
@@ -176,7 +176,7 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
             throw new IllegalArgumentException("Arguments without a function: name the function, or leave the arguments out for a reminder");
         }
         if (name != null && check) {
-            FunctionSet functions = chatService.alertFunctions(joi);
+            FunctionSet functions = chatService.alertFunctions(joi, AssistantEvents.ALERT_WENT_OFF);
             FunctionDefinition definition = functions.getDefinitions().stream().filter(f -> f.getName().equals(name)).findFirst().orElse(null);
             if (definition == null) {
                 throw new IllegalArgumentException("The function " + name + " cannot be called by an alert: it is not one of your functions "
@@ -436,7 +436,7 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
         }
         if (alert.function() != null) {
             try {
-                FunctionSet functions = chatService.alertFunctions(joi);
+                FunctionSet functions = chatService.alertFunctions(joi, AssistantEvents.ALERT_WENT_OFF);
                 if (!functions.contains(alert.function())) {
                     data.setError("The function " + alert.function() + " is not one of your functions now (denied meanwhile, its extension "
                             + "not loaded, or not set up)");
@@ -472,7 +472,7 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
             }
             QueuedEvent event = new QueuedEvent();
             event.setJoi(joi);
-            event.setKind(JoiEvents.ALERT_WENT_OFF);
+            event.setKind(AssistantEvents.ALERT_WENT_OFF);
             event.setOccurredAt(AppClock.now());
             event.setText(rendered);
             event.setPayload(payload.toString());

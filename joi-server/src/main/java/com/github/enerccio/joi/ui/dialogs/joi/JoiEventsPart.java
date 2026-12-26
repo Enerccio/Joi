@@ -6,7 +6,8 @@ import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.alerts.Alert;
 import com.github.enerccio.joi.domain.service.AlertService;
 import com.github.enerccio.joi.domain.service.QueuedEventService;
-import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.loc.A_L;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
@@ -61,24 +62,24 @@ public class JoiEventsPart implements JoiDialogPart {
     private static final DateTimeFormatter NEXT = DateTimeFormatter.ofPattern("EEE yyyy-MM-dd HH:mm", Locale.ENGLISH);
 
     @Override
-    public J_L caption() {
-        return J_L.LABEL_EVENTS_TAB;
+    public A_L caption() {
+        return A_L.LABEL_EVENTS_TAB;
     }
 
     @Override
     public Component create() {
-        H4 alertsTitle = new H4(loc.getValue(J_L.LABEL_HER_ALERTS));
-        Span alertsHint = new Span(loc.getValue(J_L.HELP_ALERTS));
+        H4 alertsTitle = new H4(loc.getValue(A_L.LABEL_HER_ALERTS));
+        Span alertsHint = new Span(loc.getValue(A_L.HELP_ALERTS));
         alertsHint.addClassName(CssStyles.HINT_TEXT);
-        noAlerts = new Span(loc.getValue(J_L.MSG_NO_ALERTS));
+        noAlerts = new Span(loc.getValue(A_L.MSG_NO_ALERTS));
         noAlerts.addClassName(CssStyles.HINT_TEXT);
         alerts = new Div();
         alerts.addClassNames(JoiCssStyles.CHAT_TRANSCRIPT_CONTENT);
         alerts.setWidthFull();
-        H4 eventsTitle = new H4(loc.getValue(J_L.LABEL_WAITING_EVENTS));
-        Span hint = new Span(loc.getValue(J_L.HELP_EVENTS_TAB));
+        H4 eventsTitle = new H4(loc.getValue(A_L.LABEL_WAITING_EVENTS));
+        Span hint = new Span(loc.getValue(A_L.HELP_EVENTS_TAB));
         hint.addClassName(CssStyles.HINT_TEXT);
-        empty = new Span(loc.getValue(J_L.MSG_NO_UPCOMING_EVENTS));
+        empty = new Span(loc.getValue(A_L.MSG_NO_UPCOMING_EVENTS));
         empty.addClassName(CssStyles.HINT_TEXT);
         list = new Div();
         list.addClassNames(JoiCssStyles.CHAT_TRANSCRIPT_CONTENT);
@@ -86,7 +87,7 @@ public class JoiEventsPart implements JoiDialogPart {
         VerticalLayout layout = new VerticalLayout(alertsTitle, alertsHint, noAlerts, alerts, eventsTitle, hint, empty, list);
         layout.setSizeFull();
         layout.setPadding(false);
-        layout.addClassName(JoiCssStyles.EVENTS_PANEL);
+        layout.addClassName(AssistantCssStyles.EVENTS_PANEL);
         return layout;
     }
 
@@ -130,7 +131,7 @@ public class JoiEventsPart implements JoiDialogPart {
         text.addClassName(JoiCssStyles.CHAT_MARKDOWN);
         Span time = new Span(event.getOccurredAt() == null ? "" : format.format(event.getOccurredAt()));
         time.addClassName(JoiCssStyles.CHAT_META);
-        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_EVENT), () -> delete(event, card)));
+        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(A_L.MSG_CONFIRM_DELETE_EVENT), () -> delete(event, card)));
         delete.setThemeName("error tertiary small");
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));
@@ -144,13 +145,13 @@ public class JoiEventsPart implements JoiDialogPart {
         Div card = new Div();
         card.addClassName(JoiCssStyles.CHAT_MESSAGE);
         ZonedDateTime next = alertService.next(alert);
-        Span when = new Span((alert.once() ? loc.getValue(J_L.LABEL_ALERT_ONCE) : alert.shortCron()) + " · " + loc.getValue(J_L.LABEL_ALERT_NEXT)
+        Span when = new Span((alert.once() ? loc.getValue(A_L.LABEL_ALERT_ONCE) : alert.shortCron()) + " · " + loc.getValue(A_L.LABEL_ALERT_NEXT)
                 + " " + (next == null ? "—" : NEXT.format(next)));
         when.addClassName(JoiCssStyles.CHAT_EVENT_KIND);
         Span note = new Span(StringUtils.defaultString(alert.note()));
-        Span call = new Span(StringUtils.defaultIfBlank(alert.call(), loc.getValue(J_L.LABEL_ALERT_REMINDER)));
+        Span call = new Span(StringUtils.defaultIfBlank(alert.call(), loc.getValue(A_L.LABEL_ALERT_REMINDER)));
         call.addClassName(JoiCssStyles.CHAT_META);
-        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_DELETE_ALERT), () -> deleteAlert(alert, card)));
+        Button delete = new Button(Solid.TRASH.create(), e -> ConfirmDialog.show(loc.getValue(A_L.MSG_CONFIRM_DELETE_ALERT), () -> deleteAlert(alert, card)));
         delete.setThemeName("error tertiary small");
         delete.setTooltipText(loc.getValue(L.LABEL_DELETE));
         delete.setAriaLabel(loc.getValue(L.LABEL_DELETE));

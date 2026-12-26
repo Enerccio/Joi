@@ -167,7 +167,7 @@ change sends the manifest again. The server (`NodeServiceImpl.collect`; it offer
 `/tools`, `/tools private <tool>` and `/tools public <tool>`.
 
 The server can call a node's tool itself, not only through her function `<node>__<tool>`: `NodeService.sessionsWithTool` lists the nodes that offer it (the one with a turn running first) and `NodeService.callTool` runs it, with the turn id and the same timeout and cancellation. `offer_file_to_clipboard` and `offer_file` (see [Server tools](tools.md)) are built on that. `FileOffers` (`domain/node`) holds her offers of
-files in memory: a random id → the assistant, the path, whether the turn was private, until when (`JoiAppSettings.fileOfferHours`).
+files in memory: a random id → the assistant, the path, whether the turn was private, until when (`AssistantAppSettings.fileOfferHours`).
 
 ## The harness
 

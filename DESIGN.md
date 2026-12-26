@@ -285,7 +285,7 @@ one; the server treats every node the same.
     opens it again it starts anew: a `hello` without `resumed`, which would greet the user each time. So a node whose
     `hello.kind` is `phone` or `tablet` (`NodeServiceImpl.RETURNING_KINDS`; the iOS and Android apps say `phone`, and name the node after the device, `AppModel.nodeName`: `peters-iphone`, `pixel-9`) that leaves
     is remembered by its key (user, assistant, `nodeId`) for the user's window (User Settings → General, *A phone may be
-    away unnoticed*, `JoiUserSetting.phoneReturnMinutes`, default `JoiDefaults.PHONE_RETURN_MINUTES` = 10 minutes, 0 off).
+    away unnoticed*, `JoiUserSetting.phoneReturnMinutes`, default `AssistantDefaults.PHONE_RETURN_MINUTES` = 10 minutes, 0 off).
     The same node back within it is not a new arrival (`NodeSession.returned`): no greeting, and the events gathered for her
     on the lost connection and not told yet are told on the new one after its manifest. What the lost connection could not
     keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes or
@@ -357,11 +357,16 @@ Rules of the split:
   `PromptFieldContributor` (the assistant's own prompt templates, each with a number among the core's; built,
   `AssistantPromptField`), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in her
   dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
-  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
+  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `SettingsFieldsContributor` (fields among the core's in App
+  settings and in User Settings; built, the workspace limits and the time a phone may be away), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
   API, after the authentication and without one; built, `AssistantApi`). A test reads the sources and fails when a
   core class names an assistant class.
-- **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle and its own
-  style constants and sheet, next to the core's.
+- **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle (`A_L` beside
+  `J_L`) and its own style constants and sheet (`AssistantCssStyles`, `assistant-styles.css`, which imports the core's),
+  its own built-in texts (`AssistantDefaults`) and event kinds (`AssistantEvents`); built.
+- **One stored object of settings, two parts:** the administrator's settings of the installation (`joi_app`) are the
+  core's `JoiAppSettings` and the assistant's `AssistantAppSettings`; each half reads and writes only its own values.
+  Built.
 - **Package names stay** (`com.github.enerccio.joi.*`): extensions link to them.
 - **The database is the application's.** The core has no migrations: each application carries the core's tables in
   its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
@@ -371,7 +376,9 @@ Rules of the split:
   order of her functions is recorded by a test (`ToolsGoldenTest`), and each `TurnToolProvider` has an explicit order
   number, the core's in `CoreToolOrder` and the assistant's in `AssistantToolOrder` (built, see A chat turn).
 - **A new application brings its own defaults:** its master template and built-in texts, since Joi's speak of a
-  personal assistant, nodes and the web.
+  personal assistant, nodes and the web. The core asks the application's `DefaultsProvider` for them (built); Joi's gives
+  `JoiDefaults` as they are, another one a subclass of it. The numbers of `JoiDefaults` (when a summary is made, how much
+  of the context the history may take) are the same for every application.
 
 The code is first changed in place in `joi-server`, one extension point at a time, with Joi behaving the same after
 each step; only then are the core's packages moved into `joi-core`.
@@ -1245,7 +1252,7 @@ manifest says `privateOnly` (protocol 1.20) and `NodeService` leaves such a tool
 Each assistant has her **own workspace** on the server, `<data>/joi-workspaces/<uuid>`: a virtual file system (VFS) of the
 platform (`VirtualFileSystem.ofWorkspace`, with folders; paths are virtual, `/notes/plot.md`), the same one Marginalia gives its
 agents. She keeps it between her turns, and her tasks write into the same one. The **administrator sets the limits** in
-Administration → App settings (`JoiAppSettings`, stored as app-setting attributes): the size of a file, of the whole workspace,
+Administration → App settings (`AssistantAppSettings`, stored as app-setting attributes): the size of a file, of the whole workspace,
 the number of files, the size of an image and of an archive; an empty value is the platform's default (`WorkspaceLimits.DEFAULT`:
 1 MB, 20 MB, 500 files, 5 MB, 10 MB). The limits are global, not per assistant, and hold for every function and for the tasks.
 
@@ -2161,7 +2168,7 @@ reminder: she is told only her note. One mechanism for all of it: a reminder ("t
   her nodes (a node may not be connected) and not the alert functions themselves. When she sets the alert, the function must
   be offered now and the arguments are checked against its schema (required fields, types); when it goes off, it is looked
   up again, so a tool denied meanwhile fails the alert with the reason, which she is told.
-- **How it runs:** `ChatService.alertFunctions(joi)` asks the providers of her functions (and the listeners of `COLLECT_TOOLS`) outside a turn
+- **How it runs:** `ChatService.alertFunctions(joi, kind)` asks the providers of her functions (and the listeners of `COLLECT_TOOLS`) outside a turn
   (the property `TurnProperties.ALERT`; her chat model, the private one in privacy mode, as a turn would have; the profile she
   was in last). The nodes' tools and the alert tools stay out of such a collection. The call runs in the request scope of
   her user with a limit of two minutes. A task function (`web_search`, an extension's task) starts its task as in a turn:

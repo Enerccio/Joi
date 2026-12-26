@@ -6,6 +6,7 @@ import java.util.Set;
 import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
 import com.github.enerccio.joi.domain.events.EventSinks;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.model.impl.Memory;
@@ -1920,7 +1921,7 @@ class NodeServiceTest extends PlatformTestBase {
     void whatATaskFoundWhileNoNodeWasConnectedIsToldWhenOneConnects() throws Exception {
         QueuedEvent waiting = new QueuedEvent();
         waiting.setJoi(joi);
-        waiting.setKind(JoiEvents.TASK_ENDED);
+        waiting.setKind(AssistantEvents.TASK_ENDED);
         waiting.setOccurredAt(new java.util.Date());
         waiting.setText("[Event: your task \"capital of Australia\" is finished.]\nCanberra.");
         waiting = queuedEventService.save(waiting);

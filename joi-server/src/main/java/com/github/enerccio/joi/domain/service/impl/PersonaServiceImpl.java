@@ -1,6 +1,7 @@
 package com.github.enerccio.joi.domain.service.impl;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
+import com.github.enerccio.joi.defaults.DefaultsProvider;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.defaults.MoodDefault;
 import com.github.enerccio.joi.defaults.PersonalityDefault;
@@ -34,6 +35,9 @@ public class PersonaServiceImpl implements PersonaService {
     private TemplateService templateService;
 
     @Autowired
+    private DefaultsProvider defaultsProvider;
+
+    @Autowired
     private User currentUser;
 
     @Override
@@ -44,13 +48,13 @@ public class PersonaServiceImpl implements PersonaService {
     @Override
     public JoiDefaults defaults() throws Exception {
         String code = getUserSetting().getPromptLanguage();
-        return JoiDefaults.forLanguage(StringUtils.isBlank(code) ? Language.EN : Language.of(code));
+        return defaultsProvider.forLanguage(StringUtils.isBlank(code) ? Language.EN : Language.of(code));
     }
 
     @Override
     public String assistantName() throws Exception {
         String name = getUserSetting().getAssistantName();
-        return StringUtils.isBlank(name) ? JoiDefaults.ASSISTANT_NAME : name.strip();
+        return StringUtils.isBlank(name) ? defaults().assistantName() : name.strip();
     }
 
     @Override
@@ -153,7 +157,7 @@ public class PersonaServiceImpl implements PersonaService {
     @Override
     public Personality currentPersonality() throws Exception {
         Personality chosen = personality(getUserSetting().getPersonality());
-        return chosen != null ? chosen : personality(JoiDefaults.DEFAULT_PERSONALITY);
+        return chosen != null ? chosen : personality(defaults().defaultPersonality());
     }
 
     @Override
@@ -279,7 +283,7 @@ public class PersonaServiceImpl implements PersonaService {
         List<Mood> moods = moods();
         int total = moods.stream().mapToInt(Mood::weight).sum();
         if (total <= 0) {
-            Mood fallback = mood(JoiDefaults.DEFAULT_MOOD);
+            Mood fallback = mood(defaults().defaultMood());
             return fallback != null ? fallback : moods.getFirst();
         }
         int pick = random.nextInt(total);
@@ -331,7 +335,7 @@ public class PersonaServiceImpl implements PersonaService {
         }
         Mood mood = mood(moodKey);
         if (mood == null) {
-            mood = mood(JoiDefaults.DEFAULT_MOOD);
+            mood = mood(defaults().defaultMood());
         }
         // the fragments may use the names too ({{user}}), so they are templates of their own
         data.setPersonalityPrompt(personality == null ? null : fragment(personality.prompt(), "personality", data));

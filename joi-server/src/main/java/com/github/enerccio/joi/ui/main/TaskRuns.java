@@ -3,6 +3,7 @@ package com.github.enerccio.joi.ui.main;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.service.JoiTaskService;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.jobs.RunsContributor;
 import com.github.enerccio.llm.commons.loc.Localization;
@@ -26,10 +27,10 @@ public class TaskRuns implements RunsContributor {
         for (JoiTask task : taskService.findOpen(joi)) {
             String state = switch (task.getStatus()) {
                 case RUNNING -> loc.getValue(J_L.ACTIVITY_RUNNING);
-                case WAITING -> loc.getValue(J_L.ACTIVITY_WAITS_FOR_YOU);
+                case WAITING -> loc.getValue(A_L.ACTIVITY_WAITS_FOR_YOU);
                 default -> loc.getValue(J_L.ACTIVITY_QUEUED);
             };
-            runs.add(new Run(String.format(loc.getValue(J_L.ACTIVITY_TASK), task.getTool()), state, task.getStartedAt()));
+            runs.add(new Run(String.format(loc.getValue(A_L.ACTIVITY_TASK), task.getTool()), state, task.getStartedAt()));
         }
         return runs;
     }

@@ -94,7 +94,7 @@ A source of functions is a bean that implements `TurnToolProvider` (`domain/chat
 `TurnToolProviders` finds them by type (an `ObjectProvider`, looked up at each use, since most providers use services that use the chat), so
 the turn names none of them. `ChatServiceImpl` makes its `collect` the first listener of `COLLECT_TOOLS`: the providers come in their order, then the
 listeners anyone added (an extension's `onTurnEvent`), which see all of the functions. A provider that throws is logged and left out, and a stopped turn asks no more
-of them. `ChatService.alertFunctions(joi)` runs the same listeners outside a turn, for an alert of hers (a `Collector` in place of the turn,
+of them. `ChatService.alertFunctions(joi, kind)` runs the same listeners outside a turn, for an alert of hers (a `Collector` in place of the turn,
 `TurnProperties.ALERT` set: the nodes' tools and the alert functions stay out; see [Alerts](alerts.md)).
 
 The order is part of the prompt the model server caches, so the numbers are constants that never change. The core's are in `CoreToolOrder`, the

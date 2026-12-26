@@ -19,7 +19,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | Package | What is in it |
 |---|---|
 | `api` | `JoiApiServlet` and `JoiApi` (the HTTP API with the core's calls), `JoiApiRoutes` (every `JoiApiRoute` and `JoiApiOpenRoute`), `AssistantApi` (the assistant's calls), `JoiAdminApi` (the administration calls), `NodeEndpoint` (the node WebSocket); the credentials, `ApiConfiguration` and `ApiAccess` are the platform's |
-| `defaults` | built-in texts and values: `JoiDefaults` (every prompt), `PersonalityDefault`, `MoodDefault` |
+| `defaults` | built-in texts and values: `JoiDefaults` (the core's prompts, `PersonalityDefault`, `MoodDefault`), given by the application's `DefaultsProvider` (`JoiDefaultsProvider`), and `AssistantDefaults` (the assistant's prompts) |
 | `domain.model.impl` | the entities (below) |
 | `domain.repository`, `.impl` | repository interfaces and their `Jpa*Repository` classes |
 | `domain.service`, `.impl` | service interfaces and `*ServiceImpl` (`PrivacyService`: privacy mode, see [Privacy mode](privacy.md); `JoiWorkspaceService` and `PrivateFiles`: her workspace and its private marks, see [Server tools](tools.md#private-files)) |
@@ -37,7 +37,7 @@ See the [Developer guide](index.md). The server's Java is under `com.github.ener
 | `domain.summary` | the pure logic of the summaries: her days, what is due, the queue, the tokens of a message (`MessageTokens`; see [Summaries](summaries.md)) |
 | `tts` | speech backends (Chatterbox, Higgs in ComfyUI), TTS models, voice actors, audio |
 | `ui` | the Vaadin UI (see [The UI](ui.md)) |
-| `loc` | the texts: `J_L` and `JoiLocalizationBundleEN` |
+| `loc` | the texts: the core's `J_L` and `JoiLocalizationBundleEN`, the assistant's `A_L` and `AssistantLocalizationBundleEN` |
 
 ## The entities
 

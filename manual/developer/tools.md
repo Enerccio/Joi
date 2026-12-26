@@ -167,8 +167,8 @@ before the tools are collected. Null (no section) when she has neither way to se
 `JoiWorkspaceService` (`domain/service`, `JoiWorkspaceServiceImpl`) opens the workspace of an assistant: a platform `VirtualFileSystem.ofWorkspace` on
 `<data>/joi-workspaces/<uuid of the assistant>`, with the limits of the administrator and one `ReentrantLock` per assistant (her functions, her tasks and the
 Files tab share it). `open(joi)` checks the owner with `JoiService.findForUser`, so a Joi of another user is refused. The limits are
-`JoiAppSettings.workspaceLimits()` (`WorkspaceLimits`: file, whole, files, image, archive; a value that is not positive is the platform's default), edited in
-`AppSettingsPanel` (kilobytes in the fields) and read on every open, so a change holds at once. `clear(joi)` empties it. The folder of a purged assistant is not removed.
+`AssistantAppSettings.workspaceLimits()` (`WorkspaceLimits`: file, whole, files, image, archive; a value that is not positive is the platform's default), edited in
+Administration → App settings (`WorkspaceLimitFields`, kilobytes in the fields) and read on every open, so a change holds at once. `clear(joi)` empties it. The folder of a purged assistant is not removed.
 
 Every view but the user's is opened with an `Access` (see [Private files](#private-files)). `fileTools(joi, access)` binds the platform's `AgentFileToolsImpl` through the function registry and keeps all of its functions but `list_command_results` and
 `save_command_result` (Joi has no command runner). `imageTools(joi, access, shown)` binds the platform's `ImageTools` (`view_image`) over the workspace and `shownImages(joi, access, shown)` makes the message with the pictures a round asked for (read from the workspace, scaled down by the platform, a path that is gone told in the text).

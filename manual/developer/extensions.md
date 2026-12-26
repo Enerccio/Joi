@@ -122,7 +122,7 @@ by a standing approval. All of the task's life is the web tasks' (approve, deny,
 
 `WebTaskServiceImpl.execute` runs a task whose tool is not a `ServerTool` through `ExtensionTaskRunner`: the extension's `prepare` on the task's
 thread (the user's request scope, so `settings(joi)` works), the template `AssistantPromptField.EXTENSION_TASK_PROMPT` (`ExtensionTaskTemplateData`:
-`today`, `question`, `tool`, `guidance`; a field of `Joi`, `JoiUserSetting` and `JoiDefaults.extensionTaskPrompt`, in both Templates tabs), and the
+`today`, `question`, `tool`, `guidance`; a field of `Joi`, `JoiUserSetting` and `AssistantDefaults.extensionTaskPrompt`, in both Templates tabs), and the
 loop `TaskLoop` (`domain/chat`, shared with `WebResearch`: rounds of the model and its calls, the last round without functions) with
 `work.maxCalls() + 1` rounds. Its answer is the result. A task whose extension is not loaded when it runs fails with "not loaded".
 
@@ -166,10 +166,10 @@ saved since is not put back; null or empty removes the key. `assistantsWithData(
 extension (`JoiService.findAll`, not in a scope): what an extension times again when it is loaded.
 
 `tell(joi, kind, text, payload)` tells her something: the text goes into the template `AssistantPromptField.EXTENSION_EVENT`
-(`ExtensionEventTemplateData`: `source`, the caption of the extension's settings or its symbolic name, and `report`; `JoiDefaults.extensionEvent`
+(`ExtensionEventTemplateData`: `source`, the caption of the extension's settings or its symbolic name, and `report`; `AssistantDefaults.extensionEvent`
 marks it as data, in both Templates tabs as *Extension reports*). Then as the server's own events (`WebTaskServiceImpl.report`): `NodeService.tell`
 with the cause `events_waited` (with a null cause the gathered turn would be `part_switched`), else a `QueuedEvent` of the kind
-`JoiEvents.extension(owner, kind)`, `extension.<symbolic name>.<kind>` (the kind `[a-z0-9_]{1,40}`), with the payload. `QueuedEventPlan` tells
+`AssistantEvents.extension(owner, kind)`, `extension.<symbolic name>.<kind>` (the kind `[a-z0-9_]{1,40}`), with the payload. `QueuedEventPlan` tells
 such events as they came (dropped after a week, as any). Call it in her user's scope: rendering reads the user's settings.
 
 `setAlert(joi, when, note, function, arguments)` sets one of her [alerts](alerts.md) (`AlertService.add` without the check that the function

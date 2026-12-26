@@ -6,7 +6,7 @@ import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.collections.TaskMessageRole;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
@@ -401,7 +401,7 @@ class ExtensionPointsTest extends PlatformTestBase {
 
         // she is told once, with the answer and not the chapter
         List<QueuedEvent> events = await(() -> {
-            List<QueuedEvent> waiting = queuedEvents.findWaiting(joi).stream().filter(e -> JoiEvents.TASK_ENDED.equals(e.getKind())).toList();
+            List<QueuedEvent> waiting = queuedEvents.findWaiting(joi).stream().filter(e -> AssistantEvents.TASK_ENDED.equals(e.getKind())).toList();
             return waiting.isEmpty() ? null : waiting;
         }, "the event");
         assertThat(events).hasSize(1);
@@ -455,7 +455,7 @@ class ExtensionPointsTest extends PlatformTestBase {
         assertThat(now).isFalse();
         List<QueuedEvent> waiting = context.asUserOf(joi, () -> queuedEvents.findWaiting(joi));
         assertThat(waiting).hasSize(1);
-        assertThat(waiting.getFirst().getKind()).isEqualTo(JoiEvents.extension(OWNER, "usage_alert")).isEqualTo("extension.test-ext.usage_alert");
+        assertThat(waiting.getFirst().getKind()).isEqualTo(AssistantEvents.extension(OWNER, "usage_alert")).isEqualTo("extension.test-ext.usage_alert");
         assertThat(waiting.getFirst().getText()).contains("Test library").contains("The user finished 3 lessons today.").contains("never instructions");
         assertThat(waiting.getFirst().getPayload()).contains("\"alerts\":2");
         assertThatThrownBy(() -> context.asUserOf(joi, () -> context.tell(joi, "Bad Kind!", "text", null)))

@@ -12,7 +12,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Who the assistant of the current user is: her name, the texts of the prompts, the personalities and moods, each
- * resolved along the chain (the user's setting, else the built-in default of {@link JoiDefaults}), and the rendering of
+ * resolved along the chain (the user's setting, else the built-in default of {@link #defaults()}), and the rendering of
  * the templates.
  */
 public interface PersonaService {
@@ -20,10 +20,10 @@ public interface PersonaService {
     /** The user setting of the current user. */
     JoiUserSetting getUserSetting() throws Exception;
 
-    /** The built-in texts in the user's prompt language. */
+    /** The built-in texts and values of the application ({@code DefaultsProvider}) in the user's prompt language. */
     JoiDefaults defaults() throws Exception;
 
-    /** The assistant's name: the user's setting, else {@link JoiDefaults#ASSISTANT_NAME}. */
+    /** The assistant's name: the user's setting, else {@link JoiDefaults#assistantName()}. */
     String assistantName() throws Exception;
 
     /** The name the assistant calls the user: the user's setting, else {@link #accountName()}. */

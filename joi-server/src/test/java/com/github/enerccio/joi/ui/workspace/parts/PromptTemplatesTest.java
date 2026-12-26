@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.ui.workspace.parts;
 
+import com.github.enerccio.joi.defaults.AssistantDefaults;
 import com.github.enerccio.joi.defaults.JoiDefaults;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,7 +125,13 @@ class PromptTemplatesTest extends PlatformTestBase {
         return PropertyAccessorFactory.forBeanPropertyAccess(source).getPropertyValue(attribute);
     }
 
+    /** The built-in text: the assistant's own, else the core's. */
     private static String builtIn(JoiDefaults defaults, String attribute) throws Exception {
+        for (Method method : AssistantDefaults.class.getMethods()) {
+            if (method.getName().equals(attribute)) {
+                return (String) method.invoke(AssistantDefaults.forLanguage(defaults.getLanguage()));
+            }
+        }
         return (String) JoiDefaults.class.getMethod(attribute).invoke(defaults);
     }
 

@@ -23,7 +23,7 @@ import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.web.TaskInfos;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
 import com.github.enerccio.joi.domain.events.CharacterEvent;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.events.QueuedEventPlan;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.node.NodeSession;
@@ -32,7 +32,7 @@ import com.github.enerccio.joi.domain.node.NodeTransport;
 import com.github.enerccio.joi.domain.tools.AssistantPromptField;
 import com.github.enerccio.joi.domain.persona.Mood;
 import com.github.enerccio.joi.domain.persona.MoodFace;
-import com.github.enerccio.joi.defaults.JoiDefaults;
+import com.github.enerccio.joi.defaults.AssistantDefaults;
 import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
 import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.domain.service.*;
@@ -892,7 +892,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         } catch (Exception e) {
             log.debug("The window of a phone node was not read: {}", e.getMessage());
         }
-        return Math.max(0, minutes == null ? JoiDefaults.PHONE_RETURN_MINUTES : minutes) * 60_000L;
+        return Math.max(0, minutes == null ? AssistantDefaults.PHONE_RETURN_MINUTES : minutes) * 60_000L;
     }
 
     /** How long a phone node may be gone and come back unnoticed, in milliseconds, for every user; null for their settings. Tests only. */
@@ -1088,7 +1088,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 for (QueuedEvent event : told.sources()) {
                     queuedEventService.markDelivered(event, null);
                 }
-                pend(session, new NodeSession.Pending(told.text(), null, JoiEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED));
+                pend(session, new NodeSession.Pending(told.text(), null, AssistantEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED));
             }
         } catch (Exception e) {
             log.warn("Node {}: what waited for her was not told to her", session.name(), e);
@@ -1186,7 +1186,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 }
                 if (request != null) {
                     NodeSession.PartRequest asked = session.request(frame.id(), change.part(), change.state());
-                    JoiDefaults defaults = personaService.defaults();
+                    AssistantDefaults defaults = AssistantDefaults.forLanguage(personaService.defaults().getLanguage());
                     pend(session, new NodeSession.Pending(defaults.eventPartRequested(asked.number(), request.part(), request.state(),
                             request.group(), request.sentence()), asked.number()));
                     // answered when she decided

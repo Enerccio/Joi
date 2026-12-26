@@ -73,7 +73,7 @@ public final class QueuedEventPlan {
         int single = 0;
         for (QueuedEvent event : waiting) {
             JsonObject payload = payload(event);
-            boolean old = !JoiEvents.TASK_ENDED.equals(event.getKind()) && event.getOccurredAt() != null
+            boolean old = !AssistantEvents.TASK_ENDED.equals(event.getKind()) && event.getOccurredAt() != null
                     && event.getOccurredAt().toInstant().isBefore(now.minus(MAX_AGE));
             String body = OF_A_BODY.contains(event.getKind()) ? string(payload, "to") : null;
             if (old || body != null && !bodyExists.test(body)) {

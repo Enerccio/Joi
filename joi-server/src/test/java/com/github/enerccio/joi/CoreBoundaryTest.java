@@ -55,7 +55,7 @@ class CoreBoundaryTest {
         Classification classification = Classification.read();
         Set<String> found = new TreeSet<>();
         SOURCES.forEach((name, source) -> {
-            if (!"assistant".equals(classification.side(name))) {
+            if ("core".equals(classification.side(name))) {
                 references(name, source).stream().filter(used -> "assistant".equals(classification.side(used)))
                         .forEach(used -> found.add(name + " names " + used));
             }
@@ -203,7 +203,7 @@ class CoreBoundaryTest {
     /** The side of a class: its own, else that of its package. */
     private record Classification(Map<String, String> classes, Map<String, String> packages) {
 
-        private static final Pattern RULE = Pattern.compile("(core|split|assistant) (\\S+?)(/\\*|:)");
+        private static final Pattern RULE = Pattern.compile("(core|assistant) (\\S+?)(/\\*|:)");
 
         static Classification read() throws IOException {
             Classification read = new Classification(new HashMap<>(), new HashMap<>());

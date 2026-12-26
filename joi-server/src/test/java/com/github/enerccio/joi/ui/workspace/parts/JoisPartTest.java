@@ -12,6 +12,7 @@ import com.github.enerccio.joi.domain.service.ChatMessageService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.PersonaService;
 import com.github.enerccio.joi.domain.service.QueuedEventService;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.dialogs.JoiDialog;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiAboutPart;
@@ -118,13 +119,13 @@ class JoisPartTest extends PlatformTestBase {
         // About, Bodies, Profiles, Animations, Templates, Memories, Summaries, Chats, Tasks, Files
         assertThat(dialog.getTabs().getTabCount()).isEqualTo(11);
         assertThat(dialog.getTabs().getTabAt(10).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_FILES));
-        assertThat(dialog.getTabs().getTabAt(9).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_EVENTS_TAB));
+        assertThat(dialog.getTabs().getTabAt(9).getLabel()).isEqualTo(loc.getValue(A_L.LABEL_EVENTS_TAB));
         assertThat(dialog.getTabs().getTabAt(0).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_ABOUT));
         assertThat(dialog.getTabs().getTabAt(1).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_BODIES));
-        assertThat(dialog.getTabs().getTabAt(2).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_PROFILES));
+        assertThat(dialog.getTabs().getTabAt(2).getLabel()).isEqualTo(loc.getValue(A_L.LABEL_PROFILES));
         assertThat(dialog.getTabs().getTabAt(4).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_TEMPLATES));
         assertThat(dialog.getTabs().getTabAt(7).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_CHATS));
-        assertThat(dialog.getTabs().getTabAt(8).getLabel()).isEqualTo(loc.getValue(J_L.LABEL_TASKS));
+        assertThat(dialog.getTabs().getTabAt(8).getLabel()).isEqualTo(loc.getValue(A_L.LABEL_TASKS));
         JoiAboutPart about = dialog.getAboutPart();
         assertThat(about.getNameField().getValue()).isEqualTo("Kairo");
         assertThat(about.getUserNameField().getValue()).isEmpty();

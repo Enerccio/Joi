@@ -13,7 +13,7 @@ verified: 2eecf8c
 # Events
 
 Everything that changes around her reaches her as an event. An edit made in the UI is stored as a `QueuedEvent` (kind, time, text, data) and waits;
-`JoiEvents` has the kinds. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
+`JoiEvents` has the kinds the core reports, `AssistantEvents` those of her tasks, her alerts and the extensions. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
 
 ## Reporting an event
 

@@ -13,13 +13,13 @@ import org.springframework.beans.factory.annotation.Configurable;
 
 /**
  * The page around every view: server push (replies and events arrive from other threads), Lumo in the dark scheme,
- * Joi's stylesheet (which imports the platform's).
+ * the assistant's stylesheet (which imports the core's, which imports the platform's).
  */
 @Push
 @StyleSheet(Lumo.STYLESHEET)
 @ColorScheme(Value.DARK)
 @BodySize(height = "100vh", width = "100vw")
-@CssImport(value = "./styles/joi-styles.css")
+@CssImport(value = "./styles/assistant-styles.css")
 @Configurable(preConstruction = true)
 public class JoiAppShell implements AppShellConfigurator {
 

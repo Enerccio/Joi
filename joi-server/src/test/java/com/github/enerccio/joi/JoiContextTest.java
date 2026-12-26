@@ -1,7 +1,13 @@
 package com.github.enerccio.joi;
 
 import com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
+import com.github.enerccio.joi.loc.A_L;
+import com.github.enerccio.joi.loc.AssistantLocalizationBundleEN;
 import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.loc.JoiLocalizationBundleEN;
+import com.github.enerccio.llm.commons.domain.traits.LocalizedAnnotations;
+import com.github.enerccio.llm.commons.loc.LocalizationKey;
 import com.github.enerccio.llm.commons.Configuration;
 import com.github.enerccio.llm.commons.domain.service.SettingService;
 import com.github.enerccio.llm.commons.loc.L;
@@ -9,6 +15,8 @@ import com.github.enerccio.llm.commons.loc.Localization;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import java.lang.reflect.Field;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,5 +51,25 @@ class JoiContextTest extends PlatformTestBase {
     void textsOfBothLayers() {
         assertThat(loc.getValue(J_L.LABEL_APP_DESC)).isEqualTo("Your personal assistant");
         assertThat(loc.getValue(L.LABEL_LOGIN)).isNotBlank();
+    }
+
+    @Test
+    void everyKeyOfTheCoreAndOfTheAssistantHasAText() {
+        assertThat(J_L.values()).allSatisfy(key -> assertThat(new JoiLocalizationBundleEN().getValue(key)).isNotBlank());
+        assertThat(A_L.values()).allSatisfy(key -> assertThat(new AssistantLocalizationBundleEN().getValue(key)).isNotBlank());
+        assertThat(loc.getValue(A_L.LABEL_TASKS)).isEqualTo("Tasks");
+    }
+
+    @Test
+    void theVariablesOfTheAssistantsTemplatesAreDescribed() {
+        for (AssistantPromptField field : AssistantPromptField.values()) {
+            for (Field variable : field.dataClass().getDeclaredFields()) {
+                if (!variable.isSynthetic()) {
+                    LocalizationKey key = LocalizedAnnotations.templateDescription(variable);
+                    assertThat(key).as(field + "." + variable.getName()).isNotNull();
+                    assertThat(loc.getValue(key)).isNotBlank();
+                }
+            }
+        }
     }
 }

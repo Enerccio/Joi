@@ -20,7 +20,7 @@ import com.github.enerccio.joi.domain.collections.ChatMessageType;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.collections.TaskMessageRole;
 import com.github.enerccio.joi.domain.collections.TextLLMType;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.jobs.JoiJobs;
 import com.github.enerccio.llm.commons.domain.service.job.JobCallType;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
@@ -808,7 +808,7 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 payload.addProperty("status", status);
                 QueuedEvent event = new QueuedEvent();
                 event.setJoi(joi);
-                event.setKind(JoiEvents.TASK_ENDED);
+                event.setKind(AssistantEvents.TASK_ENDED);
                 event.setOccurredAt(AppClock.now());
                 event.setText(text);
                 event.setPayload(payload.toString());

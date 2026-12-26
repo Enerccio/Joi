@@ -4,8 +4,9 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.service.JoiAppSettingsService;
 import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.JoiWorkspaceService;
-import com.github.enerccio.joi.domain.settings.JoiAppSettings;
+import com.github.enerccio.joi.domain.settings.AssistantAppSettings;
 import com.github.enerccio.joi.ui.settings.AppSettingsPanel;
+import com.github.enerccio.joi.ui.settings.WorkspaceLimitFields;
 import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualFileSystem;
 import com.github.enerccio.llm.commons.domain.service.agent.VirtualPath;
@@ -44,14 +45,14 @@ class AssistantWorkspaceTest extends PlatformTestBase {
         ui = new UI();
         UI.setCurrent(ui);
         loginAdmin();
-        appSettings.save(JoiAppSettings.DEFAULT);
+        appSettings.savePart(AssistantAppSettings.DEFAULT);
         mira = joiService.create("Mira");
     }
 
     @AfterEach
     void tearDown() throws Exception {
         loginAdmin();
-        appSettings.save(JoiAppSettings.DEFAULT);
+        appSettings.savePart(AssistantAppSettings.DEFAULT);
         UI.setCurrent(null);
         ui = null;
     }
@@ -96,7 +97,7 @@ class AssistantWorkspaceTest extends PlatformTestBase {
     @Test
     void theLimitsAreTheAdministratorsAndHoldForTheFunctions() throws Exception {
         assertThat(workspaceService.limits()).isEqualTo(WorkspaceLimits.DEFAULT);
-        appSettings.save(new JoiAppSettings(false).withWorkspaceLimits(new WorkspaceLimits(16, 64, 2)));
+        appSettings.savePart(AssistantAppSettings.DEFAULT.withWorkspaceLimits(new WorkspaceLimits(16, 64, 2)));
         assertThat(workspaceService.limits().maxFileBytes()).isEqualTo(16);
 
         FunctionSet tools = workspaceService.fileTools(mira, JoiWorkspaceService.Access.ALL);
@@ -111,8 +112,8 @@ class AssistantWorkspaceTest extends PlatformTestBase {
 
     @Test
     void whatTheAdministratorLeftOutIsTheDefault() {
-        assertThat(JoiAppSettings.DEFAULT.workspaceLimits()).isEqualTo(WorkspaceLimits.DEFAULT);
-        WorkspaceLimits partly = new JoiAppSettings(false, 0, 0, 7, 0, 0).workspaceLimits();
+        assertThat(AssistantAppSettings.DEFAULT.workspaceLimits()).isEqualTo(WorkspaceLimits.DEFAULT);
+        WorkspaceLimits partly = new AssistantAppSettings(0, 0, 7, 0, 0, 0).workspaceLimits();
         assertThat(partly.maxFiles()).isEqualTo(7);
         assertThat(partly.maxFileBytes()).isEqualTo(WorkspaceLimits.DEFAULT.maxFileBytes());
     }
@@ -128,9 +129,10 @@ class AssistantWorkspaceTest extends PlatformTestBase {
     void theAdministratorSetsTheLimitsInTheAppSettings() throws Exception {
         AppSettingsPanel panel = new AppSettingsPanel();
         panel.create();
-        assertThat(panel.getMaxFiles().getValue()).isEqualTo(WorkspaceLimits.DEFAULT.maxFiles());
-        panel.getMaxFiles().setValue(12);
-        panel.getMaxFileKb().setValue(8);
+        WorkspaceLimitFields limitFields = (WorkspaceLimitFields) panel.getAdded().getFirst();
+        assertThat(limitFields.getMaxFiles().getValue()).isEqualTo(WorkspaceLimits.DEFAULT.maxFiles());
+        limitFields.getMaxFiles().setValue(12);
+        limitFields.getMaxFileKb().setValue(8);
         panel.save();
 
         WorkspaceLimits limits = workspaceService.limits();
