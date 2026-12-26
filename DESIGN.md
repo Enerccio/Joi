@@ -1317,7 +1317,7 @@ Approve all of this tool, Deny with a reason, Cancel) or through the HTTP API; `
 question and two internal functions, `search` and `read_page` (not offered to her), and loops (at most 10 rounds) until
 it writes a short answer with the sources it used (title, url); the caps `maxSearches` (6) and `maxPages` (8) are options
 of the tool. Its transcript is `JoiTaskMessage`s. Tasks left `RUNNING` by a restart become `FAILED`. The result comes
-back as **one event** (`task.finished`, `task.failed`, `task.denied`) in her conversation, as a turn the server starts, so
+back as **one event** (`task.ended`: done, failed or not allowed) in her conversation, as a turn the server starts, so
 she says it in her own voice; with no node connected it waits as a `QueuedEvent`, delivered when a node connects.
 The prompt of the task and the three event texts are templates (`AssistantPromptField`s, editable in both Templates tabs).
 Every approval, denial, cancel and standing approval writes a note in the conversation (see Notes in the conversation).
@@ -1334,7 +1334,7 @@ read when she calls:
 - `ALLOW`, or `ASK` with the standing approval of the tool: it runs at once, in the turn;
 - `ASK`: the call becomes a `JoiTask` of `search_web_now` that waits for the user (the Tasks tab, the API). Approved, it does
   that one search (the query is the task's instructions) or page (its url) with **no model**, and the text is the task's
-  result, told to her as the usual `task.finished` event;
+  result, told to her as the usual `task.ended` event;
 - `DENY`: neither function is offered, and a call is refused.
 
 **She is reminded to look things up (built: `AssistantPromptField.WEB_PROMPT`, `WebPromptTemplateData`).** In a turn where she can
@@ -2108,7 +2108,7 @@ summary. Kinds:
 - **Configuration and inventory:** a new body / outfit / animation imported, a body edited, a body or tool
   **unavailable** (its node offline, Bridge down, an extension not loaded) and available again, nodes connecting and
   leaving, `tools_changed`.
-- **Tasks:** `task.finished`, `task.failed`, `task.denied` (a task of hers ended; see Web search and reading pages), the
+- **Tasks:** `task.ended` (a task of hers ended: done, failed or not allowed; see Web search and reading pages), the
   result told in her voice.
 - **External** (see Proactive events): mail, calendar, webhooks — the same pipeline, but marked untrusted.
 - **Her alerts** (built, see Her alerts): `alert.went_off`, her note and what the function she chose answered.
