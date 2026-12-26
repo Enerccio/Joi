@@ -90,7 +90,7 @@ at `a6a1edc37` (2026-11-18):
 Decided (2026-11-18), accepting a little duplication: the platform ships **no** Spring XML, no `persistence.xml` and no Flyway migrations. Each
 application wires what it uses. So joi-server has:
 
-- its own `services-config.xml` with the platform beans it needs (inference, AIs, tools, templates, security,
+- its own `joi-core-platform.xml` with the platform beans it needs (inference, AIs, tools, templates, security,
   settings, cleanup...);
 - its own `persistence.xml` listing the platform entities it uses next to its own;
 - its own Flyway history, **including the platform tables** (the SQL is duplicated from Marginalia's). When a platform
@@ -122,7 +122,7 @@ application on it can be.
 Done in Joi (2026-11-18): the submodule `marginalia/` (URL `../marginalia`, so it follows Joi's remote:
 `github.com/Enerccio/marginalia`) pinned at `a6a1edc37` (now `0b29644d`), and `joi-server` built from these templates:
 
-- `services-config.xml` is the platform's part of the test wiring (43 beans), with `JoiUserSetting`. **No OSGi and no
+- `joi-core-platform.xml` is the platform's part of the test wiring (43 beans), with `JoiUserSetting`. **No OSGi and no
   runtime instrumentation** at first; since 2026-11-21 OSGi runs in production (`extensions-config.xml`, not in the tests) and
   the Claude, Gemini and Grok providers are `joi-extensions/` (see DESIGN.md → Extensions). Still no instrumentation. No `BuildTimeWeaver` step either: Joi has no `@Extendable` classes.
 - `V1__platform.sql` is the platform's test migration copied, with Joi's own tables added. It is frozen since 2026-11-23:

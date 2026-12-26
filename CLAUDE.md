@@ -52,7 +52,7 @@ screenshots/bin/shoot-all.sh                                  # retake the pictu
 and node code is written, it follows the same rules unless `DESIGN.md` says otherwise:
 
 - Java 25, Maven; Vaadin Flow UI with no REST API / separate frontend for the UI; Spring **XML** wiring without Spring
-  Boot (a new service / repository needs its bean in `services-config.xml`); Hibernate + SQLite + Flyway
+  Boot (a new service / repository needs its bean in `services-config.xml`, one of the core in `joi-core-services.xml`); Hibernate + SQLite + Flyway
   (`hbm2ddl=validate`, every entity change has a migration).
 - `BaseEntity` / `OwnedEntity` / `ExtendableEntity` with `id` + stable `uuid`, soft deletes, `@ExtendedAttribute` for
   fields nobody queries in SQL (the default for a new field: no migration, see the frozen database below); `Jpa*Repository`, `*ServiceImpl`, `@CommonTx` / `@CommonTxReadOnly`; ownership checked

@@ -21,7 +21,7 @@ descriptions and her private animations (`BodyService.prompt(..., secret)` and `
 
 ## The steps
 
-Each step (`TurnStepType`) is a bean listed under the chat service in `services-config.xml`:
+Each step (`TurnStepType`) is a bean listed under the chat service in `joi-core-services.xml`:
 
 | Step | What it does |
 |---|---|
@@ -81,7 +81,7 @@ Who hooks in: her memories in the prompt, her section about the web (`WebTools` 
 
 ## Who offers her functions
 
-A source of functions is a bean that implements `TurnToolProvider` (`domain/chat/turn`), with its entry in `services-config.xml`:
+A source of functions is a bean that implements `TurnToolProvider` (`domain/chat/turn`), with its entry in `joi-core-services.xml` (the core's) or `services-config.xml` (the assistant's):
 
 | Method | What it says |
 |---|---|

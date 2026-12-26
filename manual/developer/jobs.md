@@ -19,7 +19,7 @@ The user side is in [Jobs](../user/administration/jobs.md). The log, the live li
 
 ## What the platform does
 
-`JobServiceImpl` (wired in `services-config.xml`) records every request to a model as a **call** of the job of the calling thread
+`JobServiceImpl` (wired in `joi-core-platform.xml`) records every request to a model as a **call** of the job of the calling thread
 (`JobRecorder`, an `InferenceListener`), and a request outside any job becomes a job of its own, kind `untagged`. A job is written to the
 log when it ends. The owner of a job is read from the session scoped `User` on the thread that opens it, so **open a job inside the
 request scope of the work**: every thread of Joi's background work already runs in one (`InRequestScope` with the attributes of the user).

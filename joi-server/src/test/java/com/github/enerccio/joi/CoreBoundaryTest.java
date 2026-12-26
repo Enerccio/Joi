@@ -201,7 +201,7 @@ class CoreBoundaryTest {
     }
 
     /** The side of a class: its own, else that of its package. */
-    private record Classification(Map<String, String> classes, Map<String, String> packages) {
+    record Classification(Map<String, String> classes, Map<String, String> packages) {
 
         private static final Pattern RULE = Pattern.compile("(core|assistant) (\\S+?)(/\\*|:)");
 

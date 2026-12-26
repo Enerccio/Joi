@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * The settings of a Joi user, on top of the platform's ({@link BaseUserSetting}: default model and protocol, theme,
- * language). {@code SettingService} creates it ({@code userSettingClass} in {@code services-config.xml}). Fields are
+ * language). {@code SettingService} creates it ({@code userSettingClass} in {@code joi-core-platform.xml}). Fields are
  * extended attributes, so adding one needs no migration.
  * <p>
  * The texts and the personality are the user's link of the chain of a setting: a blank one is not set, and the

@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * {@link ChatService} on the platform's inference, Joi's persona and the TTS models of the user: the engine that runs
- * the {@link TurnStep}s of a turn (the beans listed under it in {@code services-config.xml}) and emits their events.
+ * the {@link TurnStep}s of a turn (the beans listed under it in {@code joi-core-services.xml}) and emits their events.
  */
 public class ChatServiceImpl implements ChatService, InitializingBean, DisposableBean {
 

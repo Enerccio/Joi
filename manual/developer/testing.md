@@ -39,13 +39,13 @@ Tests extend the platform's `PlatformTestBase` (from llm-vaadin-commons' test-ja
 A test of a chat turn creates an assistant (`joiService.create`), gives her a chat model from `createAI()`, queues replies and calls `chatService.chat`. Listeners
 registered on the turn must be unregistered after the test: the chat service is shared.
 
-## The two guards of the split
+## The guards of the split
 
-The server is being split into a core and the assistant (`DESIGN.md`, *Core and assistant*). Two tests watch over it. Their files are in
+The server is being split into a core and the assistant (`DESIGN.md`, *Core and assistant*). Three tests watch over it. Their files are in
 `joi-server/src/test/resources/com/github/enerccio/joi`.
 
 ```bash
-mvn test -pl joi-server -Dtest=CoreBoundaryTest,ToolsGoldenTest
+mvn test -pl joi-server -Dtest=CoreBoundaryTest,CoreApplicationTest,ToolsGoldenTest
 ```
 
 **`CoreBoundaryTest`** keeps the core from naming assistant classes. It reads the sources without comments and texts, so it also sees a class of the
@@ -59,6 +59,11 @@ same package, a full name and an inlined constant. It does not see a type that i
 
 The extension points of the core are tested with an application that has something on them and with one that has nothing: `TurnToolProvidersTest`, `EventSinksTest`,
 `CharacterStagesTest`, `TabContributorsTest`, `JoiApiRoutesTest`, `PromptFieldsTest`, and the hold and the contributor in `SummarizerTest` and `AssistantsRunsTest`.
+
+**`CoreApplicationTest`** starts an application on the core alone: `META-INF/spring/core-application-config.xml` (in the test resources) has the core's two Spring files,
+what every application brings (Joi's database, the localization, the configuration) and defaults of its own, and no bean of the assistant. A character with a body
+answers a turn with exactly the core's functions, and her dialog, the workspace, the administration and User Settings open with the core's tabs. Its context lives beside the one
+of the other tests, so the test puts back what a context keeps for the whole JVM (the `@Configurable` aspect, the recorder of the jobs, the extension service) when it is done.
 
 **`ToolsGoldenTest`** keeps the functions the model is given as they are, since they stand first in the prompt the model server caches. It runs a turn with
 every source of functions on (a node, the workspace, an extension's function and task, her body, the web, ...) and compares their order and their full

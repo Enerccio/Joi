@@ -2,7 +2,7 @@ package com.github.enerccio.joi.domain.chat.turn;
 
 /**
  * One step of a chat turn. The steps are beans, listed in the order of {@link TurnStepType} under the chat service
- * in {@code services-config.xml}; each type once.
+ * in {@code joi-core-services.xml}; each type once.
  */
 public interface TurnStep {
 

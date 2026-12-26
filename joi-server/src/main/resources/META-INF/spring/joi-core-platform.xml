@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The platform's services that the core uses (the platform ships no Spring XML, see MARGINALIA.md), for every application on the core.
+  Taken from the platform's test wiring (Marginalia's platform/src/test/resources/META-INF/spring/test-application-config.xml), with
+  no runtime instrumentation. The OSGi framework of the extensions (the Claude, Gemini and Grok providers) is the application's, as are
+  the database, the localization, the configuration and the session beans.
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <bean id="userRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaUserRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.security.AdminGuard" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.UserServiceImpl">
+        <property name="repository" ref="userRepository" />
+    </bean>
+
+    <bean id="permissionRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaPermissionRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.PermissionServiceImpl">
+        <property name="repository" ref="permissionRepository" />
+    </bean>
+
+    <bean id="apiKeyRepository" class="com.github.enerccio.llm.commons.domain.security.repository.impl.JpaApiKeyRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.ApiKeyServiceImpl">
+        <property name="repository" ref="apiKeyRepository" />
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.api.ApiDispatcher" />
+
+    <!-- the places of the UI where extensions put what they add, whatever application they run in: panels of the user's settings
+         (shown in User Settings → Extensions) and buttons next to a run of a kind of inference (the prompt history's) -->
+    <bean class="com.github.enerccio.llm.commons.extensions.UserExtensionContainer" />
+    <bean class="com.github.enerccio.llm.commons.extensions.InferenceScopeActions" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.InferenceServicesImpl">
+        <property name="inferenceProviders">
+            <list>
+                <value>com.github.enerccio.llm.commons.domain.service.impl.inference.OpenAICompatibleInferenceService</value>
+            </list>
+        </property>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TemplateServiceImpl" />
+
+    <bean id="settingRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaSettingRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.SettingServiceImpl">
+        <property name="repository" ref="settingRepository" />
+        <property name="userSettingClass" value="com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting" />
+    </bean>
+
+    <bean id="resourceRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaResourceRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ResourceServiceImpl">
+        <property name="repository" ref="resourceRepository" />
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ResourceGarbageServiceImpl" />
+
+    <bean id="aiRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaAIRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AIServiceImpl">
+        <property name="repository" ref="aiRepository" />
+    </bean>
+
+    <bean id="usageRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaUsageRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.UsageServiceImpl">
+        <property name="repository" ref="usageRepository" />
+    </bean>
+
+    <bean id="jobRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaJobRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.JobServiceImpl">
+        <property name="repository" ref="jobRepository" />
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AILimitServiceImpl" />
+
+    <bean id="protocolRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaProtocolRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ProtocolServiceImpl">
+        <property name="repository" ref="protocolRepository" />
+    </bean>
+
+    <bean id="tagRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaTagRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TagServiceImpl">
+        <property name="repository" ref="tagRepository" />
+    </bean>
+
+    <bean id="tagRelationRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaTagRelationRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TagRelationServiceImpl">
+        <property name="repository" ref="tagRelationRepository" />
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.AIGateImpl" />
+
+    <bean id="gpuRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean id="gpuLockRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuLockRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean id="gpuStepRepository" class="com.github.enerccio.llm.commons.domain.repository.impl.JpaGpuStepRepository">
+        <property name="entityManager" ref="em"/>
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.GpuServiceImpl">
+        <property name="gpuRepository" ref="gpuRepository" />
+        <property name="lockRepository" ref="gpuLockRepository" />
+        <property name="stepRepository" ref="gpuStepRepository" />
+    </bean>
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.TokenizerServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ManualServiceImpl" init-method="load" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ToolServiceImpl" />
+
+    <!-- the desktop notifications of the browser: what can notify (the sources, extensions add theirs) and what the user chose -->
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.NotificationServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.ExtensionServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.DatabaseBackupServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.UpdateServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.CommandServiceImpl" />
+
+    <bean class="com.github.enerccio.llm.commons.domain.service.impl.CleanupServiceImpl">
+        <property name="entityManager" ref="em" />
+    </bean>
+
+    <!-- the login of clients (the platform's): who may use the API and how (Administration → API access; the device login and
+         everyone allowed by default, as the clients pair by the device login), and the codes of the OAuth device login -->
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.ApiAccessServiceImpl">
+        <property name="defaultOauth" value="true" />
+        <property name="defaultEveryone" value="true" />
+    </bean>
+    <bean class="com.github.enerccio.llm.commons.domain.security.service.impl.DeviceAuthorizationServiceImpl" />
+
+</beans>

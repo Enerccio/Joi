@@ -34,7 +34,7 @@ started with boot delegation `*` and the web application's class loader as paren
 needs.
 
 Joi's part: `extensions-config.xml` (the `OsgiServiceImpl` bean, in the profile `!test`: the pom sets `spring.profiles.active=test` for the tests,
-which have no framework), `ExtensionServiceImpl` (in `services-config.xml`) and the tab `ui/extensions/ExtensionsPanel` (Administration →
+which have no framework), `ExtensionServiceImpl` (in `joi-core-platform.xml`) and the tab `ui/extensions/ExtensionsPanel` (Administration →
 Extensions, after Marginalia's).
 
 ## The extensions that come with Joi
@@ -55,8 +55,8 @@ offers the type *Extension* (`ExtensionAI`), see the platform's `extensions` pac
 
 ### Places in the UI
 
-An extension of the platform names no class of Joi: it puts what it shows into the platform's registries of places, two beans Joi declares in
-`services-config.xml`:
+An extension of the platform names no class of Joi: it puts what it shows into the platform's registries of places, two beans of
+`joi-core-platform.xml`:
 
 - `UserExtensionContainer`: panels of the user's settings. Joi shows them in User Settings → **Extensions** (`UserSettingsPart.createExtensions`,
   the platform's `UserExtensionAccordion`, which follows the registry while it is shown). The prompt history's panel is one.

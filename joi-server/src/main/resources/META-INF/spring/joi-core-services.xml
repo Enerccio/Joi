@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The core's own services and repositories (DESIGN.md, Core and assistant), for every application on the core, which imports this file and
+  joi-core-platform.xml. No bean here names a class of the application: what it adds is found by its type. A bean the application must have:
+  a DefaultsProvider (the built-in texts and values). It resolves placeholders (joi.blender), and has the database, the localization with the
+  core's texts (JoiLocalizationBundle*), the configuration and the session beans of the platform.
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- the speech of the user: TTS models, voice actors and their clips, in the user setting -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.TtsServiceImpl" />
+
+    <!-- who the assistant is: her name, the prompts, personalities and moods (the user setting, else the defaults of the application's
+         DefaultsProvider) -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.PersonaServiceImpl" />
+
+    <!-- the prompt templates the user can change: the core's and those of every PromptFieldContributor -->
+    <bean class="com.github.enerccio.joi.domain.persona.PromptFields" />
+
+    <!-- the assistants; their template attributes are the first link of the chain of a setting -->
+    <bean id="joiRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaJoiRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.JoiServiceImpl">
+        <property name="repository" ref="joiRepository" />
+    </bean>
+
+    <!-- the conversation: an input (the user or an event) and the response with its reasoning -->
+    <bean id="chatMessageRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaChatMessageRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.ChatMessageServiceImpl">
+        <property name="repository" ref="chatMessageRepository" />
+    </bean>
+
+    <!-- the prompt sent for a message, stored apart from it -->
+    <bean id="messagePromptRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaMessagePromptRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.MessagePromptServiceImpl">
+        <property name="repository" ref="messagePromptRepository" />
+    </bean>
+
+    <!-- summaries of a time; a longer one covers the shorter ones -->
+    <bean id="summaryRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaSummaryRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.SummaryServiceImpl">
+        <property name="repository" ref="summaryRepository" />
+    </bean>
+
+    <!-- the tabs beside the core's in her dialog, the workspace, the administration and User Settings: every bean that is one of the contributors
+         of ui/tabs, by the numbers of the tabs -->
+    <bean class="com.github.enerccio.joi.ui.tabs.TabContributors" />
+
+    <!-- the facts the assistant remembers -->
+    <bean id="memoryRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaMemoryRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.MemoryServiceImpl">
+        <property name="repository" ref="memoryRepository" />
+    </bean>
+
+    <!-- where the core reports what happened around her: the bean that is an EventSink -->
+    <bean class="com.github.enerccio.joi.domain.events.EventSinks" />
+
+    <!-- writes the summaries of the conversation: after a pause, when it grows, a day, a week, a month, a year -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.SummarizerServiceImpl" />
+
+    <!-- the 3D models of the user, what bodies are made of; their files are resources -->
+    <bean id="modelRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaModelRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.ModelServiceImpl">
+        <property name="repository" ref="modelRepository" />
+    </bean>
+
+    <!-- the .joim of a model: written when it changed, imported as a ready model -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.JoimServiceImpl" />
+
+    <!-- the bodies of the assistants, made of the models -->
+    <bean id="bodyRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaBodyRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.ProfileServiceImpl" />
+
+    <!-- where she is shown: every bean that is a CharacterStage -->
+    <bean class="com.github.enerccio.joi.domain.bodies.CharacterStages" />
+    <bean class="com.github.enerccio.joi.domain.service.impl.BodyServiceImpl">
+        <property name="repository" ref="bodyRepository" />
+    </bean>
+
+    <!-- the animation packs of the user and their clips (VRMA files, resources of the user) -->
+    <bean id="animationPackRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAnimationPackRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationPackServiceImpl">
+        <property name="repository" ref="animationPackRepository" />
+    </bean>
+    <bean id="animationRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAnimationRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationServiceImpl">
+        <property name="repository" ref="animationRepository" />
+    </bean>
+
+    <!-- the folders of the animation library (clips, animations): in the user setting, as Marginalia's book folders -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationFolderServiceImpl" />
+
+    <!-- the .joia of animations: exported with their clips, imported linking the clips the user has -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.JoiaServiceImpl" />
+
+    <!-- converting an FBX or a BVH into clips with Blender (joi.blender, as for models); one Blender at a time -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationConversionServiceImpl">
+        <property name="blender" value="${joi.blender:}" />
+    </bean>
+
+    <!-- the images the user sends with a message: kept as scaled JPEGs, described by a model that sees when the chat model cannot -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.ChatImageServiceImpl" />
+    <bean class="com.github.enerccio.joi.domain.chat.ToolImages" />
+
+    <!-- how she looks in a model: a multimodal model describes it from its snapshots; one request at a time -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.AppearanceServiceImpl" />
+
+    <!-- converting an FBX to VRM with Blender (joi.blender = JOI_BLENDER, empty: Blender.app on macOS, else blender
+         on the PATH); one conversion at a time -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.ModelConversionServiceImpl">
+        <property name="blender" value="${joi.blender:}" />
+    </bean>
+
+    <!-- the administrator's settings of the installation (Administration → App settings) -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.JoiAppSettingsServiceImpl" />
+
+    <!-- who offers the functions of her turns: every bean that is a TurnToolProvider, in its order(); what the functions change -->
+    <bean class="com.github.enerccio.joi.domain.chat.turn.TurnToolProviders" />
+    <bean class="com.github.enerccio.joi.domain.chat.ToolEffects" />
+
+    <!-- a chat turn: its steps, in the order of TurnStepType (see ChatService) -->
+    <bean class="com.github.enerccio.joi.domain.chat.ChatServiceImpl">
+        <property name="installedSteps">
+            <list>
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.PrepareStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.PayloadStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.ToolsStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.InferenceStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.CallToolsStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.StoreStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.SpeechStep" />
+                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.CleanupStep" />
+            </list>
+        </property>
+    </bean>
+
+    <!-- who answers the calls of the API: every bean that is a JoiApiRoute (JoiApi with the core's calls) or a JoiApiOpenRoute (no credentials) -->
+    <bean class="com.github.enerccio.joi.api.JoiApiRoutes" />
+    <bean class="com.github.enerccio.joi.api.JoiApi" />
+    <bean class="com.github.enerccio.joi.api.JoiAdminApi" />
+
+    <!-- the functions of her body: she changes a part of it herself -->
+    <bean class="com.github.enerccio.joi.domain.chat.BodyTools" />
+
+    <!-- she plays an animation of her body herself, and holds one as her stance -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.StanceServiceImpl" />
+    <bean class="com.github.enerccio.joi.domain.service.impl.PrivacyServiceImpl" />
+    <bean class="com.github.enerccio.joi.domain.chat.AnimationTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.MoodTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.ExpressionTools" />
+
+    <!-- she writes down and looks up what she remembers -->
+    <bean class="com.github.enerccio.joi.domain.chat.MemoryTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.PrivacyTools" />
+
+</beans>

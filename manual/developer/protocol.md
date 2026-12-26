@@ -80,7 +80,7 @@ answer the same call, or when a route takes `admin` (`JoiAdminApi`) or the segme
 calls there are and what the others are told.
 
 The administrator chooses (Administration → API access, the platform's `ApiAccessView`) whether keys and the device login are offered and
-whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `services-config.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**
+whether every user may use the API (Joi's defaults: both on, everyone; `ApiAccessServiceImpl` in `joi-core-platform.xml`). A **key** (`joi_...`) is made in User Settings → Access (`ApiKeysView`), shown once. **OAuth**
 is the device grant (RFC 8628): the device asks `/oauth/device_authorization` for a code like `WDJB-MJHT`, the user approves it in the UI, the device polls
 `/oauth/token` and gets an access token (`joia_...`, an hour by default) and a refresh token (`joir_...`, 90 days; each refresh gives a new pair). **No auth** is the
 configuration's (`joi.api.no-auth`): a call without credentials acts as `joi.api.no-auth-user`, else the first administrator; a credential that is sent must

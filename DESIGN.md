@@ -372,6 +372,10 @@ Rules of the split:
   its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
   The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
   undeclared attribute is lost at the next save.
+- **Two Spring files for the core:** `joi-core-platform.xml` (the platform's services it uses) and `joi-core-services.xml`
+  (its own) name no assistant class; an application imports them from the class path and brings the database, the
+  localization, the configuration, the session beans and its defaults. Joi's own beans are in `services-config.xml`.
+  Built; `CoreApplicationTest` runs a character on the core alone.
 - **The functions keep their order.** What the model sees must not change by the split (see the prompt cache): the
   order of her functions is recorded by a test (`ToolsGoldenTest`), and each `TurnToolProvider` has an explicit order
   number, the core's in `CoreToolOrder` and the assistant's in `AssistantToolOrder` (built, see A chat turn).
@@ -616,7 +620,7 @@ if ever. Tool calling and streaming must be solid with every provider: they are 
 A turn follows the design of Marginalia's story generation, simplified and without its UI (built: `domain/chat/turn`,
 run by `ChatServiceImpl`). Marginalia's agent runner is not used.
 
-- **Steps** (`TurnStepType`), each a bean listed under the chat service in `services-config.xml`: prepare (today's
+- **Steps** (`TurnStepType`), each a bean listed under the chat service in `joi-core-services.xml`: prepare (today's
   mood, the data of her system prompt), payload (the prompt and the latest messages), tools (what she may call),
   inference (one round of the model), call tools (the calls of that round), store (the `ChatMessage` and its prompt),
   speech, cleanup. Inference and call tools loop until a round has no calls; after the platform's
