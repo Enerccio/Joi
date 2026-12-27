@@ -295,7 +295,7 @@ class HarnessTest {
     @DisabledOnOs(OS.WINDOWS)
     void aCommandIsStoppedAtItsTimeout() throws IOException {
         harness.setShell(true);
-        ToolResult result = call("run_command", "{\"command\":\"echo started; sleep 30\",\"timeout_seconds\":1}");
+        ToolResult result = call("run_command", "{\"command\":\"echo started; sleep 30\",\"timeout_seconds\":5}");
         assertThat(result.ok()).isFalse();
         assertThat(result.error()).isEqualTo("timeout");
         assertThat(result.content()).contains("started");

@@ -30,8 +30,13 @@ WORKDIR /build
 # the extensions), its own modules left out; joi-sherpa and joi-node are not built here, so their libraries are not fetched. What
 # go-offline can't see (what a Maven plugin loads while it runs, Node.js and the npm packages of the frontend) is downloaded by the
 # builds below. An empty llm-vaadin-commons or joi-core means the submodules were not checked out.
+# Maven Central answers 429 (too many requests) now and then: each Maven run is tried up to three times, a minute and a half apart;
+# a later try goes on with what the local repository already has.
 COPY --from=poms /build /build
-RUN mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node'
+RUN for attempt in 1 2 3; do \
+        mvn dependency:go-offline -B -f /build/pom.xml -pl '!joi-sherpa,!joi-node' && break; \
+        [ "$attempt" = 3 ] && exit 1; sleep 90; \
+    done
 
 # The sources, then the WAR: one run of the root reactor builds the parent POM, the platform's protocol, the platform, the core's protocol,
 # the protocol, the core and the server (-am). Tests are skipped; run them outside. install, not just package: the JARs of the platform and the core and the server's classes JAR go
@@ -46,7 +51,10 @@ COPY joi-core/src ./joi-core/src
 COPY joi-server/src ./joi-server/src
 # the commit the build is made from (git.properties, shown by Administration -> Update); the builder stage only, never in the image
 COPY .git ./.git
-RUN mvn install -B -DskipTests -Pproduction -f /build/pom.xml -pl joi-server -am \
+RUN for attempt in 1 2 3; do \
+        mvn install -B -DskipTests -Pproduction -f /build/pom.xml -pl joi-server -am && break; \
+        [ "$attempt" = 3 ] && exit 1; sleep 90; \
+    done \
     && mkdir /war && cp joi-server/target/joi-server-*.war /war/ROOT.war \
     && find "$HOME/.m2/repository/io/github/enerccio/joi-server" -name '*.war' -delete \
     && rm -rf joi-server/node_modules "$HOME/.vaadin" "$HOME/.npm" "$HOME/.cache"
@@ -67,7 +75,10 @@ COPY joi-extensions/nomd/src ./joi-extensions/nomd/src
 # One Maven run for all of them. The tests are not compiled (nothing uses a test JAR of these). Not in parallel (-T): it saves no time,
 # and the AspectJ weaving of a thread per CPU runs out of heap.
 RUN mkdir /jars \
-    && mvn package -B -Dmaven.test.skip=true -f /build/pom.xml -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd \
+    && for attempt in 1 2 3; do \
+        mvn package -B -Dmaven.test.skip=true -f /build/pom.xml -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd && break; \
+        [ "$attempt" = 3 ] && exit 1; sleep 90; \
+    done \
     && cp llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar /jars/
 
 # The extension JARs; the command copies them into the mounted folder /output, replacing the ones from an earlier build
@@ -114,8 +125,8 @@ RUN if [ "$WITH_BLENDER" != "true" ]; then \
         series="${BLENDER_VERSION%.*}"; \
         base="https://download.blender.org/release/Blender${series}"; \
         archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"; \
-        curl -fsSL -o "/tmp/${archive}" "${base}/${archive}"; \
-        expected="$(curl -fsSL "${base}/blender-${BLENDER_VERSION}.sha256" | awk -v f="${archive}" '$2 == f {print $1}')"; \
+        curl -fsSL --retry 5 --retry-all-errors -o "/tmp/${archive}" "${base}/${archive}"; \
+        expected="$(curl -fsSL --retry 5 --retry-all-errors "${base}/blender-${BLENDER_VERSION}.sha256" | awk -v f="${archive}" '$2 == f {print $1}')"; \
         test -n "$expected"; \
         echo "${expected}  /tmp/${archive}" | sha256sum -c -; \
         mkdir /opt/blender && tar -xJf "/tmp/${archive}" -C /opt/blender --strip-components=1 && rm "/tmp/${archive}"; \
