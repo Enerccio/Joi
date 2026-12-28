@@ -1,209 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The platform's services that joi-server uses (the platform ships no Spring XML, see MARGINALIA.md). Taken from the
-  platform's test wiring (Marginalia's platform/src/test/resources/META-INF/spring/test-application-config.xml), with
-  no runtime instrumentation. The OSGi framework of the extensions (the Claude, Gemini and Grok providers) is in
-  extensions-config.xml. Joi's own services go below the platform's.
+  What makes the core Joi: the assistant's own services, and the beans the core finds by type (sources of functions, tabs, calls of the API,
+  prompt templates, the event sink, the stage). The core's are in joi-core-services.xml, the platform's in joi-core-platform.xml.
 -->
 <beans xmlns="http://www.springframework.org/schema/beans"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
 
-    <!-- ===== platform ===== -->
-
-
-
-    <bean id="userRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaUserRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.security.AdminGuard" />
-
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.UserServiceImpl">
-        <property name="repository" ref="userRepository" />
-    </bean>
-
-    <bean id="permissionRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaPermissionRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.PermissionServiceImpl">
-        <property name="repository" ref="permissionRepository" />
-    </bean>
-
-    <bean id="apiKeyRepository" class="com.github.enerccio.marginalia.domain.security.repository.impl.JpaApiKeyRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.security.service.impl.ApiKeyServiceImpl">
-        <property name="repository" ref="apiKeyRepository" />
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.api.ApiDispatcher" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.InferenceServicesImpl">
-        <property name="inferenceProviders">
-            <list>
-                <value>com.github.enerccio.marginalia.domain.service.impl.inference.OpenAICompatibleInferenceService</value>
-            </list>
-        </property>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TemplateServiceImpl" />
-
-    <bean id="settingRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaSettingRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.SettingServiceImpl">
-        <property name="repository" ref="settingRepository" />
-        <property name="userSettingClass" value="com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting" />
-    </bean>
-
-    <bean id="resourceRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaResourceRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ResourceServiceImpl">
-        <property name="repository" ref="resourceRepository" />
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ResourceGarbageServiceImpl" />
-
-    <bean id="aiRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaAIRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AIServiceImpl">
-        <property name="repository" ref="aiRepository" />
-    </bean>
-
-    <bean id="usageRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaUsageRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.UsageServiceImpl">
-        <property name="repository" ref="usageRepository" />
-    </bean>
-
-    <bean id="jobRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaJobRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.JobServiceImpl">
-        <property name="repository" ref="jobRepository" />
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AILimitServiceImpl" />
-
-    <bean id="protocolRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaProtocolRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ProtocolServiceImpl">
-        <property name="repository" ref="protocolRepository" />
-    </bean>
-
-    <bean id="tagRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaTagRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TagServiceImpl">
-        <property name="repository" ref="tagRepository" />
-    </bean>
-
-    <bean id="tagRelationRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaTagRelationRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TagRelationServiceImpl">
-        <property name="repository" ref="tagRelationRepository" />
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.AIGateImpl" />
-
-    <bean id="gpuRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean id="gpuLockRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuLockRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean id="gpuStepRepository" class="com.github.enerccio.marginalia.domain.repository.impl.JpaGpuStepRepository">
-        <property name="entityManager" ref="em"/>
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.GpuServiceImpl">
-        <property name="gpuRepository" ref="gpuRepository" />
-        <property name="lockRepository" ref="gpuLockRepository" />
-        <property name="stepRepository" ref="gpuStepRepository" />
-    </bean>
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.TokenizerServiceImpl" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ManualServiceImpl" init-method="load" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ToolServiceImpl" />
-
-    <!-- the desktop notifications of the browser: what can notify (the sources, extensions add theirs) and what the user chose -->
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.NotificationServiceImpl" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.ExtensionServiceImpl" />
-
     <!-- what Joi's extensions add (functions for her turns, tabs, turn listeners) and the loader that gives them the context -->
     <bean class="com.github.enerccio.joi.domain.extensions.JoiExtensions" />
     <bean class="com.github.enerccio.joi.domain.extensions.JoiExtensionLoader" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.DatabaseBackupServiceImpl" />
+    <!-- the settings the extensions ask for (kept as tool settings), their functions that run as tasks, and the work of those tasks -->
+    <bean class="com.github.enerccio.joi.domain.extensions.ExtensionSettingsServiceImpl" />
+    <bean class="com.github.enerccio.joi.domain.extensions.ExtensionTasks" />
+    <bean class="com.github.enerccio.joi.domain.extensions.ExtensionTaskRunner" />
 
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.UpdateServiceImpl" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.CommandServiceImpl" />
-
-    <bean class="com.github.enerccio.marginalia.domain.service.impl.CleanupServiceImpl">
-        <property name="entityManager" ref="em" />
-    </bean>
-
-    <!-- ===== joi ===== -->
-
-    <!-- the speech of the user: TTS models, voice actors and their clips, in the user setting -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.TtsServiceImpl" />
-
-    <!-- who the assistant is: her name, the prompts, personalities and moods (the user setting, else JoiDefaults) -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.PersonaServiceImpl" />
-
-    <!-- the assistants; their template attributes are the first link of the chain of a setting -->
-    <bean id="joiRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaJoiRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.JoiServiceImpl">
-        <property name="repository" ref="joiRepository" />
-    </bean>
-
-    <!-- the conversation: an input (the user or an event) and the response with its reasoning -->
-    <bean id="chatMessageRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaChatMessageRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.ChatMessageServiceImpl">
-        <property name="repository" ref="chatMessageRepository" />
-    </bean>
-
-    <!-- the prompt sent for a message, stored apart from it -->
-    <bean id="messagePromptRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaMessagePromptRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.MessagePromptServiceImpl">
-        <property name="repository" ref="messagePromptRepository" />
-    </bean>
-
-    <!-- summaries of a time; a longer one covers the shorter ones -->
-    <bean id="summaryRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaSummaryRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.SummaryServiceImpl">
-        <property name="repository" ref="summaryRepository" />
-    </bean>
+    <!-- the built-in texts and values: Joi's -->
+    <bean class="com.github.enerccio.joi.defaults.JoiDefaultsProvider" />
+    <!-- the assistant's prompt templates -->
+    <bean class="com.github.enerccio.joi.domain.tools.AssistantPromptFields" />
 
     <!-- the tasks the assistant starts with a tool call, run after her reply -->
     <bean id="joiTaskRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaJoiTaskRepository">
@@ -211,6 +27,21 @@
     </bean>
     <bean class="com.github.enerccio.joi.domain.service.impl.JoiTaskServiceImpl">
         <property name="repository" ref="joiTaskRepository" />
+    </bean>
+
+    <!-- her tasks in the list of what the assistants do now (/jobs) -->
+    <bean class="com.github.enerccio.joi.ui.main.TaskRuns" />
+
+    <!-- the assistant's tabs and fields in the core's dialogs and pages, and the tabs of the extensions -->
+    <bean class="com.github.enerccio.joi.ui.main.AssistantTabs" />
+    <bean class="com.github.enerccio.joi.ui.workspace.ExtensionTabs" />
+
+    <!-- what her searches, pages and tasks brought back from the web: the cache, and what she reads again -->
+    <bean id="webResultRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaWebResultRepository">
+        <property name="entityManager" ref="em" />
+    </bean>
+    <bean class="com.github.enerccio.joi.domain.service.impl.WebResultServiceImpl">
+        <property name="repository" ref="webResultRepository" />
     </bean>
 
     <!-- the transcripts of the tasks -->
@@ -221,14 +52,6 @@
         <property name="repository" ref="joiTaskMessageRepository" />
     </bean>
 
-    <!-- the facts the assistant remembers -->
-    <bean id="memoryRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaMemoryRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.MemoryServiceImpl">
-        <property name="repository" ref="memoryRepository" />
-    </bean>
-
     <!-- events that wait for a connected node -->
     <bean id="queuedEventRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaQueuedEventRepository">
         <property name="entityManager" ref="em" />
@@ -236,6 +59,8 @@
     <bean class="com.github.enerccio.joi.domain.service.impl.QueuedEventServiceImpl">
         <property name="repository" ref="queuedEventRepository" />
     </bean>
+    <!-- what the core reports: told to her at once, or kept until a node connects -->
+    <bean class="com.github.enerccio.joi.domain.events.QueuedEventSink" />
 
     <!-- the permission and the options of the server's tools, in the places of the chain: the assistant, the user, the administrator -->
     <bean id="toolMetadataRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaToolMetadataRepository">
@@ -245,100 +70,35 @@
         <property name="repository" ref="toolMetadataRepository" />
     </bean>
     <bean class="com.github.enerccio.joi.domain.service.impl.ToolPermissionServiceImpl" />
+
     <!-- the search sources, proxy and page reader of web_search and fetch_page, with their keys -->
     <bean class="com.github.enerccio.joi.domain.service.impl.WebToolSettingsServiceImpl" />
+
     <!-- what she asks of the web becomes a task of the stronger model; the user answers an ask in her dialog or through the API -->
     <bean class="com.github.enerccio.joi.domain.service.impl.WebTaskServiceImpl" />
-    <!-- writes the summaries of the conversation: after a pause, when it grows, a day, a week, a month, a year -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.SummarizerServiceImpl" />
 
-    <!-- the 3D models of the user, what bodies are made of; their files are resources -->
-    <bean id="modelRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaModelRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.ModelServiceImpl">
-        <property name="repository" ref="modelRepository" />
-    </bean>
+    <!-- her alerts: at a time she set, one of her functions is called and she is told what it answered -->
+    <bean class="com.github.enerccio.joi.domain.service.impl.AlertServiceImpl" />
 
-    <!-- the .joim of a model: written when it changed, imported as a ready model -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.JoimServiceImpl" />
+    <!-- the assistant's calls of the API -->
+    <bean class="com.github.enerccio.joi.api.AssistantApi" />
 
-    <!-- the bodies of the assistants, made of the models -->
-    <bean id="bodyRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaBodyRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.BodyServiceImpl">
-        <property name="repository" ref="bodyRepository" />
-    </bean>
-
-    <!-- the animation packs of the user and their clips (VRMA files, resources of the user) -->
-    <bean id="animationPackRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAnimationPackRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationPackServiceImpl">
-        <property name="repository" ref="animationPackRepository" />
-    </bean>
-    <bean id="animationRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAnimationRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationServiceImpl">
-        <property name="repository" ref="animationRepository" />
-    </bean>
-    <!-- the .joia of animations: exported with their clips, imported linking the clips the user has -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.JoiaServiceImpl" />
-    <!-- converting an FBX or a BVH into clips with Blender (joi.blender, as for models); one Blender at a time -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.AnimationConversionServiceImpl">
-        <property name="blender" value="${joi.blender:}" />
-    </bean>
-
-    <!-- how she looks in a model: a multimodal model describes it from its snapshots; one request at a time -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.AppearanceServiceImpl" />
-
-    <!-- converting an FBX to VRM with Blender (joi.blender = JOI_BLENDER, empty: Blender.app on macOS, else blender
-         on the PATH); one conversion at a time -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.ModelConversionServiceImpl">
-        <property name="blender" value="${joi.blender:}" />
-    </bean>
-
-    <!-- the API (joi-protocol): its credentials, what the administrator offers, the OAuth device grant, chat -->
-    <bean id="accessTokenRepository" class="com.github.enerccio.joi.domain.repository.impl.JpaAccessTokenRepository">
-        <property name="entityManager" ref="em" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.AccessTokenServiceImpl">
-        <property name="repository" ref="accessTokenRepository" />
-    </bean>
-    <bean class="com.github.enerccio.joi.domain.service.impl.ApiAccessServiceImpl" />
-    <!-- the administrator's settings of the installation (Administration → App settings) -->
-    <bean class="com.github.enerccio.joi.domain.service.impl.JoiAppSettingsServiceImpl" />
-    <bean class="com.github.enerccio.joi.domain.service.impl.DeviceAuthorizationServiceImpl" />
-    <!-- a chat turn: its steps, in the order of TurnStepType (see ChatService) -->
-    <bean class="com.github.enerccio.joi.domain.chat.ChatServiceImpl">
-        <property name="installedSteps">
-            <list>
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.PrepareStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.PayloadStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.ToolsStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.InferenceStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.CallToolsStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.StoreStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.SpeechStep" />
-                <bean class="com.github.enerccio.joi.domain.chat.turn.impl.CleanupStep" />
-            </list>
-        </property>
-    </bean>
-    <bean class="com.github.enerccio.joi.api.JoiApi" />
     <!-- the nodes connected over the WebSocket (api/NodeEndpoint): their tools, turns and calls -->
     <bean class="com.github.enerccio.joi.domain.service.impl.NodeServiceImpl" />
-    <!-- the functions of her body: she changes a part of it herself -->
-    <bean class="com.github.enerccio.joi.domain.chat.BodyTools" />
-    <!-- she plays an animation of her body herself -->
-    <bean class="com.github.enerccio.joi.domain.chat.AnimationTools" />
-    <!-- she writes down and looks up what she remembers -->
-    <bean class="com.github.enerccio.joi.domain.chat.MemoryTools" />
+
+    <!-- she sets, lists and removes her alerts -->
+    <bean class="com.github.enerccio.joi.domain.chat.AlertTools" />
+
     <!-- she searches the web and reads pages through tasks of the stronger model -->
     <bean class="com.github.enerccio.joi.domain.chat.WebTools" />
-    <!-- the temporary workspace of an assistant (files her tasks write) and her functions to it: list them, offer one to the clipboard of a node -->
-    <bean class="com.github.enerccio.joi.domain.workspace.TaskWorkspace" />
-    <bean class="com.github.enerccio.joi.domain.chat.WorkspaceTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.DirectWebTools" />
+    <bean class="com.github.enerccio.joi.domain.chat.WebResultTools" />
+
+    <!-- a file of her workspace offered on a node, and how much of a document there is read -->
+    <bean class="com.github.enerccio.joi.domain.chat.FileOfferFunctions" />
+    <bean class="com.github.enerccio.joi.domain.web.PageDocumentLimit" />
+
+    <!-- the files she offered to the user's devices (offer_file), downloaded by the node until they expire -->
+    <bean class="com.github.enerccio.joi.domain.node.FileOffers" />
 
 </beans>

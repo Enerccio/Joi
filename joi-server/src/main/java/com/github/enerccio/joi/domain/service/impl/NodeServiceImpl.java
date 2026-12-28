@@ -4,12 +4,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.api.JoiApi;
+import com.github.enerccio.joi.domain.bodies.Profiles;
 import com.github.enerccio.joi.domain.chat.ChatService;
 import com.github.enerccio.joi.domain.chat.ToolEffects;
+import com.github.enerccio.joi.domain.chat.ToolImages;
 import com.github.enerccio.joi.domain.chat.ChatService.NoModelException;
+import com.github.enerccio.joi.domain.chat.ChatService.NoVisionException;
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
-import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
 import com.github.enerccio.joi.domain.chat.turn.TurnInput;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.model.impl.Body;
 import com.github.enerccio.joi.domain.model.impl.ChatMessage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
@@ -17,15 +22,19 @@ import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.web.TaskInfos;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
-import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.CharacterEvent;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.events.QueuedEventPlan;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.node.NodeSession;
 import com.github.enerccio.joi.domain.node.NodeSession.PendingCall;
 import com.github.enerccio.joi.domain.node.NodeTransport;
-import com.github.enerccio.joi.domain.persona.JoiPromptField;
-import com.github.enerccio.joi.defaults.JoiDefaults;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
+import com.github.enerccio.joi.domain.persona.Mood;
+import com.github.enerccio.joi.domain.persona.MoodFace;
+import com.github.enerccio.joi.defaults.AssistantDefaults;
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.templates.NodeEventTemplateData;
 import com.github.enerccio.joi.protocol.JoiProtocol;
@@ -35,13 +44,14 @@ import com.github.enerccio.joi.protocol.http.JoiSummary;
 import com.github.enerccio.joi.protocol.http.TextDelta;
 import com.github.enerccio.joi.protocol.node.*;
 import com.github.enerccio.joi.tts.audio.AudioKind;
-import com.github.enerccio.marginalia.bound.ApiRequestAttributes;
-import com.github.enerccio.marginalia.bound.SessionPoint;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.function.FunctionContinuation;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
-import com.github.enerccio.marginalia.ui.components.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.bound.ApiRequestAttributes;
+import com.github.enerccio.llm.commons.bound.SessionPoint;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.utils.AppClock;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import org.apache.commons.lang3.StringUtils;
@@ -52,20 +62,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * See {@link NodeService}. A node's tools are offered to every turn of its assistant by a listener of
- * {@link TurnEvents#COLLECT_TOOLS}; a call goes to the node as {@code tool_call} and the turn waits (nothing blocks a
- * thread) for its {@code tool_result}. Each connection keeps its user's request scope, which its turns run in.
+ * See {@link NodeService}. A node's tools are offered to every turn of its assistant (this service is a {@link TurnToolProvider}); a
+ * call goes to the node as {@code tool_call} and the turn waits (nothing blocks a thread) for its {@code tool_result}. Each connection
+ * keeps its user's request scope, which its turns run in.
  */
-public class NodeServiceImpl implements NodeService, InitializingBean, DisposableBean {
+public class NodeServiceImpl implements NodeService, TurnToolProvider, InitializingBean, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(NodeServiceImpl.class);
 
@@ -94,8 +108,19 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     public static final String SUMMARY_CREATED = "summary_created";
     /** The cause of her turn about what happened while no node of hers was connected (since 1.7). */
     public static final String EVENTS_WAITED = "events_waited";
+    /**
+     * The kinds of node ({@code hello.kind}) the system may unload when they sit idle (a phone app): one that left and starts
+     * again within the user's window ({@code JoiUserSetting.phoneReturnMinutes}) is not a new arrival. Other kinds are not.
+     */
+    public static final Set<String> RETURNING_KINDS = Set.of("phone", "tablet");
     /** The tool she decides on the user's requests to change her parts with ({@code PART_REQUEST_EVENT}). */
     public static final String DECIDE_PART_CHANGE = "decide_part_change";
+
+    @Autowired
+    private ToolImages toolImages;
+
+    @Autowired
+    private ToolEffects toolEffects;
 
     @Autowired
     private JoiApi joiApi;
@@ -105,6 +130,9 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
 
     @Autowired
     private BodyService bodyService;
+
+    @Autowired
+    private ProfileService profileService;
 
     @Autowired
     private QueuedEventService queuedEventService;
@@ -121,6 +149,16 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     @Autowired
     private PersonaService personaService;
 
+    @Autowired
+    private AnimationPackService packService;
+    @Autowired
+    private PrivacyService privacyService;
+
+    /** Lazy: what the summarizer writes is told to her through this service ({@code QueuedEventSink}). */
+    @Autowired
+    @Lazy
+    private SummarizerService summarizerService;
+
     private final ObjectMapper jackson = new ObjectMapper();
     /** When this run of the server started: a node that lost the connection before it and is back found it down. */
     private final Instant startedAt = Instant.now();
@@ -130,13 +168,32 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     private final Set<NodeSession> open = ConcurrentHashMap.newKeySet();
     /** The welcomed ones by "user/assistant/node id": a node connecting again replaces its old connection. */
     private final Map<String, NodeSession> registered = new ConcurrentHashMap<>();
+    /**
+     * The phone nodes that left, by the same key, until their window ends: when it ends, and what the connection had not told
+     * her yet. One that connects again meanwhile is not greeted, and is told that ({@link NodeSession#returned}).
+     */
+    private final Map<String, Away> away = new ConcurrentHashMap<>();
     private ScheduledExecutorService ticks;
-    private Registration tools;
     private Registration logs;
+    private Registration moods;
     /** Whether the server greets a node that connected (off in tests that drive the turns themselves). */
     private volatile boolean greeting = true;
     /** How long after the last event for her the server waits for more before it tells her (the ones that come together are told together). */
     private volatile long gatherMillis = 1500;
+    /**
+     * How long her greeting waits at most for the summaries that are due as the node connects (a day that rolled while the
+     * server was off): she greets the user with them, in one turn; what takes longer is told in a turn of its own after.
+     */
+    private volatile long summaryWaitMillis = 180_000;
+    /** The window of a phone node for every user, in milliseconds, instead of their settings; null for their settings (tests). */
+    private volatile Long returnWindowOverride;
+
+    /**
+     * A phone node that left: until when it may come back unnoticed, what it had not told her yet, and its closed connection,
+     * whose tools she is still offered meanwhile (a call answers that the node is away).
+     */
+    private record Away(long until, List<NodeSession.Pending> untold, NodeSession session) {
+    }
 
     @Override
     public void afterPropertiesSet() {
@@ -147,40 +204,65 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         });
         ticks.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
         logs = chatService.watchLogs(this::sendLog);
-        tools = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
-            List<FunctionDefinition> functions = new ArrayList<>();
-            // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
-            Set<String> names = new HashSet<>();
-            for (NodeSession session : sessions(event.getJoi().getId())) {
-                for (ToolDefinition tool : session.tools()) {
-                    FunctionDefinition function = function(session, tool);
-                    if (function != null && names.add(function.getName())) {
-                        functions.add(function);
-                    } else if (function != null) {
-                        log.warn("Node {}: the tool {} is left out, another node of hers has the same name", session.name(), tool.name());
+        moods = chatService.watchMoods(this::mood);
+    }
+
+    @Override
+    public int order() {
+        return AssistantToolOrder.NODES;
+    }
+
+    @Override
+    public void collect(TurnControllerEvent event) throws Exception {
+        // an alert runs when no node may be connected: the tools of her nodes are not for it
+        if (TurnProperties.alert(event.getProperties())) {
+            return;
+        }
+        List<FunctionDefinition> functions = new ArrayList<>();
+        // two nodes of hers with the same name would offer the same function twice, which a model API refuses: the first wins
+        Set<String> names = new HashSet<>();
+        Set<String> kept = new HashSet<>();
+        // a tool the user marked private on the node goes only into a private turn (privacy mode on, a private model; privateOnly, 1.20)
+        boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        for (NodeSession session : offering(event.getJoi().getId())) {
+            for (ToolDefinition tool : session.tools()) {
+                if (tool.isPrivateOnly() && !local) {
+                    continue;
+                }
+                FunctionDefinition function = function(session, tool);
+                if (function != null && names.add(function.getName())) {
+                    functions.add(function);
+                    // the node says whether what the tool answers stays in her history (keepResult, 1.18)
+                    if (tool.isKeepResult()) {
+                        kept.add(function.getName());
                     }
+                } else if (function != null) {
+                    log.warn("Node {}: the tool {} is left out, another node of hers has the same name", session.name(), tool.name());
                 }
             }
-            for (NodeSession session : sessions(event.getJoi().getId())) {
-                if (session.hasOpenRequests()) {
-                    functions.add(decidePartChange(session));
-                    break;
-                }
-            }
-            if (!functions.isEmpty()) {
-                event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
-            }
-            chain.next();
-        });
+        }
+        // always offered, with a request open or not (and with a node or not): the model renders the tools before the history, so a
+        // tool that comes and goes makes the server's cache of the prompt start over; with no request open it answers so
+        functions.add(decidePartChange(event.getJoi().getId()));
+        TurnProperties.keep(event.getProperties(), kept);
+        if (!functions.isEmpty()) {
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(functions, this)));
+        }
+    }
+
+    /** The {@code notify} of a node puts a notice on the user's screen: its result says nothing. */
+    @Override
+    public boolean noAnswer(String function) {
+        return function.endsWith("__notify");
     }
 
     @Override
     public void destroy() {
-        if (tools != null) {
-            tools.unregister();
-        }
         if (logs != null) {
             logs.unregister();
+        }
+        if (moods != null) {
+            moods.unregister();
         }
         if (ticks != null) {
             ticks.shutdownNow();
@@ -201,6 +283,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         this.gatherMillis = gatherMillis;
     }
 
+    /** How long her greeting waits at most for the summaries that are due, in milliseconds. */
+    public void setSummaryWaitMillis(long summaryWaitMillis) {
+        this.summaryWaitMillis = summaryWaitMillis;
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
     // connections
     // ----------------------------------------------------------------------------------------------------------------
@@ -218,9 +305,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             return;
         }
         session.close(1000, "Closed");
+        List<NodeSession.Pending> untold = session.untold();
         session.markClosed();
-        if (session.welcomed()) {
-            registered.remove(key(session), session);
+        if (session.welcomed() && registered.remove(key(session), session) && session.returnWindowMillis() > 0) {
+            // a phone the system may unload: if it comes back soon, it never left (a replaced connection did not leave)
+            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), untold, session));
         }
         for (String callId : List.copyOf(session.calls().keySet())) {
             PendingCall call = session.calls().remove(callId);
@@ -234,14 +323,43 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             // a node that closed or crashed does not stop her turn once the turn has written something or called a function that
             // changes state (not a gesture): it finishes, her words and her voice are kept in the chat, and its frames go nowhere.
             // A turn that has only thought so far is dropped. The turn works in the connection's request scope: closed after it
-            if (!session.produced()) {
+            boolean goesOn = session.produced();
+            if (!goesOn) {
                 turn.cancel(true);
             }
-            turn.whenComplete((r, e) -> closeQuietly(attributes));
+            turn.whenComplete((r, e) -> {
+                try {
+                    // the user saw a part of her reply at most: she is told so before the next message
+                    if (goesOn && r instanceof ChatService.Result result && result.message() != null) {
+                        deliveryLost(session, attributes, result.message().getUuid());
+                    }
+                } finally {
+                    closeQuietly(attributes);
+                }
+            });
         } else {
+            // her last reply went out just now: its last frames (the end of her words, her voice) may have been lost with the connection
+            String recent = session.deliveredWithin(DELIVERY_LOST_MILLIS);
+            if (recent != null) {
+                deliveryLost(session, attributes, recent);
+            }
             closeQuietly(attributes);
         }
         log.info("Node {} of {} disconnected", session.name(), session.joiUuid());
+    }
+
+    /** A connection lost this soon after her reply went out may have lost the end of it. */
+    static final long DELIVERY_LOST_MILLIS = 3000;
+
+    private void deliveryLost(NodeSession session, ApiRequestAttributes attributes, String messageUuid) {
+        if (attributes == null) {
+            return;
+        }
+        try (InRequestScope _ = new InRequestScope(attributes)) {
+            chatMessageService.markDeliveryLost(messageUuid, session.name());
+        } catch (Exception e) {
+            log.warn("Node {}: her reply {} could not be marked as cut off: {}", session.name(), messageUuid, e.getMessage(), e);
+        }
     }
 
     private static void closeQuietly(ApiRequestAttributes attributes) {
@@ -262,18 +380,50 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     }
 
     @Override
-    public void callTool(NodeSession session, String tool, JsonObject arguments, FunctionContinuation<Object> continuation) {
+    public void callTool(NodeSession offered, String tool, JsonObject arguments, FunctionContinuation<Object> continuation) {
+        NodeSession session = offered;
         if (session.closed()) {
-            continuation.fail("The node " + session.name() + " is gone");
-            return;
+            NodeSession back = registered.get(key(session));
+            if (back != null && back != session && !back.closed()) {
+                // a phone that came back since the tools were collected: its new connection
+                session = back;
+            } else if (away.containsKey(key(session))) {
+                continuation.fail("The node " + session.name() + " is away for now (its app was closed by the system); try again when the user opens it");
+                return;
+            } else {
+                continuation.fail("The node " + session.name() + " is gone");
+                return;
+            }
         }
+        NodeSession target = session;
         String callId = "c-" + UUID.randomUUID().toString().substring(0, 12);
-        continuation.onCancel(() -> session.cancel(callId, "The turn was stopped"));
-        session.call(callId, tool, arguments == null ? new JsonObject() : arguments, session.turnId(), TOOL_TIMEOUT_SECONDS, continuation);
+        continuation.onCancel(() -> target.cancel(callId, "The turn was stopped"));
+        target.call(callId, tool, arguments == null ? new JsonObject() : arguments, session.turnId(), TOOL_TIMEOUT_SECONDS, continuation);
     }
 
     private List<NodeSession> sessions(Long joiId) {
         return registered.values().stream().filter(s -> joiId.equals(s.joiId()) && !s.closed()).toList();
+    }
+
+    /**
+     * The nodes whose tools she is offered: the connected ones and the phones away within their window, in the order of their
+     * keys. The tools are rendered before the history, so a phone the system unloaded for a while, and its tools coming back in
+     * another place, would make the model server read the whole prompt again: they stay where they were.
+     */
+    List<NodeSession> offering(Long joiId) {
+        Map<String, NodeSession> nodes = new TreeMap<>();
+        long now = System.currentTimeMillis();
+        away.forEach((key, gone) -> {
+            if (gone.session() != null && joiId.equals(gone.session().joiId()) && gone.until() >= now) {
+                nodes.put(key, gone.session());
+            }
+        });
+        registered.forEach((key, session) -> {
+            if (joiId.equals(session.joiId()) && !session.closed()) {
+                nodes.put(key, session);
+            }
+        });
+        return List.copyOf(nodes.values());
     }
 
     @Override
@@ -282,16 +432,53 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         if (connected.isEmpty() || StringUtils.isBlank(text)) {
             return false;
         }
-        // one node tells her: the first that speaks, else the first
-        NodeSession session = connected.stream().filter(NodeSession::speaks).findFirst().orElse(connected.getFirst());
+        // one node tells her: the one whose greeting waits (it goes with the greeting), else the one the user did something on last
+        // (that speaks: her answer is voiced there, and she is in the profile of that node), else the one used last
+        java.util.Comparator<NodeSession> recent = java.util.Comparator.comparingLong(NodeSession::lastActive);
+        NodeSession session = connected.stream().filter(NodeSession::held).findFirst()
+                .or(() -> connected.stream().filter(NodeSession::speaks).max(recent))
+                .orElseGet(() -> connected.stream().max(recent).orElse(connected.getFirst()));
         pend(session, new NodeSession.Pending(text, null, cause));
         return true;
     }
 
     @Override
     public void notify(Joi joi, String event) {
+        notify(joi, event, null);
+    }
+
+    @Override
+    public void notify(Joi joi, String event, String profile) {
+        Profiles set = profiles(joi.getId());
         for (NodeSession session : sessions(joi)) {
-            session.send(NodeMessage.EVENT, null, null, new ServerEvent(event, Instant.now().toString()));
+            if (profile == null || Profiles.idOf(profile).equals(set.profileOf(nodeId(session)))) {
+                session.send(NodeMessage.EVENT, null, null, new ServerEvent(event, Instant.now().toString()));
+            }
+        }
+    }
+
+    @Override
+    public void bodyChanged(Joi joi, String profile) {
+        notify(joi, "body", profile);
+    }
+
+    @Override
+    public String profileOf(NodeSession session) {
+        return profiles(session.joiId()).profileOf(nodeId(session));
+    }
+
+    private static String nodeId(NodeSession session) {
+        return session.hello() == null ? null : session.hello().nodeId();
+    }
+
+    /** Her profiles as stored now; none when they can't be read. */
+    private Profiles profiles(Long joiId) {
+        try {
+            Joi stored = joiService.find(joiId);
+            return stored == null ? new Profiles() : stored.profileSet();
+        } catch (Exception e) {
+            log.debug("The profiles of {} were not read: {}", joiId, e.getMessage());
+            return new Profiles();
         }
     }
 
@@ -327,10 +514,139 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     }
 
     @Override
-    public int animate(Joi joi, String animation, String name, boolean loop) {
+    public void mood(Joi joi) {
+        List<NodeSession> nodes = sessions(joi);
+        if (nodes.isEmpty()) {
+            return;
+        }
+        try {
+            MoodState state = moodState(joi);
+            for (NodeSession session : nodes) {
+                session.send(NodeMessage.MOOD, null, null, state);
+            }
+        } catch (Exception e) {
+            log.warn("The mood of {} was not sent to her nodes", joi.getUuid(), e);
+        }
+    }
+
+    /** Her mood and its face as the user in scope has them set. */
+    private MoodState moodState(Joi joi) throws Exception {
+        Mood mood = joi.getMood() == null ? null : personaService.mood(joi.getMood());
+        if (mood == null) {
+            return new MoodState(null, null, null, null, null);
+        }
+        MoodFace face = mood.face();
+        return new MoodState(mood.key(), mood.name(), face.expression(), face.expression() == null ? null : face.weight(), face.eyes());
+    }
+
+    /** A node that sent its manifest is told her mood. */
+    private void sendMood(NodeSession session) {
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi != null) {
+                session.send(NodeMessage.MOOD, null, null, moodState(joi));
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: the mood was not sent", session.name(), e);
+        }
+    }
+
+    @Override
+    public void stance(Joi joi) {
+        List<NodeSession> nodes = sessions(joi);
+        if (nodes.isEmpty()) {
+            return;
+        }
+        try {
+            StanceState state = stanceState(joi);
+            for (NodeSession session : nodes) {
+                session.send(NodeMessage.STANCE, null, null, state);
+            }
+        } catch (Exception e) {
+            log.warn("The stance of {} was not sent to her nodes", joi.getUuid(), e);
+        }
+    }
+
+    /** The animation she holds now, as the user in scope has it; nulls for none (or one deleted since). */
+    private StanceState stanceState(Joi joi) throws Exception {
+        String uuid = joiService.find(joi.getId()).getStance();
+        var pack = uuid == null ? null : packService.findForUser(uuid);
+        return pack == null ? new StanceState(null, null) : new StanceState(pack.getUuid(), pack.getName());
+    }
+
+    @Override
+    public void privacy(Joi joi) {
+        PrivacyState state = privacyState(joi);
+        for (NodeSession session : sessions(joi)) {
+            session.send(NodeMessage.PRIVACY, null, null, state);
+        }
+    }
+
+    private static PrivacyState privacyState(Joi joi) {
+        return new PrivacyState(joi.isPrivacyMode(), joi.isPrivacyMode() ? joi.getPrivacySince().toInstant().toString() : null);
+    }
+
+    /** A node that sent its manifest is told whether privacy mode is on. */
+    private void sendPrivacy(NodeSession session) {
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi != null) {
+                session.send(NodeMessage.PRIVACY, null, null, privacyState(joi));
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: privacy mode was not sent", session.name(), e);
+        }
+    }
+
+    /**
+     * The user turned privacy mode on or off on the node: every node of hers is told (this one too); when it can't be turned on (no
+     * private chat model), the node is answered {@code conflict} and told the mode as it is.
+     */
+    private void privacySwitch(NodeSession session, Frame frame) throws Exception {
+        PrivacyState wanted = data(frame, PrivacyState.class);
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi == null) {
+                return;
+            }
+            try {
+                if (!privacyService.set(joi, wanted.on(), PrivacyService.By.NODE, session.name())) {
+                    session.send(NodeMessage.PRIVACY, null, frame.id(), privacyState(joi));
+                }
+            } catch (IllegalStateException e) {
+                session.error(frame.id(), "conflict", e.getMessage());
+                session.send(NodeMessage.PRIVACY, null, null, privacyState(joi));
+            }
+        }
+    }
+
+    /** A node that sent its manifest is told her stance. */
+    private void sendStance(NodeSession session) {
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi != null) {
+                session.send(NodeMessage.STANCE, null, null, stanceState(joi));
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: the stance was not sent", session.name(), e);
+        }
+    }
+
+    @Override
+    public int animate(Joi joi, String animation, String name) {
         List<NodeSession> nodes = sessions(joi);
         for (NodeSession session : nodes) {
-            session.send(NodeMessage.ANIMATION, null, null, new PlayAnimation(animation, name, loop ? Boolean.TRUE : null));
+            session.send(NodeMessage.ANIMATION, null, null, new PlayAnimation(animation, name, null));
+        }
+        return nodes.size();
+    }
+
+    @Override
+    public int express(Joi joi, String expression, Double weight, Double seconds) {
+        ShowExpression shown = new ShowExpression(expression, weight, seconds);
+        List<NodeSession> nodes = sessions(joi);
+        for (NodeSession session : nodes) {
+            session.send(NodeMessage.EXPRESSION, null, null, shown);
         }
         return nodes.size();
     }
@@ -343,6 +659,8 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     private void tick() {
         try {
             long now = System.currentTimeMillis();
+            // the phones that did not come back in their window left for good: a start of theirs is a new arrival
+            away.values().removeIf(gone -> gone.until() < now);
             for (NodeSession session : List.copyOf(open)) {
                 if (!session.welcomed() && now - session.openedAt() > HELLO_SECONDS * 1000L) {
                     session.close(4008, "No hello within " + HELLO_SECONDS + " s");
@@ -411,13 +729,30 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             switch (type) {
                 case HELLO -> hello(session, frame);
                 case MANIFEST -> manifest(session, frame);
-                case SAY -> say(session, frame);
+                case SAY -> {
+                    session.active();
+                    say(session, frame);
+                }
                 case STOP -> stop(session, frame);
-                case DISPLAY -> display(session, frame);
-                case PART -> partSwitch(session, frame);
+                case DISPLAY -> {
+                    session.active();
+                    display(session, frame);
+                }
+                case PART -> {
+                    session.active();
+                    partSwitch(session, frame);
+                }
+                case OUTFIT -> {
+                    session.active();
+                    outfitSwitch(session, frame);
+                }
                 case TOOL_PROGRESS -> progress(session, frame);
                 case TOOL_RESULT -> result(session, frame);
                 case APPROVAL -> approval(session, frame);
+                case PRIVACY -> {
+                    session.active();
+                    privacySwitch(session, frame);
+                }
                 case PING -> session.send(NodeMessage.PONG, null, frame.id(), null);
                 default -> {
                     // pong: the heartbeat was counted above
@@ -486,10 +821,17 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             closed(session);
             return;
         }
+        // a node chats and runs tools: it changes things
+        if (!principal.has(ApiScope.WRITE)) {
+            session.close(4001, "The token does not have the scope WRITE");
+            closed(session);
+            return;
+        }
         ApiRequestAttributes attributes = new ApiRequestAttributes(principal.user(), new SessionPoint());
         Joi joi;
         String name;
         Date last;
+        long window;
         try (InRequestScope _ = new InRequestScope(attributes)) {
             joi = joiService.findForUser(hello.joi());
             if (joi == null || joi.isDeleted()) {
@@ -500,8 +842,20 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             }
             name = joiService.name(joi);
             last = chatMessageService.findLastSentAt(List.of(joi)).get(joi.getId());
+            try {
+                // remembered by its name: the user assigns it to a profile in her dialog
+                profileService.seen(joi, hello.nodeId(), hello.name(), device(hello));
+            } catch (Exception e) {
+                log.debug("The node {} was not remembered: {}", hello.name(), e.getMessage());
+            }
+            window = returnWindowMillis(hello);
         }
         session.welcome(principal, attributes, joi, hello);
+        session.returnWindowMillis(window);
+        Away gone = away.remove(key(session));
+        if (gone != null && window > 0 && gone.until() >= System.currentTimeMillis()) {
+            session.returned(gone.untold());
+        }
         NodeSession before = registered.put(key(session), session);
         if (before != null && before != session) {
             before.close(4003, "The node connected again");
@@ -510,7 +864,40 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         session.send(NodeMessage.WELCOME, null, frame.id(), new Welcome(JoiProtocol.NODE_VERSION, "joi-server", JoiApi.version(),
                 session.id(), new JoiSummary(joi.getUuid(), name, last == null ? null : last.toInstant().toString()),
                 HEARTBEAT_SECONDS, startedAt.toString()));
-        log.info("Node {} ({}) connected for {}", hello.name(), hello.software(), joi.getUuid());
+        log.info("Node {} ({}) connected for {}{}", hello.name(), hello.software(), joi.getUuid(),
+                session.returned() ? ", back within its window" : "");
+    }
+
+    /** What the node says it is, for the user to tell it apart: its kind and program ({@code phone, joi-ios 0.1}); null for nothing. */
+    static String device(Hello hello) {
+        String what = java.util.stream.Stream.of(hello.kind(), hello.software()).filter(StringUtils::isNotBlank).map(String::strip)
+                .collect(Collectors.joining(", "));
+        return what.isEmpty() ? null : StringUtils.abbreviate(what, 80);
+    }
+
+    /**
+     * How long a node of this kind may be gone and come back unnoticed: the user's window for a phone
+     * ({@link #RETURNING_KINDS}), 0 for the others. Called in the user's request scope.
+     */
+    private long returnWindowMillis(Hello hello) {
+        if (hello.kind() == null || !RETURNING_KINDS.contains(hello.kind().strip().toLowerCase(Locale.ROOT))) {
+            return 0;
+        }
+        if (returnWindowOverride != null) {
+            return returnWindowOverride;
+        }
+        Integer minutes = null;
+        try {
+            minutes = personaService.getUserSetting().getPhoneReturnMinutes();
+        } catch (Exception e) {
+            log.debug("The window of a phone node was not read: {}", e.getMessage());
+        }
+        return Math.max(0, minutes == null ? AssistantDefaults.PHONE_RETURN_MINUTES : minutes) * 60_000L;
+    }
+
+    /** How long a phone node may be gone and come back unnoticed, in milliseconds, for every user; null for their settings. Tests only. */
+    public void setReturnWindowOverride(Long millis) {
+        this.returnWindowOverride = millis;
     }
 
     private void manifest(NodeSession session, Frame frame) throws Exception {
@@ -522,11 +909,26 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             require(StringUtils.isNotBlank(tool.description()), "The tool " + tool.name() + " needs a description");
             require(tool.tier() != null, "The tool " + tool.name() + " needs a tier: allow, ask, deny or depends");
         }
-        if (session.offer(manifest) && greeting) {
-            greet(session);
+        boolean first = session.offer(manifest);
+        boolean greets = first && greeting;
+        if (greets) {
+            // what waited for her and the summaries due now are told with her greeting, in one turn
+            session.hold();
+        }
+        if (first) {
+            // a phone back within its window: what its lost connection had not told her yet is told here
+            for (NodeSession.Pending carried : session.takeCarried()) {
+                pend(session, carried);
+            }
         }
         deliverWaiting(session);
+        if (greets) {
+            greet(session);
+        }
         sendWaitingTasks(session);
+        sendMood(session);
+        sendStance(session);
+        sendPrivacy(session);
     }
 
     /**
@@ -534,42 +936,126 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
      * that only lost the connection, {@code hello.resumed}).
      */
     private void greet(NodeSession session) throws Exception {
-        Joi joi;
-        boolean first;
-        boolean restarted = false;
-        String text;
+        Greeting greeting;
+        CompletableFuture<Void> settled;
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
-            joi = joiService.find(session.joiId());
-            if (joi == null || chatService.chatModel(joi) == null) {
-                // nobody to greet with: the node shows her as she is
-                return;
-            }
-            first = !chatMessageService.hasAny(joi);
-            if (!first && Boolean.TRUE.equals(session.hello().resumed())) {
-                // a node that only lost the connection is not greeted; one that found the server down is, once for her
-                restarted = wasDown(session.hello().resume()) && restartTold.add(joi.getId());
-                if (!restarted) {
-                    return;
-                }
-            }
-            NodeEventTemplateData data = new NodeEventTemplateData();
-            data.setNode(session.name());
-            data.setNodeKind(StringUtils.defaultIfBlank(session.hello().kind(), null));
-            Date last = first ? null : chatMessageService.findLastSentAt(List.of(joi)).get(joi.getId());
-            data.setLastChatted(last == null ? null : ago(last.toInstant(), Instant.now()));
-            if (restarted) {
-                Resume resume = session.hello().resume();
-                data.setHowLost(Integer.valueOf(1001).equals(resume.closeCode()) ? "was shut down" : "went down");
-                data.setDownFor(downFor(resume.lostAt(), Instant.now()));
-            }
-            text = personaService.render(joi, first ? JoiPromptField.FIRST_BOOT_EVENT
-                    : restarted ? JoiPromptField.SERVER_RESTARTED_EVENT : JoiPromptField.CONNECTED_EVENT, data).strip();
+            greeting = greeting(session);
+            // the summaries due now (a day that rolled while the server was off) are made first: she greets the user with them
+            settled = greeting == null ? null : summarizerService.settle(joiService.find(session.joiId()));
+        } catch (Exception e) {
+            released(session);
+            throw e;
         }
+        if (greeting == null) {
+            released(session);
+            return;
+        }
+        settled.orTimeout(summaryWaitMillis, TimeUnit.MILLISECONDS)
+                .whenComplete((done, error) -> ticks.execute(() -> greetNow(session, greeting)));
+    }
+
+    /** Her greeting: the text she is told and the cause of the turn. */
+    private record Greeting(String text, String cause) {
+    }
+
+    /** What she is told as the node connects; null when she is not greeted (no model, or a node that only lost the connection). */
+    private Greeting greeting(NodeSession session) throws Exception {
+        Joi joi = joiService.find(session.joiId());
+        if (joi == null) {
+            return null;
+        }
+        if (chatService.chatModel(joi) == null) {
+            // nobody to greet with: the node shows her as she is, and is told why she says nothing (the same error as a say gets)
+            session.error(null, "no_model", joiService.name(joi)
+                    + " has no chat model: choose one in her About tab or in User Settings");
+            return null;
+        }
+        boolean first = !chatMessageService.hasAny(joi);
+        if (!first && session.returned()) {
+            // a phone the system unloaded and the user opened again soon: it never left, as far as she knows
+            return null;
+        }
+        boolean restarted = false;
+        if (!first && Boolean.TRUE.equals(session.hello().resumed())) {
+            // a node that only lost the connection is not greeted; one that found the server down is, once for her
+            restarted = wasDown(session.hello().resume()) && restartTold.add(joi.getId());
+            if (!restarted) {
+                return null;
+            }
+        }
+        NodeEventTemplateData data = new NodeEventTemplateData();
+        data.setNode(session.name());
+        data.setNodeKind(StringUtils.defaultIfBlank(session.hello().kind(), null));
+        Date last = first ? null : chatMessageService.findLastSentAt(List.of(joi)).get(joi.getId());
+        Instant now = Instant.now();
+        if (last != null) {
+            data.setLastChatted(ago(last.toInstant(), now));
+            // the clock times too: a night between them is a night's sleep, a morning the start of a working day
+            ZoneId zone = AppClock.INSTANCE.getZone();
+            data.setLastChattedAt(clockTime(last.toInstant(), now, zone));
+            data.setBackAt(clockTime(now, now, zone));
+        }
+        if (restarted) {
+            Resume resume = session.hello().resume();
+            data.setHowLost(Integer.valueOf(1001).equals(resume.closeCode()) ? "was shut down" : "went down");
+            data.setDownFor(downFor(resume.lostAt(), now));
+        }
+        String text = personaService.render(joi, first ? AssistantPromptField.FIRST_BOOT_EVENT
+                : restarted ? AssistantPromptField.SERVER_RESTARTED_EVENT : AssistantPromptField.CONNECTED_EVENT, data).strip();
+        return new Greeting(text, first ? FIRST_BOOT : restarted ? SERVER_RESTARTED : CONNECTED);
+    }
+
+    /**
+     * A moment as she can say it: the day and the time ({@code Sunday 2:44 AM}), with the date when it is more than six days
+     * before {@code now}.
+     */
+    public static String clockTime(Instant moment, Instant now, ZoneId zone) {
+        String pattern = Duration.between(moment, now).toDays() > 6 ? "EEEE, MMMM d, h:mm a" : "EEEE h:mm a";
+        return DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH).format(moment.atZone(zone));
+    }
+
+    /** The greeting is not held any more: what waited for it is told as usual. */
+    private void released(NodeSession session) {
+        session.release();
+        if (session.hasPending()) {
+            ticks.schedule(() -> tell(session), 0, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
+     * Her greeting, now that the summaries are made (or took too long): one turn with what waited for her and the
+     * summaries first, the greeting last. Not when the user spoke first: the words took it all along.
+     */
+    private void greetNow(NodeSession session, Greeting greeting) {
+        if (!session.release()) {
+            if (session.hasPending()) {
+                tell(session);
+            }
+            return;
+        }
+        List<NodeSession.Pending> pending = session.takeAllPending();
+        List<Integer> asked = pending.stream().map(NodeSession.Pending::request).filter(Objects::nonNull).toList();
         String turn = "s-" + UUID.randomUUID().toString().substring(0, 12);
-        String cause = first ? FIRST_BOOT : restarted ? SERVER_RESTARTED : CONNECTED;
-        session.send(NodeMessage.TURN, null, null, new TurnStart(turn, cause));
-        startTurn(session, turn, joi, new TurnInput(text, session.name(), session.speaks(), true,
-                "node." + cause), false);
+        boolean started = false;
+        try {
+            Joi joi;
+            String input;
+            try (InRequestScope _ = new InRequestScope(session.attributes())) {
+                joi = joiService.find(session.joiId());
+                input = pending.isEmpty() ? greeting.text() : told(joi, pending) + "\n\n" + greeting.text();
+            }
+            if (joi != null) {
+                session.told(asked, turn);
+                session.send(NodeMessage.TURN, null, null, new TurnStart(turn, greeting.cause()));
+                started = startTurn(session, turn, joi, new TurnInput(input, session.name(), session.speaks(), true,
+                        "node." + greeting.cause()), false);
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: her greeting failed", session.name(), e);
+        }
+        if (!started) {
+            decideLeft(session, turn);
+        }
     }
 
     /**
@@ -602,7 +1088,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 for (QueuedEvent event : told.sources()) {
                     queuedEventService.markDelivered(event, null);
                 }
-                pend(session, new NodeSession.Pending(told.text(), null, JoiEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED));
+                pend(session, new NodeSession.Pending(told.text(), null, AssistantEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED));
             }
         } catch (Exception e) {
             log.warn("Node {}: what waited for her was not told to her", session.name(), e);
@@ -654,10 +1140,15 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             NodeEventTemplateData data = new NodeEventTemplateData();
             data.setNode(session.name());
             data.setNodeKind(StringUtils.defaultIfBlank(session.hello().kind(), null));
-            text = personaService.render(joi, display.lookingGlass() ? JoiPromptField.LOOKING_GLASS_ENTERED_EVENT
-                    : JoiPromptField.LOOKING_GLASS_EXITED_EVENT, data).strip();
+            text = personaService.render(joi, display.lookingGlass() ? AssistantPromptField.LOOKING_GLASS_ENTERED_EVENT
+                    : AssistantPromptField.LOOKING_GLASS_EXITED_EVENT, data).strip();
         }
         String cause = display.lookingGlass() ? LOOKING_GLASS_ENTERED : LOOKING_GLASS_EXITED;
+        if (session.held()) {
+            // her greeting waits for the summaries: this goes with it, not in a turn of its own beside it
+            pend(session, new NodeSession.Pending(text, null, cause));
+            return;
+        }
         String turn = "s-" + UUID.randomUUID().toString().substring(0, 12);
         session.send(NodeMessage.TURN, null, null, new TurnStart(turn, cause));
         startTurn(session, turn, joi, new TurnInput(text, session.name(), session.speaks(), true, "node." + cause), false);
@@ -678,19 +1169,24 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         boolean kept = true;
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             Joi joi = joiService.find(session.joiId());
-            Body body = joi == null ? null : bodyService.active(joi);
+            String profile = joi == null ? null : profileOf(session);
+            if (joi != null) {
+                // what she is doing now is in this profile: what changes in it is told to her as it happens
+                profileService.used(joi, profile);
+            }
+            Body body = joi == null ? null : bodyService.active(joi, profile);
             require(body != null, "She is in no body");
             boolean told = chatService.chatModel(joi) != null && chatMessageService.hasAny(joi);
             if (told && personaService.personalityOf(joi).decidesOnParts()) {
                 BodyService.PartRequest request;
                 try {
-                    request = bodyService.partRequest(body, change.part(), change.state());
+                    request = bodyService.partRequest(body, profile, change.part(), change.state());
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Her body has no part " + change.part() + " in the state " + change.state());
                 }
                 if (request != null) {
                     NodeSession.PartRequest asked = session.request(frame.id(), change.part(), change.state());
-                    JoiDefaults defaults = personaService.defaults();
+                    AssistantDefaults defaults = AssistantDefaults.forLanguage(personaService.defaults().getLanguage());
                     pend(session, new NodeSession.Pending(defaults.eventPartRequested(asked.number(), request.part(), request.state(),
                             request.group(), request.sentence()), asked.number()));
                     // answered when she decided
@@ -698,16 +1194,16 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 }
                 // nothing to decide: it is as it was asked
             } else {
-                List<QueuedEvent> events;
+                List<CharacterEvent> events;
                 try {
-                    events = bodyService.switchPart(body, change.part(), change.state());
+                    events = bodyService.switchPart(body, profile, change.part(), change.state());
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Her body has no part " + change.part() + " in the state " + change.state());
                 }
-                QueuedEvent event = events.isEmpty() ? null : events.getFirst();
+                CharacterEvent event = events.isEmpty() ? null : events.getFirst();
                 if (event != null) {
-                    // told in the turn that follows: it does not wait for another delivery
-                    queuedEventService.markDelivered(event, null);
+                    // told in the turn that follows
+                    takeOut(event);
                     if (told) {
                         text = event.getText();
                     }
@@ -719,6 +1215,49 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         }
         if (text != null) {
             pend(session, new NodeSession.Pending(text, null));
+        }
+    }
+
+    /**
+     * The user put an outfit on, on a node: kept in the profile of the node, and she is told as for a part (it is a user's
+     * change, told in the turn that follows with what else waits). The nodes of the profile read her body again (the event
+     * {@code body}, the sender too); an outfit the body has not is an error.
+     */
+    private void outfitSwitch(NodeSession session, Frame frame) throws Exception {
+        OutfitSwitch change = data(frame, OutfitSwitch.class);
+        require(StringUtils.isNotBlank(change.outfit()), "outfit is what was put on");
+        String text = null;
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            String profile = joi == null ? null : profileOf(session);
+            if (joi != null) {
+                profileService.used(joi, profile);
+            }
+            Body body = joi == null ? null : bodyService.active(joi, profile);
+            require(body != null, "She is in no body");
+            List<CharacterEvent> events;
+            try {
+                events = bodyService.wear(body, profile, change.outfit());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Her body has no outfit " + change.outfit());
+            }
+            CharacterEvent event = events.isEmpty() ? null : events.getFirst();
+            if (event != null) {
+                takeOut(event);
+                if (chatService.chatModel(joi) != null && chatMessageService.hasAny(joi)) {
+                    text = event.getText();
+                }
+            }
+        }
+        if (text != null) {
+            pend(session, new NodeSession.Pending(text, null));
+        }
+    }
+
+    /** An event of a change on a node is told by the node's own turn, or not at all: it does not wait for another delivery. */
+    private void takeOut(CharacterEvent event) throws Exception {
+        if (event instanceof QueuedEvent queued) {
+            queuedEventService.markDelivered(queued, null);
         }
     }
 
@@ -797,13 +1336,14 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         }
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             Joi joi = joiService.find(session.joiId());
-            Body body = joi == null ? null : bodyService.active(joi);
+            String profile = joi == null ? null : profileOf(session);
+            Body body = joi == null ? null : bodyService.active(joi, profile);
             if (body == null) {
                 throw new IllegalArgumentException("She is in no body");
             }
             // she decided on it herself, it is not told to her again
-            for (QueuedEvent event : bodyService.switchPart(body, request.part(), request.state())) {
-                queuedEventService.markDelivered(event, null);
+            for (CharacterEvent event : bodyService.switchPart(body, profile, request.part(), request.state())) {
+                takeOut(event);
             }
         } catch (IllegalArgumentException e) {
             if (request.frameId() != null) {
@@ -816,8 +1356,8 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         }
     }
 
-    /** The tool she decides on the requests she was told with. */
-    private FunctionDefinition decidePartChange(NodeSession session) {
+    /** The tool she decides on the requests she was told with: the requests are looked for when she calls it. */
+    private FunctionDefinition decidePartChange(Long joiId) {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
@@ -835,7 +1375,8 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 continuation.fail("Give the number of the request and allow or refuse");
                 return;
             }
-            NodeSession.PartRequest request = session.take(json.get("request").getAsInt());
+            NodeSession session = sessions(joiId).stream().filter(NodeSession::hasOpenRequests).findFirst().orElse(null);
+            NodeSession.PartRequest request = session == null ? null : session.take(json.get("request").getAsInt());
             if (request == null) {
                 continuation.fail("There is no such request, or it was answered already");
                 return;
@@ -868,10 +1409,12 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
     private void say(NodeSession session, Frame frame) throws Exception {
         require(frame.id() != null && ID.matcher(frame.id()).matches(), "A say needs an id: it is the id of the turn");
         Say say = data(frame, Say.class);
-        require(StringUtils.isNotBlank(say.text()), "say.text is what the user said");
+        require(StringUtils.isNotBlank(say.text()) || !say.imagesOrEmpty().isEmpty(), "say.text is what the user said (or say.images has what she looks at)");
         Joi joi;
-        String input = say.text();
+        String input = StringUtils.defaultString(say.text());
         List<Integer> asked = List.of();
+        // the user spoke before she greeted them: no greeting, she answers the words (with what waited, below)
+        session.release();
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             joi = joiService.find(session.joiId());
             if (say.withEventsOrDefault()) {
@@ -879,12 +1422,12 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 List<NodeSession.Pending> pending = session.takeAllPending();
                 if (!pending.isEmpty()) {
                     asked = pending.stream().map(NodeSession.Pending::request).filter(Objects::nonNull).toList();
-                    input = say.text() + "\n\n" + told(joi, pending);
+                    input = StringUtils.isBlank(say.text()) ? told(joi, pending) : say.text() + "\n\n" + told(joi, pending);
                 }
             }
         }
         session.told(asked, frame.id());
-        if (!startTurn(session, frame.id(), joi, new TurnInput(input, session.name(), say.speakOrDefault(), true),
+        if (!startTurn(session, frame.id(), joi, new TurnInput(input, session.name(), say.speakOrDefault(), true, null, say.imagesOrEmpty()),
                 say.reasoningOrDefault())) {
             decideLeft(session, frame.id());
         }
@@ -895,7 +1438,9 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
      *
      * @return false when it could not start (she has no model): the node was told
      */
-    private boolean startTurn(NodeSession session, String turn, Joi joi, TurnInput input, boolean reasoning) throws Exception {
+    private boolean startTurn(NodeSession session, String turn, Joi joi, TurnInput node, boolean reasoning) throws Exception {
+        // she is in the profile of the node that talks to her
+        TurnInput input = node.withProfile(profileOf(session));
         CompletableFuture<ChatService.Result> result;
         session.produced(false);
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
@@ -917,7 +1462,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 @Override
                 public void onToolStart(String name, String arguments) {
                     // a function that changes something is finished even when the node is gone; a gesture is not
-                    if (ToolEffects.changesState(name)) {
+                    if (toolEffects.changesState(name)) {
                         session.produced(true);
                     }
                 }
@@ -942,6 +1487,9 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
         } catch (NoModelException e) {
             session.error(turn, "no_model", e.getMessage());
             return false;
+        } catch (NoVisionException e) {
+            session.error(turn, "no_vision", e.getMessage());
+            return false;
         }
         session.turnStarted(turn, result);
         result.whenComplete((done, error) -> {
@@ -955,6 +1503,7 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
                 }
                 if (error == null) {
                     session.send(NodeMessage.DONE, null, turn, new Done(done.message().getUuid(), done.speechError()));
+                    session.delivered(done.message().getUuid());
                     return;
                 }
                 Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
@@ -1022,6 +1571,11 @@ public class NodeServiceImpl implements NodeService, InitializingBean, Disposabl
             return;
         }
         session.calls().remove(result.callId());
+        if (result.ok() && result.images() != null && !result.images().isEmpty()) {
+            // a result is text: the pictures wait for the end of the round, when the turn shows them to her (CallToolsStep)
+            toolImages.add(session.joiId(), session.name() + "__" + call.tool(),
+                    result.images().stream().filter(StringUtils::isNotBlank).limit(ToolResult.MAX_IMAGES).toList());
+        }
         if (result.ok()) {
             call.continuation().complete(StringUtils.defaultString(result.content()));
         } else {

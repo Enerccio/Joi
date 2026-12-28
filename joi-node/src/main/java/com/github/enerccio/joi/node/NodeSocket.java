@@ -78,6 +78,28 @@ public class NodeSocket {
         default void task(com.github.enerccio.joi.protocol.http.TaskInfo task) {
         }
 
+        /** Her mood now and how it shows on her face (since 1.10): sent after the manifest and each time it changes. */
+        default void mood(com.github.enerccio.joi.protocol.node.MoodState mood) {
+        }
+
+        /** She shows an expression on her face for a few seconds, her {@code set_expression} (since 1.15). */
+        default void expression(com.github.enerccio.joi.protocol.node.ShowExpression expression) {
+        }
+
+        /**
+         * The animation she holds now, her stance (since 1.17), a null animation for none: sent after the manifest and each
+         * time it changes. See {@link AvatarDirector#stance}.
+         */
+        default void stance(com.github.enerccio.joi.protocol.node.StanceState stance) {
+        }
+
+        /**
+         * Privacy mode of the assistant (since 1.19): after the manifest, and each time it changes (here, on another node, in the web UI,
+         * by her). While it is on, what is said is private and her turns run on a private model; the node shows it.
+         */
+        default void privacy(com.github.enerccio.joi.protocol.node.PrivacyState privacy) {
+        }
+
         /** She plays an animation of her own choice (her {@code play_animation}): see {@link AvatarDirector#gesture}. */
         default void animation(PlayAnimation animation) {
         }
@@ -129,6 +151,8 @@ public class NodeSocket {
     private final Listener listener;
     private Function<ToolCall, ToolResult> tools = call -> new ToolResult(call.callId(), false,
             "This node has no tool " + call.tool(), "unknown_tool");
+    /** The calls that run now, by call id: a {@code tool_cancel} interrupts the thread (a command is killed, a question closed). */
+    private final Map<String, Thread> running = new ConcurrentHashMap<>();
     private volatile WebSocket socket;
     /** Where frames go; the WebSocket by default, a test's own otherwise. */
     private Consumer<String> out = this::sendText;
@@ -322,8 +346,16 @@ public class NodeSocket {
      * changes of her parts sent just before: one turn about the words and those, whose id is the one returned.
      */
     public String say(String text, boolean speak, boolean reasoning, boolean withEvents) {
+        return say(text, speak, reasoning, withEvents, List.of());
+    }
+
+    /**
+     * As {@link #say(String, boolean, boolean, boolean)} with images to look at (since 1.11): the ids {@link ServerClient#uploadImage}
+     * gave, at most 4; the text may be empty then.
+     */
+    public String say(String text, boolean speak, boolean reasoning, boolean withEvents, List<String> images) {
         String turn = "t-" + ids.incrementAndGet();
-        Say say = new Say(text, speak, reasoning, withEvents ? true : null);
+        Say say = new Say(text, speak, reasoning, withEvents ? true : null, images == null || images.isEmpty() ? null : images);
         if (!testing && !connected()) {
             // offline nothing is said: it is not kept to be sent later, the user says it again once she is there
             listener.failed(turn, new ApiError("disconnected", "Not connected to the server: nothing was sent"));
@@ -358,6 +390,20 @@ public class NodeSocket {
     }
 
     /**
+     * Asks the server to turn privacy mode on or off (since 1.19). It answers with {@link Listener#privacy} to every node, or
+     * {@link Listener#failed} ({@code conflict}) when the user has no private chat model. Not sent while the node is not connected.
+     *
+     * @return whether it was sent
+     */
+    public boolean privacy(boolean on) {
+        if (!connected()) {
+            return false;
+        }
+        send(NodeMessage.PRIVACY, null, null, new com.github.enerccio.joi.protocol.node.PrivacyState(on, null));
+        return true;
+    }
+
+    /**
      * Tells the server a part of her body is to be put in another state (since 1.5): it keeps it on the body and tells
      * her. The server answers {@link Listener#partKept} once it is kept, {@link Listener#partRefused} when she did not
      * allow it, or {@link Listener#failed} (all with the id). Not sent (nor kept) while the node is not connected.
@@ -372,9 +418,29 @@ public class NodeSocket {
         return true;
     }
 
+    /**
+     * Tells the server the user put an outfit of her body on (since 1.12): it keeps it in the profile of this node and tells her; the
+     * nodes of the profile (this one too) get the event {@code body} and read her body again. An outfit the body has not is answered by
+     * {@link Listener#failed}. Not sent while the node is not connected.
+     *
+     * @return whether it was sent
+     */
+    public boolean outfit(String outfit) {
+        if (!connected()) {
+            return false;
+        }
+        send(NodeMessage.OUTFIT, null, null, new com.github.enerccio.joi.protocol.node.OutfitSwitch(outfit));
+        return true;
+    }
+
     /** Tells the server where the approval of a call the node asked the user about is (the result still comes as the call's result). */
     public void approval(String callId, com.github.enerccio.joi.protocol.node.ApprovalState state, String scope, String via) {
         send(NodeMessage.APPROVAL, null, null, new com.github.enerccio.joi.protocol.node.Approval(callId, state, scope, via));
+    }
+
+    /** Tells the server that a call still runs (it restarts the call's timeout); message null for none. */
+    public void progress(String callId, String message) {
+        send(NodeMessage.TOOL_PROGRESS, null, null, new ToolProgress(callId, message));
     }
 
     /** Sends a newer manifest (its version higher than the last); it is the one sent when connecting again. */
@@ -584,12 +650,20 @@ public class NodeSocket {
             case PART_REFUSED -> listener.partRefused(ref, data(frame, PartRefused.class));
             case EVENT -> listener.event(data(frame, ServerEvent.class));
             case ANIMATION -> listener.animation(data(frame, PlayAnimation.class));
+            case MOOD -> listener.mood(data(frame, com.github.enerccio.joi.protocol.node.MoodState.class));
+            case STANCE -> listener.stance(data(frame, com.github.enerccio.joi.protocol.node.StanceState.class));
+            case PRIVACY -> listener.privacy(data(frame, com.github.enerccio.joi.protocol.node.PrivacyState.class));
+            case EXPRESSION -> listener.expression(data(frame, com.github.enerccio.joi.protocol.node.ShowExpression.class));
             case LOG -> listener.log(data(frame, com.github.enerccio.joi.protocol.http.ChatLog.class));
             case TASK -> listener.task(data(frame, com.github.enerccio.joi.protocol.http.TaskInfo.class));
             case TOOL_CALL -> call(data(frame, ToolCall.class));
             case TOOL_CANCEL -> {
-                // the tools of this node finish quickly; a long one would stop here (data(frame, ToolCancel.class))
-                data(frame, ToolCancel.class);
+                ToolCancel cancel = data(frame, ToolCancel.class);
+                Thread thread = cancel == null || cancel.callId() == null ? null : running.get(cancel.callId());
+                if (thread != null) {
+                    // the call still answers, with cancelled
+                    thread.interrupt();
+                }
             }
             case PING -> send(NodeMessage.PONG, null, frame.id(), null);
             default -> {
@@ -599,15 +673,23 @@ public class NodeSocket {
     }
 
     private void call(ToolCall call) {
-        Thread.ofVirtual().name("Joi node tool " + call.tool()).start(() -> {
+        Thread thread = Thread.ofVirtual().name("Joi node tool " + call.tool()).unstarted(() -> {
             ToolResult result;
             try {
                 result = tools.apply(call);
             } catch (RuntimeException e) {
                 result = new ToolResult(call.callId(), false, String.valueOf(e.getMessage()), "failed");
+            } finally {
+                if (call.callId() != null) {
+                    running.remove(call.callId(), Thread.currentThread());
+                }
             }
             send(NodeMessage.TOOL_RESULT, null, null, result);
         });
+        if (call.callId() != null) {
+            running.put(call.callId(), thread);
+        }
+        thread.start();
     }
 
     private static <T> T data(Frame frame, Class<T> type) {

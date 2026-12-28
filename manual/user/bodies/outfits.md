@@ -13,12 +13,17 @@ only the combinations do.
 
 ![The outfits of a body](../../images/body-dialog.png)
 
+On the node, the controls panel next to the chat has an **Her outfit** choice under her parts: choose one and she puts it on, on every node
+that is in the same [profile](profiles.md). She is told, as for a part you switch.
+
 ## Making one
 
 In the body dialog, under **Outfits**, press **Add outfit**. The outfit dialog has:
 
 - the **name** (an outfit needs one);
 - **How she looks in it**: the description she reads. Write it, or have a photoshoot made;
+- **Description in privacy mode**: what she reads instead in [privacy mode](../privacy.md#privacy-mode), only on a private model; blank
+  uses the description above;
 - **What is shown in it**: a box per toggle of the model; uncheck a part to hide it in this outfit. The preview shows it;
 - **Take what the body shows now**: starts from the current state;
 - the 3D preview.
@@ -32,7 +37,8 @@ toggles are in, worked out each time, so change a part and she wears none until 
 
 **Photoshoot** renders the model in the outfit and has your multimodal model describe what she wears as a whole. It uses the
 renders, the parts shown, the model's description (so as not to repeat it) and your notes, and fills the description field. You
-review and save it. It needs a multimodal text model: see [Text models](../models/text-models.md).
+review and save it. It uses her deep reasoning model when it takes images, else her chat model: hers from her About tab, or
+yours from User Settings where hers are empty. One of them must be marked Multimodal: see [Text models](../models/text-models.md).
 
 ## Her functions
 

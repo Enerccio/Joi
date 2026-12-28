@@ -1,5 +1,9 @@
 package com.github.enerccio.joi.domain.web;
 
+import com.github.enerccio.joi.domain.documents.PdfText;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -74,26 +78,92 @@ public final class PageFetcher {
 
     // ----------------------------------------------------------------------------------------------------------------
 
-    private String direct(URI uri) throws WebException {
+    private WebHttp http() throws WebException {
         // without a proxy the client also holds every connection to a public address, so a name whose DNS answer changes
         // after checkReachable does not reach the server's network; a proxy (it may be the administrator's, on that
         // network) looks the page up itself and is not refused
         boolean pinned = !config.allowPrivate() && StringUtils.isBlank(config.proxy());
-        WebHttp http = new WebHttp(config.proxy(), proxyAuth, config.timeoutSeconds(), userAgent, pinned);
-        WebHttp.Response response;
+        return new WebHttp(config.proxy(), proxyAuth, config.timeoutSeconds(), userAgent, pinned);
+    }
+
+    /**
+     * A page read directly: downloaded into a temporary file (a PDF up to {@link PageConfig#downloadMaxBytes()}), then a PDF is
+     * converted to its text page by page ({@link PdfText}), anything else read as HTML or text.
+     */
+    private String direct(URI uri) throws WebException {
+        Path temp = null;
         try {
-            response = http.get(uri, Map.of("Accept", "text/html,text/plain;q=0.9,*/*;q=0.5"), this::checkReachable);
+            temp = Files.createTempFile("joi-page-", ".tmp");
+            WebHttp.Download got;
+            try {
+                got = http().download(uri, Map.of("Accept", "text/html,text/plain;q=0.9,application/pdf;q=0.8,*/*;q=0.5"), this::checkReachable,
+                        temp, Math.max(WebHttp.MAX_BODY, config.downloadMaxBytes()));
+            } catch (IllegalStateException e) {
+                throw new WebException(e.getMessage(), e);
+            }
+            String type = got.contentType().toLowerCase(Locale.ROOT);
+            if (type.contains("application/pdf") || PdfText.isPdf(temp)) {
+                return pdf(temp, StringUtils.defaultIfBlank(got.fileName(), "The document"));
+            }
+            if (got.size() > WebHttp.MAX_BODY) {
+                throw new WebException("The page is larger than " + WebHttp.MAX_BODY / (1024 * 1024) + " MB of text");
+            }
+            String body = new String(Files.readAllBytes(temp), charset(type));
+            if (type.startsWith("text/plain") || type.contains("markdown")) {
+                return body;
+            }
+            if (!type.isEmpty() && !type.contains("html") && !type.contains("xml")) {
+                throw new WebException("The page is " + StringUtils.substringBefore(type, ";") + ", not text; a task can download it into "
+                        + "the workspace");
+            }
+            return text(Jsoup.parse(body, got.uri().toString()));
+        } catch (IOException e) {
+            throw new WebException("The page could not be kept to read it: " + e.getMessage(), e);
+        } finally {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException e) {
+                    // a temporary file
+                }
+            }
+        }
+    }
+
+    /** The text of a PDF read at a link, a little less than {@code maxChars} so the note of a cut fits. */
+    private String pdf(Path file, String name) throws WebException, IOException {
+        Path text = Files.createTempFile("joi-pdf-", ".txt");
+        try {
+            PdfText.convert(file, text, Math.max(1000, config.maxChars() - 300), name);
+            return "(A PDF document, as text; a task can download it into the workspace to read all of it.)\n\n" + Files.readString(text);
+        } catch (PdfText.DocumentException e) {
+            throw new WebException(e.getMessage());
+        } finally {
+            Files.deleteIfExists(text);
+        }
+    }
+
+    /**
+     * Downloads a file into {@code target}, directly whatever the reader of pages is, with the same checks of the address, up to
+     * {@link PageConfig#downloadMaxBytes()}. The caller checks the filter of types ({@link PageConfig#downloads}).
+     */
+    public WebHttp.Download download(String page, Path target) throws WebException {
+        URI uri = target(page);
+        try {
+            return http().download(uri, Map.of("Accept", "*/*"), this::checkReachable, target, config.downloadMaxBytes());
         } catch (IllegalStateException e) {
             throw new WebException(e.getMessage(), e);
         }
-        String type = response.contentType().toLowerCase(Locale.ROOT);
-        if (type.startsWith("text/plain") || type.contains("markdown")) {
-            return response.body();
+    }
+
+    private static java.nio.charset.Charset charset(String contentType) {
+        String name = StringUtils.substringAfter(contentType, "charset=");
+        name = StringUtils.substringBefore(name, ";").strip().replace("\"", "");
+        try {
+            return name.isEmpty() ? java.nio.charset.StandardCharsets.UTF_8 : java.nio.charset.Charset.forName(name);
+        } catch (RuntimeException e) {
+            return java.nio.charset.StandardCharsets.UTF_8;
         }
-        if (!type.isEmpty() && !type.contains("html") && !type.contains("xml")) {
-            throw new WebException("The page is " + StringUtils.substringBefore(type, ";") + ", not text");
-        }
-        return text(Jsoup.parse(response.body(), response.uri().toString()));
     }
 
     /**

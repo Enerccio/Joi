@@ -1,7 +1,7 @@
 package com.github.enerccio.joi.domain.node;
 
 import com.github.enerccio.joi.domain.model.impl.Joi;
-import com.github.enerccio.joi.domain.service.AccessTokenService.Principal;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService.Principal;
 import com.github.enerccio.joi.protocol.http.ApiError;
 import com.github.enerccio.joi.protocol.node.Frame;
 import com.github.enerccio.joi.protocol.node.Hello;
@@ -11,8 +11,8 @@ import com.github.enerccio.joi.protocol.node.NodePart;
 import com.github.enerccio.joi.protocol.node.ToolCall;
 import com.github.enerccio.joi.protocol.node.ToolCancel;
 import com.github.enerccio.joi.protocol.node.ToolDefinition;
-import com.github.enerccio.marginalia.bound.ApiRequestAttributes;
-import com.github.enerccio.marginalia.domain.service.function.FunctionContinuation;
+import com.github.enerccio.llm.commons.bound.ApiRequestAttributes;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -46,6 +46,7 @@ public class NodeSession {
     private final String authorization;
     private final long openedAt = System.currentTimeMillis();
     private volatile long lastSeen = openedAt;
+    private volatile long lastActive = openedAt;
 
     private volatile Principal principal;
     private volatile ApiRequestAttributes attributes;
@@ -54,6 +55,12 @@ public class NodeSession {
     private volatile Hello hello;
     private volatile Manifest manifest;
     private volatile boolean closed;
+    /** How long it may be gone and come back unnoticed (a phone the system unloaded), in milliseconds; 0 for not at all. */
+    private volatile long returnWindowMillis;
+    /** It came back within that window: not a new arrival, she is not greeted for it. */
+    private volatile boolean returned;
+    /** What she was to be told on the connection it lost, told on this one once its manifest came. */
+    private List<Pending> carried = List.of();
 
     /** The turn this node started that runs now: the id of its say (or of the server's turn) and its result. */
     private volatile String turnId;
@@ -86,6 +93,8 @@ public class NodeSession {
     /** What she is not told yet, in order, and the timer that will tell her. */
     private final List<Pending> pendingEvents = new ArrayList<>();
     private ScheduledFuture<?> gather;
+    /** Her greeting waits (see {@link #hold}): nothing is told on its own meanwhile. */
+    private boolean held;
     /** The requests she was not answered yet, by number; the turn she was told them in (null: not told yet). */
     private final Map<Integer, PartRequest> requests = new LinkedHashMap<>();
     private final Map<Integer, String> toldIn = new HashMap<>();
@@ -129,6 +138,16 @@ public class NodeSession {
 
     public long openedAt() {
         return openedAt;
+    }
+
+    /** When the user last did something on this node (said something, switched a part, moved her), epoch millis; when it opened before that. */
+    public long lastActive() {
+        return lastActive;
+    }
+
+    /** The user did something on this node. */
+    public void active() {
+        lastActive = System.currentTimeMillis();
     }
 
     public long lastSeen() {
@@ -182,6 +201,43 @@ public class NodeSession {
         this.hello = hello;
     }
 
+    /** How long it may be gone and come back unnoticed, in milliseconds; 0 for not at all (not a phone, or switched off). */
+    public long returnWindowMillis() {
+        return returnWindowMillis;
+    }
+
+    public void returnWindowMillis(long millis) {
+        this.returnWindowMillis = millis;
+    }
+
+    /** Whether it came back within its window after the connection before it was lost (a phone the system unloaded). */
+    public boolean returned() {
+        return returned;
+    }
+
+    /**
+     * It came back within its window: not a new arrival, and what the lost connection had not told her yet is told on this one.
+     */
+    public synchronized void returned(List<Pending> carried) {
+        this.returned = true;
+        this.carried = List.copyOf(carried);
+    }
+
+    /** Takes what the lost connection had not told her yet (once). */
+    public synchronized List<Pending> takeCarried() {
+        List<Pending> taken = carried;
+        carried = List.of();
+        return taken;
+    }
+
+    /**
+     * The events waiting that are not requests of the user (those are answered on the connection they came on): kept when it
+     * goes, for the connection that comes back in its window.
+     */
+    public synchronized List<Pending> untold() {
+        return pendingEvents.stream().filter(pending -> pending.request() == null).toList();
+    }
+
     public Manifest manifest() {
         return manifest;
     }
@@ -202,6 +258,9 @@ public class NodeSession {
     }
 
     private volatile boolean produced;
+    /** Her last reply that went to this node whole ({@code done} sent), and when: a connection lost right after may not have delivered it. */
+    private volatile String deliveredMessage;
+    private volatile long deliveredAt;
 
     public String turnId() {
         return turnId;
@@ -219,6 +278,18 @@ public class NodeSession {
     /** The turn about to start has produced nothing yet ({@code false}), or it has now ({@code true}). */
     public void produced(boolean produced) {
         this.produced = produced;
+    }
+
+    /** Her reply went out whole: the {@code done} frame of its turn was sent now. */
+    public void delivered(String messageUuid) {
+        deliveredMessage = messageUuid;
+        deliveredAt = System.currentTimeMillis();
+    }
+
+    /** Her reply sent whole at most {@code withinMillis} ago, null when none was: the frames may still have been on the way when the connection went. */
+    public String deliveredWithin(long withinMillis) {
+        String message = deliveredMessage;
+        return message != null && System.currentTimeMillis() - deliveredAt <= withinMillis ? message : null;
     }
 
     public synchronized void turnStarted(String id, CompletableFuture<?> turn) {
@@ -250,7 +321,7 @@ public class NodeSession {
      * another try), or when the connection is closed.
      */
     public synchronized List<Pending> takePending() {
-        if (turn != null || closed || pendingEvents.isEmpty()) {
+        if (turn != null || closed || held || pendingEvents.isEmpty()) {
             return List.of();
         }
         List<Pending> taken = List.copyOf(pendingEvents);
@@ -274,6 +345,26 @@ public class NodeSession {
         }
         gather = null;
         return taken;
+    }
+
+    /**
+     * Holds what she is to be told until {@link #release}: her greeting waits for the summaries that are due, and what
+     * comes meanwhile is told with it, in one turn.
+     */
+    public synchronized void hold() {
+        held = true;
+    }
+
+    /** Ends the hold; true when it was still on (false: the user's words or a closed connection ended it first). */
+    public synchronized boolean release() {
+        boolean was = held;
+        held = false;
+        return was && !closed;
+    }
+
+    /** Whether her greeting is held (what she is told now goes with it). */
+    public synchronized boolean held() {
+        return held;
     }
 
     /** Keeps a request of the user until she answers it; returns it with its number. */

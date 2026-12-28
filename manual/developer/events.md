@@ -3,19 +3,49 @@ label: Events
 icon: bell
 order: 730
 covers:
+  - joi-core/src/main/java/com/github/enerccio/joi/domain/events
   - joi-server/src/main/java/com/github/enerccio/joi/domain/events
-verified: ed86d8f
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/dialogs/joi/JoiEventsPart.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/QueuedEventService.java
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/QueuedEventServiceImpl.java
+verified: 1e50487
 ---
 
 # Events
 
 Everything that changes around her reaches her as an event. An edit made in the UI is stored as a `QueuedEvent` (kind, time, text, data) and waits;
-`JoiEvents` is where events are made.
+`JoiEvents` has the kinds the core reports, `AssistantEvents` those of her tasks, her alerts and the extensions. An alert of hers that goes off is `alert.went_off` (see [Alerts](alerts.md)); the Events tab lists her alerts above the waiting events.
+
+## Reporting an event
+
+The core (see `DESIGN.md`, Core and assistant) only says that something happened; the application decides how she is told. All of it is in `domain/events`:
+
+| Class | Side | What it is |
+|---|---|---|
+| `NewEvent` | core | what happened: whom it is about, the kind, when, the text she is told (rendered already) and the payload; `NewEvent.change` for a value that went `from` one `to` another |
+| `EventSinks` | core | the bean the core reports to: `report(event)` hands it to the sink and returns the `CharacterEvent` that is kept, empty for none |
+| `EventSink` | core | the extension point: `happened(event)`. An application has one bean of it, found by its type at each report, or none: then nothing is kept and she is not told |
+| `CharacterEvent` | core | an event as it is kept: its kind and text |
+| `QueuedEventSink` | assistant | Joi's sink; the `CharacterEvent` it returns is the `QueuedEvent` |
+
+`report` runs in the caller's thread and transaction, so an event is undone with the change it is about. Who reports: `JoiServiceImpl.saveAbout`, `BodyServiceImpl` (the
+switch of a body, a part or an outfit, a new description, what is new), `ChatServiceImpl.changeMood`, `StanceServiceImpl.end`, `SummarizerServiceImpl`. They decide whether there is anything to tell (she has
+chatted, it changed, it is in the profile she is in).
+
+The services of her body and `JoiService.saveAbout` return the kept events, for a caller that tells her himself: a part or an outfit switched on a node is told in the turn that node
+starts, so `NodeServiceImpl.takeOut` marks its event delivered, or she would be told twice.
+
+`QueuedEventSink` queues an event as it is, but for two kinds. `summary.created` is told at once when a node is connected (`NodeService.tell`, nothing is kept) and queued when none is.
+`body.added` is added to the event of its kind that waits already: the text on a line of its own, the lists of the payload joined. The assistant's own services (tasks, alerts, extensions) tell her through
+`NodeService.tell` and queue what no node took.
+
+`EventSinksTest` has the core's side, `QueuedEventSinkTest` the assistant's, `NodeServiceTest` what is told while a node is connected.
 
 ## Queued events
 
-When a node of hers connects, the waiting events go to her in the order they happened, in one turn after the greeting (cause `events_waited`, an Event
-message with the text of all of them; a turn of only a task's result keeps `task_ended`). `QueuedEventPlan` is pure and tested on its own: it
+When a node of hers connects, the waiting events go to her in the order they happened, in the greeting's turn, before the greeting (see
+[Nodes](nodes.md)); a node that is not greeted is told them in a turn of their own (cause `events_waited`, an Event message with the text of all
+of them; a turn of only a task's result keeps `task_ended`). `QueuedEventPlan` is pure and tested on its own: it
 merges them first.
 
 - a part switched again and again is one event from the first state to the last (the last text, which says how it looks now); one that ended in the
@@ -28,20 +58,29 @@ merges them first.
 
 Every event that went in a merge is marked handled with the one that is told.
 
+## The Events tab
+
+The Joi dialog's Events tab (`ui/dialogs/joi/JoiEventsPart`) lists her upcoming events: `QueuedEventService.findUpcoming(joi)`, the waiting
+ones (not handled, not deleted) in the order she is told them, the oldest first, or none when she is not the current user's
+(`JoiService.findForUser`). A card's trash button deletes one after a confirmation: `QueuedEventService.deleteUpcoming(joi, uuid)` soft-deletes
+it when the event is hers, the assistant is the current user's and it still waits; else it returns false. The list is read again when the tab
+is shown, not live. `JoiEventsPartTest` covers the order and the delete.
+
 ## The kinds
 
-`persona.renamed`, `persona.user_renamed`, `persona.personality`, `persona.voice` (only after she has chatted: before that it is the initial setup);
-`body.switched`, `body.part_switched`, `body.outfit_changed`, `body.added`, `body.described`; `task.finished`, `task.failed`, `task.denied`; `summary.created`
+`persona.renamed`, `persona.user_renamed`, `persona.personality`, `persona.voice` (only after she has chatted: before that it is the initial setup); `mood.changed` (the user chose her mood in the Joi dialog, `ChatService.changeMood(joi, key, true)`; a chain in `QueuedEventPlan` like the others, from → to, nothing if it came back; her own `set_mood` queues none); `stance.ended` (the user ended her stance in the Joi dialog, `StanceService.end(joi, true)`; told as it came; her own `end_stance` queues none);
+`body.switched`, `body.part_switched`, `body.outfit_changed`, `body.added`, `body.described`; `task.ended` (a task of hers ended; the payload's `status` is `done`, `failed`, `denied` or `cancelled`); `alert.went_off`; `summary.created`
 (a summary was made, see [Summaries](summaries.md)); and the
 events a node starts: `node.first_boot`, `node.connected`, `node.looking_glass_entered`, `node.looking_glass_exited`, `node.server_restarted`,
-`node.part_switched`.
+`node.part_switched`; and what an extension tells her, `extension.<symbolic name>.<kind>` (`JoiExtensionContext.tell`, template
+`EXTENSION_EVENT`, cause `events_waited`; see [Extensions](extensions.md#acting-by-itself-data-the-users-scope-and-events)).
 
 ## Causes of a turn started by the server
 
 A turn the server starts has a cause, sent to the node in the `turn` frame: `first_boot`, `connected`, `looking_glass_entered`,
 `looking_glass_exited`, `part_switched`, `server_restarted`, `events_waited`, `task_ended`, `summary_created`. Each has a template that the user can change
-(`JoiPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `LOOKING_GLASS_ENTERED_EVENT`, `LOOKING_GLASS_EXITED_EVENT`, `SERVER_RESTARTED_EVENT`, `PART_REQUEST_EVENT`,
-`TASK_EVENT`, `SUMMARY_EVENT`) and is stored as an event message. The message of a `summary_created` turn is stored with the kind `node.summary_created`: the
+(`AssistantPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `LOOKING_GLASS_ENTERED_EVENT`, `LOOKING_GLASS_EXITED_EVENT`, `SERVER_RESTARTED_EVENT`, `TASK_EVENT`,
+`JoiPromptField.PART_REQUEST_EVENT`, `SUMMARY_EVENT`) and is stored as an event message. The message of a `summary_created` turn is stored with the kind `node.summary_created`: the
 summaries skip it when they decide whether a conversation has anything to summarize, or her reaction to a summary would be summarized, and
 that reaction told again, for ever.
 

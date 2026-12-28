@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="talk_short">Talk</string>
+    <string name="talk_long">Talk to Joi</string>
+    <string name="listening_channel">Listening for the wake word</string>
+    <string name="listening_title">Listening for “%1$s”</string>
+    <string name="listening_text">The microphone is open; what you say after the wake word goes to her as words.</string>
+</resources>

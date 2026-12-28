@@ -16,8 +16,8 @@ import com.github.enerccio.joi.domain.web.SearchSource;
 import com.github.enerccio.joi.domain.web.SearchSourceType;
 import com.github.enerccio.joi.ui.dialogs.AutoApprovedDialog;
 import com.github.enerccio.joi.ui.dialogs.joi.JoiTasksPart;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
 import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
@@ -110,6 +110,31 @@ class ToolsUiTest extends PlatformTestBase {
         // inherit again: nothing is kept of it
         change(panel.getSelect(ServerTool.WEB_SEARCH), null);
         assertThat(metadataService.find(ToolScope.USER, null, ServerTool.WEB_SEARCH).getPermission()).isNull();
+    }
+
+    @Test
+    void thePrivacyOfAToolIsStoredAndSaysWhatIsInForce() throws Exception {
+        ToolPermissionsPanel panel = new ToolPermissionsPanel(ToolScope.USER);
+        panel.create();
+        panel.load(null);
+        assertThat(panel.getPrivacy(ServerTool.FETCH_PAGE).getValue()).isNull();
+        assertThat(panel.getState(ServerTool.FETCH_PAGE)).contains("Any model");
+
+        panel.getPrivacy(ServerTool.FETCH_PAGE).setValue(true);
+        ComponentUtil.fireEvent(panel.getPrivacy(ServerTool.FETCH_PAGE),
+                new AbstractField.ComponentValueChangeEvent<>(panel.getPrivacy(ServerTool.FETCH_PAGE), panel.getPrivacy(ServerTool.FETCH_PAGE), null, true));
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPrivate()).isTrue();
+        assertThat(panel.getState(ServerTool.FETCH_PAGE)).contains("Private").contains("your settings");
+        // the permission is untouched
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPermission()).isNull();
+
+        // inherit again
+        panel.getPrivacy(ServerTool.FETCH_PAGE).setValue(null);
+        ComponentUtil.fireEvent(panel.getPrivacy(ServerTool.FETCH_PAGE),
+                new AbstractField.ComponentValueChangeEvent<>(panel.getPrivacy(ServerTool.FETCH_PAGE), panel.getPrivacy(ServerTool.FETCH_PAGE), null, true));
+        assertThat(metadataService.find(ToolScope.USER, null, ServerTool.FETCH_PAGE).getPrivate()).isNull();
+        panel.load(null);
+        assertThat(panel.getPrivacy(ServerTool.FETCH_PAGE).getValue()).isNull();
     }
 
     @Test

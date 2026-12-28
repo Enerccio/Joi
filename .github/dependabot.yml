@@ -2,7 +2,7 @@
 #
 # Maven: the root pom.xml is the parent of the modules, one entry covers them. The platform's versions (Vaadin, Spring, Jetty ...)
 # follow Marginalia's POM (see the properties of pom.xml), so a bump of those belongs to a bump of the submodule: those groups are
-# kept apart so that a mixed set is easy to see. The submodule itself is bumped on purpose (MARGINALIA.md), not by Dependabot.
+# kept apart so that a mixed set is easy to see. The submodules themselves are bumped on purpose (MARGINALIA.md), not by Dependabot.
 version: 2
 updates:
   - package-ecosystem: maven

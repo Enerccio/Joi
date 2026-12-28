@@ -53,6 +53,16 @@ public class JoiOsrBrowser extends CefBrowser_N implements CefRenderHandler {
         screen = new Point(x, y);
     }
 
+    /** A mouse event of the view (its place in points), as AWT's: pressed, released, moved, dragged, entered, exited. */
+    public void mouse(java.awt.event.MouseEvent event) {
+        sendMouseEvent(event);
+    }
+
+    /** A wheel of the view: JCEF sends a block scroll's rotation to Chromium as it is, in pixels. */
+    public void wheel(java.awt.event.MouseWheelEvent event) {
+        sendMouseWheelEvent(event);
+    }
+
     @Override
     public void createImmediately() {
         createBrowser(getClient(), 0, getUrl(), true, false, null, getRequestContext());

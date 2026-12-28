@@ -74,6 +74,8 @@ The server's settings are environment variables of the service, next to `JAVA_TO
 | `JOI_TRUSTED_PROXIES` | empty | The reverse proxies whose `X-Forwarded-For` header is believed, see [below](#https-and-reverse-proxy). |
 | `JOI_API_PUBLIC_URL` | the address of the call | The address the server is reached at from outside (`https://joi.example.com`): the links of the device sign-in of a node are made from it. Set it behind a proxy. |
 | `JOI_ALLOW_PERSISTENT_LOGIN` | `true` | `false` hides *Save login*. `JOI_PERSISTENT_LOGIN_TTL` is how long a saved login lasts, in seconds (30 days). |
+| `JOI_COOKIE_NAMESPACE` | `joi` | Starts the names of the saved-login cookies. Cookies are kept per host, not per port, so Joi and Marginalia (or two Joi servers) on one host would read and delete each other's saved logins with the same names. Give each server its own. |
+| `JOI_SESSION_COOKIE` | `JOISESSIONID` | The name of the session cookie, for the same reason (the usual `JSESSIONID` is shared by every server on the host, and each replaces the other's session). Change it only to run a second Joi on the host. |
 | `JOI_FFMPEG` | the program on the path | The ffmpeg program for speech (the image has one). |
 | `JOI_BLENDER` | `blender` on the path (the image has it) | The Blender program for converting models, see [below](#converting-models). |
 | `JOI_API_NO_AUTH` | `false` | **Never set it on a server.** API calls without credentials then act as the first administrator. It is for `mvn jetty:run` on your own machine. |
@@ -164,6 +166,25 @@ ARM host, build it for x86-64 (`platform: linux/amd64` in `docker-compose.yml`, 
 Leave Blender (about 1 GB) or ffmpeg out with `--build-arg WITH_BLENDER=false` or `--build-arg WITH_FFMPEG=false` (in the compose
 file: `build: args:`). `BLENDER_VERSION` is the version of Blender, 5.2.1 now.
 
+### When a conversion says the VRM add-on could not be loaded
+
+The add-on lives in Blender's user folder in the image (`BLENDER_USER_RESOURCES`, `/opt/blender-user`), owned by the `jetty` user the
+server runs as. The error says the Blender version, the folder it looked in and why. To see it for yourself, run the same check as the
+server, as its user:
+
+```bash
+docker exec -u jetty joi-server blender -b --factory-startup --python-expr "import bpy, addon_utils; bpy.ops.wm.read_factory_settings(use_empty=True); m = addon_utils.enable('bl_ext.blender_org.vrm', default_set=True); print('VRM CHECK', bpy.app.version_string, bpy.utils.resource_path('USER'), m is not None, hasattr(bpy.types.Armature, 'vrm_addon_extension'))"
+```
+
+The line `VRM CHECK ... True True` means the add-on loads; the lines before it show the error when it does not. What is installed and who owns it:
+
+```bash
+docker exec -u jetty joi-server sh -c 'echo "$BLENDER_USER_RESOURCES"; ls -la "$BLENDER_USER_RESOURCES/extensions/blender_org"'
+```
+
+Blender's last lines of a failed conversion are in the server's log too: `docker logs joi-server 2>&1 | grep -A 60 "Blender's output"`.
+Rebuilding the image (`docker compose build --no-cache`) installs the add-on again.
+
 ## Backups
 
 Everything is in the data folder, and the key in it (`secret.key`) is what decrypts your stored secrets, so a database without
@@ -179,11 +200,30 @@ its key loses them: back up the whole folder, always together.
 ## Updating
 
 ```sh
-git pull --recurse-submodules
+git pull
+git submodule update --init
 docker compose up -d --build
 ```
 
 The database is upgraded automatically when the new version starts. Make a [backup](#backups) first.
+
+### Automatic updates
+
+`rebuild.sh` (Linux, macOS) and `rebuild.bat` (Windows) in the repository root do the update for you; run them by hand or from a
+cron job or a scheduled task. They fetch the remote of the branch the checkout is on and do nothing when there is nothing new
+(`--force` rebuilds and restarts anyway, for example after changing `docker-compose.yml`). Otherwise they `git pull`, update the
+submodules, build the [extensions](#extensions) and the image **while Joi keeps running**, then stop the container, copy the
+extension JARs into `data/extensions` (replacing the installed ones) and start the new version. If a step fails, the script stops with
+a message; when it is the pull or a build, the old version is still running, and the next run builds again.
+
+`--stop-first` stops the container before the build, for a server that does not have the memory for the application and the build
+together; Joi is then down for the whole build.
+
+Make a [backup](#backups) first when the update changes the database.
+
+An administrator can also start the update from **Administration → Update**, after the [update watcher](../administration/updates.md) was
+set up once on the server (`sudo tools/update-watcher/install.sh`). The watcher runs `rebuild.sh`; the page shows the running version, the
+newest commit of the branch and the log of the last update.
 
 ## Health
 
@@ -206,7 +246,7 @@ docker compose restart joi
 ```
 
 Or load a JAR in Administration → Extensions, which needs no restart. Build them from the same checkout as the server: an extension is built for
-one version.
+one version. `rebuild.sh` does the copying for you, so on a server that uses it the extensions are always updated together with the server.
 
 ## Logs
 

@@ -3,7 +3,7 @@ package com.github.enerccio.joi.domain.service;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.model.impl.JoiTaskMessage;
 import com.github.enerccio.joi.domain.repository.JoiTaskMessageRepository;
-import com.github.enerccio.marginalia.domain.service.ExtendableService;
+import com.github.enerccio.llm.commons.domain.service.ExtendableService;
 
 import java.util.List;
 

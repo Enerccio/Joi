@@ -37,17 +37,43 @@ ends.
 
 ![The node with her](../../images/node-chat.png)
 
-- **Her body** is drawn by the embedded Chromium. A line shows her state (waiting, talking, asleep...) and the animation that
-  plays. **Open in browser** shows the same page in your browser.
-- **The chat** starts with her history from the server, so a conversation goes on where it was. Type, press **Send**; **Stop**
-  interrupts her. Her reply streams in; when she has a voice, the text of a reply waits for its first piece of speech so the
-  chat does not run ahead of her. Her voice plays as it arrives.
+- **Her body** is drawn by the embedded Chromium. Drag to turn around her (the right button, or a key held with the left
+  one, moves the view), scroll or pinch on the trackpad to come closer or step back, as on the Looking Glass. A line shows her
+  state (waiting, talking, asleep...) and the animation that plays. **Open in browser** shows the same page in your browser.
+- **The chat** starts with her history from the server, so a conversation goes on where it was. Type, press **Send** (or Enter;
+  **Shift+Enter** starts a new line, and the field grows with the lines); **Stop**
+  interrupts her. While she works the chat says *name is thinking…*; her reply streams in and takes its place; when she has a voice, the text of a reply waits for its first piece of speech so the
+  chat does not run ahead of her. Her voice plays as it arrives. **Talk** listens to you instead of the keyboard: see [Talking to her](voice.md).
+  The chat starts with her last 500 messages; **Show earlier messages** at the top loads the 500 before them. The images you sent and the
+  pictures her tools brought (a page's screenshot) show small; click one to see it whole. A line, *Summarized above*, marks where a summary
+  took the place of the messages: she no longer gets the ones above it, only their summary.
+- **Copying.** Right-click a line of the chat: **Copy** copies it, **Copy the conversation** copies all of the chat as text (the summary line as `---`).
+- **Images.** The **Image…** button next to the field chooses an image file; **Ctrl+V** / **Cmd+V** pastes one from the clipboard (when it
+  holds a picture and no text). The images wait as small pictures with a ✕ to take one away; **Send** (or **Talk**) sends them with your words, or alone (at most
+  four, 20 MB each). The button is off when she cannot look at images: see [Chats](../jois/chats.md#showing-her-an-image).
+- **Private** under the chat turns [privacy mode](../privacy.md#privacy-mode) on or off; it reads *Private: on* while it is on,
+  wherever it was switched.
 - **The controls** panel between the chat and her body (see below).
 - **On the Looking Glass** moves her onto a Looking Glass display: see [The Looking Glass](looking-glass.md).
 - Messages of the system show as notes in the chat.
 
+Her mouth follows her voice: while a piece of speech plays she opens and shapes it to the vowels in the sound (the five visemes of the
+VRM, `aa`, `ih`, `ou`, `ee` and `oh`), and it closes when she stops or is talked over. This needs a body whose model has those expressions
+(a model converted from a VRChat avatar has them); one without them speaks with a still mouth. The mouth is read from the sound itself,
+so it needs nothing from the speech server and works with any voice.
+
+Her face is alive too: she blinks every few seconds and looks at you a little unsteadily. Her eyes follow what she does: shut while she
+sleeps (slowly as she falls asleep, opening slowly as she wakes up), open the rest of the time. Her mood shows as a soft expression
+(happy: a smile, grumpy: a frown, sleepy: half closed eyes, excited: wide eyes and a big smile...), taken from the mood's settings, so it changes with the day's mood, as soon as the mood changes. The mood's expression
+never closes her eyes (on many models a happy or relaxed face does): only her sleep and the mood's own eyes setting do.
+An animation can set her face itself (see [Animations](../animations/animations.md)); while it plays that wins.
+She can also show a feeling of the moment herself, with her function `set_expression`: a smile at a joke, surprise at news. She picks
+one of the expressions her model has and holds it for a few seconds (4 unless she says otherwise, at most a minute), over her mood's
+face and over an animation's expression; then her face goes back to her mood's. It does not change her eyes.
+
 When she waits she plays one of her idle animations, another each time; while she speaks, one of her talking ones. She plays
-the animation she picks herself once on top.
+the animation she picks herself once on top. When she holds a stance (she dances, she sits), it loops in place of both until
+she ends it (see [Animations](../animations/index.md#stances-what-lasts)).
 
 ### Her parts
 
@@ -73,7 +99,7 @@ read again by it.
 | Menu | Items |
 |---|---|
 | **Edit** | Cut, Copy, Paste, Select all |
-| **Joi** | **Auto-approved tools…** (see [Answering her questions](approvals.md)) **Notifications** (see [Notifications](notifications.md)) and **Clipboard offers** (see [Clipboard offers](clipboard.md)) |
+| **Joi** | **Auto-approved tools…** (see [Answering her questions](approvals.md)) **Notifications** (see [Notifications](notifications.md)) **Clipboard offers** (see [Clipboard offers](clipboard.md)) **Files and shell…** (see [Files and shell](harness.md)) **Browser…** (see [Firefox](browser.md)) and **Private tools** (a check per tool of this node: she gets a checked one only in privacy mode, see [Privacy](../privacy.md#private-tools)) |
 
 ## While she is away from the server
 

@@ -1,19 +1,22 @@
 package com.github.enerccio.joi.ui.main;
 
-import com.github.enerccio.joi.ui.access.DeviceApprovalDialog;
+import org.apache.commons.lang3.StringUtils;
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
+import com.github.enerccio.llm.commons.ui.dialogs.DeviceApprovalDialog;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import java.util.List;
 import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.workspace.JoiWorkspace;
-import com.github.enerccio.marginalia.bound.ApplicationPoint;
-import com.github.enerccio.marginalia.bound.SessionPoint;
-import com.github.enerccio.marginalia.domain.model.impl.settings.BaseUserSetting;
-import com.github.enerccio.marginalia.domain.security.model.User;
-import com.github.enerccio.marginalia.domain.service.SettingService;
-import com.github.enerccio.marginalia.ui.main.LoginCheckRoute;
-import com.github.enerccio.marginalia.ui.widgets.ThemeSwitch;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.bound.ApplicationPoint;
+import com.github.enerccio.llm.commons.bound.SessionPoint;
+import com.github.enerccio.llm.commons.domain.model.impl.settings.BaseUserSetting;
+import com.github.enerccio.llm.commons.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.service.SettingService;
+import com.github.enerccio.llm.commons.ui.main.LoginCheckRoute;
+import com.github.enerccio.llm.commons.ui.widgets.ThemeSwitch;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
@@ -49,7 +52,7 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        List<String> device = event.getLocation().getQueryParameters().getParameters().get("device");
+        List<String> device = event.getLocation().getQueryParameters().getParameters().get(AuthProtocol.VERIFICATION_PARAMETER);
         if (device == null) {
             return;
         }
@@ -63,7 +66,7 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
     private void openDeviceApproval() {
         String code = pendingDevice;
         pendingDevice = null;
-        DeviceApprovalDialog dialog = new DeviceApprovalDialog(code, null);
+        DeviceApprovalDialog dialog = new DeviceApprovalDialog(code.isEmpty() ? null : code, null);
         dialog.create();
         dialog.open();
         // the code is not kept in the address: a reload must not ask again
@@ -78,6 +81,12 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
     @Override
     protected String getAppDescription() {
         return loc.getValue(J_L.LABEL_APP_DESC);
+    }
+
+    /** Joi's name and version under the login form. */
+    @Override
+    protected String getAppAdditionalInformation() {
+        return BuildInfo.current().getNamedShortText();
     }
 
     @Override
@@ -100,7 +109,10 @@ public class Main extends LoginCheckRoute implements BeforeEnterObserver {
             sessionManager.userLoggedIn(user, VaadinSession.getCurrent());
 
             BaseUserSetting setting = settingService.getUserSetting();
-            sessionPoint.setLanguage(loc.resolveLanguage(setting.getLanguage()));
+            // a user who never chose a language keeps the one the login page took from the browser
+            if (StringUtils.isNotBlank(setting.getLanguage()) || sessionPoint.getLanguage() == null) {
+                sessionPoint.setLanguage(loc.resolveLanguage(setting.getLanguage()));
+            }
             ThemeSwitch.apply(setting.getThemeMode());
 
             JoiWorkspace workspace = new JoiWorkspace();

@@ -34,7 +34,7 @@ and what you were doing) is remembered.
 | **User Settings** | your defaults, prompts, personalities, moods, access tokens and tools. See [User settings](../settings.md) |
 
 Below the tabs are the **Administration** button (administrators only), the language, the theme button, **Change Password**
-and **Log out**.
+and **Log out**. The login page is in your browser's language when Joi has it; it stays so after you log in until you choose one.
 
 Each tab keeps its changes as you make them, except User Settings, which has a Save button.
 

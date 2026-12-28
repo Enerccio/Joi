@@ -3,8 +3,8 @@ package com.github.enerccio.joi.domain.repository;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.marginalia.domain.repository.ExtendableRepository;
-import com.github.enerccio.marginalia.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.repository.ExtendableRepository;
+import com.github.enerccio.llm.commons.domain.security.model.User;
 
 import java.util.List;
 

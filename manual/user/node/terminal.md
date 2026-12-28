@@ -27,8 +27,10 @@ Type a line and press Return: it is your message. Her reply streams in; her anim
 
 | Command | What it does |
 |---|---|
+| `/image <file> [words]` | sends an image file with the words (or alone); she must be able to look at images: see [Chats](../jois/chats.md#showing-her-an-image) |
 | `/stop` | stops her reply |
 | `/sleep` | she falls asleep |
+| `/private on`, `/private off` | turns [privacy mode](../privacy.md#privacy-mode) on or off; the node says when it changes |
 | `/quit` | ends the node |
 | `/yes`, `/always`, `/no [reason]` | answer the oldest task of hers that waits for you |
 | `/tasks` | lists her tasks |
@@ -39,6 +41,15 @@ Type a line and press Return: it is your message. Her reply streams in; her anim
 | `/notify test` | shows a test notification |
 | `/clipboard` | says whether she may offer texts for the clipboard |
 | `/clipboard off`, `/clipboard ask`, `/clipboard allow` | sets it; an offer is answered with `/yes` or `/no` |
+| `/tools` | lists the tools of this node and which are private |
+| `/tools private <tool>`, `/tools public <tool>` | marks a tool private (she gets it only in privacy mode) or not; see [Privacy](../privacy.md#private-tools) |
+| `/files`, `/shell`, `/roots` | say what the harness lets her do (see [Files and shell](harness.md)) |
+| `/files on`, `/files off`, `/shell ask`, `/shell off` | turn the file tools and the shell on or off |
+| `/roots add <path>`, `/roots remove <path>` | your folders, where she reads without asking |
+| `/images allow`, `/images folders`, `/images ask`, `/images off` | when she may look at a picture without asking |
+| `/browser`, `/browser on`, `/browser off` | the Firefox extension: whether it is connected, and the switch (see [Firefox](browser.md)) |
+| `/browser connect` | registers this node with Firefox |
+| `/session` | answers a call of the harness: allowed, and the same again until the node quits (`/yes` is once, `/no` denies) |
 
 When a task of hers waits for your answer the node prints the question: the title, the tool, what it does, what she asked for and
 the page. See [Answering her questions](approvals.md).

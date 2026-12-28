@@ -10,14 +10,15 @@ import com.github.enerccio.joi.domain.web.PageSourceType;
 import com.github.enerccio.joi.domain.web.SearchSource;
 import com.github.enerccio.joi.domain.web.WebException;
 import com.github.enerccio.joi.domain.web.WebSearchConfig;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
-import com.github.enerccio.joi.ui.JoiCssStyles;
-import com.github.enerccio.marginalia.CssStyles;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.dialogs.ConfirmDialog;
-import com.github.enerccio.marginalia.ui.widgets.Notification;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
+import com.github.enerccio.llm.commons.CssStyles;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.ui.dialogs.ConfirmDialog;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -80,6 +81,7 @@ public class WebSearchPanel {
     private Checkbox localOnly;
     private IntegerField maxSearches;
     private IntegerField maxPages;
+    private IntegerField cacheMinutes;
     private Select<PageSourceType> pageType;
     private TextField pageUrl;
     private PasswordField pageToken;
@@ -88,6 +90,9 @@ public class WebSearchPanel {
     private PasswordField pageProxyAuth;
     private IntegerField pageTimeout;
     private IntegerField pageMaxChars;
+    private IntegerField pageDownloadMaxMb;
+    private TextField pageDownloadTypes;
+    private IntegerField pageDocumentMaxChars;
     private Checkbox pageAllowPrivate;
     /** Whether the administrator allows the server's own network; below the administrator the box is shown only then. */
     private boolean privateAllowed;
@@ -99,92 +104,102 @@ public class WebSearchPanel {
     }
 
     public Component create() throws Exception {
-        Span help = new Span(loc.getValue(scope == ToolScope.APP ? J_L.HELP_WEB_SEARCH_APP : J_L.HELP_WEB_SEARCH_USER));
+        Span help = new Span(loc.getValue(scope == ToolScope.APP ? A_L.HELP_WEB_SEARCH_APP : A_L.HELP_WEB_SEARCH_USER));
         help.addClassName(CssStyles.HINT_TEXT);
-        inherited = new Span(loc.getValue(J_L.MSG_WEB_SEARCH_INHERITED));
+        inherited = new Span(loc.getValue(A_L.MSG_WEB_SEARCH_INHERITED));
         inherited.addClassName(CssStyles.HINT_TEXT);
-        useInherited = new Button(loc.getValue(J_L.LABEL_USE_INHERITED), Solid.UNDO.create(), e ->
+        useInherited = new Button(loc.getValue(A_L.LABEL_USE_INHERITED), Solid.UNDO.create(), e ->
                 ConfirmDialog.show(loc.getValue(L.MSG_CONFIRM_DELETE), this::clear));
         useInherited.setVisible(scope == ToolScope.USER);
 
-        Button add = new Button(loc.getValue(J_L.LABEL_ADD_SOURCE), Solid.PLUS.create(), e -> edit(null));
+        Button add = new Button(loc.getValue(A_L.LABEL_ADD_SOURCE), Solid.PLUS.create(), e -> edit(null));
         add.setThemeName("primary");
-        HorizontalLayout sourcesHead = new HorizontalLayout(new H4(loc.getValue(J_L.LABEL_SEARCH_SOURCES)), add);
+        HorizontalLayout sourcesHead = new HorizontalLayout(new H4(loc.getValue(A_L.LABEL_SEARCH_SOURCES)), add);
         sourcesHead.setWidthFull();
         sourcesHead.setAlignItems(FlexComponent.Alignment.CENTER);
         sourcesHead.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
 
         grid = new Grid<>();
-        grid.addClassName(JoiCssStyles.WEB_SOURCES);
+        grid.addClassName(AssistantCssStyles.WEB_SOURCES);
         grid.setAllRowsVisible(true);
         grid.addColumn(SearchSource::name).setHeader(loc.getValue(L.LABEL_NAME)).setFlexGrow(1);
-        grid.addColumn(source -> WebSourceDialog.label(loc, source.type())).setHeader(loc.getValue(J_L.LABEL_SOURCE_TYPE)).setFlexGrow(1);
+        grid.addColumn(source -> WebSourceDialog.label(loc, source.type())).setHeader(loc.getValue(A_L.LABEL_SOURCE_TYPE)).setFlexGrow(1);
         grid.addColumn(source -> StringUtils.defaultIfBlank(String.join(", ", source.sites()), StringUtils.defaultString(source.url())))
-                .setHeader(loc.getValue(J_L.LABEL_SOURCE_WHERE)).setFlexGrow(1);
-        grid.addColumn(source -> loc.getValue(source.enabled() ? L.LABEL_YES : L.LABEL_NO)).setHeader(loc.getValue(J_L.LABEL_SOURCE_ENABLED))
+                .setHeader(loc.getValue(A_L.LABEL_SOURCE_WHERE)).setFlexGrow(1);
+        grid.addColumn(source -> loc.getValue(source.enabled() ? L.LABEL_YES : L.LABEL_NO)).setHeader(loc.getValue(A_L.LABEL_SOURCE_ENABLED))
                 .setFlexGrow(0).setWidth("110px");
         grid.addComponentColumn(this::actions).setHeader("").setFlexGrow(0).setWidth("240px");
-        grid.setEmptyStateText(loc.getValue(J_L.MSG_NO_SOURCES));
+        grid.setEmptyStateText(loc.getValue(A_L.MSG_NO_SOURCES));
 
         FormLayout options = new FormLayout();
         options.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("40em", 2));
-        proxy = new TextField(loc.getValue(J_L.LABEL_WEB_PROXY));
-        proxyAuth = secret(J_L.LABEL_WEB_PROXY_AUTH);
-        timeout = number(J_L.LABEL_WEB_TIMEOUT, 1, 300);
-        maxResults = number(J_L.LABEL_WEB_MAX_RESULTS, 1, 50);
-        language = new TextField(loc.getValue(J_L.LABEL_WEB_LANGUAGE));
-        userAgent = new TextField(loc.getValue(J_L.LABEL_WEB_USER_AGENT));
-        maxSearches = number(J_L.LABEL_WEB_MAX_SEARCHES, 1, 50);
-        maxPages = number(J_L.LABEL_WEB_MAX_PAGES, 1, 50);
-        safeSearch = new Checkbox(loc.getValue(J_L.LABEL_WEB_SAFE_SEARCH));
-        localOnly = new Checkbox(loc.getValue(J_L.LABEL_WEB_LOCAL_ONLY));
-        options.add(proxy, proxyAuth, timeout, maxResults, language, userAgent, maxSearches, maxPages, safeSearch, localOnly);
+        proxy = new TextField(loc.getValue(A_L.LABEL_WEB_PROXY));
+        proxyAuth = secret(A_L.LABEL_WEB_PROXY_AUTH);
+        timeout = number(A_L.LABEL_WEB_TIMEOUT, 1, 300);
+        maxResults = number(A_L.LABEL_WEB_MAX_RESULTS, 1, 50);
+        language = new TextField(loc.getValue(A_L.LABEL_WEB_LANGUAGE));
+        userAgent = new TextField(loc.getValue(A_L.LABEL_WEB_USER_AGENT));
+        maxSearches = number(A_L.LABEL_WEB_MAX_SEARCHES, 1, 50);
+        maxPages = number(A_L.LABEL_WEB_MAX_PAGES, 1, 50);
+        cacheMinutes = number(A_L.LABEL_WEB_CACHE_MINUTES, 0, 7 * 24 * 60);
+        cacheMinutes.setHelperText(loc.getValue(A_L.HELP_WEB_CACHE_MINUTES));
+        safeSearch = new Checkbox(loc.getValue(A_L.LABEL_WEB_SAFE_SEARCH));
+        localOnly = new Checkbox(loc.getValue(A_L.LABEL_WEB_LOCAL_ONLY));
+        options.add(proxy, proxyAuth, timeout, maxResults, language, userAgent, maxSearches, maxPages, cacheMinutes, safeSearch, localOnly);
 
         FormLayout pages = new FormLayout();
         pages.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("40em", 2));
         pageType = new Select<>();
-        pageType.setLabel(loc.getValue(J_L.LABEL_PAGE_TYPE));
+        pageType.setLabel(loc.getValue(A_L.LABEL_PAGE_TYPE));
         pageType.setItems(PageSourceType.values());
         pageType.setItemLabelGenerator(this::label);
         pageType.addValueChangeListener(e -> pageTypeChanged());
-        pageUrl = new TextField(loc.getValue(J_L.LABEL_PAGE_URL));
-        pageToken = secret(J_L.LABEL_PAGE_TOKEN);
-        pageLocal = new Checkbox(loc.getValue(J_L.LABEL_SOURCE_LOCAL));
-        pageProxy = new TextField(loc.getValue(J_L.LABEL_PAGE_PROXY));
-        pageProxyAuth = secret(J_L.LABEL_WEB_PROXY_AUTH);
-        pageTimeout = number(J_L.LABEL_WEB_TIMEOUT, 1, 300);
-        pageMaxChars = number(J_L.LABEL_PAGE_MAX_CHARS, 1000, 200_000);
-        pageAllowPrivate = new Checkbox(loc.getValue(J_L.LABEL_PAGE_ALLOW_PRIVATE));
-        pageAllowPrivate.setHelperText(loc.getValue(J_L.HELP_PAGE_ALLOW_PRIVATE));
-        pages.add(pageType, pageUrl, pageToken, pageLocal, pageProxy, pageProxyAuth, pageTimeout, pageMaxChars, pageAllowPrivate);
+        pageUrl = new TextField(loc.getValue(A_L.LABEL_PAGE_URL));
+        pageToken = secret(A_L.LABEL_PAGE_TOKEN);
+        pageLocal = new Checkbox(loc.getValue(A_L.LABEL_SOURCE_LOCAL));
+        pageProxy = new TextField(loc.getValue(A_L.LABEL_PAGE_PROXY));
+        pageProxyAuth = secret(A_L.LABEL_WEB_PROXY_AUTH);
+        pageTimeout = number(A_L.LABEL_WEB_TIMEOUT, 1, 300);
+        pageMaxChars = number(A_L.LABEL_PAGE_MAX_CHARS, 1000, 200_000);
+        pageAllowPrivate = new Checkbox(loc.getValue(A_L.LABEL_PAGE_ALLOW_PRIVATE));
+        pageAllowPrivate.setHelperText(loc.getValue(A_L.HELP_PAGE_ALLOW_PRIVATE));
+        pageDownloadMaxMb = number(A_L.LABEL_PAGE_DOWNLOAD_MAX_MB, 1, 4096);
+        pageDownloadMaxMb.setHelperText(loc.getValue(A_L.HELP_PAGE_DOWNLOAD_MAX_MB));
+        pageDownloadTypes = new TextField(loc.getValue(A_L.LABEL_PAGE_DOWNLOAD_TYPES));
+        pageDownloadTypes.setHelperText(loc.getValue(A_L.HELP_PAGE_DOWNLOAD_TYPES));
+        pageDocumentMaxChars = number(A_L.LABEL_PAGE_DOCUMENT_MAX_CHARS, 10_000, 50_000_000);
+        pageDocumentMaxChars.setHelperText(loc.getValue(A_L.HELP_PAGE_DOCUMENT_MAX_CHARS));
+        pages.add(pageType, pageUrl, pageToken, pageLocal, pageProxy, pageProxyAuth, pageTimeout, pageMaxChars, pageAllowPrivate,
+                pageDownloadMaxMb, pageDownloadTypes, pageDocumentMaxChars);
 
-        testUrl = new TextField(loc.getValue(J_L.LABEL_TEST_PAGE_URL));
+        testUrl = new TextField(loc.getValue(A_L.LABEL_TEST_PAGE_URL));
         testUrl.setWidth("28rem");
-        Button testPage = new Button(loc.getValue(J_L.LABEL_TEST_PAGE), e -> testPage());
+        Button testPage = new Button(loc.getValue(A_L.LABEL_TEST_PAGE), e -> testPage());
         HorizontalLayout testRow = new HorizontalLayout(testUrl, testPage);
         testRow.setAlignItems(FlexComponent.Alignment.END);
         testRow.setPadding(false);
         testResult = new Span();
-        testResult.addClassName(JoiCssStyles.TEST_RESULT);
+        testResult.addClassName(AssistantCssStyles.TEST_RESULT);
 
         Button save = new Button(loc.getValue(L.LABEL_SAVE), Solid.SAVE.create(), e -> save());
         save.setThemeName("primary");
 
         VerticalLayout layout = new VerticalLayout(help, inherited, useInherited, sourcesHead, grid,
-                new H4(loc.getValue(J_L.LABEL_WEB_OPTIONS)), options, new H4(loc.getValue(J_L.LABEL_PAGE_READER)), pages, testRow, testResult, save);
+                new H4(loc.getValue(A_L.LABEL_WEB_OPTIONS)), options, new H4(loc.getValue(A_L.LABEL_PAGE_READER)), pages, testRow, testResult, save);
         layout.setWidthFull();
         layout.setPadding(false);
         load();
         return layout;
     }
 
-    private PasswordField secret(J_L label) {
+    private PasswordField secret(A_L label) {
         PasswordField field = new PasswordField(loc.getValue(label));
-        field.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.OFF);
+        // "off" is ignored on a password field: the browser would fill in a saved password, and Save would store it
+        field.setAutocomplete(com.vaadin.flow.component.textfield.Autocomplete.NEW_PASSWORD);
         return field;
     }
 
-    private IntegerField number(J_L label, int min, int max) {
+    private IntegerField number(A_L label, int min, int max) {
         IntegerField field = new IntegerField(loc.getValue(label));
         field.setMin(min);
         field.setMax(max);
@@ -194,9 +209,9 @@ public class WebSearchPanel {
 
     private String label(PageSourceType type) {
         return loc.getValue(switch (type) {
-            case DIRECT -> J_L.LABEL_PAGE_TYPE_DIRECT;
-            case CRAWL4AI -> J_L.LABEL_PAGE_TYPE_CRAWL4AI;
-            case CRAWL4AI_PROXY -> J_L.LABEL_PAGE_TYPE_CRAWL4AI_PROXY;
+            case DIRECT -> A_L.LABEL_PAGE_TYPE_DIRECT;
+            case CRAWL4AI -> A_L.LABEL_PAGE_TYPE_CRAWL4AI;
+            case CRAWL4AI_PROXY -> A_L.LABEL_PAGE_TYPE_CRAWL4AI_PROXY;
         });
     }
 
@@ -231,7 +246,7 @@ public class WebSearchPanel {
         WebSearchConfig config = search.config();
         proxy.setValue(StringUtils.defaultString(config.proxy()));
         proxyAuth.clear();
-        proxyAuth.setHelperText(proxyAuthSaved ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
+        proxyAuth.setHelperText(proxyAuthSaved ? loc.getValue(A_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
         timeout.setValue(config.timeoutSeconds());
         maxResults.setValue(config.maxResults());
         language.setValue(StringUtils.defaultString(config.language()));
@@ -240,18 +255,22 @@ public class WebSearchPanel {
         localOnly.setValue(config.localOnly());
         maxSearches.setValue(config.maxSearches());
         maxPages.setValue(config.maxPages());
+        cacheMinutes.setValue(config.cacheMinutes());
         PageConfig page = pages.config();
         pageType.setValue(page.type());
         pageUrl.setValue(StringUtils.defaultString(page.url()));
         pageToken.clear();
-        pageToken.setHelperText(tokenSaved ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
+        pageToken.setHelperText(tokenSaved ? loc.getValue(A_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
         pageLocal.setValue(page.local());
         pageProxy.setValue(StringUtils.defaultString(page.proxy()));
         pageProxyAuth.clear();
-        pageProxyAuth.setHelperText(pageProxyAuthSaved ? loc.getValue(J_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
+        pageProxyAuth.setHelperText(pageProxyAuthSaved ? loc.getValue(A_L.HELP_WEB_PROXY_AUTH_SAVED) : null);
         pageTimeout.setValue(page.timeoutSeconds());
         pageMaxChars.setValue(page.maxChars());
         pageAllowPrivate.setValue(page.allowPrivate());
+        pageDownloadMaxMb.setValue(page.downloadMaxMb());
+        pageDownloadTypes.setValue(page.downloadTypes());
+        pageDocumentMaxChars.setValue(page.documentMaxChars());
         pageTypeChanged();
         boolean own = search.from() != null || pages.from() != null;
         inherited.setVisible(scope == ToolScope.USER && !own);
@@ -309,12 +328,13 @@ public class WebSearchPanel {
     private WebSearchConfig draft() {
         return new WebSearchConfig(sources, StringUtils.trimToNull(proxy.getValue()), value(timeout), value(maxResults),
                 StringUtils.trimToNull(language.getValue()), safeSearch.getValue(), StringUtils.trimToNull(userAgent.getValue()),
-                localOnly.getValue(), value(maxSearches), value(maxPages));
+                localOnly.getValue(), value(maxSearches), value(maxPages), cacheMinutes.getValue());
     }
 
     private PageConfig draftPages() {
         return new PageConfig(pageType.getValue(), StringUtils.trimToNull(pageUrl.getValue()), pageLocal.getValue(),
-                StringUtils.trimToNull(pageProxy.getValue()), value(pageTimeout), value(pageMaxChars), pageAllowPrivate.getValue());
+                StringUtils.trimToNull(pageProxy.getValue()), value(pageTimeout), value(pageMaxChars), pageAllowPrivate.getValue(),
+                value(pageDownloadMaxMb), StringUtils.trimToNull(pageDownloadTypes.getValue()), value(pageDocumentMaxChars));
     }
 
     private static int value(IntegerField field) {
@@ -376,12 +396,12 @@ public class WebSearchPanel {
             String typedProxy = type == PageSourceType.DIRECT && !pageProxyAuth.isEmpty() ? pageProxyAuth.getValue() : null;
             String text = settings.testPage(scope, null, draftPages(), typedToken, typedProxy, url);
             long ms = (System.nanoTime() - started) / 1_000_000;
-            testResult.setText(String.format(loc.getValue(J_L.MSG_TEST_PAGE_OK), text.length(), ms,
+            testResult.setText(String.format(loc.getValue(A_L.MSG_TEST_PAGE_OK), text.length(), ms,
                     StringUtils.abbreviate(StringUtils.normalizeSpace(text), 140)));
             testResult.removeClassName(CssStyles.TEXT_ERROR);
             testResult.addClassName(CssStyles.TEXT_SUCCESS);
         } catch (WebException e) {
-            testResult.setText(String.format(loc.getValue(J_L.MSG_TEST_FAILED), e.getMessage()));
+            testResult.setText(String.format(loc.getValue(A_L.MSG_TEST_FAILED), e.getMessage()));
             testResult.removeClassName(CssStyles.TEXT_SUCCESS);
             testResult.addClassName(CssStyles.TEXT_ERROR);
         } catch (Exception e) {

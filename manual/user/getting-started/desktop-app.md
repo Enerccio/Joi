@@ -102,3 +102,4 @@ Joi, uninstall it (or delete the folder) and, if you want everything gone, delet
 - *Another Joi runs with the data folder*: it is already running, look in the tray, or quit it first.
 - The tray icon is missing on Linux: some desktops hide tray icons without an extension; the window or `--no-tray` still works.
 - The node says it waits for an account: open the web page and make the first one.
+- Her picture stays black on Linux (often in a virtual machine): Chromium could not use the graphics card and draws her in software, which needs a recent Joi. Older versions also showed an empty "Chromium Additional Terms of Service" window on the first start and froze; update. `node/jcef/chromium.log` in the data folder says what Chromium found.
