@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!DOCTYPE Configure PUBLIC "-//Jetty//Configure//EN" "https://jetty.org/configure_10_0.dtd">
+<!-- The second port of the server, for the converter page (joi.converter.port = JOI_CONVERTER_PORT): the page has no login and answers
+     only there. Used by jetty:run (the profile converter-port of the POM) and by the image (docker-entrypoint.sh). -->
+<Configure id="Server" class="org.eclipse.jetty.server.Server">
+  <Call name="addConnector">
+    <Arg>
+      <New class="org.eclipse.jetty.server.ServerConnector">
+        <Arg name="server"><Ref refid="Server"/></Arg>
+        <Set name="name">converter</Set>
+        <Set name="port"><Property name="joi.converter.port"/></Set>
+        <!-- an upload over a slow line -->
+        <Set name="idleTimeout">120000</Set>
+      </New>
+    </Arg>
+  </Call>
+</Configure>

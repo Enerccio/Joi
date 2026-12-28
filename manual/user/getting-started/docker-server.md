@@ -78,6 +78,7 @@ The server's settings are environment variables of the service, next to `JAVA_TO
 | `JOI_SESSION_COOKIE` | `JOISESSIONID` | The name of the session cookie, for the same reason (the usual `JSESSIONID` is shared by every server on the host, and each replaces the other's session). Change it only to run a second Joi on the host. |
 | `JOI_FFMPEG` | the program on the path | The ffmpeg program for speech (the image has one). |
 | `JOI_BLENDER` | `blender` on the path (the image has it) | The Blender program for converting models, see [below](#converting-models). |
+| `JOI_CONVERTER_PORT` | empty | The port of the [converter page](../bodies/converter.md), which has no login. Empty: there is no such page. See [below](#the-converter-page). |
 | `JOI_API_NO_AUTH` | `false` | **Never set it on a server.** API calls without credentials then act as the first administrator. It is for `mvn jetty:run` on your own machine. |
 
 The same settings can be given as Java options (`-Djoi.trusted-proxies=...`), which take precedence over the variables. A value
@@ -184,6 +185,47 @@ docker exec -u jetty joi-server sh -c 'echo "$BLENDER_USER_RESOURCES"; ls -la "$
 
 Blender's last lines of a failed conversion are in the server's log too: `docker logs joi-server 2>&1 | grep -A 60 "Blender's output"`.
 Rebuilding the image (`docker compose build --no-cache`) installs the add-on again.
+
+## The converter page
+
+The [converter page](../bodies/converter.md) turns an avatar into a `.joim` without an account. It is off until you give it a port:
+
+```yaml
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8092:8092"
+    environment:
+      - JOI_CONVERTER_PORT=8092
+```
+
+!!!warning It has no login
+Whoever reaches this port can use the page, your disk and Blender. Joi does not filter addresses: decide in the port mapping, the firewall or the reverse
+proxy who gets in. If strangers may use it, run it as a second container with its own empty data folder, so that Blender does not read their files beside
+your data.
+!!!
+
+The page is only on its own port, and nothing else of Joi (the login, the API) is there. So a rule for the port, or a second host name in the proxy
+(`convert.example.com` to `localhost:8092`), covers all of it. `"127.0.0.1:8092:8092"` is for a proxy on the same host, `"8092:8092"` for every machine
+that reaches the host. For example, only for the home network, with Caddy:
+
+```
+convert.example.com {
+    @outside not remote_ip private_ranges
+    respond @outside 403
+    request_body {
+        max_size 2GB
+    }
+    reverse_proxy localhost:8092
+}
+```
+
+| Variable | Default | What it does |
+|---|---|---|
+| `JOI_CONVERTER_MAX_UPLOAD_MB` | `2048` | The largest upload. The proxy must allow it too. |
+| `JOI_CONVERTER_MAX_UNPACKED_MB` | `8192` | How large a zip or a package may be unpacked. |
+| `JOI_CONVERTER_MAX_UPLOADS` | `10` | How many uploads are kept at the same time. |
+| `JOI_CONVERTER_MAX_WAITING` | `5` | How many conversions may wait. |
+| `JOI_CONVERTER_IDLE_MINUTES` | `30` | After how many minutes without use an upload is deleted. |
 
 ## Backups
 

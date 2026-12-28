@@ -297,6 +297,39 @@
   </build>
 
   <profiles>
+    <!-- mvn jetty:run -Djoi.converter.port=8092: the converter page (ui/convert) on a second port, as docker-entrypoint.sh does it in the image -->
+    <profile>
+      <id>converter-port</id>
+      <activation>
+        <property>
+          <name>joi.converter.port</name>
+        </property>
+      </activation>
+      <properties>
+        <jetty.http.port>8080</jetty.http.port>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.eclipse.jetty.ee11</groupId>
+            <artifactId>jetty-ee11-maven-plugin</artifactId>
+            <configuration>
+              <!-- named here: with a connector of the XML file the plugin would not add its own -->
+              <httpConnector>
+                <port>${jetty.http.port}</port>
+              </httpConnector>
+              <jettyXmls>
+                <jettyXml>${project.basedir}/src/main/jetty/joi-converter.xml</jettyXml>
+              </jettyXmls>
+              <jettyProperties>
+                <joi.converter.port>${joi.converter.port}</joi.converter.port>
+              </jettyProperties>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
     <!-- mvn package -Pproduction: the WAR with the production frontend bundle -->
     <profile>
       <id>production</id>

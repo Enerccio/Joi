@@ -153,7 +153,8 @@ USER root
 RUN mkdir -p /var/joi/data && chown -R jetty:jetty /var/joi
 # no COPY --chmod: it needs BuildKit, which the classic builder of older docker/docker-compose v1 lacks
 COPY docker-entrypoint.sh /usr/local/bin/joi-entrypoint.sh
-RUN chmod 755 /usr/local/bin/joi-entrypoint.sh
+COPY joi-server/src/main/jetty/joi-converter.xml /usr/local/etc/joi-converter.xml
+RUN chmod 755 /usr/local/bin/joi-entrypoint.sh && chmod 644 /usr/local/etc/joi-converter.xml
 
 # the data folder: the database, the key of the stored secrets, the uploaded files (the compose file mounts it)
 ENV JOI_DATA=/var/joi/data

@@ -3120,6 +3120,33 @@ setup and build in batchmode by `Assets/Joi/Editor/JoiSetup.cs`.
 **Result:** three.js + VRM stays the renderer. Unity would only be worth another look for effects three.js can't do,
 with avatars whose shaders match the installed Poiyomi.
 
+### A converter page without a login (built)
+
+A page of the server (`/convert`, `ui/convert/ConverterView`) that anyone who reaches it can use: upload an avatar (.unitypackage, zip, FBX, or a finished
+VRM), convert it, look at it, choose what is shown and remove parts, download the `.joim`. No account, nothing in the database, nothing kept.
+
+- **The conversion** is `ModelConverter` in the core: it works on files, a work folder and the settings of a `Model` that need not be stored. The service
+  of a user's models, the page and the command line all call it.
+- **Temp files:** a folder per upload (`ConverterWorkspace`, `<data>/work/converter/<id>`), deleted after 30 minutes without activity, and all of them at
+  the start of the server. A running conversion counts as activity. The page's address has the upload's random id, so a phone that lost its connection
+  finds its result again.
+- **Who reaches it is decided outside Joi** (decided 2026-12-28): the page has no filter of addresses. The Docker setup or the reverse proxy in front says who
+  gets in (the local network, a VPN, everybody). It runs in the server's own container with its Blender.
+- **A port of its own** (`joi.converter.port`, `JOI_CONVERTER_PORT`; none: the page is off), so that there is something to filter: the page answers only on
+  that port, and the rest of Joi does not answer there. A rule for the path `/convert` would not hold: Vaadin sends what happens in a page to the root of the
+  application, so somebody on the login page could go on to the converter without asking for its path. The servlet container opens the port
+  (`joi-converter.xml`), `ConverterPortFilter` keeps the API and the login of clients off it, `ConverterPortGuard` the other pages.
+- **Limits:** the largest upload, the unpacked size, how many uploads are kept and how many conversions wait. If it is open to everybody, Blender reads
+  files of strangers beside the server's data: then a container of its own is the safer place.
+- **The owner goes first:** one Blender runs at a time, and a conversion of the page starts only when none of a logged-in user waits (`Blender.run`, yielding).
+- **Help with a conversion that failed** (a main reason for the page): its address with the id is enough to look at it, without an account. It gives the full
+  log, the report, the settings and the list of files in the upload as one download, which has nothing of the avatar itself, and the conversion can run
+  again with other settings. A failed one is kept for a day, with a button to delete it now. The paths of the server's folders are not in it.
+- **From the command line** (`tools/convert_model.sh`, `ConvertModel`): a file in, a `.joim` and the log out, for finding a fault on the developer's machine;
+  it takes the settings of a downloaded report.
+- **Not in it:** descriptions by a model, which would spend the owner's models; spring bones to edit; the names and groups of the parts. The model dialog
+  has them, for the imported `.joim`.
+
 ## Roadmap
 
 1. joi-protocol (schemas and the spec first), joi-server and a headless joi-node: text chat, the harness (file read /

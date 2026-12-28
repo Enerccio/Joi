@@ -5,6 +5,9 @@ order: 720
 covers:
   - joi-core/src/main/java/com/github/enerccio/joi/domain/bodies
   - joi-core/src/main/java/com/github/enerccio/joi/domain/animations
+  - joi-server/src/main/java/com/github/enerccio/joi/domain/convert
+  - joi-server/src/main/java/com/github/enerccio/joi/ui/convert
+  - tools/convert_model.sh
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/BodyServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/ProfileServiceImpl.java
   - joi-core/src/main/java/com/github/enerccio/joi/domain/service/impl/StanceServiceImpl.java
@@ -73,12 +76,16 @@ tab (`JoiBodiesPart`), which passes the profile to `BodyDialog` and `OutfitDialo
 
 ## Conversion
 
-`ModelConversionService` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. The upload is
+`ModelConverter` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. It needs no database and no
+user: it takes the file, a work folder and the settings of a `Model`, which need not be stored, and answers with the VRM, the report and the spring chains, or the error.
+`ModelConversionService` calls it for a stored model, the converter page for an upload, `ConvertModel` from the command line. The upload is
 unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files, the textures, the prefabs and the scenes. The config
 keys are in the script's docstring. By hand:
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python convert_avatar.py -- config.json
+tools/convert_model.sh --work <folder> avatar.unitypackage                # the whole conversion: a .joim, the log, the work files kept
+tools/convert_model.sh --settings settings.json avatar.unitypackage      # with the settings of a report of the converter page
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python convert_avatar.py -- config.json   # the script alone
 ```
 
 Which Unity material a part of the avatar gets is decided in this order:
@@ -116,6 +123,20 @@ Spring bones are not made by the converter: `SpringBones` rewrites only the VRM'
 (an imported `.joim` too), so its node tree is not trusted: a child that would close a loop is left out of the tree. Likewise `VrmaFiles` and
 `UnityMaterial` give nothing for a file they can't read instead of failing the whole import, and the FBX path from an archive must stay in the
 work folder.
+
+### The converter page
+
+`ui/convert/ConverterView` (`/convert`) converts without a login. `ConverterService` (`domain/convert`) has the uploads in memory, a `ConverterWorkspace` each: a random id, a folder in
+`<data>/work/converter` and a `Model` that is never stored. One thread converts them in their order; `Blender.run` with `yielding` starts only when no other conversion waits. A sweep each
+minute deletes what is idle, and the start of the server deletes the whole folder. `writeReport` makes the zip for somebody who helps; `ModelConverter` takes the path of the work folder
+out of the log, the error and the report, so that the page does not tell where the server keeps its files.
+
+The page is on a port of its own, `joi.converter.port`. The servlet container opens it with `joi-server/src/main/jetty/joi-converter.xml`: in the image through `docker-entrypoint.sh`, in
+development with `mvn jetty:run -pl joi-server -Djoi.converter.port=8092` (the POM's profile `converter-port`). The desktop app does not open it. Two classes keep the ports apart:
+
+- `ConverterPortFilter`: on that port only the Vaadin servlet and the health check answer. A new servlet is off it without further work.
+- `ConverterPortGuard`: a `BeforeEnter` listener on every UI. A navigation in the browser is a request to `/`, so only here is it known which view is meant. The converter is shown on its port
+  only, and no other view there.
 
 ## Appearance
 

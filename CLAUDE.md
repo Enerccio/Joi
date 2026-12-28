@@ -34,6 +34,8 @@ mvn install -DskipTests -pl joi-core                          # the core, after 
 mvn test -pl joi-core -Dtest=ChatTurnTest                     # the core's tests (the classes you touched)
 mvn test -pl joi-server -Dtest=JoiContextTest                 # the assistant's and Joi's as a whole; needs joi-core installed (its test-jar)
 mvn jetty:run -pl joi-server                                  # dev mode on http://localhost:8080, data in ~/.joi (JOI_DATA)
+mvn jetty:run -pl joi-server -Djoi.converter.port=8092        # and the converter page (no login) on http://localhost:8092
+tools/convert_model.sh --work <folder> <file.unitypackage>    # an avatar to a .joim from the command line (needs joi-core built)
 mvn package -pl joi-server -Pproduction                       # the WAR with the production frontend bundle
 mvn test -pl joi-node                                         # the node's core and its terminal client (JoiNodeCli)
 mvn -Pfx compile exec:exec@run -pl joi-node               # the JavaFX node (OpenJFX 25 and JCEF come from Maven)
@@ -150,6 +152,8 @@ with the code.
   platform's `TemplateData`): the platform swallows it. Text areas for
   prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`). UI texts in `loc/J_L` + `JoiLocalizationBundle*` (the assistant's in `loc/A_L` + `AssistantLocalizationBundle*`), styles in `frontend/styles/joi-styles.css` + `JoiCssStyles` (the assistant's in `assistant-styles.css` + `AssistantCssStyles`). Tests
   extend the platform's `PlatformTestBase` and start `src/test/resources/META-INF/spring/test-application-config.xml` (each module its own).
+- The converter page (`DESIGN.md` → A converter page without a login): `domain/convert` and `ui/convert` in `joi-server`, on a port of its own; the conversion is
+  `ModelConverter` in the core, which works on files and an unstored `Model`.
 - `joi-node/` — the reference node (`com.github.enerccio.joi.node`): `ServerClient` (HTTP API, device grant, her
   body's files cached by hash), `NodeSocket` (the node WebSocket), `AvatarDirector` (what her body plays: idle,
   talking, asleep through her first turn, waking up), `NodeSettings` (the home `~/.joi-client`, moved by `--joi-home-dir`, `JOI_HOME_DIR` or `JOI_CLIENT`), `NodeTools` (the tools the user switches on, in one manifest), `Notifications` (the tool `notify`, off until the user allows it), `ClipboardOffers` (the tool `offer_to_clipboard`: off, ask (the user sees the text and decides) or allow), `TaskQuestions` (the tasks of hers that wait for the user's answer), `harness/` (her files and shell tools under the user's `policy.json`, with `audit.jsonl`: `Policy`, `PathGuard`, `Harness`, `FileTools`, `ShellTool`; `fx/HarnessDialogs`), `browser/` (the Firefox extension's link: `BrowserLink` on `browser.sock`, `NativeHost`, `BrowserHost` for Connect Firefox; its tools are `harness/BrowserTools`), `voice/` (push-to-talk: microphone, Silero VAD, `UtteranceDetector`, speech to text with sherpa-onnx, the download of the models into `<home>/voice`; the Talk button and the Voice controls are `fx/VoicePanel` and `JoiNodeApp`), `JoiNodeCli`

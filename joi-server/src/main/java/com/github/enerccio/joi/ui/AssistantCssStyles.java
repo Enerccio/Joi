@@ -38,6 +38,15 @@ public final class AssistantCssStyles {
     /** The head of a step of the transcript: its number, model and tokens. */
     public static final String TASK_STEP_HEAD = "task-step-head";
 
+    /** The converter page: its head over the settings and the preview. */
+    public static final String CONVERTER_VIEW = "converter-view";
+
+    /** The buttons of the converter page under the state of the conversion. */
+    public static final String CONVERTER_ACTIONS = "converter-actions";
+
+    /** The converter page has nothing to preview yet: on a phone the settings take all of it. */
+    public static final String CONVERTER_NO_PREVIEW = "converter-no-preview";
+
     private AssistantCssStyles() {
     }
 }

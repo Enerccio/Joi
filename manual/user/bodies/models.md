@@ -55,6 +55,8 @@ toggles to have it shown. It also maps visemes and blinking from VRChat names, a
 (meshes, materials and how they matched, expressions, missing bones, warnings) is kept. The preview switches between the
 **Uploaded** file and the **Converted VRM**.
 
+The same conversion without an account is the [converter page](converter.md), when the administrator switched it on.
+
 ## What it can do
 
 ![The expressions and the toggles of a model](../../images/model-toggles.png)

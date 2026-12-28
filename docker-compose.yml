@@ -8,6 +8,9 @@ services:
     ports:
       # only a reverse proxy on the same host should reach it: see manual/user/getting-started/docker-server.md
       - "127.0.0.1:8080:8080"
+      # the converter page (JOI_CONVERTER_PORT below): it has NO LOGIN, whoever reaches this port can use it. Leave 127.0.0.1 and let
+      # the reverse proxy decide who gets in, or publish it as "8092:8092" and filter it in the firewall
+      # - "127.0.0.1:8092:8092"
     volumes:
       - ./data:/var/joi/data
     environment:
@@ -20,3 +23,5 @@ services:
       # two Joi servers on one host (cookies ignore the port) need their own cookie names:
       # - JOI_SESSION_COOKIE=JOISESSIONID_2
       # - JOI_COOKIE_NAMESPACE=joi2
+      # the page that converts avatars to .joim, on a port of its own (see ports above); without it there is no such page
+      # - JOI_CONVERTER_PORT=8092

@@ -9,6 +9,11 @@ set -e
 
 DATA_DIR="${JOI_DATA:-/var/joi/data}"
 
+# the converter page (no login) has a port of its own: Jetty opens it, Joi shows the page there and nothing else
+if [ -n "${JOI_CONVERTER_PORT:-}" ] && [ "${1:-}" = "java" ]; then
+    set -- "$@" /usr/local/etc/joi-converter.xml "joi.converter.port=$JOI_CONVERTER_PORT"
+fi
+
 # the jetty image's own entrypoint (prepares the start command), run after this one
 if [ -x /docker-entrypoint.sh ]; then
     set -- /docker-entrypoint.sh "$@"

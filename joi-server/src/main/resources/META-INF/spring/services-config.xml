@@ -101,4 +101,16 @@
     <!-- the files she offered to the user's devices (offer_file), downloaded by the node until they expire -->
     <bean class="com.github.enerccio.joi.domain.node.FileOffers" />
 
+    <!-- the converter page (ui/convert): an avatar in, a .joim out, without a login. On its own port only (joi.converter.port =
+         JOI_CONVERTER_PORT, empty: no page), which the servlet container must open too -->
+    <bean class="com.github.enerccio.joi.domain.convert.ConverterServiceImpl">
+        <property name="port" value="${joi.converter.port:}" />
+        <property name="maxUploadMb" value="${joi.converter.max-upload-mb:2048}" />
+        <property name="maxUnpackedMb" value="${joi.converter.max-unpacked-mb:8192}" />
+        <property name="maxWaiting" value="${joi.converter.max-waiting:5}" />
+        <property name="maxUploads" value="${joi.converter.max-uploads:10}" />
+        <property name="idleMinutes" value="${joi.converter.idle-minutes:30}" />
+        <property name="blender" value="${joi.blender:}" />
+    </bean>
+
 </beans>

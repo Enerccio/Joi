@@ -230,5 +230,29 @@ public class AssistantLocalizationBundleEN extends TextBundleBase<A_L> {
         setValue(A_L.LABEL_TASK_TOOL, "Tool");
         setValue(A_L.LABEL_TASK_DURATION, "Took");
         setValue(A_L.LABEL_TASK_TOKENS, "tokens");
+
+        // --- the converter page ---
+        setValue(A_L.LABEL_CONVERTER, "Convert an avatar");
+        setValue(A_L.MSG_CONVERTER_HINT, "Upload a .unitypackage, a .zip or an .fbx (or a finished .vrm) and download it as a .joim, the model file of Joi. Nothing is kept: the files are deleted after %d minutes without use, or when you press Delete now.");
+        setValue(A_L.LABEL_CONVERTER_UPLOAD, "Upload an avatar");
+        setValue(A_L.LABEL_CONVERTER_UPLOAD_OTHER, "Upload another");
+        setValue(A_L.LABEL_CONVERTER_DOWNLOAD, "Download .joim");
+        setValue(A_L.LABEL_CONVERTER_REPORT, "Download the report");
+        setValue(A_L.MSG_CONVERTER_REPORT_HINT, "The log, the settings and the names of the files, to find out what went wrong. Nothing of the avatar itself.");
+        setValue(A_L.LABEL_CONVERTER_DELETE, "Delete now");
+        setValue(A_L.LABEL_CONVERTER_COPY_LINK, "Copy the link");
+        setValue(A_L.MSG_CONVERTER_LINK_HINT, "The address of this page opens this upload again, on any device. Whoever has it can see and delete the upload.");
+        setValue(A_L.MSG_CONVERTER_LINK_COPIED, "The link is copied.");
+        setValue(A_L.MSG_CONVERTER_WAITING, "Waiting: %d before it.");
+        setValue(A_L.MSG_CONVERTER_NEXT, "Waiting for Blender.");
+        setValue(A_L.MSG_CONVERTER_RUNNING, "Converting… this takes a few minutes. You can close the page and come back to its address.");
+        setValue(A_L.MSG_CONVERTER_DONE, "Converted: %s.");
+        setValue(A_L.MSG_CONVERTER_FAILED_KEPT, "A failed upload is kept for a day, so that somebody can help you with it: send them the link or the report.");
+        setValue(A_L.MSG_CONVERTER_GONE, "This upload was deleted. Upload the avatar again.");
+        setValue(A_L.MSG_CONVERTER_TOO_LARGE, "The file is too large: the limit is %s.");
+        setValue(A_L.MSG_CONVERTER_FULL, "There is no room for another upload now. Try again later.");
+        setValue(A_L.MSG_CONVERTER_QUEUE_FULL, "Too many conversions wait already. Try again later.");
+        setValue(A_L.MSG_CONVERTER_NOT_A_MODEL, "There is no avatar to convert in this file: it needs an .fbx, or is a .vrm itself.");
+        setValue(A_L.MSG_CONVERTER_UPLOAD_FAILED, "The upload did not arrive. Try again.");
     }
 }
