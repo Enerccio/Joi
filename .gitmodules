@@ -1,3 +1,9 @@
-[submodule "marginalia"]
-	path = marginalia
-	url = ../marginalia
+[submodule "llm-vaadin-commons"]
+	path = llm-vaadin-commons
+	url = ../llm-vaadin-commons
+[submodule "llm-vaadin-commons-extensions"]
+	path = llm-vaadin-commons-extensions
+	url = ../llm-vaadin-commons-extensions
+[submodule "joi-core"]
+	path = joi-core
+	url = ../joi-core

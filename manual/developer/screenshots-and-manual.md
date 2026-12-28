@@ -8,7 +8,7 @@ covers:
   - tools/check_dev_docs.py
   - joi-node/src/main/java/com/github/enerccio/joi/node/fx/NodeShots.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/fx/ShotCommands.java
-verified: 3dd8af1
+verified: be08c65
 ---
 
 # Screenshots and the manual
@@ -20,6 +20,7 @@ The manual is Retype: `retype.yml`, sources in `manual/` (`user/` and `developer
 
 The pages of this guide carry `covers` (the code they describe) and `verified` (the commit they were checked against). `python3 tools/check_dev_docs.py`
 lists the pages whose code changed since; `--stamp` marks pages as verified at HEAD, in a commit of their own after the review. A page is only as good as its `covers`.
+For a path in a submodule (`joi-core/...`) it compares the submodule's commit at `verified` with the one at HEAD, so a change there counts when Joi's pointer to it is committed.
 
 When you implement a feature or a fix, update the docs that describe it: the user guide in `manual/user`, this guide here, and the flows of the pictures
 (`screenshots/flows`) when a screen changed.
@@ -44,7 +45,7 @@ bin/shoot-some.sh 01-admin shoot-workspace.mjs   # restore a state and run only 
 
 The chain (`bin/chain.txt`) lists each step: a flow and the snapshot taken after it. It ends with the clips and animations made from `tmp/animations`
 (`08-animations`) and a conversation with a memory and a task that waits (`09-conversation`, which needs the fake model). Flows that only look
-(`shoot-settings`, `shoot-joi`, `shoot-model`) run on any late step, `node-chat` on `09-conversation`, and `bin/crop-node.sh` cuts two pictures out of the node's windows. Rules: one state per picture; never use real data; after a flow fails
+(`shoot-settings`, `shoot-joi`, `shoot-moods`, `shoot-model`) run on any late step, `node-chat` on `09-conversation`, and `bin/crop-node.sh` cuts two pictures out of the node's windows. Rules: one state per picture; never use real data; after a flow fails
 restore the step; coordinates are for 1920x932 and a control's text beats a coordinate; look at the pictures with your own eyes before publishing.
 
 ## The node's screenshot mode

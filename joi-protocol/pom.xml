@@ -4,8 +4,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- The public API of Joi: the JSON Schemas and the OpenAPI description (src/main/resources/joi-protocol, the source
-       of truth) and the Java records that follow them. Plain Java and Gson only, so any node can use it. -->
+  <!-- The public API of Joi: the core's (joi-core-protocol: the HTTP API of the chat and the body, the .joim / .joia files) and
+       what the assistant adds to it: the node WebSocket, tasks, offered files, hooks. The JSON Schemas, openapi.yaml and
+       asyncapi.yaml (src/main/resources/joi-protocol) are the source of truth, the Java records follow them. Plain Java and
+       Gson only, so any node can use it. -->
   <parent>
     <groupId>io.github.enerccio</groupId>
     <artifactId>joi-parent</artifactId>
@@ -17,7 +19,11 @@
   <name>joi-protocol</name>
 
   <dependencies>
-    <!-- @SerializedName for the OAuth fields (snake_case, as RFC 6749 / 8628 name them) -->
+    <!-- the core's protocol, which this one extends; it brings the platform's wire format of the login of clients -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-core-protocol</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId>
       <artifactId>gson</artifactId>
@@ -62,4 +68,87 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <!-- The iOS app's protocol: the Swift package written from the schemas, and its tests (see DESIGN.md, the iOS app).
+         mvn -Pswift test -pl joi-protocol          generates, runs the Java tests, then `swift test`
+         mvn -Pswift process-test-classes -pl joi-protocol    generates only
+         Not in the normal build: that must not write into the source tree. SwiftGeneratorTest fails when the files in Git are stale. -->
+    <profile>
+      <id>swift</id>
+      <properties>
+        <swift.package>${project.basedir}/../joi-ios/Packages/JoiProtocol</swift.package>
+        <swift.test.flags></swift.test.flags>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>swift-generate</id>
+                <phase>process-test-classes</phase>
+                <goals>
+                  <goal>java</goal>
+                </goals>
+                <configuration>
+                  <mainClass>com.github.enerccio.joi.protocol.swift.SwiftGenerator</mainClass>
+                  <classpathScope>test</classpathScope>
+                  <arguments>
+                    <argument>${swift.package}</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+              <execution>
+                <id>swift-test</id>
+                <phase>test</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <executable>swift</executable>
+                  <!-- swift.test.flags: more for swift, e.g. the Testing framework's folder with only the Command Line Tools -->
+                  <commandlineArgs>test --package-path ${swift.package} ${swift.test.flags}</commandlineArgs>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <!-- the Kotlin protocol module of the Android app (joi-android/protocol), written from the schemas by KotlinGenerator:
+           mvn -o -Pkotlin process-test-classes -pl joi-protocol (its own tests run in the Gradle build, see joi-android) -->
+      <id>kotlin</id>
+      <properties>
+        <kotlin.module>${project.basedir}/../joi-android/protocol</kotlin.module>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>kotlin-generate</id>
+                <phase>process-test-classes</phase>
+                <goals>
+                  <goal>java</goal>
+                </goals>
+                <configuration>
+                  <mainClass>com.github.enerccio.joi.protocol.kotlin.KotlinGenerator</mainClass>
+                  <classpathScope>test</classpathScope>
+                  <arguments>
+                    <argument>${kotlin.module}</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

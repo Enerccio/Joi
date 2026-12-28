@@ -4,10 +4,10 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.service.ToolMetadataService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
-import com.github.enerccio.joi.domain.tools.ServerTool;
+import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.marginalia.domain.traits.CommonTxReadOnly;
+import com.github.enerccio.llm.commons.domain.traits.CommonTxReadOnly;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class ToolPermissionServiceImpl implements ToolPermissionService {
@@ -17,7 +17,7 @@ public class ToolPermissionServiceImpl implements ToolPermissionService {
 
     @Override
     @CommonTxReadOnly
-    public Chain chain(Joi joi, ServerTool tool) throws Exception {
+    public Chain chain(Joi joi, ApprovableTool tool) throws Exception {
         ToolPermission assistant = joi == null ? null : permission(toolMetadataService.find(ToolScope.JOI, joi, tool));
         ToolPermission user = permission(toolMetadataService.find(ToolScope.USER, null, tool));
         ToolPermission admin = permission(toolMetadataService.find(ToolScope.APP, null, tool));
@@ -45,7 +45,35 @@ public class ToolPermissionServiceImpl implements ToolPermissionService {
 
     @Override
     @CommonTxReadOnly
-    public Config config(Joi joi, ServerTool tool) throws Exception {
+    public Privacy privacy(Joi joi, ApprovableTool tool) throws Exception {
+        Boolean assistant = joi == null ? null : mark(toolMetadataService.find(ToolScope.JOI, joi, tool));
+        Boolean user = mark(toolMetadataService.find(ToolScope.USER, null, tool));
+        Boolean admin = mark(toolMetadataService.find(ToolScope.APP, null, tool));
+        boolean value;
+        ToolScope source;
+        if (assistant != null) {
+            value = assistant;
+            source = ToolScope.JOI;
+        } else if (user != null) {
+            value = user;
+            source = ToolScope.USER;
+        } else if (admin != null) {
+            value = admin;
+            source = ToolScope.APP;
+        } else {
+            value = false;
+            source = null;
+        }
+        boolean effective = value || Boolean.TRUE.equals(admin);
+        if (effective != value) {
+            source = ToolScope.APP;
+        }
+        return new Privacy(assistant, user, admin, value, effective, source);
+    }
+
+    @Override
+    @CommonTxReadOnly
+    public Config config(Joi joi, ApprovableTool tool) throws Exception {
         if (joi != null) {
             ToolMetadata own = toolMetadataService.find(ToolScope.JOI, joi, tool);
             if (own != null && own.hasConfig()) {
@@ -58,6 +86,10 @@ public class ToolPermissionServiceImpl implements ToolPermissionService {
         }
         ToolMetadata admin = toolMetadataService.find(ToolScope.APP, null, tool);
         return admin != null && admin.hasConfig() ? new Config(ToolScope.APP, admin) : new Config(null, null);
+    }
+
+    private static Boolean mark(ToolMetadata metadata) {
+        return metadata == null ? null : metadata.getPrivate();
     }
 
     private static ToolPermission permission(ToolMetadata metadata) {

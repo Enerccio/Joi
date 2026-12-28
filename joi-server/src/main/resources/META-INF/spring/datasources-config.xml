@@ -26,7 +26,7 @@
         <property name="initialSize" value="2" />
     </bean>
 
-    <bean id="routingDataSource" class="com.github.enerccio.marginalia.ReadWriteRoutingDataSource">
+    <bean id="routingDataSource" class="com.github.enerccio.llm.commons.ReadWriteRoutingDataSource">
         <constructor-arg index="0" ref="dataSource"/>
         <constructor-arg index="1" ref="writeDataSource"/>
     </bean>
@@ -68,7 +68,7 @@
 
     <tx:annotation-driven/>
 
-    <bean id="jpaDialect" class="com.github.enerccio.marginalia.ReadWriteRoutingDataSource$Dialect" />
+    <bean id="jpaDialect" class="com.github.enerccio.llm.commons.ReadWriteRoutingDataSource$Dialect" />
 
     <bean id="transactionManager" class="org.springframework.orm.jpa.JpaTransactionManager" >
         <property name="entityManagerFactory" ref="emf"/>

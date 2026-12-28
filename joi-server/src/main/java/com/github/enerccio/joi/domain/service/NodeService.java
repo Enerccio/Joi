@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.domain.service;
 
+import com.github.enerccio.joi.domain.bodies.CharacterStage;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.node.NodeSession;
 import com.github.enerccio.joi.domain.node.NodeTransport;
@@ -10,9 +11,11 @@ import java.util.List;
  * The nodes connected over the node WebSocket ({@code DESIGN.md} → The node protocol, {@code asyncapi.yaml}): their
  * handshake, the tools each offers (to her turns, as {@code <node>__<tool>}), the turns they start ({@code say}) and
  * the server starts on them (her first waking up, the greeting when the user is back), the calls of their tools, the
- * events and the heartbeat. The transport is the endpoint's ({@code api/NodeEndpoint}).
+ * events and the heartbeat. They are where she is shown, the {@link CharacterStage}: each call of it is a frame to her nodes
+ * ({@code animation}, {@code expression}, {@code mood}, {@code stance}, {@code privacy}, the {@code event} {@code body}), and a node that
+ * connects is told by itself, after its manifest. The transport is the endpoint's ({@code api/NodeEndpoint}).
  */
-public interface NodeService {
+public interface NodeService extends CharacterStage {
 
     /** How often a node sends a frame at least; silent for twice this, it is closed. */
     int HEARTBEAT_SECONDS = 30;
@@ -50,10 +53,18 @@ public interface NodeService {
      * or the node's refusal, goes to the continuation. The user's harness on the node applies as to any call.
      */
     void callTool(NodeSession session, String tool, com.google.gson.JsonObject arguments,
-                  com.github.enerccio.marginalia.domain.service.function.FunctionContinuation<Object> continuation);
+                  com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation<Object> continuation);
 
     /** Tells her nodes that something changed on the server ({@code body}, {@code joi}): an {@code event} frame. */
     void notify(Joi joi, String event);
+
+    /**
+     * As {@link #notify(Joi, String)} for what changed in one profile: only the nodes in it are told. Null for all of them.
+     */
+    void notify(Joi joi, String event, String profile);
+
+    /** The profile the node is in now (see {@code ProfileService}). */
+    String profileOf(NodeSession session);
 
     /**
      * A task of hers was made or changed its status: a {@code task} frame to her nodes. One that waits is the node's to ask
@@ -69,11 +80,4 @@ public interface NodeService {
      * @return false when no node of hers is connected: the caller keeps the event for later
      */
     boolean tell(Joi joi, String text, String cause);
-
-    /**
-     * She plays an animation: an {@code animation} frame to her nodes.
-     *
-     * @return how many nodes were told (none when no node is connected)
-     */
-    int animate(Joi joi, String animation, String name, boolean loop);
 }

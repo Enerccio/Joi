@@ -4,8 +4,8 @@ import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.ToolMetadata;
 import com.github.enerccio.joi.domain.repository.ToolMetadataRepository;
 import com.github.enerccio.joi.domain.tools.ToolScope;
-import com.github.enerccio.marginalia.domain.repository.impl.JpaExtendableRepository;
-import com.github.enerccio.marginalia.domain.security.model.User;
+import com.github.enerccio.llm.commons.domain.repository.impl.JpaExtendableRepository;
+import com.github.enerccio.llm.commons.domain.security.model.User;
 import jakarta.persistence.TypedQuery;
 
 import java.util.List;

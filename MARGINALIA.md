@@ -11,10 +11,30 @@ extension point, not a reason to put Joi code there.
 
 ## How Joi consumes it
 
-- Marginalia as a **git submodule of the Joi repository, at a pinned commit, built from source** (the same as planned
-  for the visual novel): plugins are built from the same tree, the build reads git info, nothing is published.
-- joi-server depends on the **platform module** only. It does not need the narrative core (layer 2) or the novel
-  application (layer 3).
+- Since 2026-11-29 the platform is its own library, **llm-vaadin-commons** (`../llm-vaadin-commons`, artifact
+  `io.github.enerccio:llm-vaadin-commons` 1.1.0, no parent POM, packages `com.github.enerccio.llm.commons`), split out of
+  Marginalia. It is a **git submodule of the Joi repository** (`llm-vaadin-commons/`, URL `../llm-vaadin-commons`), at a
+  pinned commit, built from source in Joi's reactor. Marginalia is no longer a submodule; `../marginalia` stays the template
+  for style and structure.
+- joi-core (the core of the server, a submodule of Joi like the platform, `joi-core/`, URL `../joi-core`) and joi-server (the WAR) depend on the platform only; both POMs name the same version of it. It does not need the narrative core (layer 2) or the novel application
+  (layer 3). The provider extensions (`anthropic`, `google-genai`, `grok`) and the prompt history come from
+  **llm-vaadin-commons-extensions**, a second submodule (`llm-vaadin-commons-extensions/`, packages `com.github.enerccio.llmc.extensions.*`,
+  2.0.0); Joi's copies of Marginalia's plugins are gone. Joi declares the platform's places for them (`UserExtensionContainer`,
+  `InferenceScopeActions`) and shows the user's panels in User Settings → Extensions.
+
+### The move to llm-vaadin-commons (2026-11-29)
+
+- Every platform class kept its subpackage and simple name; only the prefix changed (`com.github.enerccio.marginalia.` →
+  `com.github.enerccio.llm.commons.`), in the Java, the Spring XML and `persistence.xml`. The inference DTOs are in
+  `domain.service.inference`, `ThreadCopyRequestAttributes` in `bound`, `MarginaliaExtension` is `ApplicationExtension`.
+- The platform names no application. Joi names itself in `META-INF/build-info/build-info.properties` (`application-name=Joi`,
+  `application-id=joi`, `application-manual`), which `JoiApplicationInitializer` also installs. The id `joi` is what Joi
+  used already (`~/.joi`, `joi.*` settings, the cookie namespace `joi`), so an installation keeps its data. The label of
+  the derived secret keys was `marginalia:` on Marginalia's platform; `secretLabel` on the `configuration` bean keeps it.
+- No stored data names a platform class (`t2e.clazz`, `resources.clazz` hold Joi's classes only), so no migration.
+- The login routes supply their line (`getAppAdditionalInformation`, the name and version). `/jobs` is `JoiJobsView` with
+  its own `@Route`: the platform's `JobsView` is abstract and has no route.
+- The platform's English texts say "this application" or "the application"; `JoiLocalizationOverride` puts Joi there.
 
 ## What step 1 uses from the platform
 
@@ -29,7 +49,7 @@ extension point, not a reason to put Joi code there.
 | Templates | `domain.templates` (Handlebars) | system prompt with persona, mood, body description |
 | Cleanup, trash, backup, updates, notifications | as they are | the same jobs in Joi |
 | Generic UI | `ui/widgets`, `ui/menu`, `ui/shortcuts`, the AI / protocol / admin dialogs, `DialogFocus`, `DialogShortcuts`, `JavascriptLibrary`, `CssStyles` mechanism, localization mechanism | the Vaadin UI of joi-server |
-| Tests | the platform's test-jar (`marginalia-platform-<version>-tests.jar`): `PlatformTestBase`, `MockLLMServer`, `InferenceCollector`, `ExpectedLog`, `ComponentTree`, `TestImages`, the CRUD contracts | joi-server's tests (fake model, no network) |
+| Tests | the platform's test-jar (`marginalia-platform-<version>-tests.jar`): `PlatformTestBase`, `MockLLMServer`, `InferenceCollector`, `ExpectedLog`, `ComponentTree`, `TestImages`, the CRUD contracts | the tests of joi-core and joi-server (fake model, no network) |
 
 Also used now: the GPU locks (`GpuService`, the admin page's `GpuPanel`, `GpuLockSelect`), which the TTS models take
 (see below). Not needed in step 1: the jobs UI, the OSGi plugin system beyond the provider plugins (see open
@@ -70,7 +90,7 @@ at `a6a1edc37` (2026-11-18):
 Decided (2026-11-18), accepting a little duplication: the platform ships **no** Spring XML, no `persistence.xml` and no Flyway migrations. Each
 application wires what it uses. So joi-server has:
 
-- its own `services-config.xml` with the platform beans it needs (inference, AIs, tools, templates, security,
+- its own `joi-core-platform.xml` (in `joi-core`) with the platform beans it needs (inference, AIs, tools, templates, security,
   settings, cleanup...);
 - its own `persistence.xml` listing the platform entities it uses next to its own;
 - its own Flyway history, **including the platform tables** (the SQL is duplicated from Marginalia's). When a platform
@@ -102,11 +122,11 @@ application on it can be.
 Done in Joi (2026-11-18): the submodule `marginalia/` (URL `../marginalia`, so it follows Joi's remote:
 `github.com/Enerccio/marginalia`) pinned at `a6a1edc37` (now `0b29644d`), and `joi-server` built from these templates:
 
-- `services-config.xml` is the platform's part of the test wiring (43 beans), with `JoiUserSetting`. **No OSGi and no
+- `joi-core-platform.xml` is the platform's part of the test wiring (43 beans), with `JoiUserSetting`. **No OSGi and no
   runtime instrumentation** at first; since 2026-11-21 OSGi runs in production (`extensions-config.xml`, not in the tests) and
   the Claude, Gemini and Grok providers are `joi-extensions/` (see DESIGN.md → Extensions). Still no instrumentation. No `BuildTimeWeaver` step either: Joi has no `@Extendable` classes.
-- `V1__platform.sql` is the platform's test migration copied. Joi's own tables go into the same V1 until the first
-  production install (then V2 and on).
+- `V1__platform.sql` is the platform's test migration copied, with Joi's own tables added. It is frozen since 2026-11-23:
+  every later change is a new migration (V2 and on).
 - `JoiDatabase.SCHEMA` (`classpath:migration`, the platform's core tables for now), data folder `~/.joi` (`JOI_DATA`).
 - The platform's `SessionPoint` as it is (no Joi session state yet).
 - `Main` extends `LoginCheckRoute`: the platform's login and first-user dialog, then `JoiWorkspace` (Joi's own
@@ -123,9 +143,11 @@ Also in Joi (2026-11-18):
   workspace's tabs, like Marginalia's Admin): a Users tab after Marginalia's admin
   page (the platform's `UserDialog` and `PermissionsDialog`) and the platform's `GpuPanel`. Whether the user is an
   administrator is asked of `AdminGuard` (the database): the session's `User` does not carry the flag after a login.
-- **The platform's texts with Joi's name** (`loc/PlatformTexts`): one subclass per language of the platform's
-  `LocalizationBundle*`, registered in `container-config.xml` in their place, puts "Joi" where a text names Marginalia
-  (the GPU's "Also used outside Marginalia"). A neutral wording in the platform itself would make this unnecessary.
+- **The platform's texts with Joi's name** (`loc/JoiLocalizationOverride`): a `LocalizationOverride` bean of the platform replaces "the application"
+  by "Joi" in the English texts (the GPU's "Also used outside this application"; it was "Marginalia" before the platform was split out) and gives a few texts Joi's wording. It was a subclass of each
+  language's bundle (`PlatformTexts`) before the platform had overrides.
+- **Two applications on one host:** Joi sets `cookieNamespace` (`joi`) for its saved-login cookies, names its session cookie `JOISESSIONID`, or `JOI_SESSION_COOKIE`
+  (`SessionCookie.configure`) and installs its own `BuildInfo` (name, version), which the login footer shows.
 - **TTS models and voice actors, copied from Marginalia's audiobook plugin** (an app-layer plugin, not the platform),
   in `com.github.enerccio.joi.tts`: the Chatterbox and Higgs (ComfyUI) clients, `SpeechRequest`, `ServerCheck`,
   `ComfyClient`, the audio helpers Higgs needs (`Ffmpeg`, `WavJoiner`, `BreathTrim`), `Delivery` / `Tags` /

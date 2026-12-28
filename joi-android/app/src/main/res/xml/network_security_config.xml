@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http is allowed to any server, as a server at home often has no certificate: the app warns before it pairs with one
+     (AppModel.Phase.Unencrypted), since the pairing, her token and the conversation can then be read on the way. https is the way to go
+     from outside (a VPN such as Tailscale, whose `tailscale serve` gives the server an https address). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

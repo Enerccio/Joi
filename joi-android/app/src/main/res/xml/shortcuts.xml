@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Talk to Joi: a long press of the launcher icon (and a shortcut on the home screen); it opens joi://talk, as a routine of the Assistant can -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="talk"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/talk_short"
+        android:shortcutLongLabel="@string/talk_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="joi://talk"
+            android:targetPackage="io.github.enerccio.joi"
+            android:targetClass="io.github.enerccio.joi.app.android.MainActivity" />
+    </shortcut>
+</shortcuts>

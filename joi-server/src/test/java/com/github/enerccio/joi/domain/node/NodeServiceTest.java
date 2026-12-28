@@ -1,8 +1,14 @@
 package com.github.enerccio.joi.domain.node;
 
+import com.github.enerccio.llm.commons.domain.security.model.ApiScope;
+import com.github.enerccio.llm.commons.domain.security.service.ApiKeyService;
+import java.util.Set;
 import com.github.enerccio.joi.domain.collections.MemoryImportance;
 import com.github.enerccio.joi.domain.model.impl.AnimationPack;
+import com.github.enerccio.joi.domain.events.EventSinks;
+import com.github.enerccio.joi.domain.events.AssistantEvents;
 import com.github.enerccio.joi.domain.events.JoiEvents;
+import com.github.enerccio.joi.domain.events.NewEvent;
 import com.github.enerccio.joi.domain.model.impl.Memory;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.bodies.ModelFiles;
@@ -18,15 +24,16 @@ import com.github.enerccio.joi.domain.persona.PersonalitySetting;
 import com.github.enerccio.joi.domain.service.*;
 import com.github.enerccio.joi.domain.service.impl.NodeServiceImpl;
 import com.github.enerccio.joi.protocol.node.NodeMessage;
-import com.github.enerccio.marginalia.test.PlatformTestBase;
-import com.github.enerccio.marginalia.test.llm.MockLLMRequest;
-import com.github.enerccio.marginalia.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.test.PlatformTestBase;
+import com.github.enerccio.llm.commons.test.llm.MockLLMRequest;
+import com.github.enerccio.llm.commons.test.llm.MockLLMResponse;
+import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.networknt.schema.InputFormat;
-import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaLocation;
-import com.networknt.schema.SpecVersion;
+import com.networknt.schema.SpecificationVersion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +45,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -56,11 +64,17 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private NodeService nodeService;
     @Autowired
+    private com.github.enerccio.joi.domain.service.ProfileService profileService;
+    @Autowired
+    private com.github.enerccio.joi.domain.service.ChatImageService imageService;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.AIService aiService;
+    @Autowired
     private com.github.enerccio.joi.domain.chat.ChatService chatService;
     @Autowired
     private JoiService joiService;
     @Autowired
-    private AccessTokenService accessTokenService;
+    private ApiKeyService apiKeyService;
     @Autowired
     private ChatMessageService chatMessageService;
     @Autowired
@@ -68,20 +82,28 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private AnimationPackService packService;
     @Autowired
+    private com.github.enerccio.joi.domain.service.StanceService stanceService;
+    @Autowired
     private MemoryService memoryService;
     @Autowired
     private ModelService modelService;
     @Autowired
     private PersonaService personaService;
     @Autowired
+    private com.github.enerccio.llm.commons.domain.service.SettingService settingService;
+    @Autowired
     private QueuedEventService queuedEventService;
+    @Autowired
+    private EventSinks eventSinks;
     @Autowired
     private WebTaskService webTaskService;
     @Autowired
-    private com.github.enerccio.joi.domain.workspace.TaskWorkspace workspace;
+    private com.github.enerccio.joi.domain.service.JoiWorkspaceService workspaceService;
+    @Autowired
+    private com.github.enerccio.llm.commons.domain.service.ResourceService resourceService;
 
-    private final JsonSchemaFactory schemas = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012,
-            builder -> builder.schemaMappers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
+    private final SchemaRegistry schemas = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
+            builder -> builder.schemaIdResolvers(m -> m.mapPrefix(BASE, "classpath:joi-protocol/schemas/")));
 
     private Joi joi;
     private String token;
@@ -132,11 +154,14 @@ class NodeServiceTest extends PlatformTestBase {
 
         /** The next frame of the type, skipping others (text pieces). */
         JsonObject next(String type) throws InterruptedException {
+            List<String> skipped = new ArrayList<>();
             while (true) {
-                JsonObject frame = next();
+                JsonObject frame = frames.poll(30, TimeUnit.SECONDS);
+                assertThat(frame).as("a %s frame from the server (skipped: %s)", type, skipped).isNotNull();
                 if (frame.get("type").getAsString().equals(type)) {
                     return frame;
                 }
+                skipped.add(frame.get("type").getAsString().equals("text") ? "text" : frame.toString());
             }
         }
 
@@ -177,7 +202,7 @@ class NodeServiceTest extends PlatformTestBase {
         joi = joiService.create("Mira");
         joi.setChatModel(createAI().getId());
         joi = joiService.save(joi);
-        token = accessTokenService.create("node", null).text();
+        token = apiKeyService.create("node", Set.of(ApiScope.READ, ApiScope.WRITE), null).token();
         ((NodeServiceImpl) nodeService).setGreeting(false);
         ((NodeServiceImpl) nodeService).setGatherMillis(300);
     }
@@ -187,6 +212,7 @@ class NodeServiceTest extends PlatformTestBase {
         nodes.forEach(node -> nodeService.closed(node.session));
         ((NodeServiceImpl) nodeService).setGreeting(true);
         ((NodeServiceImpl) nodeService).setGatherMillis(1500);
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(null);
     }
 
     @Test
@@ -210,6 +236,7 @@ class NodeServiceTest extends PlatformTestBase {
         JsonObject welcome = first.next();
         assertThat(welcome.get("type").getAsString()).isEqualTo("welcome");
         assertThat(welcome.get("ref").getAsString()).isEqualTo("h1");
+        assertThat(welcome.getAsJsonObject("data").get("version").getAsString()).isEqualTo(BuildInfo.current().getVersion());
         assertThat(welcome.getAsJsonObject("data").getAsJsonObject("joi").get("name").getAsString()).isEqualTo("Mira");
         assertThat(nodeService.sessions(joi)).containsExactly(first.session);
 
@@ -244,6 +271,104 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(error.getAsJsonObject("data").get("code").getAsString()).isEqualTo("not_found");
         assertThat(node.closedWith).isEqualTo(4004);
         assertThat(nodeService.sessions(joi)).isEmpty();
+    }
+
+    /** An image uploaded for the assistant's user, as the HTTP call keeps it. */
+    private String image() throws Exception {
+        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.File file = imageService.newUploadFile();
+        javax.imageio.ImageIO.write(picture, "png", file);
+        return imageService.store(file).id();
+    }
+
+    @Test
+    void aSayWithAnImageIsAnsweredByAModelThatSeesItAndRefusedWhenNothingCan() throws Exception {
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.11");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("mood");
+        String first = image();
+        // her chat model does not take images and none describes them: an error, nothing is stored, no request is made
+        node.frame("say", "t0", "{\"text\": \"Look\", \"speak\": false, \"images\": [\"" + first + "\"]}");
+        JsonObject refused = node.next("error");
+        assertThat(refused.get("ref").getAsString()).isEqualTo("t0");
+        assertThat(refused.getAsJsonObject("data").get("code").getAsString()).isEqualTo("no_vision");
+        assertThat(chatMessageService.findLatest(joi, 10)).isEmpty();
+
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible ai = createAI();
+        ai.setMultimodal(true);
+        ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(ai);
+        // read again: the node that connected was remembered on her
+        joi = joiService.find(joi.getId());
+        joi.setChatModel(ai.getId());
+        joi = joiService.save(joi);
+        llm.enqueue(MockLLMResponse.text("A black picture."), MockLLMResponse.text("Only words."));
+        // the image alone, with no words
+        node.frame("say", "t1", "{\"text\": \"\", \"speak\": false, \"images\": [\"" + first + "\"]}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("\"type\":\"image_url\"");
+        assertThat(chatMessageService.findLatest(joi, 10).getFirst().imageUuids()).containsExactly(first);
+        // no words and no image is no message
+        node.frame("say", "t2", "{\"text\": \"\", \"speak\": false}");
+        assertThat(node.next("error").getAsJsonObject("data").get("code").getAsString()).isEqualTo("bad_message");
+    }
+
+    @Test
+    void aToolTheNodeKeepsStaysInHerHistory() throws Exception {
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.18");
+        node.next("welcome");
+        node.frame("manifest", null, "{\"version\": 1, \"os\": \"macos\", \"tools\": [{\"name\": \"read_file\","
+                + " \"description\": \"Reads a file\", \"parameters\": {\"type\": \"object\", \"properties\":"
+                + " {\"path\": {\"type\": \"string\"}}}, \"tier\": \"allow\", \"keepResult\": true}]}");
+        llm.enqueue(MockLLMResponse.toolCall("desk__read_file", "{\"path\":\"todo.txt\"}"),
+                MockLLMResponse.text("Milk is on the list."), MockLLMResponse.text("Yes, milk."));
+
+        node.frame("say", "t1", "{\"text\": \"What is on my list?\", \"speak\": false}");
+        String callId = node.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
+        node.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": true, \"content\": \"1. milk\"}");
+        node.next("done");
+        node.frame("say", "t2", "{\"text\": \"Anything else?\", \"speak\": false}");
+        node.next("done");
+
+        ChatMessage asked = chatMessageService.findLatest(joi, 10).stream().filter(m -> "What is on my list?".equals(m.getInput())).findFirst().orElseThrow();
+        assertThat(com.github.enerccio.joi.domain.chat.ToolUsage.fromJson(asked.getToolCalls()))
+                .singleElement().satisfies(usage -> assertThat(usage.kept()).isTrue());
+        // the next turn's prompt gives her call and the file's lines again
+        String body = llm.getCompletionRequests().getLast().getRawBody();
+        assertThat(body).contains("desk__read_file").contains("1. milk");
+    }
+
+    @Test
+    void aToolTheUserMarkedPrivateOnTheNodeGoesOnlyIntoAPrivateTurn() throws Exception {
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.20");
+        node.next("welcome");
+        node.frame("manifest", null, "{\"version\": 1, \"os\": \"macos\", \"tools\": ["
+                + "{\"name\": \"note\", \"description\": \"Notes a thing down\", \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\"},"
+                + "{\"name\": \"read_file\", \"description\": \"Reads a file\", \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\","
+                + " \"privateOnly\": true}]}");
+        llm.enqueue(MockLLMResponse.text("Hi."), MockLLMResponse.text("Hi again."), MockLLMResponse.text("Hi in private."));
+
+        // privacy mode is off: the private tool is not offered at all
+        node.frame("say", "t1", "{\"text\": \"Hello\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").doesNotContain("desk__read_file");
+
+        // her chat model marked private is not enough: outside privacy mode her reply is public
+        com.github.enerccio.llm.commons.domain.model.impl.AI chat = aiService.find(joi.getChatModel());
+        com.github.enerccio.joi.domain.components.PrivateModel.set(chat, true);
+        aiService.save(chat);
+        node.frame("say", "t2", "{\"text\": \"Hello again\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").doesNotContain("desk__read_file");
+
+        // in privacy mode she gets it
+        node.frame("privacy", "p1", "{\"on\": true}");
+        node.frame("say", "t3", "{\"text\": \"Hello in private\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).contains("desk__note").contains("desk__read_file");
     }
 
     @Test
@@ -290,14 +415,155 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void thePicturesOfAToolResultAreShownToHerAfterTheResults() throws Exception {
+        chatModelSees();
+        Node node = readyNode();
+        String picture = image();
+        llm.enqueue(MockLLMResponse.text("").andToolCall("desk__note", "{\"text\":\"cat\"}"), MockLLMResponse.text("A black cat."));
+        node.frame("say", "t1", "{\"text\": \"Look at cat.png\", \"speak\": false}");
+        String callId = node.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
+        // an id that is not one of the user's uploads is left out
+        node.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": true, \"content\": \"The picture is shown to you.\", "
+                + "\"images\": [\"" + picture + "\", \"not-an-upload\"]}");
+        node.next("done");
+        MockLLMRequest second = llm.getCompletionRequests().get(1);
+        assertThat(second.getRawBody().split("\"type\":\"image_url\"", -1).length - 1).isEqualTo(1);
+        assertThat(second.getRawBody()).contains("The pictures that came with the results of desk__note");
+        assertThat(second.getLastMessage().content()).contains("desk__note").doesNotContain("cannot see");
+        // kept with her message, linked to it (not swept), not as the user's images
+        com.github.enerccio.joi.domain.model.impl.ChatMessage stored = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(stored.toolImageUuids()).containsExactly(picture);
+        assertThat(stored.imageUuids()).isEmpty();
+        assertThat(resourceService.findForUser(picture).getObjectId()).isEqualTo(stored.getId());
+        // the next round has none left, and the prompt does not give it again
+        llm.enqueue(MockLLMResponse.text("Hi."));
+        node.frame("say", "t2", "{\"text\": \"Hi\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).doesNotContain("results of desk__note").doesNotContain("\"type\":\"image_url\"");
+        // deleting the message deletes the picture
+        chatMessageService.deleteMessages(joi, List.of(stored.getId()));
+        assertThat(imageService.find(picture)).isNull();
+    }
+
+    @Test
+    void aChatModelThatCannotSeeGetsThePicturesOfAToolResultDescribed() throws Exception {
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible describer = createAI();
+        describer.setMultimodal(true);
+        describer = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(describer);
+        com.github.enerccio.joi.domain.model.impl.settings.JoiUserSetting setting = personaService.getUserSetting();
+        setting.setReasoningModel(describer.getId());
+        settingService.save(setting);
+        Node node = readyNode();
+        String picture = image();
+        llm.enqueue(MockLLMResponse.text("").andToolCall("desk__note", "{\"text\":\"cat\"}"), MockLLMResponse.text("A black square."),
+                MockLLMResponse.text("It is a black square."));
+        node.frame("say", "t1", "{\"text\": \"Look\", \"speak\": false}");
+        String callId = node.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
+        node.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": true, \"content\": \"Shown.\", \"images\": [\"" + picture + "\"]}");
+        node.next("done");
+        MockLLMRequest last = llm.getCompletionRequests().getLast();
+        assertThat(last.getRawBody()).doesNotContain("\"type\":\"image_url\"");
+        assertThat(last.getLastMessage().content()).contains("You cannot see them").contains("1. A black square.");
+    }
+
+    /** A node that is connected and ready, as the tests of the turns start. */
+    private Node readyNode() throws Exception {
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.11");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("mood");
+        return node;
+    }
+
+    /** Her chat model takes images. */
+    private void chatModelSees() throws Exception {
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible ai = createAI();
+        ai.setMultimodal(true);
+        ai = (com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible) aiService.save(ai);
+        // read again: a turn has changed the row since (her mood)
+        joi = joiService.find(joi.getId());
+        joi.setChatModel(ai.getId());
+        joi = joiService.save(joi);
+    }
+
+    @Test
+    void sheSavesAnImageOfTheChatToHerWorkspaceTheOneJustSentAndAnEarlierOne() throws Exception {
+        chatModelSees();
+        Node node = readyNode();
+        String first = image();
+        // the image of this very message: saved in the turn that has it, with no number
+        llm.enqueue(MockLLMResponse.toolCall("save_chat_image", "{\"path\":\"/pics/first\"}"), MockLLMResponse.text("Saved it."));
+        node.frame("say", "t1", "{\"text\": \"Keep this\", \"speak\": false, \"images\": [\"" + first + "\"]}");
+        node.next("done");
+        var files = workspaceService.open(joi);
+        // no extension in the name: it is a JPEG, so it is named .jpg
+        assertThat(files.readImage(files.parse("/pics/first.jpg")).mimeType()).isEqualTo("image/jpeg");
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).contains("Saved the image as /pics/first.jpg");
+
+        // a later message with another image: the list has both, newest first, and the older one is saved by its number
+        String second = image();
+        llm.enqueue(MockLLMResponse.toolCall("list_chat_images", "{}"), MockLLMResponse.text("I see two."));
+        node.frame("say", "t2", "{\"text\": \"And this\", \"speak\": false, \"images\": [\"" + second + "\"]}");
+        node.next("done");
+        String listed = llm.getCompletionRequests().get(3).getLastMessage().content();
+        assertThat(listed).contains("1. in this message").contains("2. sent ").contains("Keep this");
+
+        llm.enqueue(MockLLMResponse.toolCall("save_chat_image", "{\"path\":\"/old.jpg\",\"image\":2}"), MockLLMResponse.text("Done."));
+        node.frame("say", "t3", "{\"text\": \"Save the first one too\", \"speak\": false}");
+        node.next("done");
+        assertThat(files.readImage(files.parse("/old.jpg")).mimeType()).isEqualTo("image/jpeg");
+        assertThat(files.read(files.parse("/old.jpg"))).isEqualTo(files.read(files.parse("/pics/first.jpg")));
+
+        // a number there is none of, a name that is not a JPEG's, and a message with no image to save are told to her
+        llm.enqueue(MockLLMResponse.toolCall("save_chat_image", "{\"path\":\"/x.jpg\",\"image\":9}"),
+                MockLLMResponse.toolCall("save_chat_image", "{\"path\":\"/x.png\"}"), MockLLMResponse.text("Hm."));
+        node.frame("say", "t4", "{\"text\": \"Again\", \"speak\": false}");
+        node.next("done");
+        var requests = llm.getCompletionRequests();
+        assertThat(requests.get(requests.size() - 2).getLastMessage().content()).contains("There is no image 9");
+        assertThat(requests.getLast().getLastMessage().content()).contains("name the file .jpg");
+    }
+
+    @Test
+    void sheLooksAtAnImageOfHerWorkspaceOnlyWhenHerChatModelSees() throws Exception {
+        java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(picture, "png", png);
+        var files = workspaceService.open(joi);
+        files.writeImage(files.parse("/pic.png"), png.toByteArray());
+
+        // a model that does not see is not offered the function
+        Node blind = readyNode();
+        llm.enqueue(MockLLMResponse.text("Nothing to see."));
+        blind.frame("say", "t0", "{\"text\": \"Hi\", \"speak\": false}");
+        blind.next("done");
+        assertThat(toolNames(llm.getCompletionRequests().getFirst().getRawBody())).doesNotContain("view_image")
+                .contains("save_chat_image", "list_chat_images");
+
+        chatModelSees();
+        llm.enqueue(MockLLMResponse.toolCall("view_image", "{\"path\":\"/pic.png\"}"), MockLLMResponse.text("A black picture."));
+        blind.frame("say", "t1", "{\"text\": \"Look at /pic.png\", \"speak\": false}");
+        blind.next("done");
+        var requests = llm.getCompletionRequests();
+        MockLLMRequest first = requests.get(1);
+        MockLLMRequest second = requests.get(2);
+        assertThat(toolNames(first.getRawBody())).contains("view_image");
+        assertThat(first.getRawBody()).doesNotContain("image_url");
+        // the pictures come in a message after the result of the round
+        assertThat(second.getRawBody()).contains("\"type\":\"image_url\"").contains("The image you asked to look at: /pic.png");
+        assertThat(chatMessageService.findLatest(joi, 10).getLast().getResponse()).contains("A black picture.");
+    }
+
+    @Test
     void sheOffersAFileOfHerWorkspaceToTheClipboardOfTheNodeWithoutTheTextPassingThroughHer() throws Exception {
         String script = "#!/bin/sh\necho \"hello\"\n";
-        workspace.write(joi, "hello.sh", script);
+        writeFile("/hello.sh", script);
         Node node = connect("Bearer " + token);
         node.hello("n1", "desk", joi.getUuid(), "1.2");
         node.next("welcome");
         node.manifestWithClipboard(1);
-        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"file\":\"hello.sh\"}"), MockLLMResponse.text("It is on your clipboard."));
+        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"path\":\"/hello.sh\"}"), MockLLMResponse.text("It is on your clipboard."));
 
         node.frame("say", "t1", "{\"text\": \"Put the script on my clipboard\", \"speak\": false}");
         JsonObject data = node.next("tool_call").getAsJsonObject("data");
@@ -314,9 +580,90 @@ class NodeServiceTest extends PlatformTestBase {
 
         List<MockLLMRequest> requests = llm.getCompletionRequests();
         // she was offered the list and the offer; the text of the script was never in her turn
-        assertThat(requests.getFirst().getRawBody()).contains("list_workspace_files").contains("offer_file_to_clipboard");
+        assertThat(requests.getFirst().getRawBody()).contains("list_files").contains("offer_file_to_clipboard");
         assertThat(requests.getFirst().getRawBody()).doesNotContain("echo");
         assertThat(requests.get(1).getLastMessage().content()).startsWith("Copied to the user's clipboard");
+    }
+
+    @Autowired
+    private com.github.enerccio.joi.api.JoiApi joiApi;
+
+    @Test
+    void sheOffersAFileOfAnyKindToADeviceThatDownloadsItWithItsOwnCredentials() throws Exception {
+        byte[] pdf = com.github.enerccio.joi.domain.web.FakeWebSupport.pdf("The paper");
+        var files = workspaceService.open(joi);
+        java.nio.file.Path source = java.nio.file.Files.write(java.nio.file.Files.createTempFile("paper", ".pdf"), pdf);
+        files.writeFile(files.parse("/downloads/paper.pdf"), source, 1_000_000);
+        java.nio.file.Files.delete(source);
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "phone", joi.getUuid(), "1.22");
+        node.next("welcome");
+        node.frame("manifest", null, "{\"version\": 1, \"os\": \"ios\", \"tools\": [{\"name\": \"offer_file\", \"description\": \"Offers a file\","
+                + " \"parameters\": {\"type\": \"object\"}, \"tier\": \"allow\"}]}");
+        llm.enqueue(MockLLMResponse.toolCall("offer_file", "{\"path\":\"/downloads/paper.pdf\",\"note\":\"The paper\"}"),
+                MockLLMResponse.text("I offered it to your phone."));
+
+        node.frame("say", "t1", "{\"text\": \"Send me the paper\", \"speak\": false}");
+        JsonObject data = node.next("tool_call").getAsJsonObject("data");
+        assertThat(data.get("tool").getAsString()).isEqualTo("offer_file");
+        JsonObject offer = data.getAsJsonObject("arguments");
+        valid("FileOffer", offer);
+        assertThat(offer.get("name").getAsString()).isEqualTo("paper.pdf");
+        assertThat(offer.get("size").getAsLong()).isEqualTo(pdf.length);
+        assertThat(offer.get("mimeType").getAsString()).isEqualTo("application/pdf");
+        assertThat(offer.get("note").getAsString()).isEqualTo("The paper");
+        String path = offer.get("path").getAsString();
+        assertThat(path).isEqualTo("/api/v1/jois/" + joi.getUuid() + "/offers/" + offer.get("offer").getAsString());
+        node.frame("tool_result", null, "{\"callId\": \"" + data.get("callId").getAsString() + "\", \"ok\": true, \"content\": \"Shown to the user.\"}");
+        node.next("done");
+        // the bytes never were in her turn
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).isEqualTo("Shown to the user.");
+
+        // the node downloads it with its own token
+        byte[][] got = new byte[1][];
+        Map<String, String>[] headers = new Map[1];
+        int[] status = new int[1];
+        com.github.enerccio.joi.api.ApiSink sink = new com.github.enerccio.joi.api.ApiSink() {
+            @Override
+            public void respond(int code, String contentType, byte[] body, Map<String, String> h) {
+                status[0] = code;
+                got[0] = body;
+            }
+
+            @Override
+            public void file(int code, String contentType, java.io.File file, Map<String, String> h) throws java.io.IOException {
+                status[0] = code;
+                got[0] = java.nio.file.Files.readAllBytes(file.toPath());
+                headers[0] = h;
+            }
+
+            @Override
+            public EventStream events() {
+                throw new UnsupportedOperationException();
+            }
+        };
+        joiApi.handle(new com.github.enerccio.joi.api.ApiCall("GET", path, Map.of(), Map.of("authorization", "Bearer " + token), new byte[0],
+                "http://joi.test"), sink);
+        assertThat(status[0]).isEqualTo(200);
+        assertThat(got[0]).isEqualTo(pdf);
+        assertThat(headers[0].get("Content-Disposition")).contains("paper.pdf");
+        // another offer id, or another assistant's path, is not found
+        joiApi.handle(new com.github.enerccio.joi.api.ApiCall("GET", "/api/v1/jois/" + joi.getUuid() + "/offers/nope", Map.of(),
+                Map.of("authorization", "Bearer " + token), new byte[0], "http://joi.test"), sink);
+        assertThat(status[0]).isEqualTo(404);
+    }
+
+    @Test
+    void anOfferNeedsADeviceThatTakesFiles() throws Exception {
+        writeFile("/notes.md", "notes");
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.2");
+        node.next("welcome");
+        node.manifest(1);
+        llm.enqueue(MockLLMResponse.toolCall("offer_file", "{\"path\":\"/notes.md\"}"), MockLLMResponse.text("Your device cannot take files."));
+        node.frame("say", "t1", "{\"text\": \"Send me my notes\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).contains("No device of the user that can save a file");
     }
 
     @Test
@@ -336,15 +683,16 @@ class NodeServiceTest extends PlatformTestBase {
         node.frame("tool_result", null, "{\"callId\": \"" + data.get("callId").getAsString() + "\", \"ok\": true, \"content\": \"Copied to the user's clipboard (6 characters).\"}");
         node.next("done");
 
-        // she had the node's tool from its manifest; the workspace functions were not offered, there is no file
+        // she had the node's tool from its manifest; the workspace functions are offered anyway, there is no file (a tool that comes and
+        // goes moves the cache of the prompt)
         String first = llm.getCompletionRequests().getFirst().getRawBody();
-        assertThat(first).contains("desk__offer_to_clipboard").doesNotContain("offer_file_to_clipboard").doesNotContain("list_workspace_files");
+        assertThat(first).contains("desk__offer_to_clipboard").contains("offer_file_to_clipboard").contains("list_files");
         assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).startsWith("Copied to the user's clipboard");
     }
 
     @Test
-    void theOfferIsNotMadeWhenNoNodeHasTheToolAndAFileThatIsNotThereIsSaidSo() throws Exception {
-        workspace.write(joi, "hello.sh", "echo hi");
+    void theOfferIsOfferedAlwaysAndSaysSoWhenNoNodeHasTheToolAndAFileThatIsNotThereIsSaid() throws Exception {
+        writeFile("/hello.sh", "echo hi");
         Node node = connect("Bearer " + token);
         node.hello("n1", "desk", joi.getUuid(), "1.2");
         node.next("welcome");
@@ -353,26 +701,26 @@ class NodeServiceTest extends PlatformTestBase {
         llm.enqueue(MockLLMResponse.text("I cannot offer it."));
         node.frame("say", "t1", "{\"text\": \"Put the script on my clipboard\", \"speak\": false}");
         node.next("done");
-        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("list_workspace_files").doesNotContain("offer_file_to_clipboard");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("list_files").contains("offer_file_to_clipboard");
 
         // the user allows it on the node: a new manifest, and a turn later she has it; a file that is not there is answered with the list
         node.manifestWithClipboard(2);
-        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"file\":\"missing.sh\"}"), MockLLMResponse.text("There is no such file."));
+        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"path\":\"/missing.sh\"}"), MockLLMResponse.text("There is no such file."));
         node.frame("say", "t2", "{\"text\": \"Again\", \"speak\": false}");
         node.next("done");
         List<MockLLMRequest> requests = llm.getCompletionRequests();
         assertThat(requests.get(1).getRawBody()).contains("offer_file_to_clipboard");
-        assertThat(requests.get(2).getLastMessage().content()).contains("no file missing.sh").contains("hello.sh (7 bytes)");
+        assertThat(requests.get(2).getLastMessage().content()).contains("missing.sh").contains("list_files");
     }
 
     @Test
     void aClipboardOfferTheUserRefusesReachesHerAsItsReason() throws Exception {
-        workspace.write(joi, "hello.sh", "echo hi");
+        writeFile("/hello.sh", "echo hi");
         Node node = connect("Bearer " + token);
         node.hello("n1", "desk", joi.getUuid(), "1.2");
         node.next("welcome");
         node.manifestWithClipboard(1);
-        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"file\":\"hello.sh\",\"node\":\"desk\"}"), MockLLMResponse.text("Alright."));
+        llm.enqueue(MockLLMResponse.toolCall("offer_file_to_clipboard", "{\"path\":\"/hello.sh\",\"node\":\"desk\"}"), MockLLMResponse.text("Alright."));
         node.frame("say", "t1", "{\"text\": \"Clipboard please\", \"speak\": false}");
         String callId = node.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
         node.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": false, \"content\": \"The user did not want this on their clipboard.\", \"error\": \"denied\"}");
@@ -396,6 +744,25 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(used.getAsJsonObject("data").get("ok").getAsBoolean()).isFalse();
         node.next("done");
         assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).endsWith("denied: The user said no");
+    }
+
+    @Test
+    void aNodeIsToldWhyShePutsNothingWhenSheHasNoChatModel() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        joi.setChatModel(null);
+        joi = joiService.save(joi);
+
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.2");
+        node.next("welcome");
+        node.manifest(1);
+        JsonObject error = node.next("error");
+        assertThat(error.has("ref")).isFalse();
+        assertThat(error.getAsJsonObject("data").get("code").getAsString()).isEqualTo("no_model");
+        assertThat(error.getAsJsonObject("data").get("message").getAsString()).contains("Mira has no chat model");
+        valid("ApiError", error.getAsJsonObject("data"));
+        // no turn was started: nothing was written into her conversation
+        assertThat(chatMessageService.hasAny(joi)).isFalse();
     }
 
     @Test
@@ -426,7 +793,7 @@ class NodeServiceTest extends PlatformTestBase {
         later.next("done");
         ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
         assertThat(greeted.getEventKind()).isEqualTo("node.connected");
-        assertThat(greeted.getInput()).contains("is back with you, on phone").contains("You last talked a moment ago.");
+        assertThat(greeted.getInput()).contains("is back with you, on phone").contains("You last talked a moment ago, ").contains(" now.]");
 
         // a node that only lost the connection is not greeted
         Node resumed = connect("Bearer " + token);
@@ -435,8 +802,176 @@ class NodeServiceTest extends PlatformTestBase {
         resumed.next("welcome");
         resumed.manifest(1);
         resumed.frame("ping", "p1", null);
-        assertThat(resumed.next().get("type").getAsString()).isEqualTo("pong");
+        assertThat(resumed.next("pong").get("type").getAsString()).isEqualTo("pong");
         assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    @Test
+    void aReplyWhoseConnectionWasLostAsItWentOutIsNotedBeforeTheNextMessage() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Here is the long answer."), MockLLMResponse.text("Sorry, again then."),
+                MockLLMResponse.text("Fine."));
+        Node phone = connect("Bearer " + token);
+        phone.hello("p1", "phone", joi.getUuid(), "1.2");
+        phone.next("welcome");
+        phone.frame("say", "t1", "{\"text\": \"Explain it\", \"speak\": false}");
+        String messageId = phone.next("done").getAsJsonObject("data").get("messageId").getAsString();
+        // the connection goes the moment her reply went out: the end of it may never have arrived
+        nodeService.closed(phone.session);
+        assertThat(chatMessageService.findForUser(messageId).getDeliveryLost()).isEqualTo("phone");
+
+        Node back = connect("Bearer " + token);
+        back.frame("hello", "h1", "{\"protocol\": \"1.3\", \"nodeId\": \"p1\", \"name\": \"phone\", \"joi\": \""
+                + joi.getUuid() + "\", \"parts\": [], \"resumed\": true}");
+        back.next("welcome");
+        back.frame("say", "t2", "{\"text\": \"It was cut off\", \"speak\": false}");
+        back.next("done");
+        String note = "may not have reached";
+        String second = llm.getCompletionRequests().getLast().getRawBody();
+        assertThat(second).contains(note).contains("phone lost its connection");
+        // the note stands in the same place in every prompt after (her prompt cache holds), and only once
+        back.frame("say", "t3", "{\"text\": \"Thanks\", \"speak\": false}");
+        back.next("done");
+        String third = llm.getCompletionRequests().getLast().getRawBody();
+        assertThat(third.indexOf(note)).isEqualTo(second.indexOf(note));
+        assertThat(third.split(note, -1)).hasSize(2);
+        // a reply delivered with the connection kept is not marked
+        String kept = chatMessageService.findLatest(joi, 1).getFirst().getUuid();
+        assertThat(chatMessageService.findForUser(kept).getDeliveryLost()).isNull();
+    }
+
+    /** A node starts anew (no {@code resumed}), as a phone app the system unloaded does when the user opens it again. */
+    private Node freshStart(String nodeId, String name, String kind) throws Exception {
+        Node node = connect("Bearer " + token);
+        node.frame("hello", "h1", "{\"protocol\": \"1.18\", \"nodeId\": \"" + nodeId + "\", \"name\": \"" + name
+                + "\", \"kind\": \"" + kind + "\", \"joi\": \"" + joi.getUuid() + "\", \"parts\": []}");
+        node.next("welcome");
+        node.manifest(1);
+        return node;
+    }
+
+    /** She wakes up for the first time on the node; it leaves. */
+    private void wokeOnAndLeft(String nodeId, String name, String kind) throws Exception {
+        Node first = freshStart(nodeId, name, kind);
+        assertThat(first.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("first_boot");
+        first.next("done");
+        nodeService.closed(first.session);
+    }
+
+    /** Nothing more is asked of her model on the node (a ping is answered before any turn could start). */
+    private void quiet(Node node, int requests) throws Exception {
+        node.frame("ping", "p1", null);
+        assertThat(node.next("pong").get("type").getAsString()).isEqualTo("pong");
+        Thread.sleep(500);
+        assertThat(llm.getCompletionRequests()).hasSize(requests);
+    }
+
+    @Test
+    void aPhoneTheSystemUnloadedAndTheUserOpenedAgainSoonIsNotGreeted() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Your search is done."));
+        wokeOnAndLeft("p1", "phone", "phone");
+
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isTrue();
+        quiet(back, 1);
+        nodeService.closed(back.session);
+
+        // what was to be told on the connection it lost is told on the one that came back, as if it never left
+        Node again = freshStart("p1", "phone", "phone");
+        again.frame("ping", "p0", null);
+        again.next("pong");
+        assertThat(nodeService.tell(joi, "[Your web search for cats ended.]", null)).isTrue();
+        nodeService.closed(again.session);
+        Node last = freshStart("p1", "phone", "phone");
+        last.next("turn");
+        last.next("done");
+        assertThat(chatMessageService.findLatest(joi, 2).stream().map(ChatMessage::getInput))
+                .anyMatch(input -> input != null && input.contains("Your web search for cats ended."));
+        assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    @Test
+    void aPhoneAwayLongerThanItsWindowIsGreetedAsToday() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(200L);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Welcome back."));
+        wokeOnAndLeft("p1", "phone", "phone");
+        Thread.sleep(400);
+
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isFalse();
+        assertThat(back.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        back.next("done");
+    }
+
+    @Test
+    void desktopNodesAndPhonesWithTheWindowOffAreGreetedAsToday() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        llm.enqueue(MockLLMResponse.text("Oh! Hello. I'm awake."), MockLLMResponse.text("Welcome back."),
+                MockLLMResponse.text("Hi again."), MockLLMResponse.text("And hi once more."));
+        wokeOnAndLeft("n1", "desk", "desktop");
+        Node desk = freshStart("n1", "desk", "desktop");
+        assertThat(desk.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        desk.next("done");
+        nodeService.closed(desk.session);
+
+        // the user's setting: 0 turns the window off
+        var setting = personaService.getUserSetting();
+        setting.setPhoneReturnMinutes(0);
+        settingService.save(setting);
+        Node phone = freshStart("p1", "phone", "phone");
+        phone.next("turn");
+        phone.next("done");
+        nodeService.closed(phone.session);
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        back.next("done");
+    }
+
+    @Test
+    void aPhoneAwayInItsWindowKeepsItsToolsInPlaceSoThePromptCacheHolds() throws Exception {
+        // the model renders the tools before the history: a phone the system unloads would make the server read it all again
+        Node phone = freshStart("p1", "phone", "phone");
+        Node desk = connect("Bearer " + token);
+        desk.hello("n1", "desk", joi.getUuid(), "1.18");
+        desk.next("welcome");
+        desk.manifest(1);
+        llm.enqueue(MockLLMResponse.text("Hi."),
+                MockLLMResponse.text("Let me note it.").andToolCall("phone__note", "{\"text\":\"milk\"}"),
+                MockLLMResponse.text("Your phone is closed."));
+
+        desk.frame("say", "t1", "{\"text\": \"Hello\", \"speak\": false}");
+        desk.next("done");
+        nodeService.closed(phone.session);
+        desk.frame("say", "t2", "{\"text\": \"Note the milk on my phone\", \"speak\": false}");
+        desk.next("done");
+
+        List<MockLLMRequest> requests = llm.getCompletionRequests();
+        List<String> before = toolNames(requests.get(0).getRawBody());
+        assertThat(before).contains("phone__note", "desk__note");
+        assertThat(toolNames(requests.get(1).getRawBody())).isEqualTo(before);
+        assertThat(requests.get(1).getBody().getAsJsonArray("tools"))
+                .isEqualTo(requests.get(0).getBody().getAsJsonArray("tools"));
+        // a call while it is away says so
+        assertThat(requests.get(2).getLastMessage().content()).contains("away for now");
+
+        // back within the window: the same tools, its calls go to the new connection
+        Node back = freshStart("p1", "phone", "phone");
+        assertThat(back.session.returned()).isTrue();
+        llm.enqueue(MockLLMResponse.text("Noting it.").andToolCall("phone__note", "{\"text\":\"milk\"}"),
+                MockLLMResponse.text("Noted."));
+        desk.frame("say", "t3", "{\"text\": \"Now?\", \"speak\": false}");
+        String callId = back.next("tool_call").getAsJsonObject("data").get("callId").getAsString();
+        back.frame("tool_result", null, "{\"callId\": \"" + callId + "\", \"ok\": true, \"content\": \"noted milk\"}");
+        desk.next("done");
+        assertThat(toolNames(llm.getCompletionRequests().get(3).getRawBody())).isEqualTo(before);
+
+        // a desktop node that leaves takes its tools along
+        nodeService.closed(desk.session);
+        llm.enqueue(MockLLMResponse.text("Hello."));
+        back.frame("say", "t4", "{\"text\": \"Hi\", \"speak\": false}");
+        back.next("done");
+        assertThat(toolNames(llm.getCompletionRequests().get(5).getRawBody())).contains("phone__note").doesNotContain("desk__note");
     }
 
     @Test
@@ -458,7 +993,7 @@ class NodeServiceTest extends PlatformTestBase {
         blip.next("welcome");
         blip.manifest(1);
         blip.frame("ping", "p1", null);
-        assertThat(blip.next().get("type").getAsString()).isEqualTo("pong");
+        assertThat(blip.next("pong").get("type").getAsString()).isEqualTo("pong");
         assertThat(llm.getCompletionRequests()).hasSize(1);
 
         // a server that started since: it was down, and she is told how long and how
@@ -481,7 +1016,7 @@ class NodeServiceTest extends PlatformTestBase {
         other.next("welcome");
         other.manifest(1);
         other.frame("ping", "p2", null);
-        assertThat(other.next().get("type").getAsString()).isEqualTo("pong");
+        assertThat(other.next("pong").get("type").getAsString()).isEqualTo("pong");
         assertThat(llm.getCompletionRequests()).hasSize(2);
     }
 
@@ -559,6 +1094,8 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(told.getType()).isEqualTo(ChatMessageType.EVENT);
         assertThat(told.getEventKind()).isEqualTo("node.part_switched");
         assertThat(told.getInput()).contains("golden halo").contains("Nothing floats above you now.");
+        // told in that turn, so not again when a node connects
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
 
         // a part or a state the body does not have
         node.frame("part", null, "{\"part\": \"key:Headgear/Nope\", \"state\": \"hidden\"}");
@@ -603,6 +1140,73 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aPartSwitchedOnANodeChangesItsProfileOnlyAndOnlyItsNodesReadTheBodyAgain() throws Exception {
+        Body body = haloBody();
+        String work = profileService.create(joi, "Work");
+        profileService.assign(joi, "n2", work);
+        Node home = connect("Bearer " + token);
+        home.hello("n1", "desk", joi.getUuid(), "1.12");
+        home.next("welcome");
+        home.manifest(1);
+        Node office = connect("Bearer " + token);
+        office.hello("n2", "laptop", joi.getUuid(), "1.12");
+        office.next("welcome");
+        office.manifest(1);
+
+        office.frame("part", null, "{\"part\": \"key:Headgear/Hide Halo\", \"state\": \"hidden\"}");
+        // the node of the profile reads her body again; the other one is not told
+        assertThat(office.next("event").getAsJsonObject("data").get("name").getAsString()).isEqualTo("body");
+        assertThat(home.frames.stream().map(frame -> frame.get("type").getAsString())).doesNotContain("event");
+        assertThat(bodyService.partStates(bodyService.find(body.getId()), work)).containsEntry("key:Headgear/Hide Halo", "hidden");
+        assertThat(bodyService.find(body.getId()).partStateMap()).doesNotContainKey("key:Headgear/Hide Halo");
+        // what she did last is where she is
+        assertThat(profileService.last(joi)).isEqualTo(work);
+
+        // a change of the default profile reaches the home node and not the office
+        bodyService.switchPart(bodyService.find(body.getId()), "key:Headgear/Hide Halo", "hidden");
+        assertThat(home.next("event").getAsJsonObject("data").get("name").getAsString()).isEqualTo("body");
+        assertThat(office.frames.stream().map(frame -> frame.get("type").getAsString())).doesNotContain("event");
+    }
+
+    @Test
+    void anOutfitPutOnOnANodeIsKeptInItsProfileAndTheNodesOfTheProfileReadTheBodyAgain() throws Exception {
+        Body body = haloBody();
+        com.github.enerccio.joi.domain.bodies.Outfit plain = bodyService.addOutfit(body, "Plain", "Nothing floats above you.",
+                java.util.Map.of("key:Headgear/Hide Halo", false));
+        bodyService.addOutfit(body, "Haloed", "A golden halo floats above you.", java.util.Map.of("key:Headgear/Hide Halo", true));
+        String work = profileService.create(joi, "Work");
+        profileService.assign(joi, "n2", work);
+        llm.enqueue(MockLLMResponse.text("Hello."), MockLLMResponse.text("Oh, plain."));
+        Node home = connect("Bearer " + token);
+        home.hello("n1", "desk", joi.getUuid(), "1.12");
+        home.next("welcome");
+        home.manifest(1);
+        Node office = connect("Bearer " + token);
+        office.hello("n2", "laptop", joi.getUuid(), "1.12");
+        office.next("welcome");
+        office.manifest(1);
+        office.frame("say", "t1", "{\"text\": \"Hi\", \"speak\": false}");
+        office.next("done");
+
+        office.frame("outfit", "o1", "{\"outfit\": \"" + plain.id() + "\"}");
+        assertThat(office.next("event").getAsJsonObject("data").get("name").getAsString()).isEqualTo("body");
+        // she is told, as for a part
+        assertThat(office.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("part_switched");
+        office.next("done");
+        assertThat(bodyService.currentOutfit(bodyService.find(body.getId()), work).name()).isEqualTo("Plain");
+        assertThat(bodyService.partStates(bodyService.find(body.getId()), work).values()).isNotEmpty();
+        // the default profile's body and its node are as they were
+        assertThat(bodyService.currentOutfit(bodyService.find(body.getId()))).extracting(o -> o == null ? null : o.name()).isEqualTo("Haloed");
+        assertThat(home.frames.stream().map(frame -> frame.get("type").getAsString())).doesNotContain("event");
+
+        // an outfit the body has not
+        office.frame("outfit", "o2", "{\"outfit\": \"nope\"}");
+        JsonObject error = office.next("error");
+        assertThat(error.get("ref").getAsString()).isEqualTo("o2");
+        assertThat(error.getAsJsonObject("data").get("code").getAsString()).isEqualTo("bad_message");
+    }
+
+    @Test
     void sheChangesAPartOfHerOwnBodyWithAFunctionAndTheNodeReadsItAgain() throws Exception {
         Body body = haloBody();
         llm.enqueue(MockLLMResponse.text("Hello."),
@@ -635,6 +1239,101 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aNodeSwitchesPrivacyModeAndEveryNodeOfHersIsTold() throws Exception {
+        Node desk = connect("Bearer " + token);
+        desk.hello("n1", "desk", joi.getUuid(), "1.19");
+        desk.next("welcome");
+        desk.manifest(1);
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        Node phone = connect("Bearer " + token);
+        phone.hello("n2", "phone", joi.getUuid(), "1.19");
+        phone.next("welcome");
+        phone.manifest(1);
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+
+        // no private chat model: refused, and the node is told the mode as it is
+        desk.frame("privacy", "p1", "{\"on\": true}");
+        JsonObject refused = desk.next("error");
+        assertThat(refused.get("ref").getAsString()).isEqualTo("p1");
+        assertThat(refused.getAsJsonObject("data").get("code").getAsString()).isEqualTo("conflict");
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible local = createAI();
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(local, java.util.Set.of(com.github.enerccio.joi.domain.collections.TextLLMType.CHAT));
+        com.github.enerccio.joi.domain.components.PrivateModel.set(local, true);
+        aiService.save(local);
+        desk.frame("privacy", "p2", "{\"on\": true}");
+        assertThat(desk.next("log").getAsJsonObject("data").get("kind").getAsString()).isEqualTo("privacy.entered");
+        JsonObject on = desk.next("privacy").getAsJsonObject("data");
+        assertThat(on.get("on").getAsBoolean()).isTrue();
+        assertThat(on.get("since").getAsString()).isNotBlank();
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isTrue();
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isTrue();
+
+        phone.frame("privacy", null, "{\"on\": false}");
+        assertThat(desk.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        assertThat(phone.next("privacy").getAsJsonObject("data").get("on").getAsBoolean()).isFalse();
+        assertThat(joiService.find(joi.getId()).isPrivacyMode()).isFalse();
+    }
+
+    @Test
+    void herMoodGoesToTheNodeAfterTheManifestAndOnEveryChange() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Hello."), MockLLMResponse.text("Nice."));
+        joi.setMood("calm");
+        joi = joiService.save(joi);
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.10");
+        node.next("welcome");
+        node.manifest(1);
+        JsonObject first = node.next("mood").getAsJsonObject("data");
+        assertThat(first.get("mood").getAsString()).isEqualTo("calm");
+        assertThat(first.get("name").getAsString()).isEqualTo("Calm");
+
+        // the user changes it: the face follows at once, a note is in the conversation, no turn starts by itself
+        chatService.changeMood(joi, "happy", true);
+        assertThat(node.next("log").getAsJsonObject("data").get("text").getAsString()).contains("Happy");
+        JsonObject changed = node.next("mood").getAsJsonObject("data");
+        assertThat(changed.get("mood").getAsString()).isEqualTo("happy");
+        assertThat(changed.get("expression").getAsString()).isEqualTo("happy");
+        assertThat(joiService.find(joi.getId()).getMood()).isEqualTo("happy");
+        // the same mood again: nothing
+        chatService.changeMood(joi, "happy", true);
+        assertThat(node.frames.poll(500, TimeUnit.MILLISECONDS)).as("nothing for the same mood").isNull();
+        // a mood that does not exist is refused
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> chatService.changeMood(joi, "nothing", true));
+    }
+
+    @Test
+    void sheChangesHerOwnMoodWithSetMoodAndIsNotToldAboutIt() throws Exception {
+        joi.setMood("calm");
+        // today's mood already: her first turn of the day would roll one, and "playful" would leave set_mood nothing to change
+        joi.setMoodSince(new java.util.Date());
+        joi = joiService.save(joi);
+        llm.enqueue(MockLLMResponse.text("Hello."),
+                MockLLMResponse.toolCall("set_mood", "{\"mood\":\"Playful\"}"),
+                MockLLMResponse.text("Yes."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.10");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("mood");
+        node.frame("say", "t1", "{\"text\": \"Hi\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("set_mood").contains("Playful");
+        node.frame("say", "t2", "{\"text\": \"Tell me a joke\", \"speak\": false}");
+        JsonObject mood = node.next("mood").getAsJsonObject("data");
+        assertThat(mood.get("mood").getAsString()).isEqualTo("playful");
+        node.next("done");
+        assertThat(joiService.find(joi.getId()).getMood()).isEqualTo("playful");
+        assertThat(llm.getCompletionRequests().get(2).getLastMessage().content()).contains("Playful");
+        // her own choice is no event
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+        for (JsonObject frame = node.frames.poll(800, TimeUnit.MILLISECONDS); frame != null; frame = node.frames.poll(800, TimeUnit.MILLISECONDS)) {
+            assertThat(frame.get("type").getAsString()).as("no turn about her own mood").isIn("log", "mood");
+        }
+    }
+
+    @Test
     void sheFindsAnAnimationOfHerBodyAndTheNodePlaysIt() throws Exception {
         haloBody();
         AnimationPack wave = new AnimationPack();
@@ -642,7 +1341,7 @@ class NodeServiceTest extends PlatformTestBase {
         wave.setDescription("You wave hello.");
         wave = packService.save(wave);
         llm.enqueue(MockLLMResponse.text("Hello."),
-                MockLLMResponse.text("Hi!").andToolCall("play_animation", "{\"animation\":\"Wave\"}"),
+                MockLLMResponse.toolCall("play_animation", "{\"animation\":\"Wave\"}"),
                 MockLLMResponse.text("There."),
                 MockLLMResponse.toolCall("play_animation", "{\"animation\":\"Moonwalk\"}"),
                 MockLLMResponse.text("Hm."));
@@ -668,6 +1367,129 @@ class NodeServiceTest extends PlatformTestBase {
         node.frame("say", "t3", "{\"text\": \"Moonwalk!\", \"speak\": false}");
         node.next("done");
         assertThat(llm.getCompletionRequests().get(4).getLastMessage().content()).contains("no such animation").contains("Wave");
+    }
+
+    @Test
+    void sheTakesAStanceThatLastsThroughHerTurnsUntilSheEndsIt() throws Exception {
+        haloBody();
+        AnimationPack dance = new AnimationPack();
+        dance.setName("Dance");
+        dance.setDescription("You dance.");
+        dance = packService.save(dance);
+        llm.enqueue(MockLLMResponse.text("Hello."),
+                MockLLMResponse.toolCall("set_stance", "{\"animation\":\"Dance\",\"reason\":\"Peter asked me to dance\"}"),
+                MockLLMResponse.text("Dancing!"),
+                MockLLMResponse.text("Still dancing."),
+                MockLLMResponse.toolCall("play_animation", "{\"animation\":\"Dance\"}"),
+                MockLLMResponse.text("Hm."),
+                MockLLMResponse.toolCall("end_stance", "{\"reason\":\"Peter said I can stop\"}"),
+                MockLLMResponse.text("Done."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.17");
+        node.next("welcome");
+        node.manifest(1);
+        // after the manifest the node is told she holds none
+        JsonObject none = node.next("stance").getAsJsonObject("data");
+        assertThat(noStance(none)).isTrue();
+        node.frame("say", "t1", "{\"text\": \"Hi\", \"speak\": false}");
+        node.next("done");
+        // her prompt and her functions tell her a stance is for what lasts, and not play_animation
+        assertThat(llm.getCompletionRequests().getFirst().getPromptText()).contains("take a stance with set_stance")
+                .contains("While you hold a stance, don't use play_animation at all");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("set_stance").contains("end_stance")
+                .contains("Not for something that lasts");
+
+        node.frame("say", "t2", "{\"text\": \"Dance for me!\", \"speak\": false}");
+        JsonObject taken = node.next("stance").getAsJsonObject("data");
+        assertThat(taken.get("animation").getAsString()).isEqualTo(dance.getUuid());
+        assertThat(taken.get("name").getAsString()).isEqualTo("Dance");
+        node.next("done");
+        assertThat(joiService.find(joi.getId()).getStance()).isEqualTo(dance.getUuid());
+        assertThat(llm.getCompletionRequests().get(2).getLastMessage().content()).contains("You hold the stance Dance now");
+
+        // the next turn: she still holds it, and her body section says so
+        node.frame("say", "t3", "{\"text\": \"Nice moves.\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().get(3).getPromptText()).contains("You hold the stance \"Dance\" now (since ")
+                .contains("because: Peter asked me to dance");
+        // the stance is in the newest message only: her system prompt is the one of the turn before she took it (the prompt cache keeps
+        // it and her history), and no earlier message carries the state of her body
+        var before = llm.getCompletionRequests().get(0).getMessages();
+        var after = llm.getCompletionRequests().get(3).getMessages();
+        assertThat(after.getFirst().content()).isEqualTo(before.getFirst().content()).doesNotContain("Dance");
+        assertThat(after.getLast().content()).contains("[Your body now").contains("You hold the stance \"Dance\" now");
+        assertThat(after.subList(1, after.size() - 1)).noneSatisfy(message -> assertThat(message.content()).contains("[Your body now"));
+
+        // the stance wins: a gesture is refused and no animation frame is sent
+        node.frame("say", "t3b", "{\"text\": \"Wave at me.\", \"speak\": false}");
+        for (JsonObject frame = node.next(); !frame.get("type").getAsString().equals("done"); frame = node.next()) {
+            assertThat(frame.get("type").getAsString()).as("no gesture while she dances").isNotEqualTo("animation");
+        }
+        assertThat(llm.getCompletionRequests().get(5).getLastMessage().content()).contains("You hold the stance Dance")
+                .contains("end_stance");
+
+        // a node that connects now is told the stance after its manifest
+        Node other = connect("Bearer " + token);
+        other.hello("n2", "phone", joi.getUuid(), "1.17");
+        other.next("welcome");
+        other.manifest(1);
+        assertThat(other.next("stance").getAsJsonObject("data").get("animation").getAsString()).isEqualTo(dance.getUuid());
+
+        // she ends it: both nodes go back to idle and talking; her own choice is no event
+        node.frame("say", "t4", "{\"text\": \"You can stop now.\", \"speak\": false}");
+        JsonObject ended = node.next("stance").getAsJsonObject("data");
+        assertThat(noStance(ended)).isTrue();
+        node.next("done");
+        assertThat(noStance(other.next("stance").getAsJsonObject("data"))).isTrue();
+        assertThat(joiService.find(joi.getId()).getStance()).isNull();
+        assertThat(llm.getCompletionRequests().get(7).getLastMessage().content()).contains("Your stance Dance ended");
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+        // the ledger keeps it with its reasons, and her body section says she holds none
+        assertThat(bodyService.state(joiService.find(joi.getId()), null, null, false)).contains("You hold no stance now")
+                .contains("Your recent stances, the last first, all ended: \"Dance\" (")
+                .contains("taken because: Peter asked me to dance; ended because: Peter said I can stop)");
+
+        // the user ends it in her dialog: she is told as an event
+        stanceService.take(joi, dance, null);
+        assertThat(node.next("stance").getAsJsonObject("data").get("animation").getAsString()).isEqualTo(dance.getUuid());
+        assertThat(stanceService.end(joi, true, null).getUuid()).isEqualTo(dance.getUuid());
+        assertThat(noStance(node.next("stance").getAsJsonObject("data"))).isTrue();
+        assertThat(queuedEventService.findWaiting(joi)).extracting(QueuedEvent::getKind).containsExactly(JoiEvents.STANCE_ENDED);
+        assertThat(stanceService.end(joi, true, null)).as("none to end").isNull();
+        assertThat(joiService.find(joi.getId()).stanceLedger().entries()).hasSize(2)
+                .first().extracting(StanceLogEntry -> StanceLogEntry.endedWhy()).isEqualTo("the user ended it in your dialog");
+    }
+
+    private static boolean noStance(JsonObject stance) {
+        return !stance.has("animation") || stance.get("animation").isJsonNull();
+    }
+
+    @Test
+    void sheShowsAnExpressionOfHerModelAndTheNodeShowsIt() throws Exception {
+        haloBody();
+        llm.enqueue(MockLLMResponse.toolCall("set_expression", "{\"expression\":\"Happy\",\"strength\":3,\"seconds\":2}"),
+                MockLLMResponse.text("Ha!"),
+                MockLLMResponse.toolCall("set_expression", "{\"expression\":\"smug\"}"),
+                MockLLMResponse.text("Hm."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.15");
+        node.next("welcome");
+        node.manifest(1);
+        node.frame("say", "t1", "{\"text\": \"A joke\", \"speak\": false}");
+        JsonObject shown = node.next("expression").getAsJsonObject("data");
+        // the model's name, the strength kept within 1
+        assertThat(shown.get("expression").getAsString()).isEqualTo("happy");
+        assertThat(shown.get("weight").getAsDouble()).isEqualTo(1.0);
+        assertThat(shown.get("seconds").getAsDouble()).isEqualTo(2.0);
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("set_expression").contains("Your expressions: happy.");
+        assertThat(llm.getCompletionRequests().getFirst().getPromptText()).contains("set_expression shows a feeling");
+        assertThat(llm.getCompletionRequests().get(1).getLastMessage().content()).contains("You show happy.");
+
+        // one the model does not have: she is told which it has, nothing is shown
+        node.frame("say", "t2", "{\"text\": \"Be smug\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().get(3).getLastMessage().content()).contains("no such expression").contains("happy");
     }
 
     @Test
@@ -871,6 +1693,38 @@ class NodeServiceTest extends PlatformTestBase {
         return node;
     }
 
+    /** Writes a file of her workspace. */
+    private void writeFile(String path, String text) throws Exception {
+        var files = workspaceService.open(joi);
+        files.writeText(files.parse(path), text, false);
+    }
+
+    /** The names of the functions a request offered, in order. */
+    private static List<String> toolNames(String rawBody) {
+        List<String> names = new ArrayList<>();
+        var tools = com.google.gson.JsonParser.parseString(rawBody).getAsJsonObject().getAsJsonArray("tools");
+        if (tools != null) {
+            tools.forEach(tool -> names.add(tool.getAsJsonObject().getAsJsonObject("function").get("name").getAsString()));
+        }
+        return names;
+    }
+
+    @Test
+    void theToolsAreTheSameWhetherARequestIsOpenOrNot() throws Exception {
+        // the model renders the tools before the history: a tool that comes and goes makes the server's cache of the prompt start over
+        stubbornJoi();
+        llm.enqueue(MockLLMResponse.text("Hello."), MockLLMResponse.text("Hmm."));
+        Node node = chattedNode();
+        node.frame("part", "p1", "{\"part\": \"key:Headgear/Hide Halo\", \"state\": \"hidden\"}");
+        node.next("turn");
+        node.next("done");
+
+        List<String> without = toolNames(llm.getCompletionRequests().get(0).getRawBody());
+        List<String> with = toolNames(llm.getCompletionRequests().get(1).getRawBody());
+        assertThat(without).contains("decide_part_change", "play_animation", "set_expression", "set_mood", "set_outfit", "switch_body", "list_files", "write_file", "read_file");
+        assertThat(with).isEqualTo(without);
+    }
+
     @Test
     void aPersonalityThatDecidesCanRefuseAChangeOfAPart() throws Exception {
         Body body = stubbornJoi();
@@ -984,7 +1838,7 @@ class NodeServiceTest extends PlatformTestBase {
         assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("list_outfits").contains("set_outfit")
                 .contains("list_bodies").contains("switch_body").contains("Sailor").contains("Spare");
         assertThat(llm.getCompletionRequests().getFirst().getPromptText())
-                .contains("You wear the outfit \"Casual\".").contains("Your other outfits: Sailor.").contains("Your other bodies: Spare.")
+                .contains("you wear the outfit \"Casual\".").contains("Your outfits: Casual, Sailor.").contains("Your other bodies: Spare.")
                 .contains("set_outfit puts on an outfit");
 
         node.frame("say", "t2", "{\"text\": \"What can you wear?\", \"speak\": false}");
@@ -1071,7 +1925,7 @@ class NodeServiceTest extends PlatformTestBase {
     void whatATaskFoundWhileNoNodeWasConnectedIsToldWhenOneConnects() throws Exception {
         QueuedEvent waiting = new QueuedEvent();
         waiting.setJoi(joi);
-        waiting.setKind(JoiEvents.TASK_ENDED);
+        waiting.setKind(AssistantEvents.TASK_ENDED);
         waiting.setOccurredAt(new java.util.Date());
         waiting.setText("[Event: your task \"capital of Australia\" is finished.]\nCanberra.");
         waiting = queuedEventService.save(waiting);
@@ -1150,6 +2004,43 @@ class NodeServiceTest extends PlatformTestBase {
     }
 
     @Test
+    void aTurnTheServerStartsGoesToTheNodeTheUserDidSomethingOnLastAndSheIsInItsProfile() throws Exception {
+        haloBody();
+        String work = profileService.create(joi, "Work");
+        profileService.assign(joi, "n2", work);
+        llm.enqueue(MockLLMResponse.text("Hi."), MockLLMResponse.text("Found it."), MockLLMResponse.text("Hi again."), MockLLMResponse.text("Found more."));
+        Node home = connect("Bearer " + token);
+        home.hello("n1", "desk", joi.getUuid(), "1.12");
+        home.next("welcome");
+        home.manifest(1);
+        Node office = connect("Bearer " + token);
+        office.hello("n2", "laptop", joi.getUuid(), "1.12");
+        office.next("welcome");
+        office.manifest(1);
+        // the nodes that connected are remembered by name, for the user to assign them
+        assertThat(profileService.profiles(joi).knownNodes()).containsEntry("n1", "desk").containsEntry("n2", "laptop");
+
+        // the user talked at the office last: the task that ended is told there, and she is in the profile of that node
+        home.frame("say", "t1", "{\"text\": \"Hi\", \"speak\": false}");
+        home.next("done");
+        office.frame("say", "t2", "{\"text\": \"Hi again\", \"speak\": false}");
+        office.next("done");
+        assertThat(nodeService.tell(joi, "[Event: your task is finished.]", "task_ended")).isTrue();
+        assertThat(office.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("task_ended");
+        office.next("done");
+        assertThat(home.frames.stream().map(frame -> frame.get("type").getAsString())).doesNotContain("turn");
+        assertThat(profileService.last(joi)).isEqualTo(work);
+
+        // and when the user is back at home, there
+        home.frame("say", "t3", "{\"text\": \"Back\", \"speak\": false}");
+        home.next("done");
+        assertThat(profileService.last(joi)).isEqualTo(com.github.enerccio.joi.domain.bodies.Profiles.DEFAULT);
+        llm.enqueue(MockLLMResponse.text("Found more."));
+        assertThat(nodeService.tell(joi, "[Event: another task is finished.]", "task_ended")).isTrue();
+        assertThat(home.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("task_ended");
+    }
+
+    @Test
     void aSummaryThatWasMadeIsToldAsATurnOfItsOwnKindSoItsAnswerMakesNoSummary() throws Exception {
         llm.enqueue(MockLLMResponse.text("Noted, thank you."));
         Node node = connect("Bearer " + token);
@@ -1161,6 +2052,112 @@ class NodeServiceTest extends PlatformTestBase {
         node.next("done");
         // the stored message is marked, which is how the next summary knows it only answers one
         ChatMessage told = chatMessageService.findLatest(joi, 1).getFirst();
-        assertThat(told.getEventKind()).isEqualTo("node.summary_created");
+        assertThat(told.getEventKind()).isEqualTo("node.summary_created").isEqualTo(JoiEvents.SUMMARY_TOLD);
+    }
+
+    @Test
+    void aSummaryTheCoreReportsIsToldAtOnceWhileANodeIsConnected() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Noted, thank you."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.5");
+        node.next("welcome");
+        node.manifest(1);
+        assertThat(eventSinks.report(new NewEvent(joi, JoiEvents.SUMMARY_CREATED, new java.util.Date(), "[Memory] the day was summarized.",
+                new JsonObject()))).isEmpty();
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("summary_created");
+        node.next("done");
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getInput()).contains("[Memory] the day was summarized.");
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+    }
+
+    @Test
+    void theUserWhoIsBackIsGreetedOnceWithTheSummaryDueAndWhatWaited() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        // they talked three hours ago: the pause is summarized as the node connects, before she greets them
+        ChatMessage earlier = new ChatMessage();
+        earlier.setJoi(joi);
+        earlier.setType(ChatMessageType.USER);
+        earlier.setSentAt(java.util.Date.from(Instant.now().minus(java.time.Duration.ofHours(3))));
+        earlier.setInput("What is the plan for Friday?");
+        earlier.setResponse("A dentist at ten.");
+        chatMessageService.save(earlier);
+        QueuedEvent renamed = new QueuedEvent();
+        renamed.setJoi(joi);
+        renamed.setKind(JoiEvents.RENAMED);
+        renamed.setOccurredAt(new java.util.Date());
+        renamed.setText("You are now called Mira.");
+        renamed.setPayload("{\"from\":\"Joi\",\"to\":\"Mira\"}");
+        queuedEventService.save(renamed);
+        llm.enqueue(MockLLMResponse.text("They planned Friday: a dentist at ten."), MockLLMResponse.text("Welcome back, dentist on Friday!"));
+
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.7");
+        node.next("welcome");
+        node.manifest(1);
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        node.next("done");
+        // one turn: the name, the summary, then the greeting with the clock times
+        ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(greeted.getEventKind()).isEqualTo("node.connected");
+        assertThat(greeted.getInput()).contains("You are now called Mira.").contains("[Memory]").contains("a dentist at ten")
+                .contains("is back with you, on desk").contains("You last talked 3 hours ago, ").contains("now.");
+        assertThat(greeted.getInput().indexOf("[Memory]")).isLessThan(greeted.getInput().indexOf("is back with you"));
+        // nothing else was told after it
+        node.frame("ping", "p1", null);
+        assertThat(node.next("pong").get("type").getAsString()).isEqualTo("pong");
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).hasSize(2);
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+    }
+
+    @Test
+    void theLookingGlassWhileHerGreetingWaitsGoesWithTheGreeting() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        ChatMessage earlier = new ChatMessage();
+        earlier.setJoi(joi);
+        earlier.setType(ChatMessageType.USER);
+        earlier.setSentAt(java.util.Date.from(Instant.now().minus(java.time.Duration.ofHours(3))));
+        earlier.setInput("What is the plan for Friday?");
+        earlier.setResponse("A dentist at ten.");
+        chatMessageService.save(earlier);
+        // the summary is held until the node is on the Looking Glass: the greeting waits for it meanwhile
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("They planned Friday.").waitFor(gate), MockLLMResponse.text("Welcome back, in depth!"));
+
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.7");
+        node.next("welcome");
+        node.manifest(1);
+        node.frame("display", null, "{\"lookingGlass\": true}");
+        node.frame("ping", "p1", null);
+        node.next("pong");
+        gate.countDown();
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        node.next("done");
+        ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(greeted.getInput()).contains("onto the Looking Glass on desk").contains("is back with you, on desk");
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    @Test
+    void herTurnOnANodeOffersTheFunctionsOfHerWorkspace() throws Exception {
+        llm.enqueue(MockLLMResponse.text("Sure."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.11");
+        node.next("welcome");
+        node.manifest(1);
+        node.frame("say", "t1", "{\"text\": \"Save it\", \"speak\": false}");
+        node.next("done");
+        assertThat(llm.getCompletionRequests().getFirst().getRawBody()).contains("write_file").contains("list_files")
+                .contains("save_chat_image").contains("offer_file_to_clipboard");
+    }
+
+    @Test
+    void aMomentIsSaidAsTheDayAndTheTimeWithTheDateWhenItIsLongAgo() {
+        java.time.ZoneId zone = java.time.ZoneId.of("Europe/Bratislava");
+        Instant now = java.time.ZonedDateTime.of(2026, 11, 23, 10, 55, 0, 0, zone).toInstant();
+        assertThat(NodeServiceImpl.clockTime(now.minus(java.time.Duration.ofHours(8).plusMinutes(11)), now, zone)).isEqualTo("Monday 2:44 AM");
+        assertThat(NodeServiceImpl.clockTime(now.minus(java.time.Duration.ofDays(10)), now, zone)).isEqualTo("Friday, November 13, 10:55 AM");
     }
 }

@@ -9,20 +9,25 @@ import com.github.enerccio.joi.domain.model.impl.JoiTask;
 import com.github.enerccio.joi.domain.model.impl.JoiTaskMessage;
 import com.github.enerccio.joi.domain.service.JoiTaskMessageService;
 import com.github.enerccio.joi.domain.service.WebTaskService;
-import com.github.enerccio.joi.domain.tools.ServerTool;
+import com.github.enerccio.joi.domain.tools.ApprovableTool;
 import com.github.enerccio.joi.domain.tools.ToolScope;
+import com.github.enerccio.joi.loc.A_L;
 import com.github.enerccio.joi.loc.J_L;
+import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.joi.ui.dialogs.AutoApprovedDialog;
+import com.github.enerccio.joi.ui.tools.ExtensionSettingsPanel;
 import com.github.enerccio.joi.ui.tools.ToolPermissionsPanel;
 import com.github.enerccio.joi.ui.widgets.LongText;
-import com.github.enerccio.marginalia.CssStyles;
-import com.github.enerccio.marginalia.UIConstants;
-import com.github.enerccio.marginalia.loc.L;
-import com.github.enerccio.marginalia.loc.Localization;
-import com.github.enerccio.marginalia.ui.dialogs.ConfirmDialog;
-import com.github.enerccio.marginalia.ui.widgets.DialogFocus;
-import com.github.enerccio.marginalia.utils.UIUtils;
+import com.github.enerccio.llm.commons.CssStyles;
+import com.github.enerccio.llm.commons.UIConstants;
+import com.github.enerccio.llm.commons.loc.L;
+import com.github.enerccio.llm.commons.loc.Localization;
+import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes;
+import com.github.enerccio.llm.commons.bound.ThreadCopyRequestAttributes.InRequestScope;
+import com.github.enerccio.llm.commons.ui.dialogs.ConfirmDialog;
+import com.github.enerccio.llm.commons.ui.widgets.DialogFocus;
+import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Text;
@@ -46,6 +51,7 @@ import com.vaadin.flow.component.textfield.TextField;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Configurable;
+import org.springframework.web.context.request.RequestAttributes;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -56,7 +62,7 @@ import java.util.List;
  * approved or denied here (the same as the API's), "Approve all of this tool" approves it and every later one without asking
  * (listed under Auto-approved, where it is taken back), a task that has not ended is cancelled, and the selected task shows
  * what was asked, what it found or why it failed, and its transcript. Follows the tasks live. The assistant's own
- * permissions of the tools are above the list.
+ * permissions of the tools and her own settings of the extensions (with the addresses of their hooks) are above the list.
  */
 @Configurable
 public class JoiTasksPart implements JoiDialogPart {
@@ -74,6 +80,7 @@ public class JoiTasksPart implements JoiDialogPart {
 
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private final ToolPermissionsPanel permissions = new ToolPermissionsPanel(ToolScope.JOI);
+    private final ExtensionSettingsPanel extensionSettings = new ExtensionSettingsPanel(ToolScope.JOI);
     private Joi joi;
     private Grid<JoiTask> grid;
     private final List<JoiTask> items = new ArrayList<>();
@@ -85,45 +92,52 @@ public class JoiTasksPart implements JoiDialogPart {
     private Registration watching;
 
     @Override
-    public J_L caption() {
-        return J_L.LABEL_TASKS;
+    public A_L caption() {
+        return A_L.LABEL_TASKS;
     }
 
     @Override
     public Component create() {
-        Span hint = new Span(loc.getValue(J_L.HELP_TASKS));
+        Span hint = new Span(loc.getValue(A_L.HELP_TASKS));
         hint.addClassName(CssStyles.HINT_TEXT);
-        Details tools = new Details(loc.getValue(J_L.LABEL_TOOL_PERMISSIONS), permissions.create());
+        Details tools = new Details(loc.getValue(A_L.LABEL_TOOL_PERMISSIONS), permissions.create());
         tools.setWidthFull();
+        Details settings = new Details(loc.getValue(A_L.LABEL_EXTENSION_SETTINGS), extensionSettings.create());
+        settings.setWidthFull();
+        settings.setVisible(extensionSettings.hasSettings());
 
-        approveButton = new Button(loc.getValue(J_L.LABEL_TASK_APPROVE), Solid.CHECK.create(), e -> approve());
+        approveButton = new Button(loc.getValue(A_L.LABEL_TASK_APPROVE), Solid.CHECK.create(), e -> approve());
         approveButton.setThemeName("primary");
-        approveAllButton = new Button(loc.getValue(J_L.LABEL_TASK_APPROVE_ALL), Solid.CHECK_DOUBLE.create(), e -> approveAll());
-        denyButton = new Button(loc.getValue(J_L.LABEL_TASK_DENY), Solid.BAN.create(), e -> deny());
+        approveAllButton = new Button(loc.getValue(A_L.LABEL_TASK_APPROVE_ALL), Solid.CHECK_DOUBLE.create(), e -> approveAll());
+        denyButton = new Button(loc.getValue(A_L.LABEL_TASK_DENY), Solid.BAN.create(), e -> deny());
         cancelButton = new Button(loc.getValue(L.LABEL_CANCEL), Solid.STOP.create(), e ->
-                ConfirmDialog.show(loc.getValue(J_L.MSG_CONFIRM_CANCEL_TASK), this::cancel));
-        Button autoApproved = new Button(loc.getValue(J_L.LABEL_AUTO_APPROVED), Solid.LIST.create(), e -> showAutoApproved());
+                ConfirmDialog.show(loc.getValue(A_L.MSG_CONFIRM_CANCEL_TASK), this::cancel));
+        Button autoApproved = new Button(loc.getValue(A_L.LABEL_AUTO_APPROVED), Solid.LIST.create(), e -> showAutoApproved());
+        for (Button button : List.of(approveButton, approveAllButton, denyButton, cancelButton)) {
+            button.addClassName(JoiCssStyles.SELECTION_BUTTON);
+        }
         HorizontalLayout buttons = new HorizontalLayout(approveButton, approveAllButton, denyButton, cancelButton, autoApproved);
         buttons.setWidthFull();
         buttons.setWrap(true);
 
         grid = new Grid<>();
         grid.setSelectionMode(Grid.SelectionMode.SINGLE);
-        grid.addColumn(JoiTask::getTitle).setHeader(loc.getValue(J_L.LABEL_TASK_TITLE)).setFlexGrow(1);
-        grid.addColumn(this::status).setHeader(loc.getValue(J_L.LABEL_TASK_STATUS)).setFlexGrow(0).setWidth("19rem");
+        grid.addColumn(JoiTask::getTitle).setHeader(loc.getValue(A_L.LABEL_TASK_TITLE)).setFlexGrow(1);
+        grid.addColumn(this::status).setHeader(loc.getValue(A_L.LABEL_TASK_STATUS)).setFlexGrow(0).setWidth("19rem");
         grid.addColumn(task -> task.getCreation() == null ? "" : format.format(task.getCreation()))
-                .setHeader(loc.getValue(J_L.LABEL_TASK_CREATED)).setFlexGrow(0).setWidth(UIConstants.DATE_COLUMN_SIZE);
-        grid.setEmptyStateText(loc.getValue(J_L.MSG_NO_TASKS));
+                .setHeader(loc.getValue(A_L.LABEL_TASK_CREATED)).setFlexGrow(0).setWidth(UIConstants.DATE_COLUMN_SIZE);
+        grid.setEmptyStateText(loc.getValue(A_L.MSG_NO_TASKS));
         grid.setHeight("14rem");
         grid.addSelectionListener(e -> selected());
 
         details = new Div();
-        details.addClassName(JoiCssStyles.TASK_DETAILS);
+        details.addClassName(AssistantCssStyles.TASK_DETAILS);
 
-        VerticalLayout layout = new VerticalLayout(hint, tools, buttons, grid, details);
+        VerticalLayout layout = new VerticalLayout(hint, tools, settings, buttons, grid, details);
         layout.setSizeFull();
         layout.setPadding(false);
         layout.setFlexGrow(1, details);
+        layout.addClassName(AssistantCssStyles.TASKS_PANEL);
         layout.addAttachListener(e -> watch(e.getUI()));
         layout.addDetachListener(e -> unwatch());
         return layout;
@@ -134,6 +148,7 @@ public class JoiTasksPart implements JoiDialogPart {
         this.joi = joi;
         if (joi.getId() != null) {
             permissions.load(joi);
+            extensionSettings.load(joi);
             refresh();
         }
     }
@@ -149,8 +164,10 @@ public class JoiTasksPart implements JoiDialogPart {
             return;
         }
         try {
+            // the change comes from another thread: the refresh needs the request of the page for the session's user
+            RequestAttributes request = ThreadCopyRequestAttributes.create();
             watching = tasks.watch(joi, () -> ui.access(() -> {
-                try {
+                try (InRequestScope _ = new InRequestScope(request)) {
                     refresh();
                 } catch (Exception e) {
                     UIUtils.internalServerError(loc, e);
@@ -170,14 +187,19 @@ public class JoiTasksPart implements JoiDialogPart {
 
     private String status(JoiTask task) {
         String text = loc.getValue(switch (task.getStatus()) {
-            case QUEUED -> J_L.LABEL_TASK_STATUS_QUEUED;
-            case RUNNING -> J_L.LABEL_TASK_STATUS_RUNNING;
-            case WAITING -> J_L.LABEL_TASK_STATUS_WAITING;
-            case DONE -> J_L.LABEL_TASK_STATUS_DONE;
-            case FAILED -> J_L.LABEL_TASK_STATUS_FAILED;
-            case CANCELLED -> J_L.LABEL_TASK_STATUS_CANCELLED;
+            case QUEUED -> A_L.LABEL_TASK_STATUS_QUEUED;
+            case RUNNING -> A_L.LABEL_TASK_STATUS_RUNNING;
+            case WAITING -> A_L.LABEL_TASK_STATUS_WAITING;
+            case DONE -> A_L.LABEL_TASK_STATUS_DONE;
+            case FAILED -> A_L.LABEL_TASK_STATUS_FAILED;
+            case CANCELLED -> A_L.LABEL_TASK_STATUS_CANCELLED;
         });
-        return task.isAutoApproved() ? text + " (" + loc.getValue(J_L.LABEL_TASK_AUTO) + ")" : text;
+        return task.isAutoApproved() ? text + " (" + loc.getValue(A_L.LABEL_TASK_AUTO) + ")" : text;
+    }
+
+    /** Her settings of the extensions, for tests. */
+    public ExtensionSettingsPanel getExtensionSettings() {
+        return extensionSettings;
     }
 
     /** Reads the tasks again, keeping the selected one. */
@@ -204,7 +226,7 @@ public class JoiTasksPart implements JoiDialogPart {
         JoiTaskStatus status = task == null ? null : task.getStatus();
         boolean waiting = status == JoiTaskStatus.WAITING;
         approveButton.setEnabled(waiting);
-        approveAllButton.setEnabled(waiting && ServerTool.of(task.getTool()) != null);
+        approveAllButton.setEnabled(waiting && tasks.tool(task.getTool()) != null);
         denyButton.setEnabled(waiting);
         cancelButton.setEnabled(status != null && !status.isFinished());
         details.removeAll();
@@ -214,19 +236,19 @@ public class JoiTasksPart implements JoiDialogPart {
         try {
             List<JoiTaskMessage> steps = transcripts.findByTask(task);
             details.add(meta(task, steps));
-            details.add(block(J_L.LABEL_TASK_QUESTION, new Pre(StringUtils.defaultString(task.getInstructions()))));
+            details.add(block(A_L.LABEL_TASK_QUESTION, new Pre(StringUtils.defaultString(task.getInstructions()))));
             if (StringUtils.isNotBlank(task.getUrl())) {
-                details.add(block(J_L.LABEL_TASK_URL, new Pre(task.getUrl())));
+                details.add(block(A_L.LABEL_TASK_URL, new Pre(task.getUrl())));
             }
             if (StringUtils.isNotBlank(task.getResult())) {
                 Markdown result = new Markdown(task.getResult());
-                result.addClassNames(JoiCssStyles.CHAT_MARKDOWN, JoiCssStyles.TASK_RESULT);
-                details.add(block(J_L.LABEL_TASK_RESULT, result));
+                result.addClassNames(JoiCssStyles.CHAT_MARKDOWN, AssistantCssStyles.TASK_RESULT);
+                details.add(block(A_L.LABEL_TASK_RESULT, result));
             }
             if (StringUtils.isNotBlank(task.getError())) {
                 Pre error = new Pre(task.getError());
-                error.addClassName(JoiCssStyles.TASK_ERROR);
-                details.add(block(J_L.LABEL_TASK_ERROR, error));
+                error.addClassName(AssistantCssStyles.TASK_ERROR);
+                details.add(block(A_L.LABEL_TASK_ERROR, error));
             }
             details.add(transcript(task, steps));
         } catch (Exception e) {
@@ -238,30 +260,30 @@ public class JoiTasksPart implements JoiDialogPart {
     private Component meta(JoiTask task, List<JoiTaskMessage> steps) {
         List<String> facts = new ArrayList<>();
         if (StringUtils.isNotBlank(task.getTool())) {
-            facts.add(loc.getValue(J_L.LABEL_TASK_TOOL) + ": " + task.getTool());
+            facts.add(loc.getValue(A_L.LABEL_TASK_TOOL) + ": " + task.getTool());
         }
         steps.stream().map(JoiTaskMessage::getModelUsed).filter(StringUtils::isNotBlank).findFirst().ifPresent(facts::add);
         if (task.getStartedAt() != null) {
             facts.add(format.format(task.getStartedAt()));
             if (task.getFinishedAt() != null) {
                 long seconds = Math.max(0, (task.getFinishedAt().getTime() - task.getStartedAt().getTime()) / 1000);
-                facts.add(loc.getValue(J_L.LABEL_TASK_DURATION) + " " + (seconds < 60 ? seconds + " s" : seconds / 60 + " min " + seconds % 60 + " s"));
+                facts.add(loc.getValue(A_L.LABEL_TASK_DURATION) + " " + (seconds < 60 ? seconds + " s" : seconds / 60 + " min " + seconds % 60 + " s"));
             }
         }
         long tokens = steps.stream().map(JoiTaskMessage::getTokenCount).filter(java.util.Objects::nonNull).mapToLong(Long::longValue).sum();
         if (tokens > 0) {
-            facts.add(tokens + " " + loc.getValue(J_L.LABEL_TASK_TOKENS));
+            facts.add(tokens + " " + loc.getValue(A_L.LABEL_TASK_TOKENS));
         }
         Div line = new Div(new Text(String.join(" · ", facts)));
-        line.addClassName(JoiCssStyles.TASK_META);
+        line.addClassName(AssistantCssStyles.TASK_META);
         return line;
     }
 
     /** A block of the details under a small heading. */
-    private Component block(J_L label, Component content) {
+    private Component block(A_L label, Component content) {
         H5 heading = new H5(loc.getValue(label));
         Div block = new Div(heading, content);
-        block.addClassName(JoiCssStyles.TASK_BLOCK);
+        block.addClassName(AssistantCssStyles.TASK_BLOCK);
         return block;
     }
 
@@ -272,7 +294,7 @@ public class JoiTasksPart implements JoiDialogPart {
     private Component transcript(JoiTask task, List<JoiTaskMessage> steps) {
         Div body = new Div();
         if (steps.isEmpty()) {
-            Span none = new Span(loc.getValue(J_L.MSG_TASK_NO_TRANSCRIPT));
+            Span none = new Span(loc.getValue(A_L.MSG_TASK_NO_TRANSCRIPT));
             none.addClassName(CssStyles.HINT_TEXT);
             body.add(none);
         }
@@ -290,7 +312,7 @@ public class JoiTasksPart implements JoiDialogPart {
             }
         }
         if (!told.isEmpty()) {
-            Details instructions = new Details(loc.getValue(J_L.LABEL_TASK_INSTRUCTIONS), new Pre(String.join("\n\n", told)));
+            Details instructions = new Details(loc.getValue(A_L.LABEL_TASK_INSTRUCTIONS), new Pre(String.join("\n\n", told)));
             instructions.addClassName(JoiCssStyles.CHAT_REASONING);
             body.add(instructions);
         }
@@ -301,7 +323,7 @@ public class JoiTasksPart implements JoiDialogPart {
             }
             body.add(round(++number, step, answers));
         }
-        Details transcript = new Details(loc.getValue(J_L.LABEL_TASK_TRANSCRIPT) + " (" + number + ")", body);
+        Details transcript = new Details(loc.getValue(A_L.LABEL_TASK_TRANSCRIPT) + " (" + number + ")", body);
         transcript.setOpened(!task.getStatus().isFinished());
         transcript.setWidthFull();
         return transcript;
@@ -310,17 +332,17 @@ public class JoiTasksPart implements JoiDialogPart {
     /** One step of the model, and the answers of the tools it called. */
     private Component round(int number, JoiTaskMessage step, java.util.Map<String, JoiTaskMessage> answers) {
         Div round = new Div();
-        round.addClassName(JoiCssStyles.TASK_STEP);
+        round.addClassName(AssistantCssStyles.TASK_STEP);
         List<String> head = new ArrayList<>();
-        head.add(loc.getValue(J_L.LABEL_TASK_STEP) + " " + number);
+        head.add(loc.getValue(A_L.LABEL_TASK_STEP) + " " + number);
         if (StringUtils.isNotBlank(step.getModelUsed())) {
             head.add(step.getModelUsed());
         }
         if (step.getTokenCount() != null) {
-            head.add(step.getTokenCount() + " " + loc.getValue(J_L.LABEL_TASK_TOKENS));
+            head.add(step.getTokenCount() + " " + loc.getValue(A_L.LABEL_TASK_TOKENS));
         }
         Div title = new Div(new Text(String.join(" · ", head)));
-        title.addClassName(JoiCssStyles.TASK_STEP_HEAD);
+        title.addClassName(AssistantCssStyles.TASK_STEP_HEAD);
         round.add(title);
         if (StringUtils.isNotBlank(step.getReasoning())) {
             Markdown reasoning = new Markdown(step.getReasoning());
@@ -379,9 +401,9 @@ public class JoiTasksPart implements JoiDialogPart {
 
     private void approveAll() {
         JoiTask task = selection();
-        ServerTool tool = task == null ? null : ServerTool.of(task.getTool());
+        ApprovableTool tool = task == null ? null : tasks.tool(task.getTool());
         if (tool != null) {
-            ConfirmDialog.show(String.format(loc.getValue(J_L.MSG_CONFIRM_APPROVE_ALL), tool.function()),
+            ConfirmDialog.show(String.format(loc.getValue(A_L.MSG_CONFIRM_APPROVE_ALL), tool.function()),
                     () -> run(() -> tasks.autoApprove(joi, tool, true)));
         }
     }
@@ -392,13 +414,13 @@ public class JoiTasksPart implements JoiDialogPart {
             return;
         }
         Dialog dialog = new Dialog();
-        dialog.setHeaderTitle(loc.getValue(J_L.LABEL_TASK_DENY));
+        dialog.setHeaderTitle(loc.getValue(A_L.LABEL_TASK_DENY));
         dialog.setWidth("min(32em, 95vw)");
-        TextField reason = new TextField(loc.getValue(J_L.LABEL_TASK_DENY_REASON));
+        TextField reason = new TextField(loc.getValue(A_L.LABEL_TASK_DENY_REASON));
         reason.setWidthFull();
         dialog.add(reason);
         Button cancel = new Button(loc.getValue(L.LABEL_CANCEL), e -> dialog.close());
-        Button deny = new Button(loc.getValue(J_L.LABEL_TASK_DENY), e -> {
+        Button deny = new Button(loc.getValue(A_L.LABEL_TASK_DENY), e -> {
             dialog.close();
             run(() -> tasks.deny(task, reason.getValue()));
         });

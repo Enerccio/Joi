@@ -8,6 +8,6 @@
 
     <import resource="classpath:META-INF/spring/application-config.xml" />
 
-    <bean class="com.github.enerccio.marginalia.test.TestContextPostProcessor" />
+    <bean class="com.github.enerccio.llm.commons.test.TestContextPostProcessor" />
 
 </beans>

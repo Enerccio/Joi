@@ -4,9 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- Parent of the Joi modules: holds Joi's version and the versions shared with Marginalia's platform. The platform
-       is built from the submodule (marginalia/, pinned commit, see MARGINALIA.md); it keeps its own parent
-       (marginalia-parent) and version. -->
+  <!-- Parent of the Joi modules: holds Joi's version and the versions shared with the platform, llm-vaadin-commons. The
+       platform and the core are built from their submodules (llm-vaadin-commons/, see MARGINALIA.md, and joi-core/, each at a
+       pinned commit); they have no parent POM and keep their own versions. -->
   <groupId>io.github.enerccio</groupId>
   <artifactId>joi-parent</artifactId>
   <version>0.1.0-SNAPSHOT</version>
@@ -14,8 +14,12 @@
   <name>joi-parent</name>
 
   <modules>
-    <module>marginalia/marginalia/platform</module>
+    <module>llm-vaadin-commons/protocol</module>
+    <module>llm-vaadin-commons</module>
+    <module>joi-core/protocol</module>
     <module>joi-protocol</module>
+    <module>joi-sherpa</module>
+    <module>joi-core</module>
     <module>joi-server</module>
     <module>joi-node</module>
     <module>joi-extensions</module>
@@ -26,16 +30,18 @@
     <java.version>25</java.version>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
-    <!-- the version of marginalia-platform in the submodule; the versions below follow its POM -->
-    <marginalia.version>1.9.0</marginalia.version>
+    <!-- the version of llm-vaadin-commons in the submodule; the versions below follow its POM -->
+    <llm-vaadin-commons.version>1.1.0</llm-vaadin-commons.version>
+    <!-- the version of the core and of its protocol in the submodule joi-core -->
+    <joi-core.version>0.1.0</joi-core.version>
     <vaadin.version>25.2.3</vaadin.version>
     <spring.version>7.0.8</spring.version>
     <junit.version>6.0.3</junit.version>
     <aspectj.version>1.9.25.1</aspectj.version>
     <jetty.version>12.1.14</jetty.version>
-    <!-- the renderer page's npm step (joi-node, profile fx): offline from the npm cache on the development machine, the
-         continuous integration sets npm.mode to prefer-offline (the value of the flag); npm.cmd on Windows -->
-    <npm.mode>--offline</npm.mode>
+    <!-- the renderer page's npm step (joi-node, profile fx): the npm cache first, the network for what is missing (the value is a flag
+         of npm install: offline, prefer-offline or prefer-online, with two dashes in front); npm.cmd on Windows -->
+    <npm.mode>--prefer-offline</npm.mode>
     <npm.executable>npm</npm.executable>
     <!-- the node's JavaFX app (joi-node, profile fx) and the desktop app (joi-desktop) -->
     <javafx.version>25</javafx.version>
@@ -49,8 +55,24 @@
     <dependencies>
       <dependency>
         <groupId>io.github.enerccio</groupId>
+        <artifactId>joi-core-protocol</artifactId>
+        <version>${joi-core.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.enerccio</groupId>
         <artifactId>joi-protocol</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.enerccio</groupId>
+        <artifactId>joi-core</artifactId>
+        <version>${joi-core.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.enerccio</groupId>
+        <artifactId>joi-core</artifactId>
+        <version>${joi-core.version}</version>
+        <type>test-jar</type>
       </dependency>
       <dependency>
         <groupId>org.junit</groupId>
@@ -68,13 +90,13 @@
       </dependency>
       <dependency>
         <groupId>io.github.enerccio</groupId>
-        <artifactId>marginalia-platform</artifactId>
-        <version>${marginalia.version}</version>
+        <artifactId>llm-vaadin-commons</artifactId>
+        <version>${llm-vaadin-commons.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.enerccio</groupId>
-        <artifactId>marginalia-platform</artifactId>
-        <version>${marginalia.version}</version>
+        <artifactId>llm-vaadin-commons</artifactId>
+        <version>${llm-vaadin-commons.version}</version>
         <type>test-jar</type>
       </dependency>
     </dependencies>
@@ -88,6 +110,32 @@
       <id>desktop</id>
       <modules>
         <module>joi-desktop</module>
+      </modules>
+    </profile>
+
+    <!-- The client app (joi-client): the node alone as a native app, no server. Build: mvn -B -DskipTests -Pfx,client package -pl joi-client -am -->
+    <profile>
+      <id>client</id>
+      <modules>
+        <module>joi-client</module>
+      </modules>
+    </profile>
+
+    <!-- The iOS app (joi-ios): Xcode and XcodeGen, macOS only. Build: mvn -Pswift,ios verify -pl joi-ios -am
+         (swift: the protocol's Swift package, written by joi-protocol), see joi-ios/pom.xml and manual/developer/ios-app.md. -->
+    <profile>
+      <id>ios</id>
+      <modules>
+        <module>joi-ios</module>
+      </modules>
+    </profile>
+
+    <!-- The Android app (joi-android): the Android SDK (ANDROID_HOME) and Gradle's wrapper. Build: mvn -Pandroid verify -pl joi-android -am
+         (after a schema change, mvn -Pkotlin process-test-classes -pl joi-protocol writes the Kotlin module first), see joi-android/pom.xml and manual/developer/android-app.md. -->
+    <profile>
+      <id>android</id>
+      <modules>
+        <module>joi-android</module>
       </modules>
     </profile>
 
