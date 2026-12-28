@@ -22,7 +22,7 @@ COPY joi-extensions /build/joi-extensions
 RUN find /build -mindepth 2 -type f ! -name pom.xml -delete \
     && find /build -mindepth 1 -depth -type d -empty -delete
 
-FROM maven:3.9-eclipse-temurin-25 AS builder
+FROM maven:3.10.2-eclipse-temurin-27 AS builder
 
 # libatomic: the Node.js that Vaadin downloads for the frontend build needs it (from Node 26 on), the Maven image has none
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
