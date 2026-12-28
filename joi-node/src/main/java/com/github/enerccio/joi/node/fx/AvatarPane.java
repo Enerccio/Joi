@@ -41,6 +41,11 @@ class AvatarPane extends BorderPane {
     private Consumer<Boolean> onLookingGlass = on -> {
     };
 
+    /** Whether the body she is in now has the animation. */
+    boolean has(String id) {
+        return id != null && names.containsKey(id);
+    }
+
     /** Her animations' names, of the body she is in now. */
     void names(Map<String, String> names) {
         this.names = names;
@@ -131,7 +136,24 @@ class AvatarPane extends BorderPane {
         this.onAnimationEnded = onAnimationEnded;
     }
 
+    /** Her mood and its face, as the server says it ({@code mood} frame): the page shows it on her face. */
+    void mood(com.github.enerccio.joi.protocol.node.MoodState mood) {
+        renderer.mood(mood);
+    }
+
+    /** An expression she shows for a few seconds ({@code expression} frame): the page holds it on her face. */
+    void expression(com.github.enerccio.joi.protocol.node.ShowExpression shown) {
+        renderer.expression(shown);
+    }
+
     void state(AvatarDirector.State next) {
+        // her eyes follow what she does: shut while she sleeps (slowly as she falls asleep), open again as she wakes up
+        switch (next) {
+            case SLEEPING -> renderer.eyes("closed", 0.4);
+            case FALLING_ASLEEP -> renderer.eyes("closed", 3);
+            case WAKING_UP -> renderer.eyes("auto", 1.5);
+            default -> renderer.eyes("auto", 0.25);
+        }
         state.setText(switch (next) {
             case IDLE -> "waiting";
             case SLEEPING -> "asleep";
@@ -139,6 +161,21 @@ class AvatarPane extends BorderPane {
             case TALKING -> "talking";
             case FALLING_ASLEEP -> "falling asleep";
         });
+    }
+
+    /** A piece of her voice is coming: the page reads her mouth from it. */
+    void speech(long number, String base64) {
+        renderer.speech(number, base64);
+    }
+
+    /** The piece plays now. */
+    void speechStarted(long number, long at) {
+        renderer.speechStarted(number, at);
+    }
+
+    /** Her speech is over or stopped. */
+    void speechStopped() {
+        renderer.speechStopped();
     }
 
     void play(String id, boolean loop) {

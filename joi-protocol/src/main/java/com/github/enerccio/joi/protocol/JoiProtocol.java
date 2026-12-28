@@ -1,23 +1,26 @@
 package com.github.enerccio.joi.protocol;
 
 /**
- * The version and the paths of Joi's API. The JSON Schemas and the OpenAPI description in {@code joi-protocol/} (in this JAR)
- * are the source of truth; the records of {@link com.github.enerccio.joi.protocol.http},
- * {@link com.github.enerccio.joi.protocol.oauth} and {@link com.github.enerccio.joi.protocol.node} follow them (checked by a test).
+ * The version and the paths of Joi's API. It is the core's API ({@link CoreProtocol}, the JAR {@code joi-core-protocol}) and what
+ * the assistant adds: tasks, offered files, hooks and the node WebSocket. The JSON Schemas and the descriptions
+ * ({@code openapi.yaml}, {@code asyncapi.yaml}) in {@code joi-protocol/}, a folder of both JARs, are the source of truth; the records of
+ * {@link com.github.enerccio.joi.protocol.http} and {@link com.github.enerccio.joi.protocol.node} follow them (checked by a test). The login of clients (the OAuth device login,
+ * the local token, the pairing link) is the platform's: {@link com.github.enerccio.llm.commons.protocol.auth.AuthProtocol} and the
+ * records of its package (the JAR {@code llm-vaadin-commons-protocol}).
  * <p>
  * Versioning: {@code major.minor}. A minor version only adds fields, calls and events; clients ignore what they do not
  * know. A new major version gets a new path ({@code /api/v2}).
  */
 public final class JoiProtocol {
 
-    /** The version this JAR describes: the HTTP API and the node WebSocket ({@link #NODE}, since 1.2). */
-    public static final String VERSION = "1.8";
+    /** The version of the API, one for the core's calls, Joi's and the node WebSocket ({@link #NODE}, since 1.2). */
+    public static final String VERSION = CoreProtocol.VERSION;
 
     /** The version of the node WebSocket. */
     public static final String NODE_VERSION = VERSION;
 
     /** The calls of the API; {@code GET} of it is the {@link com.github.enerccio.joi.protocol.http.ServerInfo} and needs no auth. */
-    public static final String API = "/api/v1";
+    public static final String API = CoreProtocol.API;
 
     /**
      * The node WebSocket: {@code GET} with {@code Upgrade: websocket}, authenticated as the API (or by
@@ -26,29 +29,8 @@ public final class JoiProtocol {
      */
     public static final String NODE = API + "/node";
 
-    /** The OAuth 2.0 endpoints (device authorization grant, RFC 8628, and refresh tokens). */
-    public static final String OAUTH = "/oauth";
-
-    public static final String DEVICE_AUTHORIZATION = OAUTH + "/device_authorization";
-
-    public static final String TOKEN = OAUTH + "/token";
-
-    /**
-     * The token of a node on the server's own machine (since 1.8): {@code POST} over the server's local socket (a Unix domain
-     * socket in the data folder; the desktop app opens it) gives a {@link com.github.enerccio.joi.protocol.oauth.LocalToken} with no
-     * key and no login, the socket being the proof that the caller is on the machine and may read the data folder. A call that did
-     * not arrive on that socket is answered as an unknown path.
-     */
-    public static final String LOCAL = OAUTH + "/local";
-
-    /** The OAuth metadata of the server (RFC 8414). */
-    public static final String OAUTH_METADATA = "/.well-known/oauth-authorization-server";
-
-    /** The grant type of a device (RFC 8628). */
-    public static final String DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
-
     /** The media type of a streamed chat (server-sent events). */
-    public static final String EVENT_STREAM = "text/event-stream";
+    public static final String EVENT_STREAM = CoreProtocol.EVENT_STREAM;
 
     private JoiProtocol() {
     }

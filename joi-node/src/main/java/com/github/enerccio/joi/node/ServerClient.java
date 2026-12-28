@@ -1,11 +1,13 @@
 package com.github.enerccio.joi.node;
 
+import com.github.enerccio.llm.commons.protocol.auth.AuthProtocol;
 import com.github.enerccio.joi.protocol.JoiProtocol;
 import com.github.enerccio.joi.protocol.http.ApiError;
 import com.github.enerccio.joi.protocol.http.AutoApprovalList;
 import com.github.enerccio.joi.protocol.http.BodyInfo;
 import com.github.enerccio.joi.protocol.http.ChatHistory;
 import com.github.enerccio.joi.protocol.http.Download;
+import com.github.enerccio.joi.protocol.http.ImageUpload;
 import com.github.enerccio.joi.protocol.http.JoiInfo;
 import com.github.enerccio.joi.protocol.http.JoiList;
 import com.github.enerccio.joi.protocol.http.Me;
@@ -15,10 +17,10 @@ import com.github.enerccio.joi.protocol.http.TaskDenial;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
 import com.github.enerccio.joi.protocol.http.TaskList;
 import com.github.enerccio.joi.node.local.UnixHttp;
-import com.github.enerccio.joi.protocol.oauth.DeviceAuthorization;
-import com.github.enerccio.joi.protocol.oauth.LocalToken;
-import com.github.enerccio.joi.protocol.oauth.OAuthError;
-import com.github.enerccio.joi.protocol.oauth.TokenResponse;
+import com.github.enerccio.llm.commons.protocol.auth.DeviceAuthorization;
+import com.github.enerccio.llm.commons.protocol.auth.LocalToken;
+import com.github.enerccio.llm.commons.protocol.auth.OAuthError;
+import com.github.enerccio.llm.commons.protocol.auth.TokenResponse;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 
@@ -140,13 +142,71 @@ public class ServerClient {
 
     /** Her latest {@code limit} exchanges, oldest first (since 1.3). */
     public ChatHistory history(String joi, int limit) throws IOException, InterruptedException {
-        return get(JoiProtocol.API + "/jois/" + joi + "/chat?limit=" + limit, ChatHistory.class, true);
+        return history(joi, limit, null);
+    }
+
+    /** {@code limit} exchanges before the message {@code before} (its id), oldest first; null for the latest. The window slides back by the first id. */
+    public ChatHistory history(String joi, int limit, String before) throws IOException, InterruptedException {
+        return get(JoiProtocol.API + "/jois/" + joi + "/chat?limit=" + limit
+                + (before == null ? "" : "&before=" + URLEncoder.encode(before, StandardCharsets.UTF_8)), ChatHistory.class, true);
+    }
+
+    /**
+     * An image of the chat ({@code ChatEntry.images}, {@code toolImages}): from the cache when it holds it (an image never
+     * changes), else downloaded into it, streamed to a temp file first.
+     */
+    public Path image(String id) throws IOException, InterruptedException {
+        if (id == null || !id.matches("[A-Za-z0-9_-]{1,80}")) {
+            // it names the file in the cache: anything else could lead out of it
+            throw new IOException("Not an image id: " + id);
+        }
+        Path dir = settings.cache().resolve("images");
+        Files.createDirectories(dir);
+        Path target = dir.resolve(id + ".jpg");
+        if (Files.exists(target)) {
+            return target;
+        }
+        String path = JoiProtocol.API + "/images/" + id;
+        String authorization = authorization();
+        int status;
+        InputStream content;
+        if (unix != null) {
+            UnixHttp.Stream stream = unix.open("GET", path, authorization == null ? Map.of() : Map.of("Authorization", authorization), null);
+            status = stream.status();
+            content = stream.body();
+        } else {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).timeout(Duration.ofSeconds(60)).GET();
+            if (authorization != null) {
+                request.header("Authorization", authorization);
+            }
+            HttpResponse<InputStream> response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            status = response.statusCode();
+            content = response.body();
+        }
+        if (status != 200) {
+            try (InputStream body = content) {
+                answer(new Answer(status, new String(body.readAllBytes(), StandardCharsets.UTF_8)), Void.class);
+            }
+        }
+        Path temp = Files.createTempFile(dir, "image", ".part");
+        try {
+            try (InputStream in = content) {
+                Files.copy(in, temp, StandardCopyOption.REPLACE_EXISTING);
+            }
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return target;
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     /** The body she is in, null for none. */
     public BodyInfo body(String joi) throws IOException, InterruptedException {
         try {
-            return get(JoiProtocol.API + "/jois/" + joi + "/body", BodyInfo.class, true);
+            // the body of the profile this node is in (its stable id says which: the server keeps the assignment)
+            String node = settings.node().nodeId;
+            return get(JoiProtocol.API + "/jois/" + joi + "/body" + (node == null ? ""
+                    : "?node=" + java.net.URLEncoder.encode(node, java.nio.charset.StandardCharsets.UTF_8)), BodyInfo.class, true);
         } catch (ServerException e) {
             if (e.status() == 404 && "no_body".equals(e.code())) {
                 return null;
@@ -218,6 +278,42 @@ public class ServerClient {
     public AutoApprovalList autoApprove(String joi, String tool, boolean on) throws IOException, InterruptedException {
         return callJson(on ? "PUT" : "DELETE", JoiProtocol.API + "/jois/" + joi + "/auto-approved/" + URLEncoder.encode(tool, StandardCharsets.UTF_8),
                 null, AutoApprovalList.class);
+    }
+
+    /**
+     * Gives the server an image to look at with the next message: the file is streamed from the disk, never read whole (the server
+     * keeps it as a scaled JPEG). The id is for {@code say}'s {@code images}.
+     *
+     * @throws ServerException {@code bad_image} for a file the server cannot read, {@code too large} (413) for more than 20 MB
+     */
+    public ImageUpload uploadImage(String joi, Path file) throws IOException, InterruptedException {
+        String path = JoiProtocol.API + "/jois/" + joi + "/images";
+        String type = Files.probeContentType(file) == null ? "application/octet-stream" : Files.probeContentType(file);
+        String used = settings.credentials().authorization();
+        Answer response = sendFile(path, type, file, used);
+        if (response.status() == 401 && refreshAfter(used)) {
+            response = sendFile(path, type, file, settings.credentials().authorization());
+        }
+        return answer(response, ImageUpload.class);
+    }
+
+    private Answer sendFile(String path, String contentType, Path file, String authorization) throws IOException, InterruptedException {
+        if (unix != null) {
+            Map<String, String> headers = new LinkedHashMap<>();
+            headers.put("Content-Type", contentType);
+            if (authorization != null) {
+                headers.put("Authorization", authorization);
+            }
+            UnixHttp.Reply reply = unix.sendFile("POST", path, headers, file, Duration.ofSeconds(120));
+            return new Answer(reply.status(), reply.body());
+        }
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).timeout(Duration.ofSeconds(120))
+                .header("Content-Type", contentType).POST(HttpRequest.BodyPublishers.ofFile(file));
+        if (authorization != null) {
+            request.header("Authorization", authorization);
+        }
+        HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return new Answer(response.statusCode(), response.body());
     }
 
     private <T> T postJson(String path, Object body, Class<T> type) throws IOException, InterruptedException {
@@ -369,13 +465,66 @@ public class ServerClient {
         }
     }
 
+    /**
+     * A file she offered ({@code FileOffer.path}, protocol 1.22), streamed into the target through a temporary file next to it, which
+     * replaces the target once it is whole.
+     *
+     * @param progress the bytes so far, as they come (may be null)
+     */
+    public void offeredFile(com.github.enerccio.joi.protocol.node.FileOffer offer, Path target, LongConsumer progress) throws IOException, InterruptedException {
+        String path = offer.path();
+        if (path == null || !path.startsWith(JoiProtocol.API + "/jois/") || path.contains("..")) {
+            throw new IOException("Not an address of an offer: " + path);
+        }
+        String authorization = authorization();
+        int status;
+        InputStream content;
+        if (unix != null) {
+            UnixHttp.Stream stream = unix.open("GET", path, authorization == null ? Map.of() : Map.of("Authorization", authorization), null);
+            status = stream.status();
+            content = stream.body();
+        } else {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).GET();
+            if (authorization != null) {
+                request.header("Authorization", authorization);
+            }
+            HttpResponse<InputStream> response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            status = response.statusCode();
+            content = response.body();
+        }
+        if (status != 200) {
+            try (InputStream body = content) {
+                answer(new Answer(status, new String(body.readAllBytes(), StandardCharsets.UTF_8)), Void.class);
+            }
+        }
+        Path folder = target.toAbsolutePath().getParent();
+        Files.createDirectories(folder);
+        Path temp = Files.createTempFile(folder, ".joi-offer", ".part");
+        try {
+            try (InputStream in = content; OutputStream out = Files.newOutputStream(temp)) {
+                byte[] buffer = new byte[64 * 1024];
+                long total = 0;
+                for (int read; (read = in.read(buffer)) >= 0; ) {
+                    out.write(buffer, 0, read);
+                    total += read;
+                    if (progress != null) {
+                        progress.accept(total);
+                    }
+                }
+            }
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
     // ----------------------------------------------------------------------------------------------------------------
     // OAuth device grant (RFC 8628)
     // ----------------------------------------------------------------------------------------------------------------
 
     /** Asks for a code the user approves in the server's UI. */
     public DeviceAuthorization startDeviceGrant(String nodeName) throws IOException, InterruptedException {
-        Answer response = post(JoiProtocol.DEVICE_AUTHORIZATION,
+        Answer response = post(AuthProtocol.DEVICE_AUTHORIZATION,
                 Map.of("client_id", CLIENT_ID, "client_name", "Joi node " + nodeName));
         if (response.status() != 200) {
             throw oauthError(response);
@@ -388,7 +537,7 @@ public class ServerClient {
      * ({@code authorization_pending}, {@code slow_down}); a refused or expired code throws.
      */
     public boolean pollDeviceGrant(String deviceCode) throws IOException, InterruptedException {
-        Answer response = post(JoiProtocol.TOKEN, Map.of("grant_type", JoiProtocol.DEVICE_CODE_GRANT,
+        Answer response = post(AuthProtocol.TOKEN, Map.of("grant_type", AuthProtocol.DEVICE_CODE_GRANT,
                 "device_code", deviceCode, "client_id", CLIENT_ID));
         if (response.status() == 200) {
             store(GSON.fromJson(response.body(), TokenResponse.class));
@@ -420,7 +569,7 @@ public class ServerClient {
         // with the refreshes: a new local token replaces the one another call is using
         synchronized (REFRESHING) {
             NodeSettings.Node node = settings.node();
-            Answer response = post(JoiProtocol.LOCAL, Map.of("client_id", CLIENT_ID + "-" + node.nodeId, "client_name", "Joi node " + node.name));
+            Answer response = post(AuthProtocol.LOCAL, Map.of("client_id", CLIENT_ID + "-" + node.nodeId, "client_name", "Joi node " + node.name));
             if (response.status() != 200) {
                 throw oauthError(response);
             }
@@ -440,7 +589,7 @@ public class ServerClient {
             return;
         }
         NodeSettings.Credentials credentials = settings.credentials();
-        Answer response = post(JoiProtocol.TOKEN, Map.of("grant_type", "refresh_token",
+        Answer response = post(AuthProtocol.TOKEN, Map.of("grant_type", AuthProtocol.REFRESH_TOKEN_GRANT,
                 "refresh_token", credentials.refreshToken, "client_id", CLIENT_ID));
         if (response.status() != 200) {
             // the pair is no longer good: the user pairs the node again

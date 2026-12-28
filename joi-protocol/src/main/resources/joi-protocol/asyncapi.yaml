@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Joi node WebSocket
-  version: "1.8"
+  version: "1.22"
   description: |
     The live connection between a node and a Joi server: who the node is, the tools it offers and their calls, the
     user talking to her through it and her answer in text and speech, approvals, and what changes on the server. The
@@ -23,14 +23,21 @@ info:
     2. The server answers `welcome`, or `error` and closes (see the close codes).
     3. The node sends its `manifest`, and again whenever it changes (a higher `version`). Its tools are offered to
        her as `<name>__<tool>` from then on (model APIs allow no dots in names), and stop being offered when the connection closes.
+       A tool with `keepResult` (since 1.18) has her calls of it and what it answered kept in her history: her later prompts give
+       them again, so she can go on from what she read (a file, a page). Leave it out for a tool that only does something.
+       A tool with `privateOnly` (since 1.20) is offered only in her turns in privacy mode (private turns, on a model the server has
+       marked private): the user marked it private on the node, so neither its calls nor what it answers reach an external model.
     4. Then, in any order:
        - **Talking.** The node sends `say` with an `id`: that id is the turn. The server answers with frames whose
          `ref` is that id: `reasoning` and `text` pieces while the model writes, `tool` when she used a tool,
          `reply` when the text is whole and stored, `audio` pieces (each a whole file, play them in order), then
          `done`. `error` ends a turn that failed or was stopped (`stopped`). Turns of one assistant run one at a
-         time: a `say` while another turn runs waits. `stop` stops a turn of this node (barge-in). The server may
+         time: a `say` while another turn runs waits. **Images** (since 1.11): `say.images` lists the ids of images the node
+         gave the HTTP call `POST /api/v1/jois/{id}/images` (streamed from the disk, with the same credentials), at most 4;
+         she looks at them with the words, which may be empty then. When she cannot (`JoiInfo.images` is false) the answer
+         is an `error` `no_vision` and nothing is stored. `stop` stops a turn of this node (barge-in). The server may
          start a turn itself with `turn` (its id and the cause: `first_boot` when she wakes up for the very first
-         time, `connected` when the user is back, sent after the manifest, but not for a `hello` with `resumed`); her answer
+         time, `connected` when the user is back, sent after the manifest, but not for a `hello` with `resumed`, nor for a phone back within its window); her answer
          follows the same way.
        - **Where she is shown** (since 1.4). The node sends `display` when the user moves her onto a Looking Glass or
          back into the node's window; the server starts her turn about it (`turn` with the cause
@@ -58,6 +65,44 @@ info:
          chooses an animation to play (her `play_animation` function, which she is asked to use often): outside any
          turn's frames, while her turn runs. The node plays it once on top of what she is doing (waiting, talking) and
          goes back to that when it is over; it ignores one it does not have in the body's `.joia`.
+       - **Her mood** (since 1.10). The server sends `mood` (a `MoodState`: the mood's key and name, and how it shows on her
+         face: `expression` happy, sad, angry, relaxed or surprised, its `weight` 0 to 1, and `eyes` half or wide) after the
+         node's manifest, and each time her mood changes: the daily roll, the user switching it in her dialog, she
+         choosing it with her `set_mood` function, the user editing the mood. The node shows it as a soft expression on
+         her body; an animation's own face and her state (shut eyes while she sleeps) win over it. It may ignore it.
+       - **Her stance** (since 1.17). The server sends `stance` (a `StanceState`: the animation's uuid and name, both null
+         for none) after the node's manifest and each time it changes: she takes one with her `set_stance` function
+         (dancing, sitting, a pose she holds), changes it, or ends it with `end_stance` or the user ends it in her dialog.
+         It is kept on the server, so it outlives turns, reconnects and restarts. While she has one, the node plays it
+         looped in place of her idle and talking animations: talking does not interrupt it, and her mouth, mood and
+         expressions go on over it. It wins over her gestures: the node ignores an `animation` frame while it is on
+         (the server refuses her `play_animation` then and sends none). Asleep, falling asleep
+         and waking up win over it, and she is back in it when she is awake. A node that does not have the animation in
+         the body's `.joia` (another body) plays as with none.
+       - **Her expressions** (since 1.15). The server sends `expression` (a `ShowExpression`: the name of an expression of
+         her model, its `weight` 0 to 1, how many `seconds` it is held, at most 60) when she chooses one with her
+         `set_expression` function, outside any turn's frames. The node fades it in over her mood's face, holds it and
+         fades it out; it wins over the mood's and an animation's expression while it is held, not over the eyes of her
+         state. A null `expression` ends the one shown. The node ignores an expression the model does not have.
+       - **Privacy mode** (since 1.19). `privacy` (a `PrivacyState`: `on`, and `since` when it was turned on) goes both ways.
+         The server sends it after the node's manifest and each time the mode changes: the user switches it in the web UI or
+         on a node, or she switches it with her `set_privacy_mode` function when asked; every node of hers gets it, the one
+         that switched it too. A node sends it (`on` only) to turn the mode on or off; when the user has no private chat
+         model the server answers `error` (`conflict`) with the frame's id and the mode stays off. While it is on, what is
+         said is private: her turns run on a model marked private (on the user's own network), and private messages, the
+         full text of the summaries and private memories are never sent to an external model. A node shows the mode (a lock)
+         and offers the switch, or ignores the frame.
+       - **Her outfits** (since 1.12). `GET .../body` lists the body's outfits (`BodyInfo.outfits`: id, name, description, and
+         which one she `worn`). The node sends `outfit` (an `OutfitSwitch`: the outfit's id) when the user puts one on. The server
+         keeps it in the profile of the node, tells her as it does a part (a turn with the cause `part_switched`, her events), and
+         sends the `event` `body` to every node of that profile, the sender too: the node shows the outfit when it reads her body
+         again. An outfit the body does not have is answered by `error` (`bad_message`) with the frame's id.
+       - **Profiles** (since 1.12). The user may give her profiles (home, work), each with its own body and state of its
+         parts, and assign each node to one by the `nodeId` of its `hello`. A node needs nothing for it but to read her
+         body with `?node=<its nodeId>` (`GET .../body`): the server sends it the `event` `body` only when its own profile
+         changed, and a part or an outfit it switches changes its profile only. What she is told follows the profile of the
+         node that talks to her: a turn from a node in another profile than her last turn says she moved (with how she looks
+         there), and a change in a profile she is not in is not told as it happens.
        - **Notes in her conversation** (since 1.6). The server sends `log` (id, time, kind, text) when something should be
          seen in the transcript without being said to her: the user's approval of a task of hers, for one. It is not an
          exchange: it is never given to the model and does not count as her being talked to. A node shows it or ignores
@@ -75,14 +120,24 @@ info:
          exactly one `tool_result`. Each frame about a call restarts its timeout; an approval that is asked waits for
          the user. `tool_cancel` says the result is no longer wanted; the node still answers, `cancelled` when it
          stopped in time. Calls may overlap.
+         A result may come with **pictures** (since 1.14): the node uploads each first with the image upload of the HTTP
+         API (`POST /api/v1/jois/{id}/images`, the same limits as the chat's) and puts the ids into `tool_result.images`
+         (at most 4). The server shows them to her after the results of the round: as pictures when her chat model takes
+         images, else described by the user's multimodal model. They are for that turn; an id that is not the user's is left out.
+       - **A file for the user** (since 1.22). A node that can save a file for the user offers the tool `offer_file` in its
+         manifest; its arguments are a `FileOffer` (the offer's id, the file's name, size and type, her note, `path`, `expiresAt`).
+         The server calls it when she offers a file of her workspace (her function `offer_file`). The node shows the offer and
+         answers at once (`ok`: the user was shown it), without waiting for the user. When the user takes it, the node downloads
+         it from `path` (relative to the server's address, `GET /api/v1/jois/{id}/offers/{offer}` of the HTTP API, with the same
+         credentials) and saves it where the user chooses; a dismissed offer downloads nothing.
        - **Events.** The server sends `event` when something the node may show changed (`body`, `joi`).
        - **Heartbeat.** Either side sends `ping` (with an `id`); the other answers `pong` with that `ref`. Send a
          frame at least every `welcome.heartbeatSeconds`; a connection silent for twice that is closed.
 
     **Errors.** A frame that cannot be taken is answered by `error` (`ApiError`) with its `ref`; the connection stays
     open. Codes: `bad_message` (not a frame, or data not valid by its schema), `not_found` (an unknown turn or call),
-    `no_model`, `model_failed`, `stopped`, `internal`. Close codes:
-    - `4001` unauthorized: no or bad credentials.
+    `no_model`, `no_vision`, `bad_image`, `model_failed`, `stopped`, `internal`. Close codes:
+    - `4001` unauthorized: no or bad credentials, or a token without the scope WRITE.
     - `4002` unsupported version: the major version of `hello.protocol` is not served (the reason names the ones that
       are).
     - `4003` replaced: the same node connected again for the same assistant.
@@ -107,6 +162,12 @@ info:
     reason), and it starts her turn with the cause `server_restarted`, once for her however many nodes come back, with
     how long it was gone: she can react to it. A node that only lost the network gets no such turn.
 
+    **A phone that comes back soon.** The system unloads a phone app that sits idle, and it starts anew when the user
+    opens it: `hello` without `resumed`. A node whose `kind` is `phone` or `tablet` that left and says `hello` again with
+    the same `nodeId` within the user's window (a setting of the server, 10 minutes by default) is not greeted, and what
+    the server had gathered to tell her on the lost connection is told on the new one. Its tool calls failed when it left.
+    Other kinds, and a phone back after the window, are greeted as any new connection.
+
     **A task of hers that ended** (since 1.6). She searches the web and reads pages through tasks of the stronger model that
     run after her reply. When one ends, the server starts her turn with the cause `task_ended` on one of her nodes (what
     ended in a burst is told in one turn), also for what ended while no node was connected, when the node connects. The
@@ -114,7 +175,8 @@ info:
 
     **What happened while no node was connected** (since 1.7). The events that waited (the user changed her body, her
     outfit, her name or her personality in the server's UI) are told when a node connects, in one turn with the cause
-    `events_waited`, after the greeting. They are **merged** first: a part switched five times is one change from the
+    `events_waited`; when the node is greeted, they are told in the greeting's turn instead (its cause stays `connected`,
+    `first_boot` or `server_restarted`), and so are the summaries due as it connects. They are **merged** first: a part switched five times is one change from the
     first state to the last, a value that ended where it began is nothing, what is about a body that is gone or older than
     a week is left out. The node plays it as a plain turn.
 
@@ -145,10 +207,15 @@ channels:
       say: { $ref: "#/components/messages/say" }
       stop: { $ref: "#/components/messages/stop" }
       display: { $ref: "#/components/messages/display" }
+      outfit: { $ref: "#/components/messages/outfit" }
       part: { $ref: "#/components/messages/part" }
       part_kept: { $ref: "#/components/messages/part_kept" }
       part_refused: { $ref: "#/components/messages/part_refused" }
       animation: { $ref: "#/components/messages/animation" }
+      mood: { $ref: "#/components/messages/mood" }
+      stance: { $ref: "#/components/messages/stance" }
+      expression: { $ref: "#/components/messages/expression" }
+      privacy: { $ref: "#/components/messages/privacy" }
       log: { $ref: "#/components/messages/log" }
       task: { $ref: "#/components/messages/task" }
       reasoning: { $ref: "#/components/messages/reasoning" }
@@ -178,9 +245,11 @@ operations:
       - { $ref: "#/channels/node/messages/stop" }
       - { $ref: "#/channels/node/messages/display" }
       - { $ref: "#/channels/node/messages/part" }
+      - { $ref: "#/channels/node/messages/outfit" }
       - { $ref: "#/channels/node/messages/tool_progress" }
       - { $ref: "#/channels/node/messages/tool_result" }
       - { $ref: "#/channels/node/messages/approval" }
+      - { $ref: "#/channels/node/messages/privacy" }
       - { $ref: "#/channels/node/messages/ping" }
       - { $ref: "#/channels/node/messages/pong" }
   nodeReceives:
@@ -193,6 +262,10 @@ operations:
       - { $ref: "#/channels/node/messages/part_kept" }
       - { $ref: "#/channels/node/messages/part_refused" }
       - { $ref: "#/channels/node/messages/animation" }
+      - { $ref: "#/channels/node/messages/mood" }
+      - { $ref: "#/channels/node/messages/stance" }
+      - { $ref: "#/channels/node/messages/expression" }
+      - { $ref: "#/channels/node/messages/privacy" }
       - { $ref: "#/channels/node/messages/log" }
       - { $ref: "#/channels/node/messages/task" }
       - { $ref: "#/channels/node/messages/reasoning" }
@@ -242,6 +315,10 @@ components:
       name: part
       summary: The user put a part of her body in another state (since 1.5)
       payload: { $ref: "#/components/schemas/partFrame" }
+    outfit:
+      name: outfit
+      summary: The user put an outfit of her body on, on the node (since 1.12)
+      payload: { $ref: "#/components/schemas/outfitFrame" }
     part_kept:
       name: part_kept
       summary: The server kept a part in the state the node asked for (since 1.5)
@@ -254,6 +331,22 @@ components:
       name: animation
       summary: She plays an animation now, her own choice (since 1.5)
       payload: { $ref: "#/components/schemas/animationFrame" }
+    mood:
+      name: mood
+      summary: Her mood now and how it shows on her face (since 1.10)
+      payload: { $ref: "#/components/schemas/moodFrame" }
+    stance:
+      name: stance
+      summary: The animation she holds now, looped in place of idle and talking, or none (since 1.17)
+      payload: { $ref: "#/components/schemas/stanceFrame" }
+    privacy:
+      name: privacy
+      summary: Privacy mode, on or off; the server tells the nodes, a node switches it (since 1.19)
+      payload: { $ref: "#/components/schemas/privacyFrame" }
+    expression:
+      name: expression
+      summary: She shows an expression on her face for a few seconds, her own choice (since 1.15)
+      payload: { $ref: "#/components/schemas/expressionFrame" }
     log:
       name: log
       summary: A note in her conversation, not given to the model (since 1.6)
@@ -320,7 +413,7 @@ components:
       payload: { $ref: "#/components/schemas/emptyFrame" }
     error:
       name: error
-      summary: A frame that could not be taken (ref is it), or the end of a failed turn (ref is the turn)
+      summary: "A frame that could not be taken (ref is it), the end of a failed turn (ref is the turn), or, with no ref, a fault of the assistant the node is told about (code no_model: she has no chat model, so the server starts no greeting turn)"
       payload: { $ref: "#/components/schemas/errorFrame" }
   schemas:
     helloFrame:
@@ -363,6 +456,11 @@ components:
         - $ref: "schemas/Frame.schema.json"
         - properties: { type: { const: part }, id: { type: string }, data: { $ref: "schemas/PartSwitch.schema.json" } }
           required: [ data ]
+    outfitFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: outfit }, id: { type: string }, data: { $ref: "schemas/OutfitSwitch.schema.json" } }
+          required: [ data ]
     partKeptFrame:
       allOf:
         - $ref: "schemas/Frame.schema.json"
@@ -377,6 +475,26 @@ components:
       allOf:
         - $ref: "schemas/Frame.schema.json"
         - properties: { type: { const: animation }, data: { $ref: "schemas/PlayAnimation.schema.json" } }
+          required: [ data ]
+    moodFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: mood }, data: { $ref: "schemas/MoodState.schema.json" } }
+          required: [ data ]
+    stanceFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: stance }, data: { $ref: "schemas/StanceState.schema.json" } }
+          required: [ data ]
+    privacyFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: privacy }, data: { $ref: "schemas/PrivacyState.schema.json" } }
+          required: [ data ]
+    expressionFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: expression }, data: { $ref: "schemas/ShowExpression.schema.json" } }
           required: [ data ]
     logFrame:
       allOf:

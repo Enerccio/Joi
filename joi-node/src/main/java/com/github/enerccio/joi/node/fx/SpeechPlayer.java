@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Base64;
 import java.util.Queue;
+import java.util.function.BiConsumer;
 
 /**
  * Her speech: the pieces of a reply played one after another as they come, each a whole file (written to a temp file
@@ -27,8 +28,18 @@ class SpeechPlayer {
     /** How long a finished player is kept before it is disposed. */
     private static final double RETIRE_SECONDS = 2;
 
-    private final Queue<Path> queue = new ArrayDeque<>();
+    /** A piece waiting to play: its number (the renderer's mouth reads the same piece by it) and its file. */
+    private record Piece(long number, Path file) {
+    }
+
+    private final Queue<Piece> queue = new ArrayDeque<>();
+    private long numbers;
     private static final boolean MAC = System.getProperty("os.name", "").toLowerCase().contains("mac");
+
+    /** Wav pieces: one output line that stays open, so a piece starts at once (see {@link LineOutput}). */
+    private final LineOutput lines = new LineOutput();
+    /** Raised when her speech is stopped: what the line reports after that is not of this speech. */
+    private long token;
 
     private MediaPlayer playing;
     /** The {@code afplay} that plays now (macOS). */
@@ -37,6 +48,27 @@ class SpeechPlayer {
     private boolean busy;
     private Runnable onEnded = () -> {
     };
+    private BiConsumer<Long, AudioChunk> onQueued = (number, chunk) -> {
+    };
+    private BiConsumer<Long, Long> onStarted = (number, at) -> {
+    };
+    private Runnable onStopped = () -> {
+    };
+
+    /** A piece came, before it plays: the number it is played under, and the piece (her mouth reads it from the sound). */
+    void setOnQueued(BiConsumer<Long, AudioChunk> onQueued) {
+        this.onQueued = onQueued;
+    }
+
+    /** The piece of that number plays now: its number and the wall-clock time (epoch milliseconds) its sound begins at. */
+    void setOnStarted(BiConsumer<Long, Long> onStarted) {
+        this.onStarted = onStarted;
+    }
+
+    /** Her speech is over or was stopped: nothing plays. */
+    void setOnStopped(Runnable onStopped) {
+        this.onStopped = onStopped;
+    }
 
     void setOnEnded(Runnable onEnded) {
         this.onEnded = onEnded;
@@ -48,7 +80,9 @@ class SpeechPlayer {
             Path file = Files.createTempFile("joi-speech", extension);
             Files.write(file, Base64.getDecoder().decode(chunk.data()));
             file.toFile().deleteOnExit();
-            queue.add(file);
+            long number = ++numbers;
+            queue.add(new Piece(number, file));
+            onQueued.accept(number, chunk);
             if (!busy) {
                 next();
             }
@@ -63,6 +97,9 @@ class SpeechPlayer {
     /** Stops her speech (she was talked over). */
     void stop() {
         queue.clear();
+        token++;
+        lines.cancel();
+        onStopped.run();
         busy = false;
         if (process != null) {
             Process stopped = process;
@@ -92,14 +129,51 @@ class SpeechPlayer {
     }
 
     private void next() {
-        Path file = queue.poll();
-        if (file == null) {
+        Piece piece = queue.poll();
+        if (piece == null) {
             playing = null;
             busy = false;
+            onStopped.run();
             onEnded.run();
             return;
         }
         busy = true;
+        LineOutput.Piece pcm = LineOutput.open(piece.file());
+        if (pcm != null) {
+            nextOnLine(piece, pcm);
+            return;
+        }
+        nextWithPlayer(piece);
+    }
+
+    /** A wav piece through the open line: the mouth starts when the line runs, just before the sound. */
+    private void nextOnLine(Piece piece, LineOutput.Piece pcm) {
+        long mine = token;
+        lines.play(pcm,
+                // the time is taken on the line's thread: the JavaFX thread may be busy drawing when this runs
+                at -> Platform.runLater(() -> {
+                    if (mine == token) {
+                        onStarted.accept(piece.number(), at);
+                    }
+                }),
+                () -> Platform.runLater(() -> {
+                    if (mine == token) {
+                        deleteQuietly(piece.file());
+                        next();
+                    }
+                }),
+                () -> Platform.runLater(() -> {
+                    // no line (no output device, a broken one): the piece is played the old way
+                    if (mine == token) {
+                        nextWithPlayer(piece);
+                    }
+                }));
+    }
+
+    /** Any other piece (an mp3, or no line to be had): the system's player or JavaFX's, started for it. */
+    private void nextWithPlayer(Piece piece) {
+        Path file = piece.file();
+        onStarted.accept(piece.number(), System.currentTimeMillis());
         if (MAC) {
             nextWithProcess(file);
             return;

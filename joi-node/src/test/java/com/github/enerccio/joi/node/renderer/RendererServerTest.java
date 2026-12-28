@@ -42,8 +42,8 @@ class RendererServerTest {
         Path clip = Files.writeString(temp.resolve("wave.vrma"), "clip bytes");
         JoiaMetadata meta = new JoiaMetadata(
                 List.of(new JoiaMetadata.Animation(WAVE, "Wave", null, false, List.of(
-                        new JoiaMetadata.Step(CLIP, true, 1, false, false, null, 0),
-                        new JoiaMetadata.Step(CLIP, false, 2, true, true, List.of(0d, 0d, 0d, 1d), 0.5)))),
+                        new JoiaMetadata.Step(CLIP, true, 1, false, false, null, null, 0),
+                        new JoiaMetadata.Step(CLIP, false, 2, true, true, List.of(0d, 0d, 0d, 1d), List.of(0d, 0.5d, 0d), 0.5)), "closed", "sad")),
                 List.of(new JoiaMetadata.Clip(CLIP, "wave", null, List.of(), false, false, 1d, "wave.vrma", null, null, 1d,
                         List.of(), false, null, null)), null);
         Path joia = temp.resolve("anims.joia");
@@ -72,9 +72,13 @@ class RendererServerTest {
         JsonObject second = sequence.getAsJsonArray("steps").get(1).getAsJsonObject();
         assertThat(second.get("src").getAsInt()).isZero();
         assertThat(second.get("reverse").getAsBoolean()).isTrue();
+        assertThat(second.get("translation").getAsJsonArray()).hasSize(3);
         assertThat(second.get("blend").getAsDouble()).isEqualTo(0.5);
         // played once: the looping step does not loop
         assertThat(sequence.getAsJsonArray("steps").get(0).getAsJsonObject().get("loop").getAsBoolean()).isFalse();
+        // the face the animation forces goes with its sequence
+        assertThat(sequence.getAsJsonObject("face").get("eyes").getAsString()).isEqualTo("closed");
+        assertThat(sequence.getAsJsonObject("face").get("expression").getAsString()).isEqualTo("sad");
 
         assertThat(get(server.url().resolve("body/clip/" + CLIP + ".vrma")).body()).isEqualTo("clip bytes");
 
@@ -131,6 +135,79 @@ class RendererServerTest {
         JsonObject later = events().poll(5, TimeUnit.SECONDS);
         assertThat(later.get("type").getAsString()).isEqualTo("toggles");
         assertThat(later.getAsJsonArray("toggles").get(0).getAsJsonObject().get("shown").getAsBoolean()).isTrue();
+    }
+
+    @Test
+    void herEyesAndMoodGoToThePagesOpenAndToOnesOpenedLater() throws Exception {
+        BlockingQueue<JsonObject> open = events();
+        Thread.sleep(300);
+        server.eyes("closed", 3);
+        server.mood(new com.github.enerccio.joi.protocol.node.MoodState("happy", "Happy", "happy", 0.7, "wide"));
+        JsonObject eyes = open.poll(5, TimeUnit.SECONDS);
+        assertThat(eyes.get("type").getAsString()).isEqualTo("eyes");
+        assertThat(eyes.get("eyes").getAsString()).isEqualTo("closed");
+        assertThat(eyes.get("ease").getAsDouble()).isEqualTo(3);
+        JsonObject mood = open.poll(5, TimeUnit.SECONDS);
+        assertThat(mood.get("mood").getAsString()).isEqualTo("happy");
+        assertThat(mood.get("expression").getAsString()).isEqualTo("happy");
+        assertThat(mood.get("weight").getAsDouble()).isEqualTo(0.7);
+        assertThat(mood.get("eyes").getAsString()).isEqualTo("wide");
+
+        // a mood with no face clears it, and the last ones are sent again to a page that opens later
+        server.mood(new com.github.enerccio.joi.protocol.node.MoodState("calm", "Calm", null, null, null));
+        JsonObject calm = open.poll(5, TimeUnit.SECONDS);
+        assertThat(calm.get("mood").getAsString()).isEqualTo("calm");
+        assertThat(calm.has("expression")).isFalse();
+        server.mood(new com.github.enerccio.joi.protocol.node.MoodState(null, null, null, null, null));
+        assertThat(open.poll(5, TimeUnit.SECONDS).has("mood")).isFalse();
+        BlockingQueue<JsonObject> later = events();
+        JsonObject first = later.poll(5, TimeUnit.SECONDS);
+        JsonObject second = later.poll(5, TimeUnit.SECONDS);
+        assertThat(first.get("type").getAsString()).isEqualTo("eyes");
+        assertThat(second.get("type").getAsString()).isEqualTo("mood");
+        assertThat(second.has("mood")).isFalse();
+    }
+
+    @Test
+    void anExpressionSheShowsGoesToThePagesOpenOnly() throws Exception {
+        BlockingQueue<JsonObject> open = events();
+        Thread.sleep(300);
+        server.expression(new com.github.enerccio.joi.protocol.node.ShowExpression("happy", 0.9, 3.0));
+        JsonObject shown = open.poll(5, TimeUnit.SECONDS);
+        assertThat(shown.get("type").getAsString()).isEqualTo("expression");
+        assertThat(shown.get("expression").getAsString()).isEqualTo("happy");
+        assertThat(shown.get("weight").getAsDouble()).isEqualTo(0.9);
+        assertThat(shown.get("seconds").getAsDouble()).isEqualTo(3);
+        server.expression(new com.github.enerccio.joi.protocol.node.ShowExpression(null, null, null));
+        assertThat(open.poll(5, TimeUnit.SECONDS).has("expression")).isFalse();
+        // it is over before a later page would show it
+        BlockingQueue<JsonObject> later = events();
+        for (JsonObject message = later.poll(1, TimeUnit.SECONDS); message != null; message = later.poll(500, TimeUnit.MILLISECONDS)) {
+            assertThat(message.get("type").getAsString()).isNotEqualTo("expression");
+        }
+    }
+
+    @Test
+    void herVoiceGoesToThePagesOpenForHerMouth() throws Exception {
+        BlockingQueue<JsonObject> open = events();
+        Thread.sleep(300);
+        server.speech(3, "UklGRg==");
+        server.speechStarted(3, 1_700_000_000_123L);
+        server.speechStopped();
+        JsonObject piece = open.poll(5, TimeUnit.SECONDS);
+        assertThat(piece.get("type").getAsString()).isEqualTo("speech");
+        assertThat(piece.get("index").getAsLong()).isEqualTo(3);
+        assertThat(piece.get("data").getAsString()).isEqualTo("UklGRg==");
+        JsonObject started = open.poll(5, TimeUnit.SECONDS);
+        assertThat(started.get("type").getAsString()).isEqualTo("speech-start");
+        assertThat(started.get("index").getAsLong()).isEqualTo(3);
+        // when the sound began, so that a page that reads this late still puts her mouth on the sound
+        assertThat(started.get("at").getAsLong()).isEqualTo(1_700_000_000_123L);
+        assertThat(open.poll(5, TimeUnit.SECONDS).get("type").getAsString()).isEqualTo("speech-stop");
+
+        // her voice is not kept for a page that opens later
+        BlockingQueue<JsonObject> later = events();
+        assertThat(later.poll(500, TimeUnit.MILLISECONDS)).isNull();
     }
 
     @Test

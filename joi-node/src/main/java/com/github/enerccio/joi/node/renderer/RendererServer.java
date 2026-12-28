@@ -55,6 +55,9 @@ public class RendererServer implements AutoCloseable {
     private String modelMessage;
     private String playMessage;
     private long playing;
+    /** How her eyes are and her mood, kept for the pages that open later. */
+    private String eyesMessage;
+    private String moodMessage;
     private boolean playingLoops = true;
     /** What the Looking Glass page renders with, null for none. */
     private volatile String lookingGlass;
@@ -108,6 +111,92 @@ public class RendererServer implements AutoCloseable {
         JsonObject message = message("toggles");
         message.add("toggles", GSON.toJsonTree(toggles == null ? List.of() : toggles));
         togglesMessage = GSON.toJson(message);
+        broadcast(message);
+    }
+
+    /**
+     * A piece of her voice is coming (before it plays): the page reads her mouth from the sound. Not kept for pages that open later.
+     *
+     * @param number the number the piece plays under ({@link #speechStarted})
+     * @param base64 the file of the piece (wav or mp3), Base64
+     */
+    public void speech(long number, String base64) {
+        JsonObject message = message("speech");
+        message.addProperty("index", number);
+        message.addProperty("data", base64);
+        broadcast(message);
+    }
+
+    /** The piece of that number plays now: her mouth moves from here on. */
+    public void speechStarted(long number) {
+        speechStarted(number, System.currentTimeMillis());
+    }
+
+    /**
+     * The piece of that number plays from {@code at} (wall-clock time, epoch milliseconds): the page puts her mouth on it and not on the
+     * moment it reads the message, which a page busy drawing (the Looking Glass's many views) or reading another piece gets to late.
+     */
+    public void speechStarted(long number, long at) {
+        JsonObject message = message("speech-start");
+        message.addProperty("index", number);
+        message.addProperty("at", at);
+        broadcast(message);
+    }
+
+    /** Her speech is over or was stopped: her mouth closes. */
+    public void speechStopped() {
+        broadcast(message("speech-stop"));
+    }
+
+    /**
+     * How her eyes are as her state says (what she does: asleep, falling asleep, waking up, awake): {@code closed}, or
+     * {@code auto} for open and blinking, reached over that many seconds. An animation's own eyes win over this while it plays.
+     * Sent to the pages open and to those that open later.
+     */
+    public synchronized void eyes(String eyes, double seconds) {
+        JsonObject message = message("eyes");
+        message.addProperty("eyes", eyes);
+        message.addProperty("ease", seconds);
+        eyesMessage = GSON.toJson(message);
+        broadcast(message);
+    }
+
+    /**
+     * Her mood and how it shows on her face (the server's {@code mood} frame): the page shows the expression softly on her body
+     * (an animation's own face and her state win), and the eyes the mood gives her. A mood with no face clears it. Sent to the pages
+     * open and to those that open later.
+     */
+    public synchronized void mood(com.github.enerccio.joi.protocol.node.MoodState mood) {
+        JsonObject message = message("mood");
+        if (mood != null && mood.mood() != null) {
+            message.addProperty("mood", mood.mood());
+            if (mood.expression() != null) {
+                message.addProperty("expression", mood.expression());
+                message.addProperty("weight", mood.weight() == null ? 0.5 : mood.weight());
+            }
+            if (mood.eyes() != null) {
+                message.addProperty("eyes", mood.eyes());
+            }
+        }
+        moodMessage = GSON.toJson(message);
+        broadcast(message);
+    }
+
+    /**
+     * An expression she shows for a few seconds (the server's {@code expression} frame): the page holds it over her mood's face
+     * and lets it go. Sent to the pages open only: it is over before a page that opens later would show it.
+     */
+    public synchronized void expression(com.github.enerccio.joi.protocol.node.ShowExpression shown) {
+        JsonObject message = message("expression");
+        if (shown != null && shown.expression() != null) {
+            message.addProperty("expression", shown.expression());
+            if (shown.weight() != null) {
+                message.addProperty("weight", shown.weight());
+            }
+            if (shown.seconds() != null) {
+                message.addProperty("seconds", shown.seconds());
+            }
+        }
         broadcast(message);
     }
 
@@ -179,6 +268,16 @@ public class RendererServer implements AutoCloseable {
         JsonObject sequence = new JsonObject();
         sequence.add("steps", steps);
         sequence.addProperty("loop", loop);
+        if (found.eyes() != null || found.expression() != null) {
+            JsonObject face = new JsonObject();
+            if (found.eyes() != null) {
+                face.addProperty("eyes", found.eyes());
+            }
+            if (found.expression() != null) {
+                face.addProperty("expression", found.expression());
+            }
+            sequence.add("face", face);
+        }
         JsonArray urls = new JsonArray();
         clips.keySet().forEach(clip -> urls.add("body/clip/" + clip + ".vrma"));
         JsonObject play = message("play");
@@ -242,6 +341,12 @@ public class RendererServer implements AutoCloseable {
             }
             if (offlineMessage != null) {
                 queue.add(offlineMessage);
+            }
+            if (eyesMessage != null) {
+                queue.add(eyesMessage);
+            }
+            if (moodMessage != null) {
+                queue.add(moodMessage);
             }
             if (tuningMessage != null) {
                 queue.add(tuningMessage);

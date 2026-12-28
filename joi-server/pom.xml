@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- The server ("brain"): a Vaadin Flow WAR on Marginalia's platform, wired in Spring XML like Marginalia (no
-       Spring Boot). Its own Spring XML, persistence unit and Flyway history, platform tables included (MARGINALIA.md). -->
+  <!-- The server ("brain"): a Vaadin Flow WAR on the core (joi-core: the character, her conversation, body and voice, and their
+       UI) and Marginalia's platform, wired in Spring XML like Marginalia (no Spring Boot). It adds the assistant. Its own Spring XML, persistence unit and Flyway history, platform tables included (MARGINALIA.md). -->
   <parent>
     <groupId>io.github.enerccio</groupId>
     <artifactId>joi-parent</artifactId>
@@ -29,12 +29,24 @@
     <!-- the platform brings Vaadin, Spring, Hibernate, SQLite, Flyway and the inference code -->
     <dependency>
       <groupId>io.github.enerccio</groupId>
-      <artifactId>marginalia-platform</artifactId>
+      <artifactId>llm-vaadin-commons</artifactId>
+    </dependency>
+    <!-- the character, the chat turn, bodies, speech and their UI: woven in its own build -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-core</artifactId>
     </dependency>
     <!-- the platform's test base: PlatformTestBase, MockLLMServer, the CRUD contracts -->
     <dependency>
       <groupId>io.github.enerccio</groupId>
-      <artifactId>marginalia-platform</artifactId>
+      <artifactId>llm-vaadin-commons</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <!-- the core's fixtures (bodies, animations) and the schema of its test database (CoreSchemaTest) -->
+    <dependency>
+      <groupId>io.github.enerccio</groupId>
+      <artifactId>joi-core</artifactId>
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
@@ -43,6 +55,14 @@
     <dependency>
       <groupId>io.github.enerccio</groupId>
       <artifactId>joi-protocol</artifactId>
+    </dependency>
+
+
+    <!-- the QR code of the screen that pairs a phone (Pair a phone); Apache 2.0, no dependencies -->
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+      <version>3.5.1</version>
     </dependency>
 
     <dependency>
@@ -98,7 +118,52 @@
   </dependencies>
 
   <build>
+    <resources>
+      <!-- the version Joi shows (BuildInfo): ${project.version} filled in; the rest of the resources as they are -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>META-INF/build-info/**</exclude>
+        </excludes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>META-INF/build-info/**</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
+      <!-- the commit of the build (git.properties): the Update tab compares it with the newest commit of the remote branch.
+           A build outside a checkout (a source archive) has none, and the tab then shows no update -->
+      <plugin>
+        <groupId>pl.project13.maven</groupId>
+        <artifactId>git-commit-id-plugin</artifactId>
+        <version>4.0.0</version>
+        <executions>
+          <execution>
+            <id>get-the-git-infos</id>
+            <goals>
+              <goal>revision</goal>
+            </goals>
+            <phase>initialize</phase>
+          </execution>
+        </executions>
+        <configuration>
+          <failOnNoGitDirectory>false</failOnNoGitDirectory>
+          <generateGitPropertiesFile>true</generateGitPropertiesFile>
+          <generateGitPropertiesFilename>${project.build.outputDirectory}/git.properties</generateGitPropertiesFilename>
+          <includeOnlyProperties>
+            <includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
+            <includeOnlyProperty>^git.commit.id.full$</includeOnlyProperty>
+            <includeOnlyProperty>^git.commit.time$</includeOnlyProperty>
+          </includeOnlyProperties>
+          <commitIdGenerationMode>full</commitIdGenerationMode>
+        </configuration>
+      </plugin>
+
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -167,10 +232,12 @@
           <argLine>@{argLine} ${test.heap} -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djava.awt.headless=true -Dapple.awt.UIElement=true</argLine>
           <systemPropertyVariables>
             <!-- read by the platform's TestContextPostProcessor: each context gets a fresh folder here -->
-            <marginalia.test.home>${project.build.directory}/test-home</marginalia.test.home>
-            <marginalia.staleSaves>${test.staleSaves}</marginalia.staleSaves>
+            <joi.test.home>${project.build.directory}/test-home</joi.test.home>
+            <joi.staleSaves>${test.staleSaves}</joi.staleSaves>
             <!-- the minute tick of the summaries is off: a test asks for a look itself -->
             <joi.summary.tick-seconds>0</joi.summary.tick-seconds>
+            <!-- the alerts are not read at the start: a test times them itself -->
+            <joi.alerts.start-seconds>-1</joi.alerts.start-seconds>
             <!-- no OSGi framework in the tests: extensions-config.xml -->
             <spring.profiles.active>test</spring.profiles.active>
             <logback.configurationFile>${project.basedir}/src/test/logback-joi-tests.xml</logback.configurationFile>
@@ -206,6 +273,9 @@
         <configuration>
           <packagingExcludes>WEB-INF/classes/META-INF/VAADIN/config/flow-build-info.json.*</packagingExcludes>
           <failOnMissingWebXml>false</failOnMissingWebXml>
+          <!-- the server's classes as a JAR too (joi-server-<version>-classes.jar): Joi's own extensions (joi-extensions/marginalia-books)
+               compile against its extension API (and joi-core); at runtime they see the server's classes by boot delegation -->
+          <attachClasses>true</attachClasses>
         </configuration>
       </plugin>
 

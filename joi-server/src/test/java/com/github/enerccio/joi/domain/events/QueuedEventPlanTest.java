@@ -84,17 +84,17 @@ class QueuedEventPlanTest {
     void whatIsAboutABodyThatIsGoneOrTooOldIsDroppedButATasksResultIsNotDroppedForItsAge() {
         QueuedEvent gone = part(10, "Halo hidden.", "gone", "halo", "shown", "hidden");
         QueuedEvent old = event(JoiEvents.RENAMED, 60 * 24 * 8, "Old name.", "{\"from\":\"a\",\"to\":\"b\"}");
-        QueuedEvent task = event(JoiEvents.TASK_ENDED, 60 * 24 * 8, "Your task is finished.", "{\"task\":\"t1\"}");
+        QueuedEvent task = event(AssistantEvents.TASK_ENDED, 60 * 24 * 8, "Your task is finished.", "{\"task\":\"t1\"}");
         QueuedEvent news = event(JoiEvents.BODY_ADDED, 5, "A new body.", "{\"bodies\":[\"b2\"]}");
         QueuedEventPlan.Result result = plan(List.of(gone, old, task, news));
         assertThat(result.dropped()).containsExactlyInAnyOrder(gone, old);
-        assertThat(result.told()).extracting(QueuedEventPlan.Told::kind).containsExactly(JoiEvents.TASK_ENDED, JoiEvents.BODY_ADDED);
+        assertThat(result.told()).extracting(QueuedEventPlan.Told::kind).containsExactly(AssistantEvents.TASK_ENDED, JoiEvents.BODY_ADDED);
     }
 
     @Test
     void thingsThatAreNotTheSameAreNotMergedAndTheOrderIsTheOrderTheyHappened() {
-        QueuedEvent task1 = event(JoiEvents.TASK_ENDED, 50, "First result.", "{\"task\":\"t1\"}");
-        QueuedEvent task2 = event(JoiEvents.TASK_ENDED, 40, "Second result.", "{\"task\":\"t2\"}");
+        QueuedEvent task1 = event(AssistantEvents.TASK_ENDED, 50, "First result.", "{\"task\":\"t1\"}");
+        QueuedEvent task2 = event(AssistantEvents.TASK_ENDED, 40, "Second result.", "{\"task\":\"t2\"}");
         QueuedEvent otherBody = part(30, "Halo on the other body.", "b2", "halo", "shown", "hidden");
         QueuedEvent unknown = event("something.new", 20, "Something.", null);
         QueuedEventPlan.Result result = plan(List.of(task1, task2, otherBody, unknown));

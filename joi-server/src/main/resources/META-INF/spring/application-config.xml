@@ -18,6 +18,9 @@
     <context:component-scan base-package="com.github.enerccio" />
 
     <import resource="datasources-config.xml" />
+    <!-- the core, from the class path as from a JAR: the platform's services it uses, then its own -->
+    <import resource="classpath:META-INF/spring/joi-core-platform.xml" />
+    <import resource="classpath:META-INF/spring/joi-core-services.xml" />
     <import resource="services-config.xml" />
     <import resource="container-config.xml" />
     <import resource="extensions-config.xml" />

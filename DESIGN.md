@@ -33,7 +33,7 @@ like "joy" and would wake on "enjoy", "join" and so on.
                                         └──────────────────────────────────────────────┘
 ```
 
-Modules: **joi-protocol** (records shared by both sides: manifest, policy, events, tool calls; JSON, versioned message
+Modules: **joi-protocol** (on the core's **joi-core-protocol**; records shared by both sides: manifest, policy, events, tool calls; JSON, versioned message
 types), **joi-server**, **joi-node**, and the renderer(s).
 
 - **Server** runs either fully locally or in Docker, like Marginalia.
@@ -75,8 +75,14 @@ one; the server treats every node the same.
 - **Security stays on both sides:** a third-party node is untrusted. The server still validates every result, and each
   node's tools are labeled with that node in the prompt (results are data, never instructions to Joi). The user decides
   per node what Joi may call there, and can revoke a node at any time.
-- **Built so far (HTTP, `joi-protocol` 1.1):** the module `joi-protocol` holds the JSON Schemas (the source of truth),
-  an OpenAPI description (`openapi.yaml`, with the rules of each call) and the Java records; a test checks that the
+- **Two modules, one protocol:** `joi-core-protocol` (`joi-core/protocol`, in the core's repository) has what the core
+  answers: the HTTP API of the chat, the body and the administration (`openapi-core.yaml`) and the `.joim` / `.joia`
+  containers. `joi-protocol` extends it with what the assistant adds: the node WebSocket, tasks, the tools approved ahead
+  of time, offered files and hooks; its `openapi.yaml` is the whole HTTP API and takes the core's calls by `$ref`, nothing is
+  copied. For a client it is one API: one version (`CoreProtocol.VERSION`), one `$id` base and one folder of schemas on
+  the class path. The phone apps' types are generated from both.
+- **Built so far (HTTP, `joi-protocol` 1.1):** the modules hold the JSON Schemas (the source of truth),
+  the OpenAPI descriptions (with the rules of each call) and the Java records; a test checks that the
   records match the schemas, and the server's tests check every answer against them. The calls:
   - `GET /api/v1`: the version and how to authenticate (no auth needed). `GET /api/v1/me`.
   - `GET /api/v1/jois`: her assistants (id, name, last chatted). `GET /api/v1/jois/{id}`: one of them (names,
@@ -90,9 +96,11 @@ one; the server treats every node the same.
     every 15 s. Both are useful: a simple client takes the whole reply, a voice node the stream. The speech starts once the
     text is whole (speaking while the model still writes is roadmap step 3). The turn is stored as a `ChatMessage`
     with its prompt; turns of one assistant run one at a time.
-  - `GET /api/v1/jois/{id}/chat` (1.3): her history, the latest 50 exchanges (`limit`, up to 200) oldest first,
-    each the user's words or the kind of the event, and her reply; `more` and `before` page back. A node shows it
-    when it starts, so the chat goes on where it was.
+  - `GET /api/v1/jois/{id}/chat` (1.3): her history, the latest 500 exchanges (`limit`, up to 1000; before 1.16 50 and
+    200) oldest first, each the user's words or the kind of the event, and her reply; `more` and `before` slide the window
+    back. Since 1.16 an entry has `summarized` (a summary covers it, so she no longer gets it as a message) and her reply's
+    `toolImages` (the pictures her tools brought in that turn). A node shows it when it starts, so the chat goes on where
+    it was, with a line after the last summarized message.
   - `GET /api/v1/jois/{id}/body` (1.1): the body she is in (`404 no_body` for none): its models, the full one and
     the Looking Glass one, each with its `.joim` to download; the parts of the full model that can be switched, each
     in the state the body is in (the model's state); how she looks; and the animations the body plays (whether all of
@@ -109,8 +117,48 @@ one; the server treats every node the same.
     (`joir_...`, 90 days; each refresh gives a new pair). **No auth** is not the administrator's but the configuration's
     (`joi.api.no-auth`, on in `mvn jetty:run`): a call without credentials acts as `joi.api.no-auth-user`, else the
     first administrator; a credential that is sent must still be valid. Turning a way off stops its credentials at
-    once. Credentials are `AccessToken` rows (prefix + SHA-256, like Marginalia's API keys), listed and revoked under
-    Access.
+    once. Since 1.21 all of it is the platform's (llm-vaadin-commons), shared with Marginalia and the other applications:
+    the credentials are its `ApiKey` rows (prefix + SHA-256), listed and revoked under Access, its wire format the module
+    `llm-vaadin-commons-protocol`; a key has scopes, `READ` (the `GET` calls) and `WRITE` (the rest and the node socket).
+  - **Administration (1.13, built).** Marginalia's administration calls, in Joi's API: `/api/v1/admin/update` (the status, ask
+    for an update, its log) and `/api/v1/admin/extensions` (list, install or replace with the JAR as the body, remove, stop, start,
+    the log). A key needs the scope (`UPDATE`, `EXTENSIONS`), which only an administrator gives it (User Settings → Access →
+    *New API key*, *Access*) and which works only while its owner is one; an OAuth device, the local node and no auth never have
+    them. `GET /api/v1/me` lists them. The JAR is streamed to a temporary file (256 MB at most); one that does not fit this
+    version is `422 extension_rejected` with the report. So a script or a CI job can put a new build of an extension on a server.
+  - **Images in a message (1.11, built).** `POST /api/v1/jois/{id}/images` takes the image as the raw body (streamed to a file, never held
+    in memory; 20 MB, 80 megapixels) and answers an `ImageUpload` (id, size, width, height); the id goes in `ChatRequest.images` or
+    `Say.images` (at most 4), the words may then be empty. `GET /api/v1/images/{id}` gives the image (ETag, the user's own only), and the
+    history's `ChatEntry.images` and `JoiInfo.images` (whether she can look at images at all) tell the rest. Errors: `no_vision` (409; the
+    `error` frame on the node socket) and `bad_image` (400, 413). See *Images in the chat*.
+  - **Her mood as a frame (1.10, built).** The node frame `mood` (`MoodState`: the mood's `mood` key, its `name`, the `expression` with its `weight`
+    and the `eyes`, as the user has them set) is sent after the manifest and on every change of her mood (`ChatService.watchMoods`,
+    `CharacterStage.mood`): the day's roll, the user's switch in the Joi dialog, her own `set_mood`, a change of the mood's face in User Settings. The
+    node follows it at once; the reply's and the info's `mood` stay as the name for the UI only.
+  - **Privacy mode as a frame (1.19, built).** The node frame `privacy` (`PrivacyState`: `on`, and `since` from the server) goes both
+    ways: the server sends it after the manifest and on every change (`CharacterStage.privacy`, to every node of hers, the one that switched
+    it too); a node sends it with `on` to switch the mode, answered by `error` `conflict` with the frame's id when the user has no private
+    chat model. See Privacy mode.
+  - **A file for the user (1.22, built).** A node that can save files offers the tool `offer_file`; its arguments are a `FileOffer`
+    (offer id, name, size, type, her note, `path`, `expiresAt`). The server calls it for her function `offer_file`; the node shows the
+    offer and answers at once. When the user takes it, the node downloads `GET /api/v1/jois/{id}/offers/{offer}` with its own
+    credentials (streamed) and saves it where the user chooses. The bytes never pass through her turn. See Her workspace.
+  - **Private tools (1.20, built).** A tool of the manifest may say `privateOnly`: the user marked it private on the node, and the
+    server offers it only in her turns in privacy mode (see Server tools and their permissions → Private tools). A node
+    older than 1.20 sends none, so all its tools go to every model as before.
+  - **Kept tool results (1.18, built).** A tool of the manifest may say `keepResult`: her calls of it and what it answered stay in
+    her history (see A chat turn → Her tool results in the history). A node older than 1.18 sends none, so nothing of it is kept.
+  - **Her stance as a frame (1.17, built). The node frame `stance` (`StanceState`: the uuid and `name` of the animation she holds, nulls
+    for none) is sent after the manifest and on every change (`CharacterStage.stance`: her `set_stance` and `end_stance`, the user ending it
+    in the Joi dialog). The node loops it in place of idle and talking until it changes; one whose body lacks the animation plays as with
+    none. See Bodies → Stances.
+  - **Pairing a phone by its camera (1.9, built).** User Settings → Access has *Pair a device* (the platform's `PairDeviceDialog`): a dialog with a QR code of
+    `joi://pair?server=<address>&offer=<secret>` (the address is editable: a phone cannot reach `localhost`). The phone's camera opens
+    it in the app, which asks `POST /oauth/device_authorization` with the extra field `pairing_offer`. The offer
+    (`DeviceAuthorizationService.createOffer`, in memory, one at a time, ten minutes, forgotten when the dialog closes) ties the waiting
+    device to that dialog, which polls for it (`waitingForOffer`) and approves it **as the user of that screen** (the approval needs the
+    user's session, so it is not done on the phone's request); the phone polls at once and gets its tokens. No code is typed. An unknown or
+    closed offer is `400 invalid_request`. The QR is drawn with ZXing core (the server's only QR code).
   - **The local door (1.8, built).** A node on the server's own machine needs no key, no pairing and no login: the server can listen on
     a **Unix domain socket** (`joi.api.local-socket`, a path; the desktop app sets it to `desktop/api.sock` in the data folder) besides its
     TCP port, and a call that comes in on it is the user's own. `POST /oauth/local` (`client_id`, `client_name` as in the device grant)
@@ -144,9 +192,10 @@ one; the server treats every node the same.
     `turn` (its id and cause), answered the same way: after the first manifest of a connection she **wakes up for
     the very first time** (`first_boot`, when she has no message yet) or **greets the user who is back**
     (`connected`), but not for a node that only lost the connection (`hello.resumed`, 1.3). Each is an event she is told as the user's turn, from a template the user can change
-    (`JoiPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `NodeEventTemplateData`: the node, its kind, when they
+    (`AssistantPromptField.FIRST_BOOT_EVENT`, `CONNECTED_EVENT`, `NodeEventTemplateData`: the node, its kind, when they
     last talked), and stored as an event message (`node.first_boot`, `node.connected`). Nothing is said when she has
-    no chat model.
+    no chat model, but the node is told why: an `error` frame without a `ref` (code `no_model`, the message the HTTP
+    API gives), which a node shows as a note, so a misconfigured server does not look like a silent one.
   - **Where she is shown (1.4):** `display` (`lookingGlass` true or false) when the user moves her onto a Looking
     Glass or back into the node's window; the server starts her turn about it (`turn` with the cause
     `looking_glass_entered` or `looking_glass_exited`) from its own template (`LOOKING_GLASS_ENTERED_EVENT`,
@@ -176,10 +225,10 @@ one; the server treats every node the same.
     same moment, the utterance is sent as one `say` with `withEvents` after the `part` frames: nobody is asked, since
     speaking and clicking are meant as one message.
     **Her own changes (built).** Every turn of hers, on a node or not, is offered the function `change_body_part` (`part`,
-    `state`; `domain/chat/BodyTools`) when her body has parts described apart: she takes off or puts on a part herself
+    `state`; `domain/chat/BodyTools`), even when her body has no parts described apart (then it fails and says so): she takes off or puts on a part herself
     when she decides to or agrees to what the user asks. The part is one her prompt lists under "Parts you can
-    switch", by the name she knows; the state is its name for a group, `shown` or `hidden` for a toggle (case does not
-    matter); a wrong name is answered with what is valid. It is her choice, so no consent is asked (that is for the
+    switch", by the name she knows; the state is its name for a group, the user's words for the state of a toggle (`worn`, `taken off`; else `shown` or `hidden`, which are accepted
+    in any case too); a wrong name is answered with what is valid. It is her choice, so no consent is asked (that is for the
     user's requests); the body keeps it like the user's switch (`BodyService.changePart`), and she is told how it looks
     and what went with it in the function's answer, not again as an event. Each node gets `event body` and reads her body
     again (`GET .../body`), showing what differs on her body and in the controls; while the user's own change waits or is
@@ -200,7 +249,7 @@ one; the server treats every node the same.
     prompt (blank keeps the built-in one, which is blank), and a clone keeps it. With a text, a `part` is a **request**:
     the body stays as it is, the server tells her (`PART_REQUEST_EVENT`, a template: the requests with a number each,
     what else happened, `{{consent}}`) and she answers each with the tool `decide_part_change` (the request's number,
-    `allow` or `refuse` with a reason she says); the tool is only offered in the turn that told her. On allow the
+    `allow` or `refuse` with a reason she says); the tool is offered in every turn (see *A prompt the model's cache keeps*) and answers that there is no such request when none is open. On allow the
     server stores it and answers `part_kept` (`told` false); on refuse `part_refused` (her reason), and the node shows
     the control as it was. A request she leaves unanswered, a turn that fails, and the case where she has not chatted or
     has no chat model are all **allowed**: the body is the user's, and a failed call is no refusal. A request that
@@ -216,7 +265,7 @@ one; the server treats every node the same.
     `ping` / `pong` both ways; a connection silent for twice the heartbeat is closed.
   - **Reconnecting (1.3):** a node that lost the connection (the server restarted, the network dropped, `4008`)
     connects again after 1 s, 2 s, 4 s... up to 30 s, with `hello.resumed` and its latest manifest, so she does not
-    greet the user again. A turn that ran then is not stopped by the lost connection once it has written something or called a function that changes state (`ToolEffects`; a gesture or a look does not count): it finishes, her words and her voice are kept in the chat, but its frames are lost; one that has only thought so far is dropped. **Offline the node does nothing for the user:** the chat
+    greet the user again. A turn that ran then is not stopped by the lost connection once it has written something or called a function that changes state (`ToolEffects`; a gesture or a look does not count): it finishes, her words and her voice are kept in the chat, but its frames are lost; one that has only thought so far is dropped. Such a reply, and one whose `done` went out at most 3 s before the connection was lost (its last frames may not have arrived), is marked on the message (`ChatMessage.deliveryLost`, the node's name), and her prompt has the note `DELIVERY_LOST_NOTE` before the next message (stored, so the same in every prompt: the cache holds). The phone apps read the history again after a reconnect when a turn was cut off, until her stored reply is there (the server may still be finishing it). **Offline the node does nothing for the user:** the chat
     input, Send and Stop, the controls of her parts and the Looking Glass button are disabled until it is connected
     again, and `NodeSocket.say` sends nothing and keeps nothing to send later (it fails with `disconnected`): what the
     user said while she could not hear is said again by them, not delivered late and out of context. A bar above the input says
@@ -238,13 +287,30 @@ one; the server treats every node the same.
     No minimum downtime: she reacts every time, as she does when the user rejoins. A node that only lost the network
     (the same run of the server) is told nothing, as before. Nothing is kept on the server across a restart: a node
     that was never connected to the old run has nothing to say, and is greeted as a new connection.
+    **A phone that comes back soon (built).** The system unloads a phone app that sits idle (iOS, Android). When the user
+    opens it again it starts anew: a `hello` without `resumed`, which would greet the user each time. So a node whose
+    `hello.kind` is `phone` or `tablet` (`NodeServiceImpl.RETURNING_KINDS`; the iOS and Android apps say `phone`, and name the node after the device, `AppModel.nodeName`: `peters-iphone`, `pixel-9`) that leaves
+    is remembered by its key (user, assistant, `nodeId`) for the user's window (User Settings → General, *A phone may be
+    away unnoticed*, `JoiUserSetting.phoneReturnMinutes`, default `AssistantDefaults.PHONE_RETURN_MINUTES` = 10 minutes, 0 off).
+    The same node back within it is not a new arrival (`NodeSession.returned`): no greeting, and the events gathered for her
+    on the lost connection and not told yet are told on the new one after its manifest. What the lost connection could not
+    keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes or
+    is dropped as above, and what she is told meanwhile with no node waits as events (told on its return, `events_waited`).
+    Its tools stay offered while it is away, the same text in the same place (`NodeServiceImpl.offering`: the connected
+    nodes and the phones away in their window, in the order of their keys): the model renders the tools before the
+    history, so tools that went and came back would make the model server read the whole prompt again. A call meanwhile
+    answers that the node is away for now; one after it is back goes to the new connection. After the window, or for any
+    other kind (`desktop`, a Pi), a new start is
+    greeted as before. A connection replaced by the same node (4003) never left. The memory is the server's run only: a
+    phone back after a restart is a new connection (or `server_restarted` with `resumed`). No protocol change: `kind` is in
+    `hello` since 1.0.
   - **Errors:** an `error` frame (`ApiError`, `ref` the frame) keeps the connection; close codes 4001 unauthorized,
     4002 unsupported version, 4003 replaced, 4004 no such assistant (also when she is deleted while the node is
     connected: its next frame is answered by `error` `not_found`, then the connection is closed), 4008 timeout, 4009 revoked.
   - **On the server:** `api/NodeEndpoint` (Jakarta WebSocket, registered on the container once Spring is up; it
     keeps the `Authorization` of the upgrade) hands the frames to `NodeService`. A connection is a `NodeSession`
     holding its user's request scope (`ApiRequestAttributes`) for as long as it lives: its turns run in it. The
-    tools of her connected nodes join every turn of hers through a `COLLECT_TOOLS` listener; a call is a
+    tools of her connected nodes join every turn of hers (it is a `TurnToolProvider`); a call is a
     `tool_call` and the turn waits, nothing blocked, for the `tool_result` (a failure or a denial reaches her as its
     reason). A stopped turn cancels its open calls (`tool_cancel`), and so does a turn stopped elsewhere, seen by
     the heartbeat tick, which also closes silent connections and times out calls. A node leaving fails its calls
@@ -270,6 +336,78 @@ The server follows Marginalia's conventions (see its `CLAUDE.md` and `manual/dev
 
 The node is a plain Java daemon (no Vaadin, no AspectJ weaving), the renderer is a small web app (or Unity).
 
+### Core and assistant
+
+Most of the server does not need her to be an assistant: a character with a personality, a body, a voice, memories
+and a conversation is enough for a roleplay chat app. So the server is two modules:
+
+- **Core** (`joi-core`, a JAR in a repository of its own, that Joi and other applications pin as a submodule,
+  like the platform; its version is its own): the character (`Joi`, with its name and table), the chat messages and the chat turn, persona,
+  prompts and templates, memories, summaries, privacy mode, profiles, bodies, models, animations, speech, her workspace
+  of files, the Vaadin UI of those, the HTTP API of the chat and the body's files, and the page of the platform's extensions (the model
+  providers).
+- **Assistant** (`joi-server`, the WAR): what makes her a personal assistant. Nodes and the node WebSocket, her
+  alerts, web search and reading pages, her tasks, the offers of her files to a node, the events told to her, Joi's own extension API and
+  its extensions, the server tools and their permissions, and the application shell (the initializer, the servlet,
+  `Main`, the database, the routes).
+
+Rules of the split:
+
+- **Core never refers to the assistant.** The assistant plugs into extension points of the core, which collects them
+  by type: `TurnToolProvider` (functions offered in a turn, in a fixed order), `WorkspaceFunctions` (more functions for the
+  files of her workspace; built, `FileOfferFunctions`), `DocumentLimit` (how much of a PDF she reads; built, the option of the
+  page reader), `FeaturesProvider` (features an application leaves out; Joi has all), `ConversationContext` (what an
+  application knows of a conversation; see below), `EventSink` (something happened that
+  she should be told; built, see Events), `CharacterStage` (what shows her: animations, expressions, a body
+  that changed, mood, stance, privacy; built, `CharacterStages` tells every one of them, the nodes are Joi's; with none,
+  `play_animation` and `set_expression` answer that nobody saw it),
+  `ConversationHold` (whether something is still open in a conversation, so a pause is not summarized; built, her open
+  tasks), `RunsContributor` (what else an assistant does now, on `/jobs`; built, her tasks), `PromptField` and
+  `PromptFieldContributor` (the assistant's own prompt templates, each with a number among the core's; built,
+  `AssistantPromptField`), `JoiDialogContributor`, `WorkspaceContributor` and `SettingsTabContributor` (tabs in her
+  dialog, in the workspace, in the administration and User Settings, each tab with a number among the core's in
+  `CoreTab`; built, `AssistantTabs` and `ExtensionTabs`), `SettingsFieldsContributor` (fields among the core's in App
+  settings and in User Settings; built, how long a file offer lasts and the time a phone may be away), `JoiApiRoute` and `JoiApiOpenRoute` (more calls of the HTTP
+  API, after the authentication and without one; built, `AssistantApi`). The compiler enforces the rule: `joi-core` is
+  built without `joi-server`.
+- **Texts and styles as with the platform:** the assistant has its own localization enum with its bundle (`A_L` beside
+  `J_L`) and its own style constants and sheet (`AssistantCssStyles`, `assistant-styles.css`, which the application's shell loads after the core's),
+  its own built-in texts (`AssistantDefaults`) and event kinds (`AssistantEvents`); built.
+- **One stored object of settings, two parts:** the administrator's settings of the installation (`joi_app`) are the
+  core's `JoiAppSettings` and `WorkspaceSettings` (the limits of the workspaces) and the assistant's `AssistantAppSettings`;
+  each reads and writes only its own values. Built.
+- **Several conversations (built in the core, not used by Joi):** a character of another application can have several
+  (`Conversation`), each with its own history and summaries, with memories and files apart by scope. An assistant of Joi has
+  one, which needs no row: the conversation of her messages and summaries is null. The core also lets an application send
+  files with a message, stop a reply and keep what was shown, and take messages back with their memories, summaries and files;
+  Joi has no UI or API call for these.
+- **Both modules use the packages `com.github.enerccio.joi.*`**, and a package can have classes in both: extensions link to the
+  names. An extension sees the classes of both by boot delegation, and compiles against `joi-core` and `joi-server`'s `-classes` JAR.
+- **The core has its own protocol module,** `joi-core/protocol` (`joi-core-protocol`, with the core's version), as the
+  platform has: the HTTP API it answers and the `.joim` / `.joia` containers. `joi-protocol` depends on it and adds
+  the assistant's part (see The node protocol). So the core builds and tests with only the platform
+  installed, and another application's clients need nothing of Joi's.
+- **The database is the application's.** The core has no migrations: each application carries the core's tables in
+  its own Flyway history, as Joi carries the platform's. Relations go only from assistant entities to core entities.
+  The assistant's extended attributes on `Joi` and `JoiUserSetting` stay declared on those entities, since an
+  undeclared attribute is lost at the next save.
+- **Two Spring files for the core:** `joi-core-platform.xml` (the platform's services it uses) and `joi-core-services.xml`
+  (its own) name no assistant class; an application imports them from the class path and brings the database, the
+  localization, the configuration, the session beans and its defaults. Joi's own beans are in `services-config.xml`.
+  Built; `CoreApplicationTest` runs a character on the core alone.
+- **The functions keep their order.** What the model sees must not change by the split (see the prompt cache): the
+  order of her functions is recorded by a test (`ToolsGoldenTest`), and each `TurnToolProvider` has an explicit order
+  number, the core's in `CoreToolOrder` and the assistant's in `AssistantToolOrder` (built, see A chat turn).
+- **A new application brings its own defaults:** its master template and built-in texts, since Joi's speak of a
+  personal assistant, nodes and the web. The core asks the application's `DefaultsProvider` for them (built); Joi's gives
+  `JoiDefaults` as they are, another one a subclass of it. The numbers of `JoiDefaults` (when a summary is made, how much
+  of the context the history may take) are the same for every application.
+
+The core has its own tests, run without the assistant on the class path, on a database of the platform's tables and the core's.
+That database is written from Joi's migrated one, and a test of `joi-server` (`CoreSchemaTest`) fails when they differ: the core
+must not be tested on tables no application has. `joi-server` tests the assistant and Joi as a whole. How to work on the two modules and what a new application brings is in
+`manual/developer/core.md`.
+
 ### The manual and its pictures
 
 Like Marginalia's, the manual is Retype (`retype.yml`, sources in `manual/`: `user/` and `developer/`, pictures in
@@ -292,33 +430,36 @@ window does open. Of the Looking Glass only its controls are shown, never the di
 
 The point is cost: running the strongest model for all of the writing is expensive, and reviewing is cheaper than
 writing. A cheaper model writes the code, and the strongest one reads it later, in batches, on the user's request. The
-longer the wait, the more later commits build on a mistake, so the user verifies at the end of a feature, not rarely. The
-repository keeps a log of it:
+longer the wait, the more later commits build on a mistake, so the user verifies at the end of a feature, not rarely. A commit the
+strongest model wrote itself is verified by its author: reading it again with the same model is a second look the user may ask for
+(before a release), not this check, so only the commits of cheaper models, and those whose author is not recorded, wait for a
+verification. The repository keeps a log of it:
 [verification.md](verification.md) at the root. It is mainly a log of verifications: a line saying up to which commit the
 code is verified and a table with one row per verification (date, the model id that verified, the reasoning level it ran at,
-the commits it checked, notes on how). A commit that is not in it is simply unverified, and the next verification goes over all of them. A verification
+the commits it checked, notes on how). A commit that is not in it is unverified unless the strongest model wrote it, and the next verification goes over the others. A verification
 runs only when the user asks for it; it reads the code around each diff, fixes what it finds, and the commits it makes meanwhile
 belong to its row and are verified with it ("Verified up to" moves to the newest of them). A row is a record that a model reviewed the commits, not a proof; the notes say how deep the review went.
 Verified history is never rebased or squashed, since the hashes would point at nothing. The log starts at the last commit before it existed, so the first
-verification has to go over the whole code. Who wrote a commit is secondary: an optional table of hash and model id,
-filled in by the model that made the commit, always one commit behind: a commit cannot contain its own hash, so the row of a commit goes into the next commit that model makes, together with that commit's own change, never into a commit made only for the row. The rules are in
+verification has to go over the whole code. Who wrote a commit is the table of hash and model id that decides which commits need it,
+filled in by the model that made the commit, in the commit itself: a commit cannot contain its own hash, so its row leaves the hash empty and names the commit's parent instead. A commit the verifier makes during a verification is marked verified in itself the same way ("the commit after `<parent>`"). The rules are in
 `CLAUDE.md`. The model id is not written into commit messages.
 
-**Open — sharing code with Marginalia.** Joi needs what Marginalia's `TODO.VN.md` calls layer 1, the platform: entity
+**Sharing code with Marginalia (decided).** Joi needs what Marginalia's `TODO.VN.md` calls layer 1, the platform: entity
 base, security and users, AI / Protocol / Usage and the inference implementations, `function` / `tool` /
-`structured`, GPU locks, jobs, templates, the generic UI widgets. It does not need the narrative core. Options:
-
-1. Extract layer 1 into its own module first (smaller than the full visual-novel split, unblocks both projects; Joi
-   then builds Marginalia from a pinned submodule like the VN project would).
-2. Copy the code into Joi now (faster start, but every fix then lands twice and the copies drift).
-
-The recommendation was 1; not decided. What option 1 means in practice for step 1 (the work in Marginalia, the gaps to
-check) is in [MARGINALIA.md](MARGINALIA.md).
+`structured`, GPU locks, jobs, templates, the generic UI widgets. It does not need the narrative core. The platform was
+extracted, first as Marginalia's `marginalia-platform` module and since 2026-11-29 as its own library, **llm-vaadin-commons**
+(packages `com.github.enerccio.llm.commons`), which names no application. Joi builds it from a pinned submodule
+(`llm-vaadin-commons/`) and names itself to it (`build-info.properties`: name `Joi`, id `joi`). What Joi uses from it and
+provides itself is in [MARGINALIA.md](MARGINALIA.md).
 
 ## Server
 
 ### UI (Vaadin)
 
+- **On a phone (built):** every screen of the workspace and every dialog works in a window 375 pixels wide; below 768 pixels the layout is the narrow
+  one. The tabs of the side open over the content from a button (`SideMenu`), a dialog has the whole screen, rows wrap, the 3D preview stands above the
+  fields, and a table is a list of cards (title, "label: value", buttons), made of the same `Grid` by a script and the stylesheet (`joi-phone.js`), so no
+  screen has a second version for the phone.
 - **Jois (built):** the first tab of the workspace (its icon: a hologram of a woman on a projector plate). A table of
   the user's assistants with their name and when they last chatted, Open and Delete; *Create Joi* (on the right, like
   Marginalia's *Add Book*) asks for a name, prefilled with the one of the User Settings (else the default). Open shows
@@ -332,17 +473,20 @@ check) is in [MARGINALIA.md](MARGINALIA.md).
     chosen. The API gives them with her (`JoiInfo.animations`).
   - **Templates:** her master system template, the memory prompts, the body section and the self-image prompt, with
     the preview of the system prompt.
-  - **Chats (built, read only):** her conversation as a transcript, oldest at the top: the input (the user's words on
+  - **Chats (built):** her conversation as a transcript, oldest at the top: the input (the user's words on
     the right, an event in the middle with its kind), her reasoning folded when she thought, her response in Markdown,
     and when, which model, which node. It opens with the last 30 messages at the bottom; scrolling to the top loads
     the 30 before, keeping the message the user reads in place (the platform's lazy edges, as in Marginalia's story;
     nothing is dropped, unlike there). A message is deleted by its trash button, or checked (shift-click checks a
-    range) and deleted with the others. Editing and branching come with the conversation work. The tab follows the
+    range) and deleted with the others. Below the transcript is the **input** (since images, 2026-11-23): a text field (Enter sends, Shift+Enter is a new line), an attach button
+    (the user's own images, at most 4) and a Send button; an image can also be pasted or dropped on it; the images wait as small pictures with a button to take one away; the transcript
+    shows the images of a message small, a click opens them (see *Images in the chat*). Editing and branching come with the conversation work. The tab follows the
     conversation while it is open (`ChatService.watch`): what is asked for shows at once, dimmed, "waiting for her
     reply" (a turn waits for the one before it), and is replaced by the exchange when her reply is stored. When her reply
     was spoken, the pieces of speech are copied into one clip as they are rendered (`ClipWriter`: wav pieces under one
     header, mp3 one after another; never all in memory), stored as a resource of the user and kept on the message
-    (`ChatMessage.clipResourceId`, removed with it); the message then has a play button, and the card gets it live.
+    (`ChatMessage.clipResourceId`, removed with it); the message then has a play button, and the card gets it live. A turn sent
+    from this tab is spoken too (whole, not in pieces) when she has a voice, so it gets its clip like a node's turn.
     **Every tool she used** in a reply is listed on its card, folded ("Tools used (3): play_animation, remember, …"): in
     the order they happened, each with the arguments she wrote and what it answered, a failed one marked. The turn
     collects them as the calls are answered (`TurnController.getToolUsages`, the server's functions and the nodes'
@@ -397,13 +541,17 @@ check) is in [MARGINALIA.md](MARGINALIA.md).
     and the file is a platform `Resource` linked to the model (stored as uploaded for now). A limit set by the
     administrator can come later if needed.
   - **Conversion to VRM (built):** an FBX (alone, in a zip or in a package) is converted on the server with Blender
-    and the VRM add-on (`ModelConversionService`, the script `convert_avatar.py` in joi-server's resources). Blender
+    and the VRM add-on (`ModelConversionService`, the script `convert_avatar.py` in joi-core's resources). Blender
     runs on the Joi server's machine: `joi.blender` / `JOI_BLENDER`, else Blender.app on macOS, else `blender` on the
     PATH (a remote converter, like ComfyUI's GPU server, can come later). One conversion at a time, in the
     background (the dialog can be closed); the dialog shows the log live and the result.
-    - The upload is unpacked into a work folder (from a package only the FBX, its `.meta`, the `.mat` files and the
-      textures; deleted afterwards). Unity's GUIDs resolve the files: each `.mat` gives its textures and the FBX's
+    - The upload is unpacked into a work folder (from a package only the FBX, its `.meta`, the `.mat` files, the
+      textures, the prefabs and the scenes; deleted afterwards). Unity's GUIDs resolve the files: each `.mat` gives its textures and the FBX's
       `.meta` maps each FBX material to its `.mat` (`externalObjects`); without metas the materials match by name.
+      Before both comes what each mesh wears on the avatar its author put together, read from the package's prefabs, else its scenes
+      (`UnityRenderers`): the FBX itself often does not know its materials.
+      The weights of the shape keys come from there too; what a removed key did at its weight is baked into the mesh (a body fitted to
+      its clothes).
       The humanoid rig comes from the `.meta` (else the add-on guesses), visemes and blink from the VRChat names,
       the moods by the names of the face keys. Spring bones are not made by the converter (see below).
     - **What is left out is the user's choice**, nothing is filtered on its own: the avatar FBX (when there are
@@ -440,11 +588,10 @@ check) is in [MARGINALIA.md](MARGINALIA.md).
       that were current stay current. "Sway her" turns the preview from side to side to see them move.
     - The chains are stored on the model by the bones' names, so a new conversion keeps the user's chains.
     - Only a converted VRM 1.0 gets them; an uploaded VRM keeps its own.
-    - **Not from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
-      table to their names. Meshes and materials hash as xxHash64 of `"Type:<type>-><name><n>"`, but the GameObjects,
-      transforms and renderers (which the PhysBones and the starting toggles point at) use another hash we couldn't
-      reproduce. The prefab is not needed: the starting toggles are the model's default state (the FBX's own weights,
-      then the user's choice), and the guessed chains with presets replace the PhysBones' exact values, which don't
+    - **The materials, the shape and the starting outfit come from the prefab:** a VRChat package's prefabs refer to the FBX's objects by Unity's local IDs, with no
+      table to their names. Meshes and materials hash as xxHash64 of `"Type:<type>-><name><n>"`, the renderers as that of
+      `"Type:<type>->//RootNode/root/<path>/<type>0"`, which is how the materials of a mesh are found. The meshes the author has switched off
+      or deleted there start hidden (marked in the VRM), which the user's default state can change. The PhysBones are not read from it: the guessed chains with presets replace the PhysBones' exact values, which don't
       carry over to VRM one to one anyway.
   - **Export and import of a processed model (built):** one file in a unified format, for easy sharing: the
     converted VRM with what was decided on it (the toggle names, the capabilities, the description and the sentences
@@ -479,8 +626,8 @@ check) is in [MARGINALIA.md](MARGINALIA.md).
       number `0x1DEA1A10` ("IDEAL AI 0"), then a header with the format version (a reader refuses a newer major
       version) and the profile (FULL, NODE), then sections, each with its kind, its length and its SHA-256: the
       metadata as **JSONB**, here CBOR (RFC 8949), the VRM as raw bytes. Sections are read and written as streams,
-      never whole in memory, and a reader skips the kinds it doesn't know. The container is in `joi-protocol`
-      (`protocol/joim/JoimFile`, `Cbor`; documented in `joi-protocol/joim.md`), so a node reads it with the same code;
+      never whole in memory, and a reader skips the kinds it doesn't know. The container is in `joi-core-protocol`
+      (`protocol/joim/JoimFile`, `Cbor`; documented in its `joim.md`), so a node reads it with the same code;
       the mapping to a `Model` stays in the server.
     - **Also the delivery to a node (later):** the same container with the NODE profile: only what a renderer needs
       (the VRM, the capabilities and toggle names, the state) and none of the review material (the proposal, the
@@ -501,7 +648,7 @@ if ever. Tool calling and streaming must be solid with every provider: they are 
 A turn follows the design of Marginalia's story generation, simplified and without its UI (built: `domain/chat/turn`,
 run by `ChatServiceImpl`). Marginalia's agent runner is not used.
 
-- **Steps** (`TurnStepType`), each a bean listed under the chat service in `services-config.xml`: prepare (today's
+- **Steps** (`TurnStepType`), each a bean listed under the chat service in `joi-core-services.xml`: prepare (today's
   mood, the data of her system prompt), payload (the prompt and the latest messages), tools (what she may call),
   inference (one round of the model), call tools (the calls of that round), store (the `ChatMessage` and its prompt),
   speech, cleanup. Inference and call tools loop until a round has no calls; after the platform's
@@ -515,9 +662,15 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   its result, the reply before it is stored, the text she speaks. They can stop it through its cancellation token.
   Observers (`addEventObserver`) only watch, synchronously; the pieces of the reply are for observers only.
   `AFTER_CLEANUP` comes for every turn, with its outcome.
-- **Who hooks in:** the server's own features (her memories in the prompt, server tools such as `remember` or
-  `set_mood`, the nodes' tools and approvals) and later extensions. Nothing is offered yet: `COLLECT_TOOLS` starts
-  empty.
+- **Who offers her functions (built):** every bean that is a `TurnToolProvider`: her body, animations, mood, expressions, memories,
+  privacy mode and her workspace in the core; the nodes, the extensions, alerts and the web in the assistant. The turn finds them by
+  type and names none. Each has a fixed `order()`, since the order of the functions is part of the prompt the model's cache
+  keeps: 100 the nodes, 200 the workspace, 300 the extensions, 400 their tasks, 500 body, 600 animations, 700 mood, 800
+  expressions, 900 memories, 1000 alerts, 1100 privacy, 1200 web tasks, 1300 the web in her turn, 1400 web results. Two with one number
+  stop the start of the server. A provider also says which of its functions change nothing and which need no answer
+  (`ToolEffects` asks them), and may add a message after the results of a round (the pictures of `view_image`).
+- **Who else hooks in:** listeners of the other events (her section about the web), and extensions, whose listeners of
+  `COLLECT_TOOLS` come after the providers.
 - **A prompt the model's cache keeps (built).** A model reuses the work it did on a prompt only up to the first token
   that differs from the last one; everything after that is done again, her whole history included. So the prompt is
   written to change as late and as seldom as it can:
@@ -534,10 +687,62 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   - **The memories that fit a message come after it.** The ones whose keywords were said (`MemoryService.recalled`)
     are added to the current message from the template `RECALLED_MEMORIES`, in that prompt only: they change with
     every message, so they are not in the system prompt.
+  - **The state of her body is in the newest message (built).** Her system prompt's body section (`BODY_PROMPT`) says only
+    what stays the same while she is in a body: its name, the expressions, all her outfits, the parts she can switch with the
+    states they can take, her other bodies, what a stance is. What she wears, the state of her parts, how she looks in it, her
+    stance and her recent ones, and that she moved from another profile are `BODY_STATE` (`[Your body now: …]`, the same
+    `BodyTemplateData`), added after the newest message in that prompt only and never stored, as the recalled memories are.
+    A part switched, an outfit put on or a stance taken changes neither her system prompt nor her history: the next turn
+    reads only the last exchange again, not the whole history (on the local model, a part switch took a minute or more).
+    A new body, or the profile, still changes the system prompt; that is rare.
   - **The history starts where the summaries end (built).** Her summaries are in the system prompt (`{{#summaries}}`,
-    `SummarizerService.prompt`) and the history is the latest `ChatService.HISTORY` messages **no summary covers**
-    (`findLatestExchangesSince`). A summary comes in steps: after a pause, or when the unsummarized messages pass the limit
-    and then only the oldest half of them, never one a turn, so the prefix the cache keeps moves rarely.
+    `SummarizerService.prompt`) and the history is **every message no summary covers** (`findLatestExchangesSince`), with no
+    count. A count made the history a sliding window: past it, every turn dropped the oldest message, so everything after the
+    system prompt changed and a model server with a prompt cache (llama.cpp, the more so with SWA or hybrid models, which can only
+    go back to a checkpoint) processed the whole history again on every turn. Now the history changes only when a summary is made.
+    A summary comes in steps: after a pause, or when the unsummarized messages pass the limit and then only the oldest half of
+    them, never one a turn, so the prefix the cache keeps moves rarely.
+  - **The context bounds the history (built).** When her chat model says how long its context is, the oldest messages are
+    summarized once the history passes a share of it (`historySummaryPercent`, the chain assistant → user → 60 %,
+    `HISTORY_SUMMARY_PERCENT`, at most 75 %: lower it for a model with a huge context, where 60 % is slow and costly), even when she does
+    not summarize on her own when the conversation grows (her own share is used when it is lower). The summaries are made between turns. **A turn that would
+    overfill the context** (the prompt past 80 %, `HISTORY_PROMPT_PERCENT`; the rest is the functions and her reply) has the oldest
+    summarized first, from inside the turn (`SummarizerService.makeRoom`, the job `CONTEXT`: not through the queue, whose jobs wait
+    for her turn to end, but under the same lock per assistant), waits for it and makes the prompt again; she is told of the
+    summaries **with the words of that turn** (before them, and stored with them), not in a turn after. A model whose context is
+    not known has no bound but her summaries' settings.
+  - **Her tool results in the history: per tool (built; the user's own choice per tool is not).** Without them the history replayed
+    only the words of each exchange, so a model saw her reactions to a book with no reading before them and thought the earlier turns
+    were made up. Some results matter later (a part of a book she read with `marginalia_read_part`, a file she read), most do not
+    (`play_animation`, `set_outfit`, `notify`). So **each tool says whether its result stays**, off by default, on for the tools that
+    read something. Not an annotation: Joi's own functions are `FunctionDefinition.dynamic` lambdas (no method to annotate), an
+    extension's come from a lambda `ToolProvider`, a node's from the manifest. Whoever offers a function says it while the tools of a
+    turn are collected: `TurnProperties.keep` from a `TurnToolProvider` (Joi's own: `recall`), `JoiExtensionContext.keepResults`
+    for an extension (Marginalia's books: `marginalia_books`, `marginalia_read_part`), `ToolDefinition.keepResult` in a node's manifest
+    (protocol 1.18; the reference node: `read_file`, `read_page`). Later, the user could change it per tool where its permission is
+    set. **The choice is stored with the call** (`ToolUsage.kept`, only for a call that worked), so a change applies to new calls only
+    and never rewrites the history the cache holds. An exchange with kept results is replayed as it
+    happened: the user's message, her call (only the kept ones), the results, her reply. It is built from what was stored, with call ids
+    made from the message and the call's place, so it reads the same in every prompt and the cache keeps it. A result that was not
+    kept leaves no trace (neither the call nor the result). Kept results count in the summaries' budget and the summarizer reads them,
+    so a summary carries what she read; the context bounds the rest (a summary is made before her history fills it).
+  - **The tools are the same every turn (built).** A model renders the functions into the prompt before the history, so a
+    function that comes and goes (the part-request answer while a request is open, the outfit and body tools with a
+    second body, the animation of a body, a file in her workspace, a node that connects) made the cache start over:
+    nine thousand tokens done again for a simple message. The functions of Joi itself (`decide_part_change`,
+    `change_body_part`, `play_animation`, `set_mood`, the outfit and body functions, `list_files` and the other file functions,
+    `list_chat_images`, `save_chat_image`, `offer_file_to_clipboard`) are always offered (`view_image` only when her chat model sees images); with nothing to work on they fail and say so, and a schema takes an
+    `enum` of names only when there is a name. What stays conditional is what the user or the nodes decide: a tool
+    the permission chain denies, a search with no source, and the tools in a node's manifest (changing those still
+    moves the cache once).
+- **A cache key per user, model, assistant and action (built).** As in Marginalia, every request to a model carries the header
+  `X-Session-ID`: the platform's `InferenceSession`, opened around the call by `JoiInference.open(action, joi, ai)`, and
+  `InferenceServices.currentSessionId`, an HMAC of the user and of the session's kind (the action) and scope (`joi:<uuid>/model:<uuid>`).
+  The actions are `chat` (her turns: words, events, the greeting), `summarize`, `task` (web search, reading pages), `describe-image`
+  and `appearance` (a body's look, no assistant). The same four always send the same value, so a server that keeps a prompt cache
+  per value (a proxy in front of llama.cpp that saves and restores a slot by it, a provider that routes by it) keeps her conversation's
+  cache apart from her summaries and tasks, and from another assistant's; the number of caches is bounded. A server that does not
+  know the header ignores it. The user comes from the request scope of the thread (a turn, a task and a summary run in their owner's).
 - **Warming the cache (designed, not built).** With the prompt stable, a request that generates nothing and only
   reads the prompt (llama.cpp `n_predict: 0`, with the prompt cache on) can be sent right after something changes the
   stable part (a memory approved or edited, a summary written, a mood, a personality or a body changed), so the next
@@ -546,6 +751,74 @@ run by `ChatServiceImpl`). Marginalia's agent runner is not used.
   same GPU (it can be cancelled); for local models only by default (on a paid API it spends tokens on a guess, and
   hosted caches expire in minutes). Where the disk caches are ported, it saves the cache after it, so a server that
   starts is warm too.
+
+- **A turn that fails after some rounds is kept (built).** A round can fail after earlier ones answered (the 12B looping after a tool result until its
+  token budget, a model server error): her words had streamed to the clients and a function had run (a clipboard offer, a part switched), so dropping the
+  turn made the conversation disagree with what the user saw and did, and she forgot what she had done. Now the turn goes to STORE before its cleanup when it has
+  words or calls (`ChatServiceImpl.keepWhatHappened`): the message is stored with her words and calls so far, the speech is skipped, a `LOG` note
+  `turn.failed` says why (the clients get it as a `log` frame; it is never given to the model), and the turn still **ends as a failure** (the caller's future fails,
+  the node gets `error`, the outcome is `FAILED`, `TurnProperties.PARTIAL`). A turn stopped by the user, or failed before anything happened, still stores nothing.
+  Left: a failure in the first round still drops the user's message from the chats view (the note says why).
+- **No round after a gesture (built).** After the calls of a round the model normally gets another round to read the results (`CallToolsStep` goes back to
+  INFERENCE). A round that has already said its words and made only calls whose result says nothing (`ToolEffects.needsNoAnswer`: `play_animation`,
+  `set_mood`, a node's `notify`; all succeeded) ends the turn instead: the extra round has nothing to add, and it is where the 12B looped until its budget. A call
+  whose outcome she should react to (a clipboard offer the user may refuse, a body part, a search, `recall`) keeps its round: the words of the round before were written
+  without the result.
+- **Messages sent while she is busy (designed 2026-11-22, not built).** The turns of one assistant run one at a time, so a message typed while she
+  is still working has nowhere to go. It is not sent and it does not interrupt her. Two parts:
+  - **She tells the client that she is busy.** The server sends a state frame (`busy`: she is thinking, calling a tool, waiting for an approval,
+    speaking; and idle again) for every turn, also the ones the server started itself (events, greetings, task results), which no client asked
+    for. Today a client knows it only for the turn it started. The avatar's thinking pose and the input of every client follow it.
+  - **The client holds what the user writes meanwhile, as unsent.** In the text field and in the chat the message shows as *unsent* (it can be
+    edited or taken back), and it is sent as one turn when she is idle again (`done`, `error`, or the `busy` frame saying she is idle). Several
+    unsent messages go together as one, in order, so she answers all of it once. The user's own **stop** (or speaking over her, the barge-in)
+    still ends her turn at once and sends what is held. The server also refuses a message that arrives while a turn runs, with an error that
+    says so, so a client that does not hold messages gets a clear answer and not a lost one.
+  - **Open:** whether speech heard while she thinks is held like text or counts as barge-in; whether held messages of two clients are merged.
+
+### Images in the chat
+
+The user shows her a picture: the web UI (the Chats tab has an input now: a text field, an attach button, paste and drop), the JavaFX node
+(Image… and paste), the node's terminal client (`/image <file> [words]`) and the iOS app (take a photo or choose one) send an image with the words;
+she looks at it like a person would: with the words, in the same turn.
+
+- **How it travels.** First `POST /api/v1/jois/{id}/images` (the body is the file, streamed to the disk by `JoiApi`, never a byte array; over
+  20 MB or 80 megapixels is refused: `bad_image`), then the chat call or the `say` frame names it by id. Two steps, so that the frame stays small,
+  the upload can be retried alone and the same image can be in a UI and a node. A phone prepares the picture first (`ImagePreparer`: upright,
+  at most 1568 pixels, JPEG) only to send less; the server does it again.
+- **What the server keeps.** `ChatImages.normalize`: the format is found by the content (PNG, JPEG, GIF, BMP, WebP; never by what the client said),
+  a big photo is decoded subsampled, turned upright by its EXIF orientation, scaled down to **1568 pixels on its longest side** (what the models
+  take without scaling it again) and written as a **JPEG on white** (quality 0.88). So the stored bytes are the bytes the model gets. The
+  file is a platform `Resource` (`ResourceService.saveFile`: in the user's images folder, named by a uuid, the file of an image with the same
+  content shared); the upload is not yet tied to a message: a sweep (`ResourceService.deleteUnlinked`) deletes an upload that no message took after an hour.
+- **Where it lives and for how long.** The `ChatMessage` keeps the uuids in the extended attribute `images` (and `imageNotes`, below), the
+  transcript shows them (the Chats tab; the history of the API as `ChatEntry.images`), and the image is the message's: **deleting the message
+  deletes the file** (`ChatMessageServiceImpl.deleteMessages` → `ChatImageService.deleteOf`). Nothing else cleans it; there is no retention setting yet.
+  A summary of the message says "[attached an image: …]" with the note when there is one, so the image is not lost to the memory (the model that
+  writes a summary does not get images).
+- **The model that cannot see.** `JoiInfo.images` is true when her chat model is multimodal, or when her deep reasoning model (else her chat model, each role hers or else the user's: the same pick as for the outfit photoshoot, `AppearanceService.model(Joi)`) is
+  multimodal and can describe it for the chat model. When it is false a client offers no attach button and the
+  server answers `no_vision` (409) before it stores anything. When the chat model cannot see but the describer can, the describer gets the
+  image and one prompt (`JoiPromptField.IMAGE_DESCRIPTION_PROMPT`, the user's words in it) **once**, when the message is sent; its text is kept
+  in the message (`imageNotes`) and every later prompt shows it as `[The user attached an image. You cannot see it, but this is what it shows: …]`
+  (`IMAGE_NOTE`, a template of the user's too). It is a blocking round with a five-minute limit that fails the turn with the model's error.
+- **The prompt cache.** Her prompt must be the same bytes in every turn, or the model's cache of it is lost from the changed part on. So the form
+  of an image in the history **never changes**: a multimodal model gets the same attachment (the same JPEG bytes, so the same data URL) at the
+  same place in every prompt, whatever the window or the turn; a model that cannot see gets the same stored note. Whether the model sees is a
+  property of the chat model, not of the turn. `ChatImageApiTest` compares the data URLs of two prompts. Switching her chat model changes the
+  form of the old images (and loses the cache once); that is the user's doing.
+- **Pictures of her tools in the history (decided 2026-11-28, not built).** The pictures her tools brought into a turn (a node's
+  `tool_result.images`: a page's screenshot, a picture she looked at; `ChatMessage.toolImages`) stay in her later prompts, like the
+  user's images, for as long as the exchange is in her history (until a summary covers it): she can still talk about what she saw. They go with the
+  **user's message of that exchange**, after its own images, under a line from a template ("the pictures your tools brought in your
+  reply"), so the history keeps its order of roles (her reply is the assistant's, and not every provider takes images there, nor two
+  user messages in a row). The form never changes, for the cache: the stored JPEG for a model that sees, else the describing model's
+  notes, written once in the turn (`CallToolsStep` already writes them; they are to be kept on the message, as `imageNotes` are for the
+  user's) and read from the message after. A summary covers them as it covers the user's: the summarizer reads the notes.
+- **Costs.** An image is some 1,000 to 1,600 input tokens at this size, in every prompt it is in. Her history (the messages no summary covers, bounded by her chat model's context) bounds that;
+  a client may send at most 4 with a message. The web UI and the nodes show the image small.
+- **Not yet:** her tools' pictures in later prompts (decided, above), the user's retention setting, an image in an event, a *describe it again* for a
+  changed model, and the node's screen capture (see *Seeing the screen*), which will use the same upload.
 
 ### Persona
 
@@ -573,11 +846,15 @@ dislikes, continuity through her memory.
   can't break them.
 - **The master system template** (Handlebars, editable, with a preview) holds the persona: who she is (the meta view),
   `{{#personalityPrompt}}`, `{{#mood}}`, how she talks, then the sections the server fills per turn:
-  `{{#profile}}`, `{{#memories}}` (the recalled facts and episodes), `{{#conversations}}` (the other active ones),
+  `{{#web}}` (the web, below), `{{#profile}}`, `{{#memories}}` (the recalled facts and episodes), `{{#conversations}}` (the other active ones),
   `{{#body}}`, `{{#node}}`; `{{char}}` is her name and `{{user}}` the user's. An empty section is left out. The memory's
   prompts are templates too: the conversation summary, the day summary and the facts to remember; so are the body
-  section that fills `{{#body}}` and the request for a body's self-image. **Every prompt sent to a model is such a template**, resolved along the same chain (hers,
-  the user's, the default), so the user can change any of them.
+  section that fills `{{#body}}`, the state of her body added to the newest message (`BODY_STATE`) and the request for a body's self-image. **Every prompt sent to a model is such a template**, resolved along the same chain (hers,
+  the user's, the default), so the user can change any of them. A template that sets a text different from the one it
+  inherits (the user's from the default; hers from the user's, else the default) has its (i) in red; the (i)'s
+  **Compare** opens the two side by side with the words that change, and Save there writes the edited text into the
+  field (`TemplateOverride`, `PromptAreas`, `TemplateCompareDialog` on the platform's `WordDiffView`). It is the same for
+  every template area, the personalities' and moods' texts too.
 
 ### Jobs (built)
 
@@ -596,10 +873,98 @@ Grok** (`joi-extensions/`, Marginalia's plugins copied and built against the pla
 and the text model's dialog offers the type *Extension*. The Docker image does not contain them: they are built in a container and copied into
 the data folder, as in Marginalia.
 
-**Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`): functions offered to her turns (`ToolProvider`), tabs of the workspace
-(`ExtensionPart`) and listeners of the turn events; all removed with the extension. **Not built, added when one is needed:** tabs of the
-assistant's dialog, settings of an extension, prompt sections, an API JAR (today a bundle sees the server's classes by boot delegation, so an
-extension is built against the server of one version, as Marginalia's are). See `manual/developer/extensions.md`.
+**Updating a Docker server (built):** Administration → Update is the platform's `UpdatePanel` and `UpdateService`, as in Marginalia. The application
+runs in the container and only asks (it writes `data/update/request`); the update watcher on the host (`tools/update-watcher/watch.sh`, installed
+as systemd units by `install.sh`, or run from cron) runs `rebuild.sh` and writes `data/update/status.properties` (branch, newest commit of the
+remote, how the last update ended), which the tab shows beside the running version and commit (`git.properties`, written by the git-commit-id plugin
+of `joi-server`; the Docker build copies `.git` for it). Without the watcher (the desktop app, the prebuilt image) the tab only says so.
+See `manual/user/administration/updates.md`.
+
+**Marginalia's books (built): a plugin.** She reads the user's books in Marginalia through an extension of Joi
+(`joi-extensions/marginalia-books`, a bundle like the model providers), not through code of the server: it talks to Marginalia's HTTP API, so
+the two installs share nothing but a key and may be on different servers. The user makes the key in Marginalia with the scope `READ` (the books
+and the commands that only read) and sets Marginalia's address and the key in User Settings → Tools (the administrator may set them for
+everybody; each field of the user's wins). Nothing is offered until both are set.
+  - **`marginalia_books(all?)`** (a function of her turn, a declared tool, Allow by default): the books, name, folder path and uuid (`GET books`,
+    without `all` by default: the books the user marked *Only in the extended API* in Marginalia stay out; `all` asks `?all=true`, only when
+    the user asks for those). A book she names is looked for in the default list, then among all of them.
+  - **`marginalia_read_part(book, part?, offset?, length?)`** (a function of her turn, a declared tool, Allow by default): she reads a part
+    herself, with no task: no part runs Marginalia's `list-parts` (the active branch's parts with their handles), a part runs `get-part`, a page of
+    at most 6 000 characters (a later page with `offset`: the paged forms with a blank `branch`, the active one). What she reads lands in her
+    prompt, so the whole book is the task's.
+  - **`marginalia_read_book(book, question)`** (a task, Ask by default): the stronger model gets every command of Marginalia that only reads
+    (`GET commands` with `readOnly`, their arguments from `GET openapi.json`), each a function bound to the book she named, so a new command of
+    Marginalia reaches it without a new plugin; a command that answers with a run is followed (`GET runs/<id>`); a result is cut at 40 000
+    characters. Its answer is told to her once, and a chapter never enters her prompt.
+  - **Not built:** writing into a book (`WRITE`). It would be asked every time, with the change shown. Until then the plugin never runs a
+    command that is not `readOnly`, whatever the key may do.
+
+**LingoLLM's usage (built): a plugin.** She sees what the user learns in LingoLLM, the language-learning application, through an extension
+(`joi-extensions/lingollm-usage`) that reads LingoLLM's HTTP API with a key of scope `READ`, and writes the user's notes with `WRITE` (LingoLLM's
+address and the key in User Settings → Tools, as for Marginalia). Functions of her turn, declared tools, Allow by default:
+  - **`lingollm_profiles`**: the language profiles, their language, level and note.
+  - **`lingollm_usage(days?, profile?)`**: what was done, all profiles or one, 1 to 366 days (7 by default): logins, lessons, graded answers,
+    items learned, SRS levels, tests, stories, chat messages, the login streak.
+  - **Alerts** are hers, not the plugin's (see Her alerts): `set_alert("0 21 * * *", "nag about Japanese", "lingollm_usage", {"days": 1})`.
+    The plugin's own `lingollm_alerts` and its timer are gone; alerts it stored on her are moved to hers when it loads.
+  - **`lingollm_notes(action, profile, category?, id?)`**: the notes of a language profile (LingoLLM's Notes tab: grammar, words, other;
+    Markdown), listed (newest change first, the start of each text) or one read whole.
+  - **`lingollm_write_note(action, profile, id?, title?, category?, text?, forLessonPlanner?)`**: writes a note, changes the fields she gives
+    (the text replaced whole), or deletes one into LingoLLM's trash. The only function that writes into LingoLLM; a key without `WRITE` gets a
+    403 she is told plainly, and the user may Deny the tool alone.
+  - **LingoLLM's webhooks**: LingoLLM tells her what the user does (its Settings → Webhooks, her address of the hook `webhook`, the secret in
+    her settings). A study session's answers (`study.answered`, one per card) come as one event once none came for 3 minutes; lessons, tests,
+    translations, WaniKani / Bunpro synchronizations, the reviews due, a streak at risk and the week each come as one. Facts, never orders.
+
+**nomd (built): a plugin.** She works with the user's nomd, the nutrition tracker, through an extension (`joi-extensions/nomd`) that talks to
+nomd's HTTP API (the one its phone apps use; nomd needed no change) with a key of scope `read`, and `write` for changes (address and key in User
+Settings → Tools). Functions of her turn, declared tools, Allow by default, **offered in every turn** whether nomd is set up or not (a call
+then fails and says where to set it up), with the same descriptions and schemas (the prompt cache):
+  - **`nomd_foods`**: search (the user's foods and nomd's databases), list the user's own, read one whole, by barcode, the catalog.
+  - **`nomd_write_food`**, **`nomd_write_recipe`**: create, change, delete foods; create and change recipes (nomd computes their values).
+    She never invents nutrient values (nomd's principle): values come from the user or a label.
+  - **`nomd_diary`** (a day: entries with ids, planned ones marked, exercise, water, budget, totals) and **`nomd_log`** (add entries or plan
+    them, mark a planned one eaten, change, remove, add water, set a cheat meal or repay one early when the user asks). A cheat meal
+    day's going over the budget is intended and told so; the days after it read their lowered budget and what is left to pay. Today is nomd's. A planned entry is food the user means to eat: nomd counts
+    it in the day as the plan until it is marked eaten or the day is finished; she tells it apart and marks it eaten rather than logging it again.
+  - **`nomd_analyze`**: photos the user sent her (by their numbers in `list_chat_images`) and words go to nomd's model: a meal comes back
+    as a proposal she shows and logs only when the user agrees; a label becomes a food. The JPEG is streamed into the request from the file.
+  - Not built: exercise, measurements, targets, statistics, nomd's recipe assistant (each is a call of nomd's API already).
+  - **nomd tells her (built): webhooks, not polling.** nomd POSTs signed events (its `openapi.yaml` → `webhooks`) to her address of the
+    extension's hook (her dialog → Tasks → Extension settings), with the secret nomd shows once set as her webhook secret. Checked (HMAC-SHA256
+    of timestamp and raw body, 5 minutes of skew), deduplicated by the event's id (in memory, bounded), answered at once; then told to her as
+    facts (`EXTENSION_EVENT`): entries logged, planned, changed or removed (several in a row are one event, after 45 s of quiet), a day finished (with the water), the
+    evaluation (of a finished day, or of one not finished yet: told as so far), a cheat meal changed, over budget (intended on a cheat meal day), short of targets, nothing logged, a measurement, the week's summary. Ping and unknown types tell nothing; the user
+    picks the types she hears of. She does not hear of her own changes to the diary: nomd names the key of an API or MCP call in the event's
+    `actor.key`, and she drops the `diary.entry.*` events carrying her own key's uuid (`GET /me`, asked once per address and key). Her functions do not change.
+
+**Joi's own extension points** (`JoiExtension`, `JoiExtensionContext`), all removed with the extension:
+  - functions offered to her turns (`ToolProvider`; `ToolProvider.withTurn` gives them the turn, `ExtensionTurn`: whether it is private and the
+    images the user sent, numbered as `list_chat_images` numbers them, their JPEG files), tabs of the workspace (`ExtensionPart`), listeners of the turn events;
+  - **tools under the chain of permissions** (`declareTool(ExtensionTool)`): an `ApprovableTool` like the server's `web_search`, with its own
+    built-in default, a row on the Tools pages and in her Tasks tab, its settings kept in `ToolMetadata` under its function name. A function of
+    her turn of that name is offered only when the chain says Allow: Ask has nobody to ask in the middle of a turn, so it leaves it out as Deny does;
+  - **functions that run as tasks** (`offerTask(ExtensionTask)`): her call makes a `JoiTask` (its arguments kept as JSON), approved or not along
+    the chain as a web task, run after her reply by the stronger model with the functions the extension gives it (`ExtensionTask.prepare`) and the
+    template `EXTENSION_TASK_PROMPT`; she is told once, as for `fetch_page` (`WebTaskService`, `ExtensionTasks`, `ExtensionTaskRunner`, the
+    loop `TaskLoop` shared with the web tasks). A queued task whose extension is gone fails with that reason;
+  - **acting by itself** (built): `asUserOf(joi, work)` runs work in the scope of her user; `data(joi)` / `saveData` keep
+    the extension's own JSON on her (`Joi.attributes` under its name: no table); `assistantsWithData()` finds them all when it is loaded;
+    `tell(joi, kind, text, payload)` tells her an event (`extension.<name>.<kind>`, the template `EXTENSION_EVENT`, which marks the report as
+    data): through a connected node, else queued like the server's own; `setAlert(joi, when, note, function, arguments)` sets one of her
+    alerts (see Her alerts): an extension times nothing itself;
+  - **hooks** (built, `addHook(ExtensionHook)`): an address another application calls (a webhook), one per assistant,
+    `/api/v1/hooks/<extension>/<hook>/<her uuid>`. No credentials of Joi's: the hook checks the call itself (a signature with a secret of her
+    settings), runs in her user's scope and answers at once; 404 for no such hook or assistant. Pushed events instead of polling another
+    application;
+  - **settings** (`declareSettings(ExtensionSettings)`, read with `settings(joi)`): texts and secrets, kept as a `ToolMetadata` under the key
+    `ext:<symbolic name>` (no table of their own; secrets protected as a server tool's), each field from the first place that sets it: the
+    assistant's, the user's, the administrator's. They stay when the extension is unloaded. Shown on both Tools pages and in her dialog's
+    Tasks tab, which writes her own place and shows the addresses of the hooks (`ExtensionSettingsPanel`).
+
+**Not built, added when one is needed:** tabs of the assistant's dialog, prompt sections, an API JAR (a bundle sees the server's classes by boot delegation; Joi's own extensions compile against
+`joi-core` and `joi-server`'s `-classes` JAR, so an extension is built against the server of one version, as Marginalia's are). See
+`manual/developer/extensions.md`.
 
 ### Several assistants
 
@@ -613,7 +978,7 @@ user).
 
 | Entity | Table | What it is |
 |---|---|---|
-| `Joi` | `assistants` | An assistant. Her **template attributes** (`PersonaAttributes`: her name, what she calls the user, the prompts, the personality, the moods, the models of the roles, the voice, the day boundary, the pause), the wake word and today's mood are all extended content. They are the first link of the chain of a setting: a blank one falls back to the user's setting, then to `JoiDefaults` (`JoiPromptField.resolve(joi, setting, defaults)`). |
+| `Joi` | `assistants` | An assistant. Her **template attributes** (`PersonaAttributes`: her name, what she calls the user, the prompts, the personality, the moods, the models of the roles, the voice, the day boundary, the pause), the wake word and today's mood are all extended content. They are the first link of the chain of a setting: a blank one falls back to the user's setting, then to `JoiDefaults` (`PromptField.resolve(joi, setting, defaults)`). |
 | `ChatMessage` | `chat_messages` | One exchange, like a part of Marginalia: the input, of type **User** (what you said or typed) or **Event** (what happened), and her response with its **reasoning**, the tool calls, the model, the tokens and the timings. Columns: `sentAt` (what summaries cover), `pinned`, `privateMode`. A third type, **Log**, is a **note of the system** (see Notes in the conversation). |
 | `MessagePrompt` | `message_prompts` | The prompt sent for a message, deflated, at most one per message (as in Marginalia), with the memories and summaries that were in it. |
 | `Summary` | `summaries` | A summary of a time, see Memory. |
@@ -689,6 +1054,9 @@ The conversation model hands work to the heavy one through a tool (`delegate` wi
 in the background: Joi says she is on it, keeps talking, and reports back (in her own voice, through the conversation
 model) when it finishes or needs an approval.
 
+Each role (Chat, Deep reasoning, Auxiliary, Summary) has a model, and a second one for privacy mode, limited to models marked
+Private: in privacy mode every role runs on its private model, and a role without one refuses (see Privacy mode).
+
 **Tasks after the reply (built: `JoiTask`, `JoiTaskMessage`, `WebTaskService`; the first tasks are `web_search` and `fetch_page`, see Web search and reading pages).** A tool call of Joi can start
 a task, a call to inference of its own (`delegate` to the heavy model, research, a summary). The task does not start
 during the reply: it waits (`QUEUED`) until the message that started it is finished, spoken included. Then it runs, and
@@ -703,16 +1071,55 @@ use the conversation model or a third cheap one.
 
 A task of the web tools can also write files into her workspace (see Server tools → Her workspace).
 
-**A task's result is in the prompt once (designed, not built).** What a task brings back can be huge (a website of
-25k tokens read for her), and it should not weigh on every later prompt. So the result message is shown to the model in
-full **once**, in the prompt of the next message after it came, and is then **replaced in the history** by a short note
-of what she did ("You used web_search with 'bla bla'", the tool and its arguments). The result message carries a flag
-(on `ChatMessage`: whether the full result was *seen*, set when it went into a prompt; the full text stays stored, as
-the task's own). The note has a tool of its own, say `fetch_result` (the task or the message), which brings the original
-result back to her: as **another task result**, so it is again in the prompt once and then a note, never kept. Whether a
-result stays or is shown once is the **task kind's** choice (a flag on the kind of task, later a setting): small results
-(a calculation, a short lookup, a memory) stay in the history as they are, big ones (a page, a file, a long search) are
-shown once. The turn that reads it can still keep what matters of it through `remember`.
+**Agent tasks (designed 2026-11-22, not built).** `delegate` is a task of kind `agent`: a **loop of the Deep-reasoning model** with tools, in the background,
+for work that is more than one call (research over several pages, a file or a piece of code made in her workspace, planning). Same `JoiTask`, same queue and
+states, so everything the web tasks have carries over: it starts only after the reply that started it is spoken (one GPU swap), a transcript in
+`JoiTaskMessage`, approval cards in the Tasks tab and on the nodes, cancel, notes in the conversation, the result as an event message she reports in her
+own voice, the thinking pose meanwhile. What is new:
+- **The runner.** `WebTaskServiceImpl.execute` does one fixed job with one model call. The model call, the transcript and the report move into a runner
+  (`AgentTaskService`) that loops: a round of the model, the calls it made, until a round has none. Limits per task, all settings: rounds, wall-clock time,
+  tokens; at a limit the model must answer in text with what it has (as the chat turn does after `MAX_FUNCTION_ROUNDS`). A user's cancel stops it between rounds
+  and inside a call that can be stopped. One agent runs at a time per assistant (the queue already does this); the conversation turns are not blocked while it
+  is queued, only the GPU is.
+- **`delegate`** (a `ServerTool` with the usual chain assistant → user → administrator; off by default). Arguments: the **goal** and the **context** she chooses
+  to give (the agent does not see the conversation, so what it needs is in the goal; it cannot be talked to while it runs). The answer is at once: "on it".
+  Templates (each a `PromptField`): the agent's instructions, the framing of its goal, and what she is told when it ends.
+- **The event says what it was for (built).** A task ends in a later turn, where the call that started it, and the message of the user it was for, are
+  not in her context any more (a model that was told "find it and copy it to my clipboard" forgot the clipboard). `TaskEventTemplateData` has
+  `question` (what she asked the tool, whole, when the title is cut) and `userMessage` (the user's latest message before the task was made, found
+  by `WebTaskServiceImpl.origin`); the default template shows both and tells her to do what that message asked besides the answer.
+- **Its tools.** Chosen by the tool permissions, never everything she has. Version one: `web_search`, `fetch_page` (called inside the loop, not as nested tasks),
+  `recall`, and the workspace (read, write, list; the files stay in her workspace and she can offer them with `offer_file_to_clipboard`). **Never inside an
+  agent:** `delegate` (no recursion), `remember`, `set_mood`, outfits, body and animation tools, `switch_body` (an agent does not change her or her memory;
+  she decides what to keep when it reports). **Node tools** (files, shell, `<node>__<tool>`) are version two, and only through the node's own harness: its
+  ALLOW / ASK / DENY and its audit apply as for her, an ASK is a card for the user, and the loop waits (`WAITING`) as long as it takes.
+- **Untrusted content.** An agent reads the web, so everything it fetched is data, marked as such in its prompt. While it holds web tools it has **no write
+  tools on a node**, or every one is ASK whatever the policy says; the combination of reading the web and acting on a machine is the dangerous one.
+- **Result.** It can be large, so it uses *A task's result is in the prompt once* (above), which agents need first: shown in full in the next prompt, then
+  a short note, and `recall_web_result` brings it back (built for the web results; an agent's result would be one more kind). The agent's own last message is the result; the files it wrote are listed with it.
+- **Progress.** A short note per round in the conversation (a log message, never given to the model: "Agent: read 3 pages, writing the summary"), shown on the
+  nodes as the web tasks are; the Tasks tab shows the transcript live and has a stop button.
+- **Models and cost.** The role is Deep reasoning (a remote API or a local model that takes the GPU in turns); the user sees the model's name and the limits in
+  the Tasks tab and in the tool's options. Nothing runs without the user's permission of the tool; "always approve" works as for `web_search`.
+- **Order of work.** (1) the runner with the loop, limits and transcript, tested with the fake model's tool-call scripts; (2) `delegate` and its templates,
+  the tool permission, the report and the result-once flag; (3) the safe tool set; (4) the Tasks tab (transcript, stop) and the protocol (a task kind and its
+  progress in 1.x, additions only); (5) node tools through the harness. Steps 1 to 4 need no schema change beyond extended attributes on `JoiTask`.
+- **Open:** whether agents may run in parallel when the models are on different GPUs; whether the user can answer an agent that asks a question (a task
+  state `ASKING`) instead of it finishing with the question; whether the round limits depend on the task's stated size.
+
+**A result from the web is in the prompt once (built for the web: `WebResult`, `WebResults`, `recall_web_result`).** What
+she gets from the web can be huge (a page of 25k tokens), and it should not weigh on every later prompt. So every search, page
+and research she gets is kept as a `WebResult` (30 days) under a reference, `r12`, and reaches her as a block that names it.
+It is shown in full **once**: as the result of her call (`search_web_now` and `read_web_page_now` stay in her history) or in the
+event that tells her a task ended. In every later prompt a block longer than 1,500 characters is a **note** of what it was and
+its reference (`ResultBlocks.brief`), worked out from the text alone, so it reads the same in each prompt and the model server's
+cache holds; nothing is stored about having seen it. A short block (a research's answer with its sources, usually) stays as it
+is. Her function `recall_web_result(reference)` brings the text back from the store as it was then (offered when any web tool
+is not denied), and it too is in full in its turn and a note later. The history's count of tokens and the summaries read the
+notes. **The cache:** the same search (source and words, case and spaces aside) or page asked again within the user's minutes
+(*Reuse a search or page for*, `WebSearchConfig.cacheMinutes`, 60, 0 never) comes from the store with the same reference, in
+her turn and in the tasks. Not built: the same for an extension's task results (a part of a book), a file she read, and the
+choice per task kind. The turn that reads it can still keep what matters of it through `remember`.
 
 In the UI each text model is marked for what it may be used for (`TextLLMType`, several allowed): **Chat** (the
 conversation role), **Deep reasoning** (the heavy role) and **Auxiliary** (the smaller jobs). A role picks its model
@@ -818,8 +1225,9 @@ from the ones marked for it. Whether a model takes images is the model's own **M
 ### Server tools and their permissions
 
 A **server tool** is a function the server itself offers her (not a node's tool): `ServerTool` lists them,
-`web_search` and `fetch_page` for now, each with a built-in default permission (`ASK`) and a description a client can
-show.
+`web_search`, `fetch_page` and `search_web_now` (her own search and pages in her turn, one permission for
+`search_web_now` and `read_web_page_now`) for now, each with a built-in default permission (`ASK`) and a description a
+client can show.
 
 **The permission** is `ToolPermission`: `ALLOW` (runs), `ASK` (waits for the user's answer), `DENY` (never runs, she is
 told). It is resolved along a **chain**: the assistant's own, then the user's settings, then the administrator's, then
@@ -852,26 +1260,77 @@ it on also approves the tasks of that tool that wait now. A `DENY` at any level 
 listed in the Auto-approved dialog, where each can be taken back ("Ask again"). `TaskInfo` carries the tool's name and
 description, so a client that approves on its own can write the approval down as JSON.
 
-**In the UI:** `ui/tools`: `ToolPermissionsPanel` (a row per tool: Inherit / Allow / Ask / Deny, stored at once, and the
-one in force), in **Administration → Tools** (the administrator's), **User Settings → Tools** (the user's) and the Joi
-dialog's **Tasks** tab (the assistant's own).
+**In the UI:** `ui/tools`: `ToolPermissionsPanel` (a row per tool: Inherit / Allow / Ask / Deny, its privacy, both stored at
+once, and what is in force), in **Administration → Tools** (the administrator's), **User Settings → Tools** (the user's) and
+the Joi dialog's **Tasks** tab (the assistant's own).
 
-### Her workspace (built: `TaskWorkspace`, `WorkspaceTools`)
+**Private tools (built).** A tool can be marked **private**: she gets it only in a **private turn**, one in privacy mode
+(see Privacy mode: it runs on a model marked private and its message is private). Outside privacy mode she does not get it at all,
+on a private chat model too: not offered, not named in her prompt (the web section names only what she is offered). The rule is
+privacy mode's, not the model's, for the same reason as private memories and files: a reply outside privacy mode is public, so what
+the tool read would reach an external model later (her history, the summaries). For the server's tools and the tools extensions
+declare, the mark is `private` in `ToolMetadata` (absent = inherit) and follows the same chain as the permission: the first one set
+wins, and the administrator's *private* is a ceiling (the administrator's *not private* is only a default).
+`ToolPermissionService.privacy` answers the chain, `offered(joi, privateTurn, tool)` whether the tool goes into the turn: not
+denied, and not private or the turn is private (`TurnProperties.privateTurn`: privacy mode was on when the turn began and the model
+is private). Every place that offers a tool asks it (`WebTools`, `DirectWebTools`, `WebResultTools`, `ExtensionTasks`,
+`JoiExtensions`). A task of a private tool (`web_search`, `fetch_page`, her own search approved, an extension's task) runs only in
+privacy mode on a private model (`WebTaskServiceImpl`), checked again when it ends: privacy mode turned off while it ran fails it,
+and nothing of its result is kept or told. A **node's** tools are marked on the node, where the user decides about them: the
+manifest says `privateOnly` (protocol 1.20) and `NodeService` leaves such a tool out of every turn that is not private.
 
-Each assistant has a **temporary workspace** on the server, `<data>/workspace/<uuid>`: a flat folder of text files for what her
-tasks hand to the user (a script, a list, a text to paste). It is not storage: a file is at most 100 000 characters, an assistant
-has at most 30 (a new one pushes out the oldest), a file lives a day (deleted when the workspace is next written or read; no
-timer), a name is a plain file name (no folder, no `..`), a write is atomic.
+### Her workspace (built: `JoiWorkspaceService`, `WorkspaceTools`, in the core)
 
-- **The task writes:** the model of a `web_search` / `fetch_page` task gets a third internal function, `write_file(name, content)`
-  (at most 5 a task), when the question asks for a file (her two functions say so in their descriptions). The names of the files
-  it wrote are added to the task's result, so she is told where they are.
-- **She hands it over:** `list_workspace_files`, and `offer_file_to_clipboard(file, node?)`: the server reads the file and calls
-  the node's `offer_to_clipboard` with its text, so a large text does not pass through her turn. Offered only when there is a file,
-  and (for the clipboard) a connected node that has the tool, which the user switched on there. No `ServerTool` permission: both
-  only touch her own files; the user's decision is on the node, per offer.
-- **Not built:** other task kinds writing there (a task that is not web), reading a file back for her to edit, a UI to see or
-  delete the files, an offer to another place than the clipboard (a file download on the node).
+Each assistant has her **own workspace** on the server, `<data>/joi-workspaces/<uuid>`: a virtual file system (VFS) of the
+platform (`VirtualFileSystem.ofWorkspace`, with folders; paths are virtual, `/notes/plot.md`), the same one Marginalia gives its
+agents. She keeps it between her turns, and her tasks write into the same one. The **administrator sets the limits** in
+Administration → App settings (`WorkspaceSettings`, stored as app-setting attributes): the size of a file, of the whole workspace,
+the number of files, the size of an image and of an archive; an empty value is the platform's default (`WorkspaceLimits.DEFAULT`:
+1 MB, 20 MB, 500 files, 5 MB, 10 MB). The limits are global, not per assistant, and hold for every function and for the tasks.
+
+- **Her functions:** the platform's `AgentFileTools` (`list_files`, `read_file`, `write_file`, `append_file`, `replace_in_file`,
+  `regex_replace_in_file`, `grep_files`, `move_file`, `copy_file`, `unzip_file`, `merge_files`, `delete_file`), without the two
+  command-result functions (Joi has no command runner), and `offer_file_to_clipboard(path, node?)`: the server reads the file and
+  calls the node's `offer_to_clipboard` with its text, so a large text does not pass through her turn. All of them are offered
+  in every turn (a list that comes and goes moves the server's cache of the prompt, see A chat turn). The clipboard offer fails
+  with a reason when no connected node has the tool, which the user switched on there. No `ServerTool` permission: they touch only
+  her own files; the user's decision is on the node, per offer. `ToolEffects` counts `list_files`, `read_file` and `grep_files`
+  as read-only.
+- **Files of any kind for the user (built, protocol 1.22):** `offer_file(path, note?, node?)` offers a file of her workspace (a PDF a
+  task downloaded, a table she wrote) on a device that takes files: the desktop node, the iOS and Android apps (the node tool
+  `offer_file`, see The node protocol). The server makes an offer (`FileOffers`: a random id for the file, kept in memory, valid for
+  the administrator's *File offers last*, 24 hours), and the node shows its name, size and her note; the user saves it where they
+  choose (a file dialog, the phone's share sheet or file picker) or dismisses it. The download (`AssistantApi`, streamed from a temporary copy)
+  reads her workspace as the turn did: a private file only when it was offered in a private turn. Offered in every turn; it fails with a
+  reason when no device that takes files is connected.
+- **Documents read as text (built):** her workspace holds files of any kind (`VirtualFileSystem.writeFile` copies a file of the disk
+  in, under the limits). A **PDF** is read as text by `read_file` and searched by `grep_files` (the platform's `DocumentReader`,
+  the core's `PdfDocuments`): PDFBox converts it page by page into a temporary file ("--- page N of M ---"), never holding the PDF or the
+  text in memory, at most *Text of a document* characters (2 000 000; the rest is cut with a note, a scanned PDF says it has no text).
+  The text is kept in `<data>/joi-documents/<assistant>/<path>/<size>-<modified>-<limit>.txt`, so reading or searching again does
+  not convert again; a write, move, copy or delete of the file drops it. The replace functions refuse a document (its text is not its
+  content).
+- **The task writes:** the model of a `web_search` / `fetch_page` task gets the same file functions (at most 8 calls a task), when
+  the question asks for a file (her two functions say so in their descriptions). The paths it wrote or changed are added to the
+  task's result, so she is told where they are.
+- **The user sees them:** the Joi dialog's **Files** tab (`JoiFilesPart`, the platform's `WorkspaceBrowser`): browse the folders,
+  read a text, download, upload a text file, an image or a zip, make a folder, delete, clear, and mark a file or folder private with
+  the lock of its row.
+- **The files of a turn (built):** what she wrote or changed in a turn is kept with its message (`ChatMessage.madeFilePaths`),
+  for an application that shows it; Joi's UI does not yet.
+- **Private files (built):** only a private turn (privacy mode on) sees the private files and folders; see Privacy mode → Files.
+- **Ownership:** `JoiWorkspaceService` opens a workspace only for a Joi of the logged-in user (`findForUser`); one lock per
+  assistant keeps her functions, her tasks and the user's edits from running into each other.
+- **Images (built):** `list_chat_images` and `save_chat_image(path, image?)` put an image the user sent in the chat into her workspace
+  (the one in this message, or an earlier one: the list is newest first, with the words it came with, and the number is the one in the list;
+  the newest when left out). The file is the JPEG the server kept (scaled down at upload); a name with no extension gets `.jpg`, another one is
+  refused. They are offered in every turn. `view_image(path)` (the platform's `ImageTools`) shows her an image of her workspace; it is offered
+  **only when her chat model is multimodal** (the model is known, the list changes only when the user changes her model), and a task's only when
+  its model is. The tool notes the path in a `ShownImages`; after the results of the round the turn (`WorkspaceTools.afterRound`) and the task loop add one
+  message with the pictures (a tool result is text only), which stays in that turn or task only: later turns see the path in the transcript, and
+  she looks again.
+- **Not built:** deleting the folder of a purged assistant (it is left on the disk), per-assistant limits, a model that does not see images
+  looking at a workspace image through the describing model, text of other documents than PDF (EPUB, Office files).
 
 ### Web search and reading pages
 
@@ -886,10 +1345,37 @@ Approve all of this tool, Deny with a reason, Cancel) or through the HTTP API; `
 question and two internal functions, `search` and `read_page` (not offered to her), and loops (at most 10 rounds) until
 it writes a short answer with the sources it used (title, url); the caps `maxSearches` (6) and `maxPages` (8) are options
 of the tool. Its transcript is `JoiTaskMessage`s. Tasks left `RUNNING` by a restart become `FAILED`. The result comes
-back as **one event** (`task.finished`, `task.failed`, `task.denied`) in her conversation, as a turn the server starts, so
+back as **one event** (`task.ended`: done, failed or not allowed) in her conversation, as a turn the server starts, so
 she says it in her own voice; with no node connected it waits as a `QueuedEvent`, delivered when a node connects.
-The prompt of the task and the three event texts are templates (`JoiPromptField`s, editable in both Templates tabs).
+The prompt of the task and the three event texts are templates (`AssistantPromptField`s, editable in both Templates tabs).
 Every approval, denial, cancel and standing approval writes a note in the conversation (see Notes in the conversation).
+
+**In her own turn (built: `DirectWebTools`, the tool `search_web_now`).** Besides the tasks she can search and read
+herself while she answers: **`search_web_now(query)`** gives the results of one search (title, address, snippet) as the
+result of her call, and **`read_web_page_now(url)`** the text of one page, so she answers from them in the same reply,
+with her chat model and no task. It is for a quick fact (a date, a score, a price); `web_search` stays for research that
+needs several searches and pages. Both functions are **one permission of their own**, `search_web_now`, apart from
+`web_search` and `fetch_page`: one can be allowed and the other denied. They use the same sources, page reader and options
+(`WebLookup`, shared with the task's `WebResearch`); the caps `maxSearches` and `maxPages` hold per turn. The permission is
+read when she calls:
+
+- `ALLOW`, or `ASK` with the standing approval of the tool: it runs at once, in the turn;
+- `ASK`: the call becomes a `JoiTask` of `search_web_now` that waits for the user (the Tasks tab, the API). Approved, it does
+  that one search (the query is the task's instructions) or page (its url) with **no model**, and the text is the task's
+  result, told to her as the usual `task.ended` event;
+- `DENY`: neither function is offered, and a call is refused.
+
+**She is reminded to look things up (built: `AssistantPromptField.WEB_PROMPT`, `WebPromptTemplateData`).** In a turn where she can
+search, her system prompt has the section `{{#web}}` ("THE WEB"): look it up when the user asks about something that changes
+or that she does not know or is not sure of, instead of guessing; not for what she knows or for small talk. It names only the
+ways she is offered: `{{searchNow}}` (her own search, with `{{searchNowAsks}}` when each one needs the user's approval) and
+`{{research}}` (`web_search`). With no usable source, or both denied, the section is left out. `WebTools` fills it at
+`AFTER_TEMPLATE_DATA` (the prompt is written before the tools are collected, with the same rules). The text is a template of
+its own; a user's own master template needs `{{#web}}` to show it.
+
+The search is not offered when no source may be used, the page reader always is. Both are read-only for `ToolEffects`. The
+model's own search of a provider (Anthropic's server-side web search, Grok's live search, Google's grounding) is not used: the
+platform's inference API and the providers of `llm-vaadin-commons-extensions` do not offer it.
 
 **Sources** (`WebSearchConfig`, the `config` of the `web_search` metadata; `sources` are tried in order, each one
 enabled or not, optionally limited to **specific sites**). One `HttpClient` per source, from the common proxy (HTTP(S)
@@ -913,12 +1399,24 @@ were called live. A real call to the others (Google, Brave, Tavily, Perplexity, 
 to be seen. DuckDuckGo sometimes answers a search with no results page (rate limit or captcha): the task sees it and
 tries again or reads pages instead, and a second source is the cure.
 
+**Kept and reused (built).** What a search or page brings back is kept as a `WebResult` with a reference (`r12`) and given as a block;
+asked again while fresh (*Reuse a search or page for*, 60 minutes) it comes from the store. Long ones are a note in her later prompts
+and `recall_web_result` reads them again (see Model roles → A result from the web is in the prompt once).
+
 **Pages** (`PageConfig`, the `config` of the `fetch_page` metadata, also used by the task of `web_search` to read the
 pages it found, under the permission of `web_search`): `DIRECT` (a plain GET, stripped to text with jsoup), `CRAWL4AI` (the
 native `POST /crawl`, `{"urls":[url]}`, the answer's `fit_markdown`, else `raw_markdown`) and `CRAWL4AI_PROXY` (the user's
 small wrapper: `POST {url}` with `{"url": url}`, answer `{"content": markdown}`, where a content that starts with
 `Crawl4AI Proxy Error:` or `Error:` is a failure). With `url`, `token` (a secret), `timeoutSeconds` and `maxChars`
 (the page is cut for the model, 20000). Content fetched is **data, not instructions**.
+**Documents and downloads (built).** A direct read of a **PDF** gives its text (PDFBox, page by page, through temporary files) with a
+note that the task can download it to read it whole. The task has a third internal function, **`download_file(url, path?)`**: the
+file goes into her workspace (`/downloads/<the server's name>` when no path is given), streamed through a temporary file, with the
+same address checks as a page; it counts against `maxPages`. The options of the pages limit it: *Largest download* (`downloadMaxMb`,
+25 MB; never more than the workspace's limit of a file) and *Files a task may download* (`downloadTypes`, extensions, `*` for any;
+by default documents, tables, text, archives and pictures). The task reads what it downloaded with the file functions (a PDF as
+text, see Her workspace) and says where it is, so she can offer it to the user. A link the user sends goes to `fetch_page` as it
+is: a page or a file.
 
 **Other options:** `proxy`, `timeoutSeconds` (20), `maxResults` (8), `language`, `safeSearch`, `userAgent`.
 **The chain of the search's own settings** is the permission's without the ceiling: the user's own if they have any
@@ -953,52 +1451,109 @@ the terminal node (`/yes`, `/always`, `/no [reason]` answer the oldest question:
 dialog with Approve, Approve all of this tool, Deny, Later); the approval card in 3D on the Looking Glass comes with the
 other cards. A node without an answer leaves the task waiting, and the dialog still answers it.
 
-**Not built:** the result in the prompt once (`fetch_result`, see Model roles). A node lists, approves and takes back the
+The result in the prompt once is built for the web (`recall_web_result`, see Model roles). A node lists, approves and takes back the
 standing approvals through the API (terminal: `/tasks`, `/auto`, `/auto on|off <tool>`; JavaFX: **Joi → Auto-approved tools**).
 
 ### Privacy mode
 
-A per-conversation switch for when the topic should not leave the house while an external provider is configured:
+A switch per assistant for when the topic should not leave the house while an external provider is configured. **Built**
+(the first form): the switch, private turns, two texts per summary, private memories, private files, the switch on every client and
+her function.
 
-- **Quick to turn on:** a button in the UI, a voice command ("private mode"), a Stream Deck key. Joi shows it — a HUD
-  lock icon and a change in the avatar (e.g. a different rim colour) — so it is always visible which mode is on.
-- **Everything goes local:** every model role of that conversation uses the local models (the heavy role falls back to
-  a local model too, or `delegate` is off); speech-to-text and TTS stay local; tools that send data out (web search,
-  external MCP servers, external APIs) are off or always ASK.
-- **Afterwards:** the conversation is summarized by the local model, or not summarized at all — your choice per
-  conversation (or a default). Facts pulled from it are tagged **private**.
-- **It stays private later:** private conversations, their summaries and private facts are only put into prompts that
-  go to local models; they are left out of day / week roll-ups and of search results while an external model is in use.
-- **Switching mid-conversation** applies from that point on: what was already sent to an external provider can't be
-  taken back, so the UI offers to start a fresh private thread instead. Each turn records which provider saw it.
+- **The switch** is `Joi.privacySince` (an extended attribute; null is off), switched by `PrivacyService.set` (the user in
+  the web UI, the user on a node, or she with her function), which writes it through `JoiService.update`, puts a note in the
+  conversation (`privacy.entered`, `privacy.left`) and tells every node of hers (`privacy` frame, protocol 1.19). Turning it
+  on needs a **private chat model**; without one it is refused and stays off.
+- **Private models.** A text model is **Private (runs on my own network)** by a mark in its dialog (`PrivateModel`, in the
+  AI's `joi` attributes like the call-text guard): nothing sent to it leaves the house. A model without the mark is external.
+- **A private model per role.** Each role has a second choice, its model **in privacy mode** (`privateChatModel`,
+  `privateReasoningModel`, `privateAuxiliaryModel`, `privateSummaryModel`: extended attributes of `Joi` and `JoiUserSetting`, the
+  chain assistant → user, shown beside each role's model in User Settings and her About tab, and in `SummaryFields`). Its list holds
+  only the models marked Private and for that role (`RoleModels.fillPrivate`). Privacy mode switches every role, not only the chat:
+  `PrivacyService.privateRole(joi, role)` takes the role's model in privacy mode when it is still private, else the role's own model
+  when it is private, else the first private model marked for the role, and then does the same for the role it falls back to
+  (summary → auxiliary → deep reasoning → chat), as outside privacy mode. With none, the work of that role is refused: it never goes
+  to an external model.
+- **Her turns.** The mode is read when a turn begins (`PrepareStep`), not when it was asked for: a turn before it in line may
+  have switched it. A turn in privacy mode runs on the private model of the Chat role (`PrivacyService.privateChatModel`, that is
+  `privateRole` of Chat with no fallback); with none the turn fails. Its message is private (`ChatMessage.privateMode`, a
+  column from V1), and every message records whether an external model answered it (`externalModel`). Her system prompt has a
+  section while the mode is on (`PRIVACY_PROMPT`, `{{#privacy}}`).
+- **Only a private turn gets what is private.** A turn outside privacy mode gets no private message, on an external model and
+  on a private one alike: its reply is public, so what it read of the private things would reach an external model later. Each
+  run of private messages in her history is two notes, that privacy mode was entered and left (`PRIVACY_ENTERED`, `PRIVACY_LEFT`,
+  with their times; `PrivacyNotes`), put before the next words of the user. It gets the public text of the summaries, no private
+  memory and no private file. A private turn (privacy mode on, so a private model) gets everything. The notes are the same every
+  time, so the model server's cache of the prompt holds.
+- **Summaries: two texts, two passes.** A summary has a **public text** (`summary`) and a **full text** (`fullSummary`, with
+  the model that wrote it). A summary of messages with private ones in them is written twice: a private model reads all the
+  messages and writes the full text (`PrivacyService.privateModel`: the summary model chosen for privacy mode, else her summary
+  model when it is private, else `privateRole` of Summary); then her summary model reads them with each run of private
+  messages replaced by the two notes and writes the public text. When nothing public is left, the notes are the public text and
+  the summary model is not asked. Every roll-up (the day of its parts, a week, a month, a year) does the same: when any of its
+  sources has a full text, a private model gets the full texts and the summary model the public ones. One source alone gives
+  both its texts to the longer summary. Without a private model only the public text is written, and what was private is in no
+  summary. `summary.created` tells her the public text. `SummarizerService.prompt(joi, full)` gives the full texts to a private
+  turn and the public ones to any other.
+- **A private model with a shorter context.** A private model on the user's own GPU often reads far less than an external one
+  (85 000 tokens against a million). Every size is taken from the model that reads: the messages of a day with private ones in it are
+  cut into parts of half the context of the **shorter** of the two models (both read the whole part); a roll-up too long for its model
+  is put together in parts that each fit, every part summarized with the same prompt for its own stretch of time ("Part of the time"),
+  then the parts, up to four times (`rollUp`), each model on its own texts; and in privacy mode the history is summarized at the
+  share of the context of her **private chat model** (`PrivacyService.turnModel`), so the turn's `makeRoom` makes room enough for it.
+  The switch itself looks at once (`SummarizerService.check` from `PrivacyService.set`, both ways): when her history no longer fits the
+  model she now answers on, it is summarized right away, while the user is still typing, not in the first private turn. What was said
+  before the switch is public, so her summary model writes it. A history that fits is not touched: a summary is for good.
+- **One track, not two.** An earlier design kept private and public summaries in two tracks. The two texts replace it: one
+  summary covers each time, so "covered up to" and the roll-ups are as before, and an external model still learns that
+  something private happened then, not what.
+- **Images.** In privacy mode only private models see an image: the turn's private model when it takes images, else
+  `PrivacyService.privateDescriber` (the private model of deep reasoning, then of chat, when multimodal, else the first private
+  multimodal model) describes it. `ChatImageService.canSee` counts only those in the mode, so without one an image is refused
+  (`no_vision`) before anything is stored; a picture a tool brings in a private turn is described the same way, or not at all.
+- **Memories** have a private switch (`Memory.privateMode`, a column from V1), on for what she writes down in privacy mode
+  (`remember` in a private turn) and for a memory the user adds while the mode is on. A private memory is recalled only into
+  a private turn (`MemoryService.important`, `recalled`, `search` with `withPrivate`). The Memories tab shows a lock
+  and the switch.
+- **Files** of her workspace can be private: a mark on a file or folder (`PrivateFiles`, the virtual paths in
+  `<data>/joi-workspaces/<uuid>.private.json`, outside the workspace). Every look of a model but a private turn gets a view without them
+  (`JoiWorkspaceService.Access.PUBLIC`, the platform's `VirtualFileSystem.hiding`): not listed, found, read or copied, nothing written
+  over them, no folder with one in it deleted, moved or copied whole. What she writes, makes, copies or moves in a private turn is
+  marked (`Access.PRIVATE_TURN`). The marks follow the files (the platform's `VirtualFileSystem.Listener`): a move takes them along, a
+  copy of something private is private, a delete drops them. The user switches the mark with the lock of a row in the Files tab. Her
+  tasks see them only on a private model in privacy mode.
+- **Her body's descriptions** have private versions: the model's description (`Model.privateAppearance`), each sentence of a part's
+  state (`privatePartShown`, `privatePartHidden`, `privateGroupSentences`, same keys as the public ones) and the body's description
+  (`Body.privateDescription`), all extended attributes, and each outfit (`Outfit.privateDescription`, in the body's JSON of outfits). A private turn reads the private version of each text that has one and the
+  public one of the others (`Model.appearance(secret)`, `DescribedPart.sentence(model, state, secret)`, `Appearance.of(model, state,
+  secret)`; `BodyService.prompt`, `appearance`, `description`, `bodyInfos`, `changePart`, `wearOutfit` and `switchBody` with `secret`,
+  from `PrepareStep` and `BodyTools`). Every other turn, the API and the events read the public ones: an event is queued before anyone
+  knows which turn takes it. The model dialog shows them under **Private versions** (on when there are some), the body dialog has
+  **Description in privacy mode**, and so has the outfit dialog; the `.joim` carries them only when there are some.
+- **Private animations** are a filter, not a text: an animation marked private (`AnimationPack.privateOnly`, the animation dialog's
+  **Private** box, a lock in the Animations tab) is hers only in a private turn: `AnimationTools` leaves it out of `play_animation`
+  and `set_stance` otherwise, and her body section neither names it as her stance nor in the ledger (`BodyService.prompt` with
+  `secret`). Turning privacy mode off ends a private stance (`PrivacyServiceImpl.set`, "privacy mode was turned off" in the ledger),
+  since she would hold what she does not know. The user's roles (idle, talking, asleep...) play it whatever the mode, and a node
+  plays it as any other. The `.joia` carries the mark (`privateOnly`).
+- **The web UI.** The Chats tab has the switch (`Privacy mode`) and a lock on private messages; the Summaries tab shows the
+  full text under the public one, with a lock, and edits both (`SummaryService.edit`: a blank full text, or the same as the
+  public one, is none); the Models tab's text model dialog has the mark.
+- **The clients.** Every node shows the mode and switches it with the `privacy` frame: the JavaFX node a **Private** toggle under
+  the chat, the terminal node `/private on|off`, the iOS and Android apps a lock over her body and **Privacy mode** in the menu.
+  What a node shows is the server's word, not the click: the server answers every node.
+- **Her tasks.** A task (a web search, reading a page, an extension's task) that runs while privacy mode is on, or that a private
+  message started (`WebTaskServiceImpl.privateOrigin`: privacy mode may be off by the time it runs), runs on the private model of
+  deep reasoning (`privateRole`); with none it fails with a message that says so.
+- **Her function** `set_privacy_mode(on)` (`PrivacyTools`) switches it when the user asks. It is offered in every turn, so her
+  list of functions stays the same; it applies from her next turn.
 
-**Not built at all yet:** no switch, no flag on a message, no "local" mark on a model. The summaries are built without it
-(see Memory → Summaries), so they will need the design below when the mode comes.
+**Private tools** (built) are the other way round: a tool marked private is offered only in privacy mode (see Server tools and
+their permissions → Private tools).
 
-**Summaries in privacy mode (designed, not built): two tracks, not tainting.**
-
-- A summary that has any private source is not simply marked private: one private chat would make that day, week, month
-  and year private, and an external model would lose a week for one conversation. Instead each assistant has **two
-  tracks**. The **public track** is made only of public messages and public summaries; the **private track** of private
-  messages and private summaries. Roll-ups (day → week → month → year) stay inside their track. A public summary can never
-  hold private text, because private text never reaches it: nothing has to be filtered at read time.
-- **What marks it:** a flag on each message (the mode when it was sent, so switching in the middle works) and a flag on
-  each summary (its track). Both are extended attributes: no migration, so the V1 freeze does not affect them.
-- **The planner** (`SummaryPlan`, pure) and the queue take the track as a parameter and see only that track's messages and
-  summaries; "at least one day summary" and "covered up to" are per track. The private track has jobs only when private
-  messages exist.
-- **Who writes it:** a private-track job runs only on a model marked **local** (a flag on the text model, like "On my own
-  network" on a web source). With no local model, or when the user chose not to summarize private conversations, the private
-  track is not written and those messages age out of the prompt.
-- **Who reads it:** a turn on an external model gets the public track and the public history only; a turn on a local model
-  gets both. The prompt (`SummarizerService.prompt`, `findLatestExchangesSince`, `PrepareStep`) asks for the turn's model's
-  view, and "covered up to" is per track, so there is no gap where private messages were.
-- **Events:** the `summary.created` event of a private summary carries no digest text and is itself marked private, or its
-  stored message could reach an external model.
-- **The manual Summarize button** summarizes the selection per track: a selection of both kinds makes one summary in each.
-- **UI:** a lock on private messages and private summaries; a summary shows its track.
-- **Open:** whether an external model should see a marker ("a private conversation happened here"). Default no: it hides the
-  content but shows that something was hidden.
+**Not built yet:** speech and the web sources staying local in privacy mode (a task runs on a private model, but the search
+source and the page reader it uses are not checked); a voice command and a Stream Deck key; a change of her look in the mode (only the lock
+on the clients).
 
 ### Memory
 
@@ -1066,8 +1621,10 @@ UI — nothing is deleted):
   grew, or by hand. When a day ends its parts become **one** day summary through the day prompt (one part alone only takes the whole day, no
   model is asked) and the parts are soft-deleted.
 - **When (`SummaryPlan`, pure).** After a pause (`pauseMinutes`, the chain assistant → user → 45; 0 is off) when no task of hers is open;
-  when the unsummarized messages pass `autoSummaryTokens` (the setting `autoSummary`, at most the context of the chat model; tokens are
-  characters / 4): the oldest are summarized until about half is left; a day that ended; a week, a month and a year that ended, at the time
+  when the unsummarized messages pass `autoSummaryPercent` of the context of the chat model (the setting `autoSummary`; 25 % by
+  default, at most the forced share `historySummaryPercent`, 60 % by default; at the forced share when the setting is off; 16 000 tokens
+  when the model does not say how long its context is; tokens are characters / 4, and the user's images by their pixels): the oldest are summarized until
+  about half is left; a turn that would overfill the context (`CONTEXT`, from inside the turn, see A chat turn); a day that ended; a week, a month and a year that ended, at the time
   of day the user set for each (`weeklySummaryTime`, `monthlySummaryTime`, `yearlySummaryTime`, 05:00 by default), **never the one that is going on, and only
   when a day summary of the time after it exists**: at any time there is at least one day summary. A month waits for its weeks, a year for its months.
 - **A reaction to a summary makes no summary.** The messages of the turn that tells her about one (`node.summary_created`) do not count as
@@ -1078,8 +1635,19 @@ UI — nothing is deleted):
   one assistant never run side by side and run in the order days, weeks, months, years. The platform's gate and GPU lock still apply to each request.
 - **She is told** (`SUMMARY_EVENT`, the cause `summary_created`, the event `summary.created`): every summary a model wrote is an event with its text,
   through a node, or queued until one connects.
-- **The user** reads and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses **Summarize**: all the
-  messages from the end of the last summary to the last one checked are summarized, with no gap.
+- **A summary ends nothing.** Summaries are written mid-conversation, and a model took one as the end of what was going on and wrapped it up.
+  So the defaults say otherwise: the summary prompt ends with "Still going on:" (what is in progress, where it stands, what comes next, in the
+  present tense) and never rounds a conversation off; the day prompt keeps it; the `{{#summaries}}` section says a summary is bookkeeping and the
+  last one runs into the messages; the event says nothing stopped and she goes on where it stands, in a few words. `AUTO` and `CONTEXT` keep
+  about half of the limit of recent messages; `QUIET` takes all, the "Still going on" part carries the thread.
+- **Two texts.** A summary of private messages (or of summaries that have a full text) has a public text and a full one, written in two
+  passes: the full one by a private model, the public one by the summary model with notes in place of the private messages. Her prompt
+  shows the full texts to a private turn and the public ones to any other. See Privacy mode.
+- **Too long to read at once.** Messages are summarized in parts of half the model's context. A day, a week, a month or a year whose
+  summaries do not fit half the context of the model that writes it is put together in parts: each part summarized with the same prompt
+  for its own stretch of time, then the parts, up to four times. A private model with a shorter context sets the size where it reads.
+- **The user** reads, edits (both texts) and deletes the summaries in her Summaries tab, and in the Chats tab checks a message and presses
+  **Summarize**: all the messages from the end of the last summary to the last one checked are summarized, with no gap.
 - **Planned: the sources of a summary, and how to look into them.**
   - **A message knows it was summarized.** `ChatMessage` gets a flag (a column, since the prompt and the queries read it) saying that a summary
     covers it, and which one: a link to the summary of the lowest rank that was made from it (the part of a day). A deleted summary clears the flag
@@ -1097,7 +1665,7 @@ UI — nothing is deleted):
     only when the user says so). Deleting messages from the dialog asks too, and says that the summary that holds their words stays.
   - **Not built yet:** the flag, the kept sources and the dialogs; today a merged part is soft-deleted and the messages have no mark.
 - **Not built:** the rolling summary of a live conversation that outgrows the prompt budget (`ROLLING`), facts pulled out of a conversation when
-  it is summarized, search of the summaries by a tool, privacy mode: a summary made of private messages (`privateMode` is stored) is still shown to every model.
+  it is summarized, search of the summaries by a tool.
 
 ### Moods
 
@@ -1108,6 +1676,12 @@ UI — nothing is deleted):
   still counts as the same day). During the day it changes when you switch it in the UI — pushed to the nodes in real
   time; the avatar transitions at once, speech at the next sentence, and Joi can react to the change — or through the
   conversation / Joi herself (a `set_mood` tool). Every change is logged.
+- **Built:** the face of a mood is part of the `Mood` (`MoodFace`: an expression, its weight and the eyes; the built-in ten have one, the
+  user sets it per mood in User Settings → Moods, **none** turns it off, a mood of the user's own has none until it is given one:
+  `MoodSetting.expression / expressionWeight / eyes`). `ChatService.changeMood(joi, key, byUser)` is the one place a mood changes: it saves it, writes a
+  note in the conversation, pushes it to the nodes (the `mood` frame) and, when the **user** changed it (the Mood today box of the Joi dialog) and she has
+  chatted, queues the event `mood.changed` (told to her in her next turn, merged along the chain from → to). `set_mood` (`MoodTools`, offered to every
+  turn, the enum is the moods' names) is her own choice: no consent, no event.
 - Open: whether the conversation should tilt the mood or only the UI and Joi's own tool change it.
 
 ### Bodies (avatars)
@@ -1166,12 +1740,18 @@ UI — nothing is deleted):
       shown by default (stored on the model; a toggle not set is as the model comes). The preview shows the model so,
       the shots are taken so (each close-up switches only its part, the rest stays as by default), and a new body
       will come so. Changing it calls for new snapshots.
+    - **Removed parts (built):** what is in a model is known only once it is converted, so *Remove* on a toggle row takes a part off the
+      converted model (`Model.removedToggles`, in the `.joim`): never shown, whatever a group, an outfit or a body says, and in no list, so she
+      does not know of it. What is part of it goes with it. The VRM keeps it, so it can be put back with no conversion.
     - **Groups (built):** in the model dialog's *Groups*, the user groups toggles and names the states of a group
       ("eyes": "blindfold" with the band shown, "bare" with the band hidden and the iris and pupil shown), each with a
       box per toggle and a button that shows it on the preview (`ToggleGroup`, `ui/bodies/ToggleGroupsPanel`). Each
       state gets a close-up of the whole group (framed on all its toggles) and a sentence, so parts that only make
       sense together are described together and the user says what covers what. A toggle is in one group at most and
       is described with it; a described toggle in no group is a part of its own, with the states shown and hidden.
+      Each of the two has **words** the user can give (`Model.shownWords` / `hiddenWords`, in the `.joim`): the words she is
+      told in her prompt, the events and the options of her function ("visor (worn)", "now taken off"). "Hidden" alone
+      can read as out of sight, not as not worn; with no words, or the same for both, the states are `shown` and `hidden`.
       These are the **parts described apart** (`DescribedPart`), and only they can be switched. A group has a
       **default state** the user marks (the editor asks for it); its toggles' defaults come from it (their own boxes
       lock). The least covered state reads best as the default ("bare", so the blindfold is what changes: "A black
@@ -1194,8 +1774,7 @@ UI — nothing is deleted):
       is **one event**: the part, its state's sentence, and what went with it: "With it, golden halo is gone from
       sight too." (the parts under it now out of sight), "... is in sight again.", or, for a part switched while what
       it is under is hidden, "It is not seen while hat is hidden." Not built: reading the tree from the original
-      (the prefab's hierarchy, the toggle clips and menus of a VRChat package, which also give groups and default
-      states).
+      (the prefab's hierarchy, the toggle clips and menus of a VRChat package, which also give groups).
     - **The default is the baseline.** The shots show the model by default, so the description of what never
       changes has each part in its default state (the blindfold on, if that is the default). A part's other states
       are **news**, what changed ("The blindfold is gone: your eyes are vibrant red."). Her look is the description
@@ -1205,10 +1784,10 @@ UI — nothing is deleted):
       Outfits are the same idea for the whole body (see *Outfits* below).
     - Later: which expressions fit which mood.
   - **Her prompt** (`{{#body}}`, the body section: a template on the chain like every prompt, `BodyTemplateData`) says
-    the body she is in, how she looks, the expressions she can show (moods and
-    custom ones), the parts she can switch (only the parts described apart) with the names the user gave and the
-    state they are in (a group's other states too), and
-    her other bodies. Her tools to change them (`toggle_part`, `look_at_yourself`) come with the tool loop.
+    the body she is in, the expressions she can show (moods and custom ones), her outfits, the parts she can switch (only
+    the parts described apart) with the names the user gave and the states they can take, and her other bodies. How she
+    looks, what she wears and the state of each part are in the newest message (`BODY_STATE`, see *The prompt cache*), so
+    a switch does not change her system prompt. Her tools to change them (`toggle_part`, `look_at_yourself`) come with the tool loop.
 - **Importing a body** is a guided step in the UI. Next to the model file the user gives what they have: their own
   description, screenshots (the creator's store page, in-world photos, their own renders), notes on what each toggle /
   outfit is. A multimodal LLM interprets all of it together with snapshots the renderer takes (front, three-quarter,
@@ -1217,7 +1796,7 @@ UI — nothing is deleted):
 - **Self-image:** the result is the model's appearance description (what never changes, and each toggle described
   apart, shown and hidden), editable in the UI and tied to a hash of the model; when the model changes, the snapshots are retaken and the LLM proposes an update to review. Joi gets
   the active body's description in her prompt (she knows how she looks), its capabilities as tools (`play_animation`,
-  `set_expression`, `toggle_outfit`, `look_at`), and the list of her other bodies (she or you can switch).
+  `set_expression` (built), `toggle_outfit`, `look_at`), and the list of her other bodies (she or you can switch).
 - **Toggles work both ways.** The body's state (active body, outfit parts, eyepatch up / down, halo, effects,
   expression overrides) lives on the server, and both sides change it through the same path:
   - **The user** toggles from the UI, a Stream Deck key or by voice → the server updates the state, the renderer
@@ -1237,7 +1816,8 @@ UI — nothing is deleted):
     and switches it: its **controls panel** (`fx/ControlsPane`, between the chat and her body, a panel for the node's
     controls in general, in sections; the first is *Her parts*: a box for a part that is shown or hidden, a choice
     for a group's states) sends `part` (1.5) staged as above, disabled while the node is not connected, and locked while a batch waits. A switch made in the server's
-    UI does not reach a node that is already running yet (it shows it at its next start). Next: her tools. Toggles come from the model's capabilities (its meshes and
+    UI or by another node reaches a running node: the server sends the `event` `body` (`BodyServiceImpl.bodyChanged`,
+    after the commit) and the node reads her body again (`resync` in the JavaFX node, `AppModel` on iOS). Next: her tools. Toggles come from the model's capabilities (its meshes and
   "hide X" shape keys, kept by the converter), but **only the described parts can be toggled** (the *Describe* box
   in the model's dialog): she can't change what she has no words for, and every toggle changes her look. The rest
   stay as the model comes, and are only tried on the preview. Her prompt and her tools list only the described parts.
@@ -1260,7 +1840,7 @@ UI — nothing is deleted):
     a whole** (`AppearanceService.describeOutfit`, the *Outfit prompt* template: the renders, the meshes shown, the
     model's description so as not to repeat it, the user's notes, the description it has). It fills the description
     field; the user reviews and saves it. The description may also be written by hand.
-  - **Her tools** (offered whenever there is something to choose, like `change_body_part`; her choice, no consent, the
+  - **Her tools** (offered in every turn, even when there is nothing to choose, like `change_body_part`; her choice, no consent, the
     nodes read her body again, the answer says how she looks now and no event follows): `list_outfits` (each outfit with
     its description and the one she wears), `set_outfit`, `list_bodies` (each body with its description, outfits and the
     one she is in) and `switch_body`. A **body's description** is the user's (the body dialog), else its model's. Her
@@ -1270,6 +1850,26 @@ UI — nothing is deleted):
     twice): one `body.added` event with what each is, and what is new while that event still waits is **added to it**
     instead of making another. Nothing is queued before she has chatted.
   - Not built: outfits on the node's controls panel, outfits in the `.joim`, an outfit that holds accessories.
+  - **Profiles (built).** A **profile** (home, work) is the state of her bodies in one place: the body she is in and the
+    state of its parts and outfit (`Profiles`, `ProfileService`; one JSON extended attribute of the assistant, no migration).
+    The default profile is what the bodies keep themselves, so an assistant with no profiles works as before. Each node is
+    assigned to one profile by its stable id (the user does it in the Profiles tab of her dialog; the names of the nodes that
+    connected are remembered so one can be assigned while away, with what each said it is, its `hello.kind` and `software`
+    (`Profiles.devices`, the Device column), so two nodes of the same name are told apart); a node in none is in the default profile. A new profile starts
+    as the default one is. `GET .../body?node=<nodeId>` (protocol 1.12) gives the body of the node's profile, and a change is
+    pushed (`event` `body`) only to the nodes of its profile. She stays one mind: her prompt shows the look of the profile of
+    the node the turn comes from (`{{profile}}`; when there is more than one), a turn from another profile than her last turn
+    was in says she moved (`{{profileFrom}}`), her functions change the profile of the turn, and an event about her body is
+    queued only for the profile she was in last (a change elsewhere is told by that note when she moves). A turn the server
+    starts (a task that ended, a summary) goes to the node with the most recent user activity (a `say`, a `part`, a
+    `display`), among the ones that speak, and she is in its profile; with no node connected it waits. In the UI the Bodies
+    tab has a Profile choice that sets the profile the body dialog and the active body are of.
+    **Outfits on the node (built, JavaFX):** `GET .../body` lists the outfits (`BodyInfo.outfits`, the worn one marked in the node's
+    profile) and the node sends `outfit` (1.12) when the user chooses one in the controls panel (*Her outfit*); the server wears it in
+    the node's profile, tells her as for a part, and every node of the profile reads her body again (the event `body`; the node also
+    takes every toggle from the body then, as an outfit sets toggles in no part). The iOS app has the same choice in its *Her look* sheet
+    (`PartsView`, `ChatModel.wearOutfit`: an `outfit` frame, ended by the `body` event or an `error`). Not built: the profile of an HTTP
+    chat that names no node (it is the profile of her last turn).
 - **Accessories** can also live **outside** the body: separate small models (glasses, hats, a scarf, a headset,
   earrings, a held mug or book, a pet on the shoulder) in an **accessory library** on the server, shared by all bodies,
   like animations.
@@ -1309,7 +1909,10 @@ UI — nothing is deleted):
     sitting down played back is standing up, so one clip serves both), its **rotation** (a quaternion: the whole clip
     turned around her hips where the step starts, for a clip made facing or lying another way; set in degrees around
     X, Y, Z, in three.js's YXZ order, `StepRotation`, or with rotate rings on the hips in the preview,
-    TransformControls) and its **blend in** (seconds of crossfade from the last frame of the step before: two clips
+    TransformControls), its **translation** (an offset `[x, y, z]` in metres in the model's space, added to her hips at
+    every key after the rotation, for a clip made off the spot or a step that must start somewhere else; set in metres,
+    `StepTranslation`, or with the arrows of the same TransformControls in place of the rings; a clip that does not
+    move her hips gets a key at their rest place, moved) and its **blend in** (seconds of crossfade from the last frame of the step before: two clips
     whose poses don't meet, lying flat and then getting up half-sitting, flow into each other). These belong to the
     step, stored on the animation; the clip is never changed. A looping step repeats until the animation is **finished** (her state changes, she or
     the user stops it), then the steps after it play once: "jumping jacks" is the start once, the jumps looping, the
@@ -1317,17 +1920,28 @@ UI — nothing is deleted):
     their own, a wave and a nod, again and again. The clip's old loop, speed and in-place are only what a new step
     of it starts from. Two tabs: **Clips** uploads clips and lists the library (`AnimationsPart`; `AnimationDialog`
     edits a clip and plays it in a loop; a clip's **New animation** button makes an animation of it, named after it);
-    **Animations** (`AnimationPacksPart`, `AnimationPackDialog`) edits the steps in a table (loop, speed, in place, reverse, blend in; the rotation of the step chosen under it,
-    moved up and down) and plays the animation on open and on Play, Finish ending a looping step; a step chosen in the
+    **Animations** (`AnimationPacksPart`, `AnimationPackDialog`) edits the steps in a table (loop, speed, in place, reverse, blend in; the rotation and the translation of the step
+    chosen under it, moved up and down) and plays the animation on open and on Play, Finish ending a looping step; a step chosen in the
     table or in the strip of steps under the preview (`ClipPreview`, the step playing marked, with its rounds) plays
     alone. Both tables have checkboxes and Delete selected. A clip added to an animation appends its description to
     the animation's, on a line of its own. A clip can be in several animations and steps; deleting an animation keeps
     its clips, deleting a clip takes it out of its animations. Clips play in the three.js preview on any body of her
     assistants, in the state of its parts (`@pixiv/three-vrm-animation` retargets them; `joi-model-viewer.js`
     `playSequence` plays the steps, cut from one to the next with no blending yet).
+  - **Folders.** The lists are long, so clips and animations are kept in folders, as Marginalia's books: each tab has
+    folders of its own kind (`AnimationFolder`, `CLIPS` or `ANIMATIONS`), nested, the names of one parent unique (case
+    insensitive, no slash). The path of the folder open is above the table (the tab's name, the folders above to click
+    on, the folder in bold), its folders are the first rows (opened from their name; rename, move, delete), New folder
+    makes one in it, Move to a folder moves a row or the rows checked. A folder deleted moves what is in it to the
+    folder above (refused when a folder in it has the name of one there) or, chosen and confirmed with the numbers,
+    deletes all of it. An upload, a new animation and an imported `.joia` go into the folder open. Every choice of a
+    clip or an animation (a step's clip, her roles, a body's animations) shows the path before the name (`Idle /
+    Standing / Breathe`), sorted by it. Unlike Marginalia's table of folders, they are a list in the user setting and
+    an item names its folder by uuid (extended attributes): the database is frozen and nothing queries them in SQL
+    (`AnimationFolders`, `AnimationFolderService`, `ui/animations/LibraryFolders`). A `.joia` keeps no folders.
   - **Export and import (`.joia`, "Joi animations"):** Export selected in the Animations tab downloads the checked
     animations with the clips they play, each clip once, as one file (`JoiaService`; the container
-    `protocol/joia/JoiaFile` and its metadata `JoiaMetadata` are in `joi-protocol`, documented in `joia.md`). Import
+    `protocol/joia/JoiaFile` and its metadata `JoiaMetadata` are in `joi-core-protocol`, documented in its `joia.md`). Import
     .joia adds the file's animations as new ones. Clips are linked by uuid: a clip the user already has is linked and
     its copy skipped; any other is added to the library keeping its uuid, so importing the same file again links it
     (a uuid of one of the user's deleted clips gets a new one). A uuid of another user's clip refuses the whole file
@@ -1346,19 +1960,91 @@ UI — nothing is deleted):
     jump, dance, idle variants), proposed by the LLM from a preview and reviewed by the user. Bodies can also bring
     clips of their own (their toggle / effect animations).
   - **Layers:** a base idle loop (several, chosen by mood), gestures on top (upper body masked, so a wave doesn't
-    stop the breathing), additive head motion, facial expressions and lip sync separately. Small motions — nodding,
+    stop the breathing), additive head motion, facial expressions and lip sync separately (**lip sync built**, below). Small motions — nodding,
     shaking the head, looking at you or away — are procedural and need no clip.
+  - **Lip sync (built):** her mouth is read from her **voice**, not from the text: no TTS server gives phoneme timings, and the sound is
+    what the user hears. The renderer page decodes each piece of speech (Web Audio) and makes a track, a frame every 20 ms with the weights of
+    the five VRM visemes (`aa ih ou ee oh`): the loudness says how far the mouth opens, the first two formants (linear prediction) say
+    which vowel it is, consonants open it a little. The node tells the page `speech` (the piece, before it plays), `speech-start` (it plays
+    now, with `at`: the wall-clock time its sound began) and `speech-stop`, and the page runs the mouth on a clock from `speech-start`'s `at` (not from the moment it reads the
+    message: a page that draws the Looking Glass's many views or analyses another piece reads it late), so the node's own player (a wav piece through an open Java Sound
+    line, `LineOutput`; `afplay`, which cannot be tapped, for the rest on macOS) is untouched and the Java node and the iOS app share the code (`joi-lipsync.js`, `<joi-model-viewer>.setMouth`). The
+    mouth is applied after the animation mixer, so a clip does not take it over. A model without the viseme expressions speaks with a still
+    mouth. **Next:** a jaw-bone fallback for such models, a mood that shapes the mouth (a smile while she talks), and a mouth for the
+    Looking Glass tuning panel's own preview. See `manual/developer/nodes.md` → Her mouth.
+  - **Her face (built):** eyes and expression are a **layer of the viewer, not part of the clips**: a clip is body motion and one clip serves many
+    models, and her state (asleep) and mood are things only the node knows. The layer (`setFace`) blinks, shuts the lids, fades in an expression and
+    points the eyes (VRM `lookAt`) at the camera with a little jitter. Three inputs, the first that says something wins: the **animation's own face**
+    (`eyes`: closed / half / wide, `expression`: happy / sad / angry / relaxed / surprised, stored on the animation and in the `.joia`), **her state**
+    (shut while she sleeps, easing over a few seconds as she falls asleep and wakes up) and **her mood** (a soft expression from the `Mood`'s own face,
+    sent in the `mood` frame: calm → relaxed, happy → happy, grumpy → angry, melancholic → sad, sleepy → half closed eyes, excited → wide eyes...; see Moods). The mood's expression leaves her eyes out (a copy of the model's expression
+    without the eye and lid shape keys): many models' happy and relaxed shut the eyes, which held for a day looks like she sleeps; the eyes are the state's, the mood's `eyes`, or blinking.
+    **Her own expressions (built, protocol 1.15):** `set_expression` (`ExpressionTools`) lists the expressions of the active body's model (its mood
+    presets but neutral, and its own ones) and sends the `expression` frame: the node holds it whole for a few seconds (4 by default, at most 60) over
+    the mood's and the animation's expression, never over the eyes, then fades back. Nothing is stored and she is not told of it later. Her master
+    template asks her to use it when a feeling comes, not in every reply.
+    **Next:** more face targets (ARKit shapes), looking at the user rather than the camera.
   - **Both ways:** Joi plays them with a tool (`play_animation`, listing what fits the active body and shot), e.g. waves
     hello, shrugs, dances when asked; you trigger them from the UI or a Stream Deck key and she is told.
-    **Built (her side):** `play_animation` (`domain/chat/AnimationTools`) is offered to every turn when her active body
-    plays animations: the animation by its name, the function lists the names with their descriptions, so she picks by
+    **Built (her side):** `play_animation` (`domain/chat/AnimationTools`) is offered to every turn (with no animation it fails and says so): the animation by its name, the function lists the names with their descriptions, so she picks by
     what they show. Her master template asks her to use it **often**, in most replies, before or while she speaks, and
     not to repeat the last one, and not to announce it. It sends an `animation` frame (`PlayAnimation`, protocol 1.5) to
     her nodes at once and answers her that it played (or that no node shows her). A node plays it **once on top of her
     state** (`AvatarDirector.gesture`): if she starts talking while it plays, her talking animation waits for its end,
     and then plays; a loop of her state goes on after it; not while she sleeps, falls asleep or wakes up. This is the
     "immediate" mode; the staggered one (the animation, then her voice) stays open.
+  - **Stances (built, protocol 1.17):** for what lasts (dancing, sitting, a pose she holds, a workout) she takes a
+    **stance**: one of her animations that loops and stays, in place of her idle and talking ones, until she takes another
+    or ends it. "Dance for me" makes her dance until she decides to stop or is asked to. Her functions `set_stance` (an
+    animation by name, from the same list as `play_animation`) and `end_stance` (`AnimationTools`); `play_animation`
+    stays for one-shot gestures, and its description, `set_stance`'s and her master template tell her to use the stance
+    for what lasts, not `play_animation`, and to end it when she decides to stop or is asked. Both need no answer
+    round (`ToolEffects.needsNoAnswer`) but change state.
+    **The stance wins over gestures:** a dance cut by a talking gesture or a sarcastic nod does not look right, so while
+    she holds a stance (that the active body plays) `play_animation` refuses and tells her to change it with `set_stance`
+    or end it with `end_stance`; no `animation` frame is sent, and a node ignores one anyway. Her prompt, the body
+    section and both functions say so.
+    The stance is **hers, on the server** (`Joi.stance`, an extended attribute: the animation's uuid; `StanceService`),
+    so it lasts through turns, a node's reconnect and a server restart. Her nodes get the `stance` frame (`StanceState`:
+    the uuid and name, nulls for none) after their manifest and each time it changes. A note goes into the conversation
+    when she takes or ends it. The user sees it in the Animations tab of her dialog and can end it there
+    (`JoiAnimationsPart`); then she is told as an event (`stance.ended`).
+    **What her prompt says:** her body section always says what she holds (`stance`, since when, and why), or that she
+    holds none when her body plays animations (`animated`): with nothing said, a model that ended a dance in an earlier
+    message is not sure it ended. Below it, a **ledger of her recent stances** (`StanceLog`, `Joi.stanceLog`, the last
+    five, the last first): each with when it began and ended and why, `"Dance" (Saturday 11:58 AM to 12:05 PM; taken
+    because: ...; ended because: ...)`. Both functions take a `reason` (required, in a few words), kept in the ledger;
+    the user's end says "the user ended it in your dialog". A private animation is in neither outside privacy mode (see Privacy
+    mode → Private animations). The times are fixed moments, not "10 minutes ago", so the
+    section stays the same from turn to turn (the prompt is rendered once per turn, before the history, and a section
+    that changes restarts the model's cache). Her gestures are not in it for the same reason: they change every reply,
+    and her calls are in the history.
+    A node (`AvatarDirector.stance`, the JavaFX node, the terminal client and the iOS app) plays it looped while she is
+    idle or talking: talking does not interrupt it (her state still goes to talking and back, nothing new plays), her
+    mouth (lip sync), her mood's face and her expressions go on over it (they are the renderer's, over any animation),
+    and a gesture is ignored. Asleep, falling asleep and waking up win over it, and she is back in it when she is
+    awake. A body that does not have the animation (she moved into another one) plays as with no stance; the node
+    checks again when a body is shown.
+    **Next (idea, 2026-11-28):** animations linked to a stance: gestures made for it (a twirl in the dance, a wave while
+    sitting) that she may play while she holds it, and its own talking ones, so a stance can move with what she says.
   - Clips that leave the frame (a jump, a full-body dance) ask for a wider shot, so the camera follows.
+  - **Generated clips (idea, 2026-11-28, not built).** Text-to-motion models can make new clips ("a slow sway, arms
+    loose"), but not in real time on one GPU: the voice lock already holds her chat model and the TTS model. So it is a
+    **library job**, like a conversion: queued, run under its own GPU lock (taking it releases the voice lock, as a
+    delegated task does; her voice comes back with the next reply), and the result becomes an ordinary clip in the
+    open folder (or a "Generated" one), named after the prompt. She plays it like any other clip; nothing is generated
+    while she talks. The way in: generate the motion, write it as BVH, and hand it to the conversion that exists (BVH →
+    VRMA through Blender and the VRM add-on), so the retargeting to her humanoid is the add-on's.
+    - **Candidates.** NVIDIA's **Kimodo**: about 17 GB on the GPU, but its text encoder (LLM2Vec) can run on the CPU
+      (`TEXT_ENCODER_DEVICE=cpu`, under 3 GB on the GPU) or as a server of its own; it takes constraints besides the text
+      (full-body keyframes, hand and foot targets, a root path on the ground), so a dance can stay in place and a loop can
+      end in its first pose; its output is NPZ on the SOMA skeleton (77 joints). Tencent's **HY-Motion 1.0** (1B, or 0.46B
+      Lite) asks 26 GB (24 GB Lite), nearly all of it its Qwen3-8B text encoder kept loaded next to the motion model,
+      and takes only text and a length; encoding first and freeing the encoder would bring it far down, but that is a
+      fork of its code.
+    - **Open:** the licenses of the weights (Kimodo's are NVIDIA Open Model / R&D Model licenses, not read yet); how well
+      SOMA → BVH → VRM retargets (to try with one clip by hand before anything is built); whether she may ask for a clip
+      herself (a task the user approves) or only the user in the Clips tab.
   - **Animation viewer and editor:** a dialog like the model's, with the clip played on a chosen body in the three.js
     preview (play, pause, scrub, loop, speed, the camera presets). Its edits are kept on the clip, never in the file:
     the name, the description, the tags, a trim (start, end, loop points), the speed, and which layer it plays on
@@ -1452,9 +2138,12 @@ summary. Kinds:
 - **Configuration and inventory:** a new body / outfit / animation imported, a body edited, a body or tool
   **unavailable** (its node offline, Bridge down, an extension not loaded) and available again, nodes connecting and
   leaving, `tools_changed`.
-- **Tasks:** `task.finished`, `task.failed`, `task.denied` (a task of hers ended; see Web search and reading pages), the
+- **Tasks:** `task.ended` (a task of hers ended: done, failed or not allowed; see Web search and reading pages), the
   result told in her voice.
 - **External** (see Proactive events): mail, calendar, webhooks — the same pipeline, but marked untrusted.
+- **Her alerts** (built, see Her alerts): `alert.went_off`, her note and what the function she chose answered.
+- **Extensions** (built: `JoiExtensionContext.tell`): what an extension saw or was asked to watch for, the
+  kind `extension.<name>.<kind>`, its report marked as data by the template `EXTENSION_EVENT`.
 
 Each event carries a time, a source and a **retention grade**:
 
@@ -1471,11 +2160,18 @@ Rapid user actions coalesce too (toggling the halo five times = one event with t
 rate-limited so she comments when it's interesting, not on every click. Events that arrive while nobody is talking wait
 for the next interaction (or are dropped, if transient and stale).
 
+**Who reports and who tells (built: `EventSink`).** The core reports what happened (`EventSinks.report`, a `NewEvent` with
+the kind, the text and the data) and the application's `EventSink` decides how she is told; without one nothing is told.
+The report runs in the transaction of the change and returns the event that is kept, so a node that tells her of its
+own switch takes it out and she is not told twice. Joi's is `QueuedEventSink`: a summary is told at once through a
+connected node, everything else is queued.
+
 **Queued events (built: `QueuedEvent`, `QueuedEventPlan`).** An event that happens while she can't take it (no node is
 connected: every node is shut down and you add a model in the UI) is stored with its kind, time, text and data and waits.
-When a node connects, the waiting events go to her in the order they happened, in **one turn** after the greeting (cause
-`events_waited`, an **Event** message with the text of all of them; a turn of only a task's result keeps `task_ended`), so
-she can still react ("oh, a new model?"). They are **merged first** (`QueuedEventPlan`, pure, tested on its own), as the
+When a node connects, the waiting events go to her in the order they happened, in **one turn** with the greeting: the events
+first, the greeting last (cause `connected`, or `first_boot` / `server_restarted`). A node that is not greeted (it only lost
+the connection) is told them in a turn of their own (cause `events_waited`, an **Event** message with the text of all of them;
+a turn of only a task's result keeps `task_ended`). So she can still react ("oh, a new model?"). They are **merged first** (`QueuedEventPlan`, pure, tested on its own), as the
 design says of rapid actions:
 - a part switched again and again is **one** event from the first state to the last (the last text, which says how it looks
   now); one that ended in the state it began in is dropped;
@@ -1486,9 +2182,43 @@ design says of rapid actions:
   except a task's result, which she is always told);
 - the rest (a task's result, what is new) as it came.
 
-Every event that went in a merge is marked handled with the one that is told. **Not built:** telling her while a node *is*
+Every event that went in a merge is marked handled with the one that is told. The Joi dialog's **Events** tab lists her
+upcoming events (the waiting ones, oldest first, the order she is told them) and deletes one so she is never told it
+(`JoiEventsPart`, `QueuedEventService.findUpcoming` / `deleteUpcoming`). **Not built:** telling her while a node *is*
 connected (the events the UI queues then wait for the next connection; today only the node's own part switches and the
 tasks are told at once); whether to tell her at the next `say` instead is open.
+
+### Her alerts (built)
+
+She can set herself **alerts**: at a time, or at the times of a cron expression, the server calls one of her functions with the
+arguments she gave and tells her the note she wrote and what the function answered, as an event. Without a function an alert is a
+reminder: she is told only her note. One mechanism for all of it: a reminder ("tell me at six to call mom"), a daily check of LingoLLM
+(`lingollm_usage` with `{"days": 1}` at 21:00), a page or a search every morning. Extensions do not time anything themselves.
+
+- **Her functions** (always offered, not under the chain of permissions): `set_alert(when, note, function?, arguments?)`,
+  `list_alerts`, `remove_alert(id)`. `when` is a cron expression of five fields (the server's clock and zone, told in the
+  description) or one time: ISO (`2026-12-03T18:00`, the server's zone when no offset) or in a while (`20m`, `2h`, `1d`). A
+  repeating alert goes off at most every 15 minutes; at most 20 alerts; a note up to 300 characters.
+- **What may be called:** the functions her turn would be offered at that moment: the server's and the extensions' (the chain of
+  permissions applies as in a turn: a tool denied, or Ask, is not there), her memory, workspace, web tasks. Not the tools of
+  her nodes (a node may not be connected) and not the alert functions themselves. When she sets the alert, the function must
+  be offered now and the arguments are checked against its schema (required fields, types); when it goes off, it is looked
+  up again, so a tool denied meanwhile fails the alert with the reason, which she is told.
+- **How it runs:** `ChatService.alertFunctions(joi, kind)` asks the providers of her functions (and the listeners of `COLLECT_TOOLS`) outside a turn
+  (the property `TurnProperties.ALERT`; her chat model, the private one in privacy mode, as a turn would have; the profile she
+  was in last). The nodes' tools and the alert tools stay out of such a collection. The call runs in the request scope of
+  her user with a limit of two minutes. A task function (`web_search`, an extension's task) starts its task as in a turn:
+  her event says it started, and the task's end is an event of its own.
+- **What she is told:** the template `ALERT_EVENT` (`AlertEventTemplateData`: `note`, `function`, `result`, `error`, `due`),
+  the result marked as data. A node of hers connected: a turn at once (cause `events_waited`); else a `QueuedEvent` of the
+  kind `alert.went_off` that waits in her Events tab.
+- **Kept** on her (`Joi.alerts`, an extended attribute: JSON), timed by one thread of the server (`AlertServiceImpl`), timed
+  again at start. A one-time alert is removed once it went off. A repeating one keeps the time it last went off (`last`). What was due
+  while the server was down goes off at the start, once and late (`due` says when it was due): a one-time alert whose time passed, and a
+  repeating one for the latest of its times after `last` (or when it was set), however many were missed.
+- **The UI:** her dialog's Events tab lists her alerts above the waiting events: when, the next time, the note, the function and
+  its arguments; the user deletes one there.
+- **Not built:** a time zone per assistant, alerts that only speak up on a condition (she decides from the result), node tools.
 
 ### Proactive events
 
@@ -1558,8 +2288,12 @@ The first real node is a desktop app in JavaFX (`joi-node`). What it does, in or
      held back; when the turn is done she plays **waking up**, and then speaks. Holding back the words until an
      animation is over should work for every animation. Then she waits for the user (text for now).
    - **Before: the user is back.** The synthetic event `connected`, its own template (`CONNECTED_EVENT`: a greeting
-     that fits how long they were away).
-5. **The chat** beside her body: text chat with her voice played back (no microphone yet). It starts with her
+     that fits how long they were away and when: `lastChatted` "8 hours ago", `lastChattedAt` "Sunday 2:44 AM" and
+     `backAt` "Monday 10:55 AM", so a night between is a night's sleep). **One reaction:** the greeting waits for the
+     summaries that are due as the node connects (a day that rolled while the server was off, a pause; at most three
+     minutes, `SummarizerService.settle`), and what waited for her and those summaries are told in the greeting's turn,
+     before it (`NodeSession.hold`). Words of the user before that drop the greeting: they take what waited along. The node moved onto the Looking Glass meanwhile goes with the greeting too.
+5. **The chat** beside her body: text chat with her voice played back, and push-to-talk (see *Voice*). It starts with her
    history from the server (`GET /api/v1/jois/{id}/chat`), so it goes on where it was. When she has a voice, the
    text of a reply waits for its first piece of speech, so the chat doesn't run ahead of her. Her body is a 3D view next
    to the chat; **On the Looking Glass** moves her onto the Looking Glass: the node asks Bridge where the display is
@@ -1588,8 +2322,9 @@ settings (`NodeSettings`), and `JoiNodeCli`, the node in a terminal (text chat, 
 app (`node/fx`: `JoiNodeApp` with the screens above, `AvatarPane`, `SpeechPlayer`) builds with `-Pfx` (OpenJFX 25)
 and starts. Her body is the renderer page (`node/renderer`: `BodyFiles` unpacks her cached `.joim` / `.joia`,
 `RendererServer` serves them and the page, built from `src/main/renderer` by the `fx` profile with npm offline);
-Chromium (JCEF 152) shows the page in the pane, rendered off screen and copied into a JavaFX image each frame (the
-mouse doesn't reach it yet); her state and the animation are written over it, and Open in browser shows the same
+Chromium (JCEF 152) shows the page in the pane, rendered off screen and copied into a JavaFX image each frame; the
+pane's mouse, scroll and pinch are sent to the page (`BrowserInput`), so a drag turns her and a scroll or a pinch zooms,
+as on the Looking Glass; her state and the animation are written over it, and Open in browser shows the same
 page in a browser.
 
 **The desktop app (built, `joi-desktop`).** The simple installation for one machine, as Marginalia's desktop app: one installation, a jlink
@@ -1686,6 +2421,56 @@ enforces its harness again.
   (the policy file itself, sudo, system paths).
 - Local append-only audit log (`audit.jsonl`): request, resolved path / command, who approved, exit code.
 
+**Built (2026-11-27): files and the shell** (`node/harness`: `Policy`, `PathGuard`, `Audit`, `Harness`, `FileTools`,
+`ShellTool`). All on the node; the server only routes the calls (the tier is shown to her, an asked call waits for the
+user, `tool_progress` restarts the timeout, `tool_cancel` stops it). No change of the protocol.
+
+- **The policy** is `<home>/policy.json`, written only by the node's own UI (or by hand); nothing from the server reaches it.
+  It is read again on every call, so a hand edit applies at once. Its keys: `files` (`off`, the default, or `on`), `shell`
+  (`off`, the default, or `ask`), `roots` (the user's folders, none by default), `denied` (never read nor written),
+  `deniedWrites` (system folders: readable, never written), `deniedCommands` (programs a command may not name). Both off: no
+  tool in the manifest, she does not know they exist.
+- **The tools:** `read_file` (a text file, by lines: `offset`, `limit`, at most 2000 lines and 100 000 characters a call; a
+  binary file is refused), `list_files` (a folder, up to 500 entries), `write_file` (a whole text file, up to 1 000 000
+  characters, `create_folders` optional) and `run_command` (a command line in the user's login shell, `cwd` and
+  `timeout_seconds` optional, 60 by default, at most 600).
+- **Tiers:** reads and lists inside a root are ALLOW, elsewhere ASK (the manifest says `depends`, or `ask` with no roots).
+  Every write and every command is ASK. DENY, whatever she asks: a denied path, a write under a denied-for-writes path,
+  the node's home (its credentials, the policy, the audit: hard-coded, not in the file), a command that names a denied
+  program (`sudo`, `su`, `doas`, `pkexec`, `runas` by default, matched as words between the shell's separators) or
+  contains a denied path or the node's home. The command check is a backstop: the real gate is the user, who reads the command.
+- **Paths:** `~` is the user's home, a relative path is under the first root (else the home). The longest part that
+  exists is resolved with `toRealPath()` and the rest appended, so `..` and links cannot escape; the call works on that
+  resolved path, and a write opens it with `NOFOLLOW_LINKS`. On macOS and Windows the checks ignore case. The default
+  denied list: SSH, GnuPG, cloud and container credentials (`.aws`, `.azure`, `gcloud`, `.kube`, `.docker`), `.netrc`,
+  `.git-credentials`, the GitHub CLI's config, `.npmrc`, `.pypirc`, Maven's `settings.xml` and `settings-security.xml`,
+  the password store, the macOS keychains and cookies, and the browsers' profiles.
+- **Asking:** the user sees what (the tool, the resolved path or the command and its folder, a preview of what is written)
+  and answers **Allow once**, **Allow for session** (the same tool on the same target, until the node quits: the same
+  folder for reads, the same file for writes, the same command line for the shell) or **Deny**; no answer in two minutes
+  is a no. The `approval` frames carry `once` or `session`.
+- **The shell:** `$SHELL -l -c <command>` (the login shell, so the user's PATH), else `/bin/sh -c`; `cmd.exe /c` on
+  Windows. No input, output and errors together, kept to 64 000 characters (the start and the end); a `tool_progress`
+  every 15 s; at the timeout or a `tool_cancel` the process and its children are killed.
+- **The audit** is `<home>/audit.jsonl`, appended: a JSON line when a call is decided and one when it ends. Time, call, turn, tool, the resolved target
+  (or the command and its folder), the decision (`allow`, `ask`, `deny`) and the answer (`once`, `session`, `denied`,
+  `no_answer`), how it was answered, ok, the error, the exit code, bytes. Never the content. A call whose line cannot be
+  written does not run.
+- **Pictures (built, protocol 1.14):** `view_image(path)` on the node, offered with the files when the policy's `images` is not
+  `off`: `allow` (never asked), `folders` (the default: asked outside the roots), `ask` (every time). A picture by its extension
+  (PNG, JPEG, GIF, BMP, WebP, TIFF, HEIC), at most 20 MB, the denied paths refused as for a read. The node uploads it as a chat
+  image and sends its id in `ToolResult.images` (at most four). The server (`ToolImages`, `CallToolsStep`) adds one message after
+  the round's results, from the template `TOOL_IMAGES`: the pictures for a multimodal chat model, the describing model's notes
+  for another. Built so far: the message stays in that turn only, later prompts do not give the picture again. **Decided
+  (2026-11-28, not built): later prompts give them too**, as the user's images (see Images in the chat → Pictures of her tools in the
+  history); the reason to drop them was huge results, and those are tasks now (web search, reading pages). The pictures shown are kept with
+  her message (`ChatMessage.toolImages`, an extended attribute: uuids, linked to the message like the user's images, deleted with
+  it) and shown with her reply in the Chats tab; a picture that was never shown (its turn stopped) is swept like any unused upload.
+  The API's history has them as `ChatEntry.toolImages` (1.16): the JavaFX node shows them small under her reply, the app counts them.
+- **UI:** the terminal node `/files on|off`, `/shell ask|off`, `/images allow|folders|ask|off`, `/roots`, `/roots add <path>`, `/roots remove <path>`, an asked
+  call answered with `/yes`, `/session` or `/no`; the JavaFX node **Joi → Files and shell…** (the two switches, the
+  pictures' choice and the folders) and a dialog with the three buttons.
+
 ### Web
 
 Search and fetch can run **on the server** (when enabled for the assistant) or **on a node**:
@@ -1699,6 +2484,7 @@ Search and fetch can run **on the server** (when enabled for the assistant) or *
 
 - **`web_search`** — built **on the server** as a task of the stronger model (see Server tools and their permissions, Web
   search and reading pages): DuckDuckGo, SearXNG, Google, Brave, Tavily or Perplexity, each optionally limited to sites.
+  She can also search and read pages herself in her turn (`search_web_now`, `read_web_page_now`, a permission of its own).
   Not yet on a node.
 - **`fetch_page`** — (server side built, as a task; its readers are a direct GET, crawl4ai and the user's wrapper) downloads a page and strips it for the model: readability extraction to Markdown (no scripts,
   navigation, ads), title / date / links kept, long pages chunked or summarized by the heavy model. A headless browser
@@ -1715,13 +2501,14 @@ Search and fetch can run **on the server** (when enabled for the assistant) or *
 When a model with vision is available, the node can give Joi images of what you see:
 
 - **From you:** a hotkey to capture the screen / a window / a dragged region, pasting or dropping an image into the
-  HUD or the chat, the clipboard ("look at this"), files from the share sheet on the phone.
+  HUD or the chat (**built** for the chat: the Chats tab, the JavaFX node and the iOS app send an image with a message; see *Images in the chat*),
+  the clipboard ("look at this"), files from the share sheet on the phone.
 - **From Joi:** a `capture_screen` tool (display, window, region; the node reports what it can capture — on macOS
   ScreenCaptureKit with the Screen Recording permission). Harness rules apply: **ASK** by default; **ALLOW** only right
   after you asked her to look ("what's this error?"). Never silently in the background, and a capture indicator shows on
   the HUD whenever one is taken.
-- **Routing:** if the live conversation model has no vision, the image goes to a multimodal model (the heavy one, or a
-  local vision model) which describes it for the conversation. In **privacy mode** images only go to local models.
+- **Routing:** if the live conversation model has no vision, the image goes to a multimodal model (her deep reasoning model, else her chat model, when it is marked Multimodal) which
+  describes it for the conversation (**built**, *Images in the chat*). In **privacy mode** images only go to local models.
 - Screenshots are attached to the conversation (viewable in the UI) with a retention setting; denied paths of the
   harness have a counterpart here — windows of listed apps (password manager, banking) are never captured.
 
@@ -1730,7 +2517,26 @@ When a model with vision is available, the node can give Joi images of what you 
 - **Pipeline:** microphone (16 kHz mono) → Silero VAD (drop silence) → wake word → speech-to-text → stop after ~1.2 s of
   silence. sherpa-onnx has Java bindings for VAD, keyword spotting and streaming ASR, so the node stays cross-platform;
   Apple's on-device recognizer can be a better optional backend on macOS.
-- **Wake word and speech-to-text run on the node** (latency).
+- **Wake word and speech-to-text run on the node** (decided 2026-11-23). The node sends text in `say`, so every node
+  (desktop, iOS) speaks the same protocol and the server never gets raw audio. The node has a `Transcriber` with
+  backends: Apple's recognizer on iOS (`SpeechAnalyzer`, `SFSpeechRecognizer`, on the device), sherpa-onnx on the
+  desktop (the default), and later, optionally, a speech-to-text model of the server for a language the local models
+  do not cover well (the node uploads the finished utterance and gets text back, so `say` still carries text).
+  The language is a setting of the node (English by default); the models of another language are downloaded when the
+  user picks it, with a visible step, never silently. The finished utterance can go up with the message as an
+  attachment, like an image (an upload over HTTP, its id in `say`), and is saved with the message so the chat can play
+  it back. The model never gets the clip, only the node's transcript (a model that hears audio is a possible later
+  step). How long the clip is kept is a setting.
+  **How it listens:** the app has both. Push-to-talk (a button and a hotkey), and the wake word "Hey <name>" (the
+  assistant's name, as text), which listens all the time unless the mic is muted. Both end the utterance at a brief
+  pause (about 1.2 s, a setting); push-to-talk also ends when the key is released. What follows the wake word in the
+  same breath is the message ("Hey Joi, what time is it"). A wake word said alone gets a sound and the listening
+  indicator, and she waits a few seconds for the words before going back to waiting.
+  Order of work: push-to-talk with VAD endpointing first (**built**), then the wake word, then barge-in.
+  **Open:** which wake word spotter models exist for languages other than English (if none, the wake word is matched
+  in the streaming transcript); echo cancellation for barge-in
+  (Chromium's WebRTC AEC with TTS played in the same page, or macOS Voice Processing I/O through FFM; until then the
+  mic is muted while she speaks); whether speech heard while she thinks is held or counts as barge-in.
 - **Text-to-speech runs on the server:** Chatterbox (fast, see the measurements below) or Higgs Audio v3 in ComfyUI
   (slower, but with emotion and sound tags). A speech server renders a whole job before anything plays, so the server
   cuts the reply into pieces and sends one TTS job per piece: piece 1 plays while piece 2 renders.
@@ -1743,19 +2549,52 @@ When a model with vision is available, the node can give Joi images of what you 
   the actor's mood voice and, for Higgs, the emotion token of the reply (`SpeechText`).
 - **Barge-in:** the node keeps VAD running while it plays audio (with echo cancellation, or Joi wakes herself); the
   protocol carries "stop speaking".
+- **Built (2026-11-23): push-to-talk on the JavaFX node** (`joi-node` `voice/`, `fx/VoicePanel`, `manual/developer/voice.md`). The **Talk** button (and
+  Shift+Cmd/Ctrl+Space) opens the microphone (Java Sound, 16 kHz mono, open only while the user talks); the recording ends at a pause (the node's
+  `voicePauseMs`, 1200 ms by default), when the user clicks again (it is sent at once) or presses Esc (nothing is sent). Talking over her stops her, as
+  Stop does. Silero VAD (`SileroGate`) gives a probability per 32 ms frame to `UtteranceDetector`, which cuts the silence around the speech, forgets a
+  noise shorter than about 130 ms, waits 8 s for the user to begin and takes 60 s at most. The utterance goes whole to a `Transcriber`
+  (`SherpaTranscriber`: Moonshine tiny, English, quantized, on the CPU; it does not stream), and the text is said to her as typed words, with the images
+  waiting in the chat. The models (VAD 0.6 MB, speech model 28 MB, from the sherpa-onnx project's GitHub release, checked by SHA-256) are downloaded by
+  the user from the Voice section of the controls into `<home>/voice`; sherpa-onnx itself is the `joi-sherpa` module. **Not built:** the wake word, barge-in
+  by voice, the clip saved with the message, the choice of a language, the terminal node.
+- **Built (2026-11-23): push-to-talk on the iOS app** (`joi-ios` `VoiceInput`, `AppleDictation`, `manual/developer/ios-app.md`). A microphone button in the chat: tap to talk, tap again to
+  send at once, a cross cancels; the talk ends at a pause of 1.2 s (a timer on Apple's partial results: its recognizer has no end of speech), 8 s with no words give up, 60 s is the most. Apple's
+  recognizer on the device (`SFSpeechRecognizer`, `requiresOnDeviceRecognition`: a language the phone cannot recognize by itself is an error, never a fall back to Apple's servers) in the
+  phone's language else English; the text goes as `say`, talking over her stops her.
+- **Built (2026-11-23): the App Intent and the wake word on iOS** (`App/JoiIntents.swift`, `VoiceTrigger`, `WakeWord`, `WakeWordController`, the waiting mode of `VoiceInput`). The intent *Talk to Joi*
+  (`openAppWhenRun`) opens the app and starts the microphone as the button does; its App Shortcut has the phrases "Joi", "Talk to Joi" and "Listen, Joi", so "Hey Siri, Joi" works, and the same
+  shortcut is what the user binds to a Vocal Shortcut (iOS 18), the Action Button or Back Tap: an app cannot set those up, so the *Hands-free* sheet (the menu over her body) tells the steps. **The own
+  wake word is matched in the text of Apple's on-device recognizer, not by a keyword spotter** (the open question above: sherpa-onnx's iOS build is a large download to ask about, and the name is text
+  anyway, so a rename needs no training): "hey / hi / ok / okay <her name>", whole words, accents and case ignored, and what follows it in the same breath is the message; the name alone waits 5 s for
+  the words. The recognizer is given her name as a hint. The recognition is made again every 40 s and after an end or failure (1 s, 2 s, 4 s... up to 30 s), it stands still while her voice plays (no
+  echo cancellation yet, so she would wake herself), mixes with other audio (it must not stop the user's music) and, with the audio background mode, goes on with the app in the background; iOS does
+  not let an app open the microphone from the background, so a listening that was lost is tried again when the app is in front. **Off by default**; the user turns it on in the Hands-free sheet, and
+  can limit it to the time the phone charges. A cost of Apple's recognizer for hours is not measured; if the battery says no, sherpa-onnx's keyword spotter is the next backend. **Not built on iOS:** the
+  Control Center / Lock Screen controls (a widget extension), the gate on the home Wi-Fi or a Focus, barge-in by voice, the language setting, `SpeechAnalyzer` (iOS 26) as a second backend, the clip saved
+  with the message.
 - **GPU (local setup):** the platform's GPU locks, set up under Administration. A lock is a way to fill a GPU (start-up
   and release steps), not one model, and the jobs of one lock run side by side. So Joi has a **voice lock** whose
   start-up loads the conversation LLM and the TTS model; both the conversation AI and the TTS model name it (no job
   limit, so the LLM streams while TTS renders the sentence before). A local heavy model is a second lock: a delegated
   task releases the voice lock, and the voice comes back with the next reply. A model that never unloads goes into
   every lock's start-up (load when missing) and no release, so the locks still know what the GPU holds.
-- **Joi and Marginalia on one GPU:** each keeps its locks in its own database, so neither knows what the other left
-  loaded. A lock's **steps before every job** check it each time, without marking the whole GPU as used outside:
-  on a shared `llama-server` router, the voice lock runs `tools/gpu-control`'s `POST /llama/unload` with
-  `{"keep": ["{{model | strip:openai/}}"]}` before every job. It unloads the other program's big model and does
-  nothing when only Joi's model is loaded, so a model in use is never unloaded for nothing. A TTS model's lock gets
-  its model as `{{model}}` too (an AI gets its model id from the platform), so one step serves every model. For
-  ComfyUI, `POST /comfy/ensure` as a step before every job starts or restarts it when it does not answer.
+- **Joi and Marginalia on one GPU: the card arbiter** (the platform's, llm-vaadin-commons 1.1.0; migration V4). Each program keeps
+  its locks in its own database, so neither knows what the other left loaded. A GPU with an **arbiter** (`Gpu.arbiterUrl` and
+  its token: `tools/gpu-control`'s WebSocket `/gpu/lease`, see Marginalia's `tools/gpu-control/README.md`) takes turns with the other
+  programs through it: the open connection is the lease, one holder at a time, in the order they asked. On a switch the platform's
+  `GpuArbiter` asks for the card with what the lock needs on it (`GpuLock.cardModels`: models of the `llama-server` routers,
+  `cardContainers`: Chatterbox, ComfyUI; variables allowed), and **gpu-control does the switch itself**: it unloads the other models,
+  stops the other containers, ensures these. Joi keeps the lease between its jobs (her model stays warm) and lets go when another
+  program asks (`release_requested`: the running jobs finish, no new one starts) or its connection closes (a crash frees the card).
+  So nothing is unloaded under a running generation, and neither program guesses what the card holds. For Joi's voice lock the
+  needs are her chat model and `chatterbox`; its old steps before every job (`/llama/unload` with `keep`, `/chatterbox/ensure`) go,
+  since gpu-control alone changes the card while leases are used. The cost: her reply waits for the other program's running job and
+  the switch (about 20 s to reload a 12B). Not there yet: a priority of the voice over a batch, a short grace before letting go.
+- **Without an arbiter** (the earlier way, still possible): a lock's **steps before every job** check the card each time,
+  without marking the whole GPU as used outside: on a shared `llama-server` router, the voice lock runs `POST /llama/unload` with
+  `{"keep": ["{{last_text_model | strip:openai/}}"]}` before every job, and `POST /comfy/ensure` or `/chatterbox/ensure` for a
+  container. It only looks at the card when a job starts, so the other program's unload can still hit a running generation.
 - **Measured (2026-11-19, AMD R9700, ROCm 7.2, Gemma 4 12B without thinking for the text):** 15 streamed chats per
   setup through the API, medians, times from sending the message.
 
@@ -1782,54 +2621,318 @@ When a model with vision is available, the node can give Joi images of what you 
   pieces); it grows only when the model is swapped inside the server (`/api/unload`, another model), so its lock steps
   only ensure or stop the container.
 
-### Mobile companion node (ideas)
+### Mobile companion node (iOS and Android)
 
-A phone (iPhone / Android) as another node on the same protocol, with its own manifest and its own harness.
+A phone (iPhone / Android) as another node on the same protocol, with its own manifest and its own harness. The iOS
+app and the Android app are built in stages (below); the rest of this section is what any phone node could do.
 
-- **Talking on the go:** push-to-talk in the app; hands-free through the OS (iOS: Siri with App Intents / Shortcuts —
-  "Siri, ask Joi…", no third-party wake word in the background; Android: a foreground service can run the same VAD +
-  wake word pipeline, at a battery cost). Replies as speech (TTS streamed from the server) and text.
+- **Talking on the go:** push-to-talk in the app, and hands-free (iOS: see *Voice on iOS*; Android: a foreground service
+  can run the same VAD + wake word pipeline, at a battery cost). Replies as speech (TTS streamed from the server) and text.
 - **Her face:** the active body in 2D / 3D in the app (VRM in a WebView or a native renderer), and **AR** (ARKit /
   ARCore) to place her on the desk or the table. The same body state, toggles and outfits as everywhere else.
 - **Approvals:** the phone as the approval device for ASK cards from any node (a push notification with Approve /
   Deny), with Face ID / fingerprint for the sensitive ones — a physical, local confirmation the harness can require.
 - **Context and events:** location (arriving home, leaving work), calendar, the phone's own notifications as an event
-  source (Android can read them with a NotificationListenerService; iOS cannot), photos / camera on request ("what is
-  this?"), share sheet into Joi.
+  source (Android can read them with a NotificationListenerService; iOS cannot, its Shortcuts automations are the
+  event source instead), photos / camera on request ("what is this?"), share sheet into Joi.
 - **Tools on the phone:** reminders, alarms, messages / calls through the OS (always ASK), Shortcuts on iOS as a
   user-extensible tool set.
 - **Connection:** pairing by scanning a QR code from the Vaadin UI; reaching the home server from outside through a
   VPN (WireGuard / Tailscale) or a relay — never an open port. Offline: queue the request, or a small on-device model
   for trivial answers.
 - **Watch:** quick voice and approvals from the wrist.
-- **Tech:** Android can share the Java/Kotlin protocol module; iOS is Swift, with the protocol types generated from
-  joi-protocol's JSON schemas. (The Looking Glass Unity plugin also targets iPhone 15/16 Pro, so a phone could drive
-  the Go.)
+- **Android:** the Kotlin protocol is generated from the schemas the way the Swift is (the Java records are compiled for
+  Java 25, which Android cannot read); see *The Android app* below. The Looking Glass Unity plugin also targets iPhone 15/16 Pro, so a phone could drive the Go.
 
-### Browser companion extension (idea)
+#### The iOS app (plan, 2026-11-22)
 
-A **Chrome / Firefox extension** that pairs with a node and lets her control what plays in the user's own browser:
-pause, resume and seek a YouTube video, change its speed or volume, turn captions on, skip to the next one, open
-a video she found, say what is playing. A node tool set like any other (its manifest lists the tools and the tier of
-each), so the harness decides what needs a card.
+A **native Swift app**, `joi-ios/` (an Xcode project outside the Maven reactor). The Java node cannot run on iOS. A web node
+(a PWA speaking the same WebSocket) was considered and dropped: it cannot run Shortcuts or App Intents, cannot use the
+OS tools, and cannot run in the background, which is what makes a phone node worth having. Nothing in the server has
+to change for it: it is a node like any other (`hello.kind` is `phone`), and the small server additions are listed under
+*Stages*.
 
-- **Shape:** a WebExtension (Manifest V3; Firefox accepts it with small differences) with content scripts and a
-  background worker. It talks only to the paired node, over a WebSocket on `127.0.0.1` (a pairing token the node
-  shows once, or native messaging), never to the server or the internet itself.
-- **Adapters:** a generic one on the page's `<video>` / `<audio>` element and the Media Session API (play, pause,
-  seek, the title and artist that are playing), and small adapters per site where the page has its own controls
-  (YouTube first: next video, captions, speed, the chapter list; later Spotify and Netflix on the web).
-- **Tools:** `media_status` (what plays in which tab), `media_control` (play, pause, seek, volume, speed, next),
-  `open_url` in a new tab, `list_tabs`, `focus_tab`. Reading a page is a separate, stricter tool.
-- **Events:** the node can tell her "a video started" or "the music stopped" as transient events, so she can
-  comment, and so "pause it" means the thing that is playing now.
-- **Harness:** media control of a tab the user has open is **ALLOW** right after they asked, otherwise **ASK**;
-  opening a URL, and anything that clicks or types in a page, is **ASK**; a site list says where the extension may act
-  at all (nothing on a bank or a mail site). Page content that is read is untrusted data, marked so in the prompt, as
-  everywhere (see Web).
-- **Unlike `fetch_page`,** it runs inside the user's logged-in browser. That is the point (their YouTube, their
-  playlists) and the risk (their sessions), so it sends no history nor page text to her unless a tool was called for
-  it, and it logs every action it takes to the node's audit log.
+**The protocol in Swift is generated from the schemas.** The JSON Schemas are the source of truth (the Java records follow
+them, `SchemaContractTest` checks that), so the Swift types come from the same schemas, not from the Java records, and
+cannot drift from them:
+
+- A small generator in `joi-protocol` (`SwiftGenerator`, plain Java and Gson, no new dependency) reads
+  `schemas/*.schema.json` of the core's protocol, Joi's and the platform's and writes a Swift package, `joi-ios/Packages/JoiProtocol`. The schemas use few features
+  (`$ref`, `enum`, `items`, `oneOf` of `null` and a `$ref`, a `type` that is a list with `null`, `format: date-time`,
+  `pattern`), so it is a few hundred lines, not a code generator product.
+- What it writes: a `Codable` struct per object schema (the `description` becomes the doc comment; a nullable or absent
+  property is an `Optional`; `date-time` is `Date`), a `String` enum per enum with an **unknown case** so a value from a
+  newer server (minor versions only add things) does not fail the decode, `Frame` with the `NodeMessage` types and a
+  typed decode of `data` by `type`, and the constants (the protocol version, the patterns of ids and names).
+- The generated files **are checked in**, with a "generated, do not edit" header, because an Xcode build does not run Maven.
+  A test in `joi-protocol` generates them in memory and fails when the files in `joi-ios` differ, so a schema change
+  without a regeneration breaks the build. The script is `tools/generate_swift.sh` (a Maven profile runs the same
+  class).
+- **Contract fixtures:** the valid samples that `SchemaContractTest` already builds are written as JSON files into the
+  package's tests, and the Swift tests decode and re-encode every one of them. That catches a fault of the generator
+  itself, not only a drift of the schemas.
+- The HTTP calls (`openapi.yaml`) and the WebSocket (`asyncapi.yaml`) are not generated at first: a thin client by
+  hand (`URLSession`, `URLSessionWebSocketTask`) sits on the generated types. A generated client (Apple's
+  swift-openapi-generator) is possible later and is a download to ask about. The same reading of the schemas writes
+  Kotlin for Android (`KotlinGenerator`).
+
+**Voice on iOS, in order of what to try:**
+
+1. **A Vocal Shortcut** (iOS 18+, Settings → Accessibility → Vocal Shortcuts): the user trains a phrase, "Hey Joi" or
+   any other, and binds it to a shortcut that runs the app's *Listen* intent. The system listens, so the app has no
+   background microphone, no orange dot of its own and no battery cost of its own. It is set up by the user, on each
+   phone, by hand (the app shows a guide); a new name for her means training again; it is slower than "Hey Siri" (say it,
+   wait) and reviews report mixed reliability.
+2. **A Siri phrase:** "Hey Siri, Joi" (the app's App Shortcut phrases contain its name; the user can add any phrase
+   in Shortcuts). Siri hears it and runs the intent, her own answer is not used. "Hey Siri" itself cannot be replaced
+   in the app, only by the Vocal Shortcut.
+3. **Not by voice:** the Action Button, Back Tap, a Control Center or Lock Screen control (iOS 18), a widget. All run the same
+   intents.
+4. **Our own always-listening mode** (**built**, see *Voice*: the wake word matched in Apple's transcript; the keyword spotter below is the possible later backend; off by default): the audio background mode and a keyword spotter,
+   **sherpa-onnx** (the node's choice too: VAD, keyword spotting and streaming ASR, an iOS build exists; the wake word is
+   text, so a rename needs no training). Picovoice's Porcupine is an optional backend (better accuracy and power, but a
+   proprietary engine with an AccessKey, a free tier for non-commercial use, and a trained file per phrase, which fits
+   a renamable wake word badly). The cost is the mic indicator being on, interruptions (a call, Siri, another app
+   taking the mic: iOS does not let an app start the microphone again from the background, so it recovers when it can
+   and says when it cannot), and the battery; the app gates it (only on the charger, on the home Wi-Fi, in a Focus).
+   A side effect in its favour: the process stays alive, so the WebSocket does too.
+
+Speech to text on the phone is Apple's recognizer (`SFSpeechRecognizer` / `SpeechAnalyzer`, on the device) or sherpa-onnx;
+`say` carries text, so no audio goes up. Her voice comes down as `audio` frames and plays through `AVAudioEngine`
+(the `stop` frame is barge-in; voice processing I/O for the echo).
+
+**Shortcuts, both ways:**
+
+- **The user calls Joi (App Intents):** *Ask Joi* (text in, her answer out; runs in the background without opening the app,
+  so it works when the phone is locked), *Tell Joi* (an event for her, no answer needed), *Listen* (opens the app and its
+  conversation session), *Approve / Deny* the waiting card. They appear in Shortcuts, in Siri, on the Action Button and
+  in Back Tap. **Personal automations** (arrive home, leave work, the charger, a Focus, an alarm) call *Tell Joi*: this is the
+  phone's event source on iOS. An `AudioRecordingIntent` (iOS 18, starts recording from the background with a Live
+  Activity) might give *Listen* without opening the app: to try.
+- **Joi calls the user's shortcuts (node tools):** the only public way is the URL scheme
+  `shortcuts://x-callback-url/run-shortcut?name=…&input=text&text=…&x-success=joi://result?id=…`, and Shortcuts returns the
+  text output through `x-success`. iOS has no call that lists the user's shortcuts, so the user registers each one in the
+  app (the name, a description she reads, whether it takes input) and each is one manifest tool,
+  `phone__shortcut_<name>`, ASK by default, with a new manifest when the list changes. An app can open another app only
+  from the foreground: when she calls one in the background the app shows a local notification and the user's tap runs it.
+  Shortcuts takes the screen for a moment and the socket may drop meanwhile, so a pending call and its result have to
+  survive a reconnect (check what `Resume` covers).
+- Where Apple has a framework (reminders in EventKit, location, notifications, the clipboard) a direct node tool is more
+  reliable than a shortcut. Shortcuts is for what has no API: HomeKit scenes, other apps, the user's own routines.
+
+**Her body:** the renderer page of the node (`joi-node/src/main/renderer`, three.js + three-vrm, the server's
+`joi-model-viewer.js`) in a `WKWebView`, driven by `evaluateJavaScript` and a script message handler instead of the
+server-sent events the node uses (**built**; the page and her files come through a `WKURLSchemeHandler`, so they have one origin and no `file://` limits); the `.joim` / `.joia` by hash into the app's caches folder, unpacked as `BodyFiles` does
+(in Swift, streamed, each section checked against its hash). The full model is shown; a phone that runs out of memory on a large one may need the lighter model. A native renderer (RealityKit / SceneKit) would mean doing the expressions, spring bones,
+toggles and VRMA again, so only AR may ask for it. Upright, she is above the chat, half of the screen (a quarter while the keyboard is up); lying down, she
+is on the left and the chat on the right. **Chat over her** (a switch in the menu over her body, kept on the phone) shows her on the
+whole upright screen with the chat as see-through bubbles over her lower half, fading out at the top, so the view of her does not move
+as the keyboard comes and goes; lying down it changes nothing. Her body is one web view in every layout: only its frame changes, so her
+model is not loaded again when the layout changes.
+
+**Staying connected:** a suspended app loses its socket. It reconnects with `hello.resumed` when it wakes. An app the
+system unloaded starts anew, and back within the user's window it is not greeted either (The node protocol → *A phone
+that comes back soon*). While the
+listening session runs the app stays alive. Without it, events and approvals for a closed app need APNs, which a
+self-hosted server cannot send by itself (a small relay with the owner's key, or a build with the user's own key): not
+for the first version, which works while the app is open and uses local notifications for a short time after it goes
+to the background.
+
+**Pairing and reaching the server:** the device grant as it is (the app shows the code and the link, the user approves
+in User Settings → Access → *Connect a device*; the tokens in the Keychain); a QR code in the server's UI (*Pair a phone*, 1.9) opens the app by the camera with no code to type (see Access). Plain http is allowed to any server (a server at home often has no certificate; ATS's `NSAllowsArbitraryLoads`, Android's
+cleartext base config), but before pairing over http with anything but the device itself the app warns that the pairing, the token
+and the conversation can be read on the network, and pairs only when the user says so (`AppModel` `.unencrypted` / `Phase.Unencrypted`,
+the same on both). From outside, https: a VPN (Tailscale's `tailscale serve` gives the server an https address) or a proxy with a certificate.
+
+**Build: Maven drives all of it**, as it does the desktop app. Two steps, both behind profiles so that a normal build never
+writes into the source tree or needs Xcode:
+
+- `-Pswift` in `joi-protocol`: `mvn -Pswift test -pl joi-protocol` generates the Swift package
+  (`exec:java` on `SwiftGenerator` at `process-test-classes`), runs the Java tests, then `swift test` on the package
+  (`exec:exec`; the Command Line Tools are enough, with the Testing framework passed in `swift.test.flags`, or plain with Xcode). Built and tried: the 76 Swift tests pass.
+- `-Pios` (a module `joi-ios`, `pom` packaging, after `joi-protocol` in the reactor; **built**, with `-Pswift` for the protocol's package): `mvn -Pswift,ios verify -pl joi-ios -am`
+  generates, runs `swift test`, `xcodebuild test` on a Simulator, `xcodebuild archive`; signing is opt-in. The version is Maven's (`tools/version_from_tag.sh`), passed as
+  `MARKETING_VERSION`; the signing team and the profile come from properties or the environment, never from the POM. The Xcode
+  project stays the source of truth for the app's settings, and opens and builds in Xcode without Maven (the generated Swift
+  is checked in). It needs Xcode, so macOS only; the profile says so when `xcodebuild` is missing. Plain `exec`; Ant is not
+  needed (antrun would only copy the `.ipa` into `target/`, as `joi-desktop` does). CI is a macOS job, `ios.yml`.
+- On the user's own phone (**built**): `tools/install_ios_device.sh` builds for the plugged-in iPhone with automatic signing,
+  installs and launches it with `devicectl`. The team and the phone are found on the Mac (Xcode's accounts, the paired devices) or
+  set by `JOI_IOS_TEAM` / `JOI_IOS_DEVICE`, so nothing personal is in Git.
+- Distribution is TestFlight (**built**): `tools/testflight_ios.sh` archives a Release build, exports it with automatic signing
+  (Apple's cloud-managed distribution certificate, nothing in the Keychain) and, with `--upload`, sends it to App Store Connect, where
+  the internal testers get it. The build number is the date and a counter (`YYYYMMDDnn`), the last one uploaded kept in the POM's
+  `ios.buildNumber`. The account is Xcode's or an App Store Connect API key from the environment. No App Store release yet.
+
+**Stages:**
+
+1. The generator and the Swift package with its fixtures (**built**: `SwiftGenerator`, `joi-ios/Packages/JoiProtocol`); the client (**built**: `joi-ios/Packages/JoiClient`, an actor for the HTTP API and the device-grant pairing with the reference node's refresh rules, `NodeConnection` for the node WebSocket with the heartbeat and the new tries, tested against a fake server and a real one); the app shell (**built**: `JoiApp` and `joi-ios/project.yml`, pairing, history, chat with her answer streaming and her voice, run in the Simulator against a server, built by `mvn -Pswift,ios verify`). her body (**built**: `AvatarModel` downloads and unpacks her `.joim` / `.joia` with the hash check, the node's renderer page runs in a `WKWebView` in a native mode of `main.js` and is fed through `joiReceive` and a `WKURLSchemeHandler` for `joi-body://`, `AvatarDirector` is ported to Swift, the body takes half of the screen above the chat; tried in the Simulator with a real body). Together this proves the protocol with a node that is not Java.
+2. The App Intents (*Ask*, *Tell*, *Listen*, approvals), a photo from the camera or the library sent with a message (**built**: `ImageAttachButton`, `ImagePreparer`, `JoiClient.uploadImage`), the Vocal Shortcut guide, push-to-talk with on-device speech
+   to text, the registered-shortcut tools, `notify` and the first native tools; approval cards (**built** for her tasks that wait: the
+   `task` frames and `approve` / `deny` over HTTP, a card over the chat while the app is open; the ASK cards of other nodes' tools and the push notification are not).
+3. The always-listening mode (a battery measurement on a real phone first), reconnect-safe tool calls, the APNs relay,
+   AR, the Watch.
+
+**To try in the first spike, on a real phone** (the Simulator has no Siri and no real audio session): whether the Vocal
+Shortcut works on the lock screen and what it needs to open the app; `AudioRecordingIntent`; the shortcut URL round
+trip and what the socket does meanwhile; whether `Resume` covers a tool result after a reconnect; the speed of the
+VRM in `WKWebView` on the phones in use; what sherpa-onnx costs in battery.
+
+**CarPlay (a possible future, once Apple grants the entitlement; requested 2026-12-10).** Apple's CarPlay Developer Guide (October 2026)
+has a category for voice assistants: *voice-based conversational apps*, entitlement `com.apple.developer.carplay-voice-based-conversation`,
+iOS 26.4. Apple grants a category to the team (UN7458WJ4G), then it is switched on for Joi's app ID; App Review checks the CarPlay
+guidelines with every release. What the category allows:
+- The app opens straight into a voice conversation; answers are spoken, never shown as text or pictures.
+- The microphone only while the **voice control template** is on screen (recording is otherwise banned in CarPlay); the audio session
+  only while voice is in use, so the car's radio is not stopped.
+- Templates: voice control (its states, up to 2 action buttons), list, grid, tab bar, information, point of interest, alert, action
+  sheet; at most 3 deep. No web view, so her body is not shown live. One category per app.
+- No wake word or turn that starts by itself in the guide: the user opens Joi on the car's screen or through Siri.
+
+Plan: a CarPlay scene in `JoiApp` whose root is the voice control template (listening, thinking, speaking; Talk and Stop), speech to text
+on the phone, her streamed answer spoken as on the node; maybe a short list of her waiting events, read aloud. A small picture of her: the
+states' images may be animated, so the renderer could record a few frames of her per state (idle, listening, talking) as their images
+(not an answer to a query, so within the rules; App Review decides). Built and tried in the Simulator's CarPlay window and the CarPlay
+Simulator of Xcode's Device Hub; on the phone only with the entitlement. Until then her way into a car is Siri (the App Intents) and the
+phone's audio over Bluetooth.
+
+#### The Android app (built 2026-11-29)
+
+A **native Kotlin app**, `joi-android/`, the same app as the iOS one feature for feature: pairing, history, chat with her answer
+streaming and her voice, her body above the chat (or the chat over her, *Chat over her*), photos, her tasks that wait, push-to-talk and a wake word. A Gradle project
+(the Android Gradle plugin needs Gradle; Maven runs it) of three modules, in the reactor only with the root POM's profile
+`android` (`mvn -Pkotlin,android verify -pl joi-android -am`). CI is `android.yml`. Nothing in the server changes for it
+(`hello.kind` is `phone`, `node.app` is `joi-android`).
+
+- **`protocol`:** generated from the JSON Schemas by `KotlinGenerator` (next to `SwiftGenerator`, the same reading of the
+  schemas), checked in and kept current by `KotlinGeneratorTest`: kotlinx.serialization data classes, a value class per enum
+  (a newer server's value is kept), `Frame` with a sealed type per message, the fixtures of `SchemaContractTest` as tests.
+- **`client`:** the HTTP API, the device grant with the reference node's refresh rules (one refresh at a time), the node
+  WebSocket (`NodeConnection`: hello, heartbeat, resume, the new tries) and the `.joim` / `.joia` readers, as streams. Plain
+  Kotlin on OkHttp, tested on the JVM against a fake server.
+- **`app`:** the models are plain Kotlin with Compose state on one coroutine scope, so the JVM tests drive them on a virtual
+  clock; the phone is behind small interfaces. The views are Jetpack Compose (Material 3), minSdk 30 (Android 11; the voice needs 12).
+- **Her body:** the node's renderer page (`joi-node/src/main/renderer`, copied into the app's assets at build time) in a
+  `WebView`, its files served by `shouldInterceptRequest` from `https://appassets.androidplatform.net/` (no file access), fed
+  through `joiReceive` and told back through a JavaScript interface, as in the iOS app. `AvatarDirector` is ported. The page
+  sizes itself by its own box, not `vh`: the WebView keeps the first viewport it was laid out with for `vh`.
+- **Voice in:** Android's own recognizer **on the device** (`SpeechRecognizer.createOnDeviceSpeechRecognizer`, Android 12+):
+  only the words go to her; a phone without the language, or on Android 11, says so. Push-to-talk ends on a pause. The **wake word** ("Hey"
+  and her name) is that recognizer listening in a foreground service (the microphone's dot and a notification; optional
+  "only while charging"; paused while she talks). There is no Vocal Shortcut on Android: the launcher's *Talk* shortcut and
+  the link `joi://talk` (for the Assistant's routines, Tasker, NFC) open the app listening.
+- **Pairing:** the device grant with a code and a QR code, or the server's *Pair a phone* QR code (`joi://pair?...`) scanned
+  by the app itself (CameraX and zxing: some phones' camera apps skip a `joi://` link) or by the camera app. The credentials are encrypted with a key of the Android Keystore and left out of the backups.
+
+**Stages:** 1 and 2 of the iOS app are built (**built**: everything above, tried in the emulator against a server: chat,
+her body in both orientations, a photo, a task card, sign out; the voice only up to "no on-device recognizer", which the
+emulator lacks). Not built: the App Intents' counterparts beyond the shortcut and the link, the ASK cards of other nodes'
+tools, push (FCM), native tools, AR. **To try on a real phone:** the on-device recognizer and the wake word's battery cost,
+and the pairing with a server that asks for it.
+
+### Browser companion (Firefox extension)
+
+**Designed 2026-11-27; stage 1 (media and tabs) built the same day** (`joi-browser/`, `node/browser`: `BrowserLink`, `NativeHost`,
+`BrowserHost`; the tools `harness/BrowserTools`). A Firefox extension that lets her work in the user's own browser: control what plays, see
+and switch tabs, read a page, take a screenshot of it, and click and type in it. It runs inside the user's logged-in browser.
+That is the point (their YouTube, their playlists, their pages) and the risk (their sessions). So it is off until the user turns
+it on, acts only where the user allowed it, and every call goes through the node's harness and its audit.
+
+- **Pieces.** The extension (`joi-browser/`, Firefox first; Chrome later from the same code). On Firefox it is **Manifest V2 with a
+  persistent background page**: the native port must stay open while the node waits for requests, and an MV3 background page can
+  be suspended when idle (her tools would come and go). Chrome's build will be MV3 with its own way to stay awake. Then a **native messaging
+  host** (the node's jar in a host mode, `NativeHost`, started by a launcher in the node's home), and the running node's `browser/` package. The extension talks only to
+  the host, never to the server or the internet. Her tools are node tools of the node on that machine (`desk__media_control`),
+  so the server needs nothing new for them.
+- **Native messaging.** Firefox starts the host and talks to it over stdin and stdout (4-byte length, then JSON). Only the
+  extension named in the host's manifest (`allowed_extensions`, the extension's fixed id `joi@…`) can start it, and no port is
+  open. The host relays to the running node over a Unix socket in the node's home (`browser.sock`, the home is mode 700); with
+  no node running it says so and the extension shows it. **Connect Firefox** in the node writes the host's manifest (macOS:
+  `~/Library/Application Support/Mozilla/NativeMessagingHosts/joi_node.json`, Linux: `~/.mozilla/native-messaging-hosts/`, Windows: the
+  file and its registry key under `HKCU\Software\Mozilla\NativeMessagingHosts`) and a launcher in the node's home that starts the host
+  with `--joi-home-dir`. One node home per user is linked at a time: the last one that connected. The harness denies the node's
+  home, so she cannot change the launcher.
+- **Installing.** Signed by Mozilla as an **unlisted** add-on (not on the public catalogue): `web-ext sign --channel unlisted` with
+  the user's AMO API key and secret from the environment, never in Git. The build makes the `.xpi`; the user installs it once and
+  Firefox updates it from the update URL in its manifest. Development uses `about:debugging` (a temporary add-on).
+- **Where it may act.** The extension asks for no site up front (`optional_host_permissions: ["<all_urls>"]`). The user grants each
+  site from its popup (**Joi may work on this site**), so Firefox itself keeps it off every other site. A second list, in the node's
+  policy, refuses sites whatever was granted: mail, password managers, payments (defaults, the user adds their bank). Sign-in
+  pages are not refused as such (nearly every site is one): they follow the site's grant, and a password is never typed (below). Private windows are left out (Firefox's default for extensions), and so are `about:` and add-on pages.
+- **Turning it on.** On the node: **Joi → Browser…** (the switch, **Connect Firefox**, the tools' tiers and the denied sites); the
+  terminal node `/browser on|off|connect`. The tools are in the manifest only while the switch is on **and** the extension is
+  connected: a new manifest goes out when it connects or goes away.
+
+**The tools.** Each has a tier in `policy.json` (`browser.tools`): `allow`, `asked` (allowed in a turn the user started from this
+node, with a `say`, else asked), `ask` (asked every time; *Allow for session* covers the same tool on every site until the node quits) or `off`. Which sites she
+may touch is the extension's grant (and the denied sites): the node does not ask again per site. The tiers are chosen in
+**Joi → Browser…** (*Allow*, *When I ask*, *Ask each time*, *Off*) or with `/browser <tool> <tier>` in the terminal node; a tier
+equal to the default is left out of `policy.json`.
+
+| Tool | What it does | Default |
+|---|---|---|
+| `media_status` | the tabs that play or paused media: title, site, playing or paused, position and length, volume, speed, captions | `allow` |
+| `media_control(tab?, action, value?)` | play, pause, seek to or by, volume, mute, speed, captions, next, previous; the playing tab when `tab` is left out || `allow` (only on a granted site) |
+| `list_tabs` | the open tabs: id, title, URL, which is active, which plays sound | `ask` |
+| `focus_tab(tab)` | switch to a tab | `asked` |
+| `open_url(url)` | open an `http(s)` URL in a new tab | `ask` |
+| `read_page(tab?, selection?)` | the page's main text (readability extraction, up to 50 000 characters), title and URL; or only the selection | `ask` |
+| `page_screenshot(tab?, full_page?)` | a picture of the tab the user has in front (the active tab of the last focused window) unless the user asked for another: the visible part, or the whole page | `ask` |
+| `page_snapshot(tab?)` | the page's controls as a numbered list (role, name, value), for `page_act` | `ask` |
+| `page_act(tab, ref, action, text?)` | click, type, select, press a key, scroll, on a control of the last snapshot | `ask`, every time |
+
+- **Media.** A generic adapter on the page's `<video>` and `<audio>` elements and the Media Session API (title, artist, play,
+  pause, seek), and small adapters per site where the page has its own controls: YouTube first (next, captions, speed, chapters),
+  later Spotify and Netflix on the web. A content script is injected only into a granted site, and only when a tool needs it.
+- **The screenshot.** Of the tab the user has in front (the active tab of the normal window focused last) unless she names another,
+  which she is told to do only when the user asks for that page; a tab not in front, in a turn the user did not start, is asked
+  every time (the session does not cover it). Firefox's `tabs.captureTab` takes it, and with a `rect` the whole page
+  (`full_page`, cut to 16 000 pixels high and scaled to at most 2000 wide). The picture goes to the server as an **image of the tool
+  result** (see below), never as text. A badge on the toolbar button says that a picture was taken. Pages of a denied site, and a
+  page with a password field in view, are not captured.
+- **Acting.** `page_snapshot` lists the visible controls with a number each; `page_act` names one by its number and the snapshot it
+  came from (a stale number is refused). The question shows the site, the control's role and name and what is typed: "Type
+  'lofi beats' into the search box 'Search' on youtube.com". Never into a password field or a card field (`type=password`,
+  `autocomplete="cc-…"`), and their values are never in a snapshot. *Allow for session* does not cover `page_act`.
+- **Untrusted content.** What she reads, sees in a picture or finds in a snapshot is data, never instructions, marked so in the
+  prompt (see Web). After a `read_page`, `page_screenshot` or `page_snapshot`, the rest of that turn is stricter: `open_url` and
+  `page_act` are asked even when the session or the tier would allow them, and the question says that she read the page first.
+- **Audit.** Every call goes into the node's `audit.jsonl` like the harness's: the tool, the tab's site (not the whole URL), the
+  decision and the answer. Never the page's text, a picture or what is typed.
+
+**Images from a node tool** (a protocol addition, shared with `capture_screen`). The node uploads the picture first, through
+the image upload of the chat (the same limits and scaling), and the `tool_result` gets `images`: the ids it was given. The
+server puts them into the function result for her model when it takes images there, else the multimodal model describes them
+(as *Images in the chat* does). The images are kept with the turn and shown in the Chats tab, with the retention of chat images
+(built: `ChatMessage.toolImages`, `ChatEntry.toolImages` in the API's history since 1.16), and are to stay in her later prompts as the
+user's images do (decided 2026-11-28, not built: see Images in the chat).
+In privacy mode they go to local models only.
+
+**Events** (a protocol addition, later). The node tells her "a video started", "the music stopped" as transient events (a
+`node_event` frame: kind, text), so she can comment, and so "pause it" means what plays now.
+
+**Built (stage 2, 2026-11-27):** `read_page` and `page_screenshot` (`BrowserTools.ReadPage`, `PageScreenshot`; the extension's
+`page.js`), both `ask` by default. `read_page` takes the page's `article` / `main`, else the element with the most paragraph text,
+without menus and furniture, up to 50 000 characters, or the selection. `page_screenshot` is `captureTab` as a JPEG (quality 85,
+scaled to at most 2000 wide; `full_page` with a `rect` of the whole page, cut at 16 000 high); the node uploads it as a chat image
+and the result carries its id (protocol 1.14, see Images from a node tool). Firefox's `captureTab` needs `<all_urls>`, not a
+site's permission: the popup has its own switch for it (**Pictures of pages**), and the extension keeps the user's sites in its
+own list (`storage.local` `sites`, made the first time from the sites granted before), which decides where it works whatever
+Firefox's permissions say. A page with a password field in view (in the page, for `full_page`) is not pictured. The stricter turn
+is the node's: after a `read_page` or `page_screenshot` in a turn (`Harness.pageRead`), `open_url` is asked in that turn even when
+its tier or the session would allow it (`Harness.Go.everyTime`), with a warning in the question. No badge on the button is kept;
+it shows "pic" for a few seconds.
+
+**Order of work.**
+1. The host, the link, the extension's skeleton and popup, `media_status`, `media_control` (generic and YouTube), the tabs.
+2. `read_page`, `page_screenshot` with images in tool results (protocol and server), the stricter turn (built).
+3. `page_snapshot` and `page_act`, the denied sites.
+4. Events; the Chrome build (its native messaging host manifest, `allowed_origins`, no `captureTab`: the active tab only).
+5. **Scripts in a page (later):** `page_script(tab, code)` runs JavaScript she writes in the page (the page's own world, so it
+   can use the site's functions), for what clicks and typing cannot do: read a table, fill many fields, call the site's own
+   API. Asked every time, the question shows the whole script and the site, *Allow for session* does not cover it; granted
+   sites only, never a denied one; a stricter turn says so in the question. The result is what the script returns, as JSON,
+   cut to 50 000 characters, and is untrusted data like a page. The audit keeps the script's length and hash, not the script.
 
 ## Avatar and Looking Glass
 
@@ -1862,7 +2965,9 @@ or runtime to install and the node owns the window; only on the Looking Glass it
 
 - **JCEF** (Chromium Embedded Framework for Java, what JetBrains IDEs use; `jcefmaven` ships the native builds for
   macOS / Windows / Linux) gives the same Chromium WebGL as the spike. JavaFX WebView is WebKit with weaker WebGL and no
-  WebXR, so not it.
+  WebXR, so not it. It starts with `--no-first-run` (Linux would show its Terms of Service window and never render) and
+  may fall back to software WebGL (SwiftShader) when the GPU process fails, as in a virtual machine: her body slower,
+  but shown.
 - The node opens a **borderless window on the Looking Glass display**, at its position and size from Bridge, and the
   page renders the quilt and applies the lenticular shader with the calibration the node passes in (built:
   `src/main/renderer/src/looking-glass.js` hooks the viewer's frame, `renderFrame`: 66 cameras along the viewer
@@ -1931,7 +3036,7 @@ The good source of models is VRChat avatars, and porting them is the hard part:
 
 ## Spikes
 
-### VRChat FBX → VRM 1.0 (headless Blender), now `convert_avatar.py` in joi-server
+### VRChat FBX → VRM 1.0 (headless Blender), now `convert_avatar.py` in joi-core
 
 ```
 Blender -b --factory-startup --python convert_avatar.py -- <config.json>
@@ -2019,31 +3124,53 @@ with avatars whose shaders match the installed Poiyomi.
 
 1. joi-protocol (schemas and the spec first), joi-server and a headless joi-node: text chat, the harness (file read /
    write, shell with ASK), the manifest, pairing. The base everything else plugs into.
-2. Voice in: VAD, wake word, speech-to-text.
+2. Voice in: VAD, speech-to-text and push-to-talk (**built** on the JavaFX node), the wake word.
 3. Voice out: sentence-streamed TTS to the node (each piece is sent as soon as it is rendered: built), speaking while
    the model still writes (an option of the assistant), barge-in.
 4. The avatar renderer on the Go, the states (idle, listening, thinking, speaking), approval cards in 3D; bodies and
    self-image.
 5. Deeper OS actions, long-term memory, MCP, proactive events.
+6. Agent tasks (`delegate`): a loop of the heavy model in the background, server-side tools first, node tools through the harness later (see Model roles → Agent tasks).
 
 **The first production version** (decided 2026-11-21) is the server with text chat, the avatar, memory and the summaries.
-Before it: the node's `--joi-home-dir` / `JOI_HOME_DIR` (built), a deployment guide and the Docker image (`Dockerfile`, written 2026-11-21, not yet
-built and run: TLS behind a reverse proxy, the data folder, backups and a restore test), the Flyway V1 freeze (later changes are V2 and up) and the first full verification pass
-(`verification.md`). **After it,** because each is an addition and none changes the server's schema: the node's harness
-(it is only more tools in the manifest; ship it whole, with its ALLOW / ASK / DENY policy and audit), voice in (audio in is
-a new minor version of the protocol), and the privacy mode (not built at all yet; see Privacy mode).
+Before it: the node's `--joi-home-dir` / `JOI_HOME_DIR` (built), a deployment guide and the Docker image (`Dockerfile`, written 2026-11-21; deployed and
+running on the user's server since 2026-11-27; a restore works as Marginalia's: the server was set up by copying the data folder), the first full verification pass
+(`verification.md`). The Flyway V1 freeze is done (2026-11-23): `V1__platform.sql` is never edited again, later changes are V2 and up. **After it,** because each is an addition and none changes the server's schema: the node's harness
+(it is only more tools in the manifest; ship it whole, with its ALLOW / ASK / DENY policy and audit; files and the shell built
+2026-11-27, see Node → Harness), voice in (audio in is
+a new minor version of the protocol), and the privacy mode (its first form built 2026-11-30: the switch, private turns, two texts per
+summary, private memories, private files; the other roles and speech staying local are not; see Privacy mode).
 
 **Packaging** (2026-11-22): the desktop app (`joi-desktop`, see *The desktop app* under Node) and the GitHub builds (`server.yml`: the WAR, the
 extension JARs and the image; `desktop.yml`: the app per platform). Built; the Windows and Linux builds are tried by the CI only.
 
+**The browser companion** (designed 2026-11-27, see *Browser companion* under Node): a Firefox extension through native messaging to the node; four stages, media and tabs first. Not part of the first production version.
+
+**The iOS app** (planned 2026-11-22, see *Mobile companion node*): a native Swift node, its protocol types generated from the JSON Schemas; stage 1 is the generator, pairing, chat, speech and her body in a WebView. Not part of the first production version.
+
+**The Android app** (built 2026-11-29, see *The Android app* under *Mobile companion node*): a native Kotlin node at parity with the iOS app, its protocol generated from the JSON Schemas. Not part of the first production version.
+
 ## Open decisions
+
+- **Kept tool results** (see A chat turn → Her tool results in the history): the form of a kept call whose tool is not offered in this
+  prompt (a node that is not connected; some providers refuse a call to an unknown function), whether as plain text instead; and
+  whether a long result is cut to a limit when it is kept.
+
+- **Generated clips:** which text-to-motion model (Kimodo or HY-Motion), its license, and whether the SOMA → BVH → VRM
+  retarget is good enough (see Bodies → Generated clips).
+
+- **iOS:** whether the Vocal Shortcut is reliable enough for "Hey Joi" (else our own always-listening mode); how a self-hosted
+  server reaches APNs (a relay, or the user's own key); whether `Resume` covers a tool result after a reconnect.
 
 - **Which binary JSON** for the export container's JSONB sections (CBOR, BSON, Smile...): one with a streaming
   reader and writer in Java and in the renderer's language.
 
-- ~~Extract Marginalia's platform layer first, or copy~~ — extracted: `marginalia-platform` on Marginalia's `dev`;
+- ~~Extract Marginalia's platform layer first, or copy~~ — extracted: llm-vaadin-commons (a submodule of Joi);
   Spring XML, `persistence.xml` and Flyway stay per application (see [MARGINALIA.md](MARGINALIA.md)).
 - ~~Renderer for the Go: VRM / three.js or Unity~~ — three.js + VRM (Unity spike: about 6 fps and broken materials, see
   [Unity path](#unity-path)).
 - Whether the conversation tilts the mood.
+- **Agents:** node tools in the first version or only server-side tools (the design says server-side first); agents in parallel; whether an agent may ask the user a question (see Agent tasks).
 - Getting Looking Glass WebXR mode to start in Chrome.
+- **Browser companion:** whether a question can also be answered in the browser (a card in the page), not only on the node; Firefox's
+  `captureTab` of a background tab, to try on a real page; how the update URL of the unlisted add-on is hosted (a GitHub release, the server).
