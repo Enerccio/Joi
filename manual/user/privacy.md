@@ -56,6 +56,9 @@ out.
 Every client shows the mode as the server has it, so switching it on one shows it on all. A note in the chat says when it was turned on
 or off, and by whom.
 
+When she starts to greet you while the mode is on, **Stop** her and turn it off: she greets you then outside it, with the events that wait.
+The results of tasks, alerts and extensions that came in privacy mode are told only in it.
+
 **While it is on:**
 
 - Every role runs on its model in privacy mode (see above): her turns on the chat one, her tasks on the deep reasoning one, the full

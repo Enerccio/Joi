@@ -28,4 +28,7 @@ public interface QueuedEventService extends ExtendableService<QueuedEvent, Queue
 
     /** Marks the event as delivered in the message (null: dropped, it no longer matters). */
     QueuedEvent markDelivered(QueuedEvent event, ChatMessage message) throws Exception;
+
+    /** The events wait again: the turn that was to tell her did not (it failed or was stopped). A deleted one stays deleted. */
+    void waitAgain(List<Long> ids) throws Exception;
 }

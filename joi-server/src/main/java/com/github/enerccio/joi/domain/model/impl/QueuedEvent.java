@@ -50,6 +50,10 @@ public class QueuedEvent extends ExtendableEntity implements CharacterEvent {
     @ExtendedAttribute
     @Transient
     private String payload;
+    /** It came in privacy mode and may say what is private (a task's result): told only in privacy mode. Null for no. */
+    @ExtendedAttribute
+    @Transient
+    private Boolean secret;
 
     public Joi getJoi() {
         return joi;
@@ -107,5 +111,13 @@ public class QueuedEvent extends ExtendableEntity implements CharacterEvent {
 
     public void setPayload(String payload) {
         this.payload = payload;
+    }
+
+    public Boolean getSecret() {
+        return secret;
+    }
+
+    public void setSecret(Boolean secret) {
+        this.secret = secret;
     }
 }

@@ -89,6 +89,9 @@ does now: "waiting for her turn" while a turn before it runs, then "*name* is th
 calls one, and "*name* is writing". Her reasoning (open) and her reply show on that card as the model writes them. When her
 reply is stored, the card is replaced by the exchange. The turns of one assistant run one at a time.
 
+**Stop** on the card stops her. What she wrote so far is kept as her reply; when she wrote nothing, the words of a message you sent here come back
+into the empty message field.
+
 A turn that started before you opened the tab shows when it is stored.
 
 ## Deleting

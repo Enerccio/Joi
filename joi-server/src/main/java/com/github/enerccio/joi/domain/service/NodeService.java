@@ -80,4 +80,20 @@ public interface NodeService extends CharacterStage {
      * @return false when no node of hers is connected: the caller keeps the event for later
      */
     boolean tell(Joi joi, String text, String cause);
+
+    /** As {@link #tell(Joi, String, String)}, with the kind the event is kept under when the turn does not tell her ({@code alert.went_off}). */
+    boolean tell(Joi joi, String text, String cause, String kind);
+
+    /** What became of {@link #greet}. */
+    enum Greet {
+        /** Her greeting begins on a node. */
+        BEGUN,
+        /** A turn of hers runs on the node. */
+        BUSY,
+        /** No node of hers is connected. */
+        NO_NODE
+    }
+
+    /** She greets the user on one of her connected nodes, chosen as for {@link #tell}, with every event that waits. */
+    Greet greet(Joi joi);
 }

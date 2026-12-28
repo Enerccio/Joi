@@ -158,6 +158,8 @@ struct ChatView: View {
                 Button { Task { await chat.setPrivacy(!chat.privacyOn) } } label: {
                     Label(chat.privacyOn ? "Leave privacy mode" : "Privacy mode", systemImage: chat.privacyOn ? "lock.open" : "lock")
                 }
+                Button { Task { await chat.greetMe() } } label: { Label("Greet me", systemImage: "hand.wave") }
+                    .disabled(chat.status != .connected || chat.canStop)
                 if chat.voice != nil {
                     Button { showingHandsFree = true } label: { Label("Voice and hands-free", systemImage: "ear") }
                 }
@@ -482,6 +484,10 @@ struct ChatColumn: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(send)
                 #endif
+                if chat.canStop {
+                    Button { Task { await chat.stopHer() } } label: { Image(systemName: "stop.circle.fill").font(.title2) }
+                        .accessibilityLabel("Stop her")
+                }
                 Button("Send", action: send)
                     .disabled(!canSend)
             }

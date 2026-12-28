@@ -11,6 +11,7 @@ public enum NodeFrameData: Hashable, Sendable {
     case manifest(Manifest)
     case say(Say)
     case stop(Stop)
+    case greet
     case display(Display)
     case part(PartSwitch)
     case outfit(OutfitSwitch)
@@ -54,6 +55,7 @@ extension Frame {
         case "manifest": return .manifest(try decodeData(Manifest.self))
         case "say": return .say(try decodeData(Say.self))
         case "stop": return .stop(try decodeData(Stop.self))
+        case "greet": return .greet
         case "display": return .display(try decodeData(Display.self))
         case "part": return .part(try decodeData(PartSwitch.self))
         case "outfit": return .outfit(try decodeData(OutfitSwitch.self))
@@ -109,6 +111,11 @@ extension Frame {
     /// A `stop` frame.
     public static func stop(_ data: Stop, id: String? = nil, ref: String? = nil) throws -> Frame {
         Frame(type: "stop", id: id, ref: ref, data: try encodeData(data))
+    }
+
+    /// A `greet` frame.
+    public static func greet(id: String? = nil, ref: String? = nil) -> Frame {
+        Frame(type: "greet", id: id, ref: ref)
     }
 
     /// A `display` frame.

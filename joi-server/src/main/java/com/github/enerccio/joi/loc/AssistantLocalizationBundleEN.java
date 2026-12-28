@@ -185,10 +185,15 @@ public class AssistantLocalizationBundleEN extends TextBundleBase<A_L> {
         setValue(A_L.HELP_TASKS, "What she started with her tools (web search, reading a page). A task that waits runs only after you approve it.");
         setValue(A_L.MSG_NO_TASKS, "No tasks yet.");
         setValue(A_L.LABEL_EVENTS_TAB, "Events");
-        setValue(A_L.HELP_EVENTS_TAB, "What happened while she could not hear it (no node was connected). She is told these at the next connection, in this order. Delete one and she is never told it.");
+        setValue(A_L.HELP_EVENTS_TAB, "What happened and she does not know yet: no node was connected, or the reply that told her failed or was stopped. She is told these at the next connection or after her next reply, in this order. Delete one and she is never told it.");
         setValue(A_L.MSG_NO_UPCOMING_EVENTS, "No events wait for her.");
         setValue(A_L.MSG_CONFIRM_DELETE_EVENT, "Delete this event? She is never told it.");
         setValue(A_L.LABEL_HER_ALERTS, "Her alerts");
+        setValue(A_L.LABEL_GREET_ME, "Greet me");
+        setValue(A_L.HELP_GREET_ME, "She greets you on the device you used last, and is told the waiting events");
+        setValue(A_L.MSG_GREET_BEGUN, "She is told, and greets you on your device.");
+        setValue(A_L.MSG_GREET_BUSY, "She is answering already: stop her first, or wait for her.");
+        setValue(A_L.MSG_GREET_NO_NODE, "None of her devices is connected: she is told when one is.");
         setValue(A_L.LABEL_WAITING_EVENTS, "Waiting events");
         setValue(A_L.HELP_ALERTS, "The alerts she set (ask her to: \"remind me at six\", \"check my Japanese every evening\"). When one goes off, the function she chose is called and she is told what it answered. Delete one and it never goes off.");
         setValue(A_L.MSG_NO_ALERTS, "She has no alerts.");

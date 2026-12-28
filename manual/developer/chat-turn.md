@@ -121,8 +121,7 @@ assistant's in `AssistantToolOrder` (`domain/tools`); they are 100 apart, so a n
 | 1300 | `DirectWebTools`: `search_web_now`, `read_web_page_now` | assistant |
 | 1400 | `WebResultTools`: `recall_web_result` | assistant |
 
-`ToolEffects` (a bean) asks every provider: `changesState(function)` is true unless one says `readOnly` (a node whose connection is lost lets a turn finish that has
-changed something), `needsNoAnswer(function)` when one says `noAnswer`. Both take any name, also one that is not offered now. `ToolsGoldenTest` records the functions and their order (see [Testing](testing.md)),
+`ToolEffects` (a bean) asks every provider: `changesState(function)` is true unless one says `readOnly`, `needsNoAnswer(function)` when one says `noAnswer`. Both take any name, also one that is not offered now. `ToolsGoldenTest` records the functions and their order (see [Testing](testing.md)),
 `TurnToolProvidersTest` has the ordering itself.
 
 **The tools are the same every turn.** The model renders the functions into the prompt before the history, so a function that comes and goes makes the server's cache of the prompt start over (a part

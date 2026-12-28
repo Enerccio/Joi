@@ -39,9 +39,8 @@ On the server `NodeService` keeps the connections. It is where the core shows he
    `reply`, `audio`, then `done`, or `error`. `stop` ends a turn. The server starts a turn itself with `turn` (an id and a cause), answered the same way: after the
    first manifest of a connection she wakes up for the first time or greets the user who is back, but not for a node that only lost the connection
    (`hello.resumed`), nor for a phone back within its window (`hello.kind` `phone` or `tablet`, `RETURNING_KINDS`): `closed` remembers a
-   phone that left in `away` (by `key`, until `JoiUserSetting.phoneReturnMinutes`, default 10, ends; the events it gathered and had not told
-   yet, `NodeSession.untold`, and its closed connection), `hello` takes it back (`NodeSession.returned`), `greeting` returns null for it and `manifest` pends what it
-   carried; `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `collect` takes them from
+   phone that left in `away` (by `key`, until `JoiUserSetting.phoneReturnMinutes`, default 10, ends, with its closed connection), `hello` takes it back (`NodeSession.cameBack`) and `greeting` returns null for it unless a greeting is due; what any
+   closed connection had not told her yet (`NodeSession.untold`) waits on the server as queued events (`requeue`); `tick` forgets the expired ones. Meanwhile its tools are still offered, unchanged and in place: `collect` takes them from
    `offering` (the registered nodes and the phones away in their window, sorted by key), so the start of her prompt, where the model renders
    the tools, stays the same and the model server's cache holds; `callTool` on the closed connection answers that the node is away for now,
    or goes to the connection that came back. `closed` also marks her reply the connection was delivering (a turn going on without it, or a
@@ -50,7 +49,11 @@ On the server `NodeService` keeps the connections. It is where the core shows he
    `greet` waits for `SummarizerService.settle` (the summaries due now are queued and made; at most `summaryWaitMillis`, three minutes), so a
    summary made meanwhile is pended too (`tell` prefers the held session). Then `greetNow` starts one turn: what waited first, the greeting
    last. A `say` before that releases the hold and the greeting is dropped; a `display` meanwhile is pended, not a turn of its own beside the greeting. `CONNECTED_EVENT` gets the clock times of the last talk and of
-   now (`lastChattedAt`, `backAt`: `Sunday 2:44 AM`, with the date when it is more than six days ago). With no chat model there is no greeting, and the node gets an `error` frame without a `ref` (code `no_model`) instead of silence.
+   now (`lastChattedAt`, `backAt`: `Sunday 2:44 AM`, with the date when it is more than six days ago). `NodeSession.greetingDue` is on
+   until her greeting is written or the user speaks first. It is still on after a stop or a failure: leaving privacy mode starts the greeting then (`privacy`, `tellOwed`),
+   and a connection that follows is greeted although it is `resumed` or back within its window. The frame `greet` (1.23) starts it when the user asks (`greetAsked`:
+   `conflict` while a turn runs, `no_model` without a chat model). A connection that is lost does not end its turn, only `stop` does; when the
+   turn is stored and the node is connected again, it gets the `event` `history` and reads the history. With no chat model there is no greeting, and the node gets an `error` frame without a `ref` (code `no_model`) instead of silence.
 4. **Tools.** `tool_call` (call id, tool, arguments, a timeout) to the node, which checks its own policy again, may send `tool_progress` and `approval` (asked, then
    allowed or denied), and sends exactly one `tool_result` (ok, content, an error word: `denied`, `failed`, `cancelled`, `timeout`, `unknown_tool`, `bad_arguments`).
    `tool_cancel` when the result is no longer wanted; the node still answers.

@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * event: something changed on the server that the node may show. Unknown names are ignored.
- * @property name body (the body she is in, its parts or animations: read GET /jois/{id}/body again), joi (her name, mood, voice: read GET /jois/{id} again).
+ * @property name body (the body she is in, its parts or animations: read GET /jois/{id}/body again), joi (her name, mood, voice: read GET /jois/{id} again), history (a turn of a connection this node lost is stored: read GET /jois/{id}/messages again; since 1.23).
  * @property at When (ISO 8601 date and time).
  */
 @Serializable

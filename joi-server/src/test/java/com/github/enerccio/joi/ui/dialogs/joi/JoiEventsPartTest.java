@@ -56,6 +56,15 @@ class JoiEventsPartTest extends PlatformTestBase {
     }
 
     @Test
+    void withNoDeviceConnectedNobodyIsGreetedAndTheEventsWait() throws Exception {
+        Joi joi = joiService.create("Mira");
+        event(joi, "outfit.added", System.currentTimeMillis(), false);
+        JoiEventsPart part = events(joi);
+        part.greet();
+        assertThat(queuedEventService.findWaiting(joi)).hasSize(1);
+    }
+
+    @Test
     void theUpcomingEventsAreListedOldestFirstAndOneIsDeleted() throws Exception {
         Joi joi = joiService.create("Mira");
         Joi other = joiService.create("Kairo");

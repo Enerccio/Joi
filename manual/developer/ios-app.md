@@ -71,7 +71,8 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
 `messageId` of her last `reply` / `done`), and shows it as stored. It needs
   `NodeLink` and `HistorySource` (which `NodeConnection` and `JoiClient` are), so its tests have neither server nor socket. Privacy mode (1.19):
   `privacyOn` is the server's `privacy` frame, `setPrivacy(_:)` sends the switch, and an `error` with its id is shown in the chat; the view shows a
-  lock over her body and **Privacy mode** in the menu.
+  lock over her body and **Privacy mode** in the menu. `stopHer` sends `stop` for the turn that runs and ends her voice (`canStop` shows the button in the
+  compose row; the `error` `stopped` is a note), `greetMe` sends `greet` (1.23), and the `event` `history` starts `catchUpMissed`.
 - **Images.** `ChatModel.send(_:images:)` takes files: each goes through `ImagePreparer` (ImageIO: a thumbnail at 1568 pixels with the orientation applied, written as JPEG; nothing is held whole in
   memory), is uploaded (`HistorySource.uploadImage`) and its id goes in `say`; it returns whether the message was sent. The images that wait are the chat's, not the view's:
   `ChatModel.pendingImages` (`attach(_:)` adds one while fewer than four wait), and `sendWithPending(_:)` sends the words with them, for the Send button and for push-to-talk and the wake word

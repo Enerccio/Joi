@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,8 +60,8 @@ public class NodeSession {
     private volatile long returnWindowMillis;
     /** It came back within that window: not a new arrival, she is not greeted for it. */
     private volatile boolean returned;
-    /** What she was to be told on the connection it lost, told on this one once its manifest came. */
-    private List<Pending> carried = List.of();
+    private volatile boolean greetingDue;
+    private final Set<Long> owed = new java.util.LinkedHashSet<>();
 
     /** The turn this node started that runs now: the id of its say (or of the server's turn) and its result. */
     private volatile String turnId;
@@ -72,11 +73,14 @@ public class NodeSession {
      * @param text    what she is told
      * @param request the number of the request of the user she is to decide on, null for an event
      * @param cause   the cause of the turn that tells her, as the node sees it ({@code task_ended}); null for the default
+     * @param kind    the kind of the event ({@code task.ended}), kept with it when it has to wait on the server
+     * @param secret  it came in privacy mode and may say what is private (a task's result): told only in privacy mode
+     * @param sources the queued events it is made of (marked handled), which wait again when no turn told her; empty for none
      */
-    public record Pending(String text, Integer request, String cause) {
+    public record Pending(String text, Integer request, String cause, String kind, boolean secret, List<Long> sources) {
 
         public Pending(String text, Integer request) {
-            this(text, request, null);
+            this(text, request, null, null, false, List.of());
         }
     }
 
@@ -216,23 +220,39 @@ public class NodeSession {
     }
 
     /**
-     * It came back within its window: not a new arrival, and what the lost connection had not told her yet is told on this one.
+     * It came back within its window: not a new arrival.
      */
-    public synchronized void returned(List<Pending> carried) {
+    public void cameBack() {
         this.returned = true;
-        this.carried = List.copyOf(carried);
     }
 
-    /** Takes what the lost connection had not told her yet (once). */
-    public synchronized List<Pending> takeCarried() {
-        List<Pending> taken = carried;
-        carried = List.of();
+    /** These queued events were not told by a turn that failed or was stopped: they wait on the server, and are told after her next turn. */
+    public synchronized void owe(List<Long> events) {
+        owed.addAll(events);
+    }
+
+    /** Takes the queued events that are to be told after her next turn. */
+    public synchronized Set<Long> takeOwed() {
+        Set<Long> taken = Set.copyOf(owed);
+        owed.clear();
         return taken;
     }
 
     /**
-     * The events waiting that are not requests of the user (those are answered on the connection they came on): kept when it
-     * goes, for the connection that comes back in its window.
+     * Whether she is to greet the user on this node and has not yet: the connection may be lost meanwhile, and the one that follows
+     * is greeted then, though the node was hardly gone.
+     */
+    public boolean greetingDue() {
+        return greetingDue;
+    }
+
+    public void greetingDue(boolean due) {
+        greetingDue = due;
+    }
+
+    /**
+     * The events waiting that are not requests of the user (those are answered on the connection they came on): when it goes they
+     * wait on the server for the next one.
      */
     public synchronized List<Pending> untold() {
         return pendingEvents.stream().filter(pending -> pending.request() == null).toList();

@@ -58,6 +58,26 @@ merges them first.
 
 Every event that went in a merge is marked handled with the one that is told.
 
+### When the turn does not tell her
+
+`NodeSession.Pending` carries the ids of its queued events, and `startTurn` gets a `Telling` (the events, the greeting, whether privacy mode was on).
+As the turn ends, `NodeServiceImpl.untoldBy` decides what goes back to what waits. `requeue` makes the queued events wait again
+(`QueuedEventService.waitAgain`) and stores the others as a new `QueuedEvent`, so the Events tab lists them at once, and `NodeSession.owe` keeps their ids:
+
+| The turn | What happens to the events |
+|---|---|
+| stored | told; nothing goes back |
+| stored as private, and privacy mode was left while it ran | outside the mode she does not see that message, so they are told again soon in a public turn, without the secret ones |
+| failed or stopped | they wait on the server; the same node tells her after her next turn or with the next event (`pendOwed`), not at once: a model that is down would be asked for ever |
+| failed or stopped, and privacy mode was left while it ran | told soon in a public turn, the greeting with them (`tellOwed`) |
+| its node is gone (`closed`) | the turn goes on and tells her; what no turn has begun to tell waits for the next node |
+
+`Pending.secret` and `QueuedEvent.secret` (an extended attribute) mark the result of a task, an alert or an extension that came in privacy mode. `deliverWaiting` and
+`tellable` leave these out of a public turn; they wait on the server until the mode is on. What the core reports is written from the public texts and is never secret.
+
+A greeting that no turn gave stays due (`NodeSession.greetingDue`, see [Nodes](nodes.md)). `NodeService.greet(joi)` (the Events tab) and the frame `greet`
+start it at once with everything that waits.
+
 ## The Events tab
 
 The Joi dialog's Events tab (`ui/dialogs/joi/JoiEventsPart`) lists her upcoming events: `QueuedEventService.findUpcoming(joi)`, the waiting

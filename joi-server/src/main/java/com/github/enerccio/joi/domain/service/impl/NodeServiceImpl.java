@@ -24,6 +24,7 @@ import com.github.enerccio.joi.domain.web.TaskInfos;
 import com.github.enerccio.joi.protocol.http.TaskInfo;
 import com.github.enerccio.joi.domain.events.CharacterEvent;
 import com.github.enerccio.joi.domain.events.AssistantEvents;
+import com.github.enerccio.joi.domain.events.JoiEvents;
 import com.github.enerccio.joi.domain.events.QueuedEventPlan;
 import com.github.enerccio.joi.domain.model.impl.QueuedEvent;
 import com.github.enerccio.joi.domain.node.NodeSession;
@@ -192,7 +193,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
      * A phone node that left: until when it may come back unnoticed, what it had not told her yet, and its closed connection,
      * whose tools she is still offered meanwhile (a call answers that the node is away).
      */
-    private record Away(long until, List<NodeSession.Pending> untold, NodeSession session) {
+    private record Away(long until, NodeSession session) {
     }
 
     @Override
@@ -305,11 +306,12 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             return;
         }
         session.close(1000, "Closed");
-        List<NodeSession.Pending> untold = session.untold();
+        // what she was not told yet waits on the server, for the next node
+        requeue(session, session.untold());
         session.markClosed();
         if (session.welcomed() && registered.remove(key(session), session) && session.returnWindowMillis() > 0) {
             // a phone the system may unload: if it comes back soon, it never left (a replaced connection did not leave)
-            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), untold, session));
+            away.put(key(session), new Away(System.currentTimeMillis() + session.returnWindowMillis(), session));
         }
         for (String callId : List.copyOf(session.calls().keySet())) {
             PendingCall call = session.calls().remove(callId);
@@ -320,17 +322,12 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         CompletableFuture<?> turn = session.turn();
         ApiRequestAttributes attributes = session.attributes();
         if (turn != null) {
-            // a node that closed or crashed does not stop her turn once the turn has written something or called a function that
-            // changes state (not a gesture): it finishes, her words and her voice are kept in the chat, and its frames go nowhere.
-            // A turn that has only thought so far is dropped. The turn works in the connection's request scope: closed after it
-            boolean goesOn = session.produced();
-            if (!goesOn) {
-                turn.cancel(true);
-            }
+            // a node that closed, crashed or lost the network does not stop her turn: it finishes, her words and her voice are kept in the
+            // chat, and its frames go nowhere (only a stop ends it). The turn works in the connection's request scope: closed after it
             turn.whenComplete((r, e) -> {
                 try {
                     // the user saw a part of her reply at most: she is told so before the next message
-                    if (goesOn && r instanceof ChatService.Result result && result.message() != null) {
+                    if (r instanceof ChatService.Result result && result.message() != null) {
                         deliveryLost(session, attributes, result.message().getUuid());
                     }
                 } finally {
@@ -346,6 +343,170 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             closeQuietly(attributes);
         }
         log.info("Node {} of {} disconnected", session.name(), session.joiUuid());
+    }
+
+    /**
+     * What she was not told waits on the server (again), where the user sees it in her Events tab.
+     *
+     * @return the queued events
+     */
+    private List<Long> requeue(NodeSession session, List<NodeSession.Pending> untold) {
+        if (untold.isEmpty()) {
+            return List.of();
+        }
+        List<Long> events = new ArrayList<>();
+        // a scope of its own: the connection's may be closed already
+        try (ApiRequestAttributes own = new ApiRequestAttributes(session.principal().user(), new SessionPoint());
+             InRequestScope _ = new InRequestScope(own)) {
+            Joi joi = joiService.find(session.joiId());
+            for (NodeSession.Pending item : untold) {
+                if (!item.sources().isEmpty()) {
+                    queuedEventService.waitAgain(item.sources());
+                    events.addAll(item.sources());
+                } else if (joi != null) {
+                    QueuedEvent event = new QueuedEvent();
+                    event.setJoi(joi);
+                    event.setKind(item.kind() != null ? item.kind() : "node." + StringUtils.defaultIfBlank(item.cause(), PART_SWITCHED));
+                    event.setOccurredAt(AppClock.now());
+                    event.setText(item.text());
+                    event.setSecret(item.secret());
+                    events.add(queuedEventService.save(event).getId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: what she was not told does not wait: {}", session.name(), e.getMessage(), e);
+        }
+        return events;
+    }
+
+    /**
+     * What may be told in a turn that begins now: outside privacy mode not what came in it and may be private (a task's result). That
+     * waits on the server.
+     */
+    private List<NodeSession.Pending> tellable(NodeSession session, Joi joi, List<NodeSession.Pending> pending) {
+        if (joi == null || joi.isPrivacyMode() || pending.stream().noneMatch(NodeSession.Pending::secret)) {
+            return pending;
+        }
+        requeue(session, pending.stream().filter(NodeSession.Pending::secret).toList());
+        return pending.stream().filter(item -> !item.secret()).toList();
+    }
+
+    /**
+     * What a turn tells her beside the user's words.
+     *
+     * @param events what happened
+     * @param greets whether it is her greeting
+     * @param secret whether privacy mode was on when the turn was asked for
+     */
+    private record Telling(List<NodeSession.Pending> events, boolean greets, boolean secret) {
+        static final Telling NOTHING = new Telling(List.of(), false, false);
+    }
+
+    /**
+     * What a turn that ended did not leave with her waits on the server again. She was told when the turn is stored, unless its message
+     * is private and privacy mode was left while it ran: outside the mode she does not see it, so what is not private is told again. A
+     * turn that failed or was stopped (no message) told her nothing: all of it is told after her next turn or with the next event, and
+     * her greeting stays due ({@link NodeSession#greetingDue}); when privacy mode was left meanwhile, both come soon.
+     *
+     * @return whether she is to be told soon
+     */
+    private boolean untoldBy(NodeSession session, Telling telling, ChatMessage message) {
+        if (telling.greets() && (message != null || session.produced())) {
+            // the user has heard it, or a part of it
+            session.greetingDue(false);
+        }
+        // the requests of the user are answered as the turn ends (decideLeft)
+        List<NodeSession.Pending> again = telling.events().stream().filter(item -> item.request() == null).toList();
+        if (again.isEmpty() && !telling.greets()) {
+            return false;
+        }
+        boolean left = false;
+        if (message == null ? telling.secret() : message.isPrivateMode()) {
+            try (ApiRequestAttributes own = new ApiRequestAttributes(session.principal().user(), new SessionPoint());
+                 InRequestScope _ = new InRequestScope(own)) {
+                Joi joi = joiService.find(session.joiId());
+                left = joi != null && !joi.isDeleted() && !joi.isPrivacyMode();
+            } catch (Exception e) {
+                log.warn("Node {}: privacy mode was not read as a turn ended: {}", session.name(), e.getMessage(), e);
+            }
+        }
+        if (message != null) {
+            if (!left) {
+                return false;
+            }
+            again = again.stream().filter(item -> !item.secret()).toList();
+        }
+        session.owe(requeue(session, again));
+        return left && !session.closed();
+    }
+
+    /** What an earlier turn did not tell her waits for her on this node, when it still waits on the server (the user may have deleted it). */
+    private void pendOwed(NodeSession session) {
+        Set<Long> owed = session.takeOwed();
+        if (!owed.isEmpty()) {
+            deliverWaiting(session, event -> owed.contains(event.getId()));
+        }
+    }
+
+    /** The greeting that is due, or what is owed to her, told now: privacy mode was left, or the user asked for it. */
+    private void tellOwed(NodeSession session) {
+        if (session.closed() || session.held() || session.turn() != null) {
+            return;
+        }
+        if (!session.greetingDue()) {
+            pendOwed(session);
+            tell(session);
+            return;
+        }
+        try {
+            Greeting greeting;
+            try (InRequestScope _ = new InRequestScope(session.attributes())) {
+                greeting = greeting(session);
+            }
+            if (greeting != null) {
+                deliverWaiting(session, _ -> true);
+                greetWith(session, greeting);
+            }
+        } catch (Exception e) {
+            log.warn("Node {}: her greeting failed", session.name(), e);
+        }
+    }
+
+    /** The user asks her to greet them: with every event that waits, whether she greeted them before or not. */
+    private void greetAsked(NodeSession session, Frame frame) throws Exception {
+        if (session.turn() != null) {
+            session.error(frame.id(), "conflict", "She is answering already: stop her first, or wait for her");
+            return;
+        }
+        try (InRequestScope _ = new InRequestScope(session.attributes())) {
+            Joi joi = joiService.find(session.joiId());
+            if (joi != null && chatService.chatModel(joi) == null) {
+                session.error(frame.id(), "no_model", joiService.name(joi) + " has no chat model: choose one in her About tab or in User Settings");
+                return;
+            }
+        }
+        greetSoon(session);
+    }
+
+    private void greetSoon(NodeSession session) {
+        // a greeting that waits for the summaries does not wait any more
+        session.release();
+        session.greetingDue(true);
+        ticks.execute(() -> tellOwed(session));
+    }
+
+    @Override
+    public Greet greet(Joi joi) {
+        List<NodeSession> connected = sessions(joi);
+        if (connected.isEmpty()) {
+            return Greet.NO_NODE;
+        }
+        NodeSession session = speaker(connected);
+        if (session.turn() != null) {
+            return Greet.BUSY;
+        }
+        greetSoon(session);
+        return Greet.BEGUN;
     }
 
     /** A connection lost this soon after her reply went out may have lost the end of it. */
@@ -428,18 +589,40 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
 
     @Override
     public boolean tell(Joi joi, String text, String cause) {
+        return tell(joi, text, cause, TASK_ENDED.equals(cause) ? AssistantEvents.TASK_ENDED : SUMMARY_CREATED.equals(cause) ? JoiEvents.SUMMARY_CREATED : null);
+    }
+
+    @Override
+    public boolean tell(Joi joi, String text, String cause, String kind) {
         List<NodeSession> connected = sessions(joi);
         if (connected.isEmpty() || StringUtils.isBlank(text)) {
             return false;
         }
         // one node tells her: the one whose greeting waits (it goes with the greeting), else the one the user did something on last
         // (that speaks: her answer is voiced there, and she is in the profile of that node), else the one used last
+        pend(speaker(connected), new NodeSession.Pending(text, null, cause, kind, secret(joi, cause), List.of()));
+        return true;
+    }
+
+    private static NodeSession speaker(List<NodeSession> connected) {
         java.util.Comparator<NodeSession> recent = java.util.Comparator.comparingLong(NodeSession::lastActive);
-        NodeSession session = connected.stream().filter(NodeSession::held).findFirst()
+        return connected.stream().filter(NodeSession::held).findFirst()
                 .or(() -> connected.stream().filter(NodeSession::speaks).max(recent))
                 .orElseGet(() -> connected.stream().max(recent).orElse(connected.getFirst()));
-        pend(session, new NodeSession.Pending(text, null, cause));
-        return true;
+    }
+
+    /** Whether what she is told now may say something private: privacy mode is on, and it is not a summary (told by its public text). */
+    private boolean secret(Joi joi, String cause) {
+        if (SUMMARY_CREATED.equals(cause)) {
+            return false;
+        }
+        try {
+            Joi stored = joiService.find(joi.getId());
+            return stored != null && stored.isPrivacyMode();
+        } catch (Exception e) {
+            log.debug("Privacy mode was not read: {}", e.getMessage());
+            return true;
+        }
     }
 
     @Override
@@ -579,6 +762,10 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         PrivacyState state = privacyState(joi);
         for (NodeSession session : sessions(joi)) {
             session.send(NodeMessage.PRIVACY, null, null, state);
+            if (!joi.isPrivacyMode() && session.greetingDue()) {
+                // she was stopped before she greeted the user: she does now, on her usual model (tellOwed looks whether she can)
+                ticks.schedule(() -> tellOwed(session), gatherMillis, TimeUnit.MILLISECONDS);
+            }
         }
     }
 
@@ -734,6 +921,10 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                     say(session, frame);
                 }
                 case STOP -> stop(session, frame);
+                case GREET -> {
+                    session.active();
+                    greetAsked(session, frame);
+                }
                 case DISPLAY -> {
                     session.active();
                     display(session, frame);
@@ -854,18 +1045,25 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         session.returnWindowMillis(window);
         Away gone = away.remove(key(session));
         if (gone != null && window > 0 && gone.until() >= System.currentTimeMillis()) {
-            session.returned(gone.untold());
+            session.cameBack();
+            session.greetingDue(greetingLost(gone.session()));
         }
         NodeSession before = registered.put(key(session), session);
         if (before != null && before != session) {
             before.close(4003, "The node connected again");
             closed(before);
+            session.greetingDue(greetingLost(before));
         }
         session.send(NodeMessage.WELCOME, null, frame.id(), new Welcome(JoiProtocol.NODE_VERSION, "joi-server", JoiApi.version(),
                 session.id(), new JoiSummary(joi.getUuid(), name, last == null ? null : last.toInstant().toString()),
                 HEARTBEAT_SECONDS, startedAt.toString()));
         log.info("Node {} ({}) connected for {}{}", hello.name(), hello.software(), joi.getUuid(),
                 session.returned() ? ", back within its window" : "");
+    }
+
+    /** Whether the greeting was due on the connection that is gone and no turn of it goes on to give it. */
+    private static boolean greetingLost(NodeSession before) {
+        return before.greetingDue() && before.turn() == null;
     }
 
     /** What the node says it is, for the user to tell it apart: its kind and program ({@code phone, joi-ios 0.1}); null for nothing. */
@@ -915,13 +1113,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             // what waited for her and the summaries due now are told with her greeting, in one turn
             session.hold();
         }
-        if (first) {
-            // a phone back within its window: what its lost connection had not told her yet is told here
-            for (NodeSession.Pending carried : session.takeCarried()) {
-                pend(session, carried);
-            }
-        }
-        deliverWaiting(session);
+        deliverWaiting(session, _ -> true);
         if (greets) {
             greet(session);
         }
@@ -946,6 +1138,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             released(session);
             throw e;
         }
+        session.greetingDue(greeting != null);
         if (greeting == null) {
             released(session);
             return;
@@ -971,12 +1164,14 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             return null;
         }
         boolean first = !chatMessageService.hasAny(joi);
-        if (!first && session.returned()) {
+        // the greeting of the connection before was lost with it: the user has not been greeted
+        boolean due = session.greetingDue();
+        if (!first && !due && session.returned()) {
             // a phone the system unloaded and the user opened again soon: it never left, as far as she knows
             return null;
         }
         boolean restarted = false;
-        if (!first && Boolean.TRUE.equals(session.hello().resumed())) {
+        if (!first && !due && Boolean.TRUE.equals(session.hello().resumed())) {
             // a node that only lost the connection is not greeted; one that found the server down is, once for her
             restarted = wasDown(session.hello().resume()) && restartTold.add(joi.getId());
             if (!restarted) {
@@ -1033,27 +1228,37 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             }
             return;
         }
+        greetWith(session, greeting);
+    }
+
+    /** Her greeting in one turn with what waits on the session, the greeting last. */
+    private void greetWith(NodeSession session, Greeting greeting) {
+        session.greetingDue(true);
         List<NodeSession.Pending> pending = session.takeAllPending();
         List<Integer> asked = pending.stream().map(NodeSession.Pending::request).filter(Objects::nonNull).toList();
         String turn = "s-" + UUID.randomUUID().toString().substring(0, 12);
         boolean started = false;
+        Telling telling = new Telling(pending, true, false);
         try {
             Joi joi;
             String input;
             try (InRequestScope _ = new InRequestScope(session.attributes())) {
                 joi = joiService.find(session.joiId());
+                pending = tellable(session, joi, pending);
                 input = pending.isEmpty() ? greeting.text() : told(joi, pending) + "\n\n" + greeting.text();
             }
+            telling = new Telling(pending, true, joi != null && joi.isPrivacyMode());
             if (joi != null) {
                 session.told(asked, turn);
                 session.send(NodeMessage.TURN, null, null, new TurnStart(turn, greeting.cause()));
                 started = startTurn(session, turn, joi, new TurnInput(input, session.name(), session.speaks(), true,
-                        "node." + greeting.cause()), false);
+                        "node." + greeting.cause()), false, telling);
             }
         } catch (Exception e) {
             log.warn("Node {}: her greeting failed", session.name(), e);
         }
         if (!started) {
+            untoldBy(session, telling, null);
             decideLeft(session, turn);
         }
     }
@@ -1063,13 +1268,15 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
      * in a turn after the greeting, <b>merged</b> ({@link QueuedEventPlan}: a part switched five times is one change, and one
      * that ended where it began is nothing) and without what no longer matters. A task's result is told as it ended.
      */
-    private void deliverWaiting(NodeSession session) {
+    private void deliverWaiting(NodeSession session, java.util.function.Predicate<QueuedEvent> which) {
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             Joi joi = joiService.find(session.joiId());
             if (joi == null) {
                 return;
             }
-            List<QueuedEvent> waiting = queuedEventService.findWaiting(joi);
+            // what came in privacy mode and may be private waits until she is in it
+            List<QueuedEvent> waiting = queuedEventService.findWaiting(joi).stream().filter(which)
+                    .filter(event -> joi.isPrivacyMode() || !Boolean.TRUE.equals(event.getSecret())).toList();
             if (waiting.isEmpty()) {
                 return;
             }
@@ -1088,7 +1295,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 for (QueuedEvent event : told.sources()) {
                     queuedEventService.markDelivered(event, null);
                 }
-                pend(session, new NodeSession.Pending(told.text(), null, AssistantEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED));
+                pend(session, new NodeSession.Pending(told.text(), null, AssistantEvents.TASK_ENDED.equals(told.kind()) ? TASK_ENDED : EVENTS_WAITED,
+                        told.kind(), told.sources().stream().anyMatch(event -> Boolean.TRUE.equals(event.getSecret())), told.sources().stream().map(QueuedEvent::getId).toList()));
             }
         } catch (Exception e) {
             log.warn("Node {}: what waited for her was not told to her", session.name(), e);
@@ -1146,12 +1354,13 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         String cause = display.lookingGlass() ? LOOKING_GLASS_ENTERED : LOOKING_GLASS_EXITED;
         if (session.held()) {
             // her greeting waits for the summaries: this goes with it, not in a turn of its own beside it
-            pend(session, new NodeSession.Pending(text, null, cause));
+            pend(session, new NodeSession.Pending(text, null, cause, "node." + cause, false, List.of()));
             return;
         }
         String turn = "s-" + UUID.randomUUID().toString().substring(0, 12);
         session.send(NodeMessage.TURN, null, null, new TurnStart(turn, cause));
-        startTurn(session, turn, joi, new TurnInput(text, session.name(), session.speaks(), true, "node." + cause), false);
+        startTurn(session, turn, joi, new TurnInput(text, session.name(), session.speaks(), true, "node." + cause), false,
+                Telling.NOTHING);
     }
 
     /**
@@ -1166,6 +1375,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         require(StringUtils.isNotBlank(change.part()) && StringUtils.isNotBlank(change.state()), "part and state are what was switched");
         require(frame.id() == null || ID.matcher(frame.id()).matches(), "The id of a part is up to 64 letters, digits and ._:-");
         String text = null;
+        List<Long> sources = List.of();
         boolean kept = true;
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             Joi joi = joiService.find(session.joiId());
@@ -1206,6 +1416,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                     takeOut(event);
                     if (told) {
                         text = event.getText();
+                        sources = event instanceof QueuedEvent queued ? List.of(queued.getId()) : List.of();
                     }
                 }
             }
@@ -1214,7 +1425,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             session.send(NodeMessage.PART_KEPT, null, frame.id(), new PartKept(change.part(), change.state(), text != null));
         }
         if (text != null) {
-            pend(session, new NodeSession.Pending(text, null));
+            pend(session, new NodeSession.Pending(text, null, null, null, false, sources));
         }
     }
 
@@ -1227,6 +1438,7 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         OutfitSwitch change = data(frame, OutfitSwitch.class);
         require(StringUtils.isNotBlank(change.outfit()), "outfit is what was put on");
         String text = null;
+        List<Long> sources = List.of();
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             Joi joi = joiService.find(session.joiId());
             String profile = joi == null ? null : profileOf(session);
@@ -1246,11 +1458,12 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 takeOut(event);
                 if (chatService.chatModel(joi) != null && chatMessageService.hasAny(joi)) {
                     text = event.getText();
+                    sources = event instanceof QueuedEvent queued ? List.of(queued.getId()) : List.of();
                 }
             }
         }
         if (text != null) {
-            pend(session, new NodeSession.Pending(text, null));
+            pend(session, new NodeSession.Pending(text, null, null, null, false, sources));
         }
     }
 
@@ -1272,14 +1485,22 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         if (pending.isEmpty()) {
             return;
         }
+        pendOwed(session);
+        pending = java.util.stream.Stream.concat(session.takeAllPending().stream(), pending.stream()).toList();
         String turn = "s-" + UUID.randomUUID().toString().substring(0, 12);
         List<Integer> asked = pending.stream().map(NodeSession.Pending::request).filter(Objects::nonNull).toList();
         boolean started = false;
+        Telling telling = new Telling(pending, false, false);
         try {
             Joi joi;
             String input;
             try (InRequestScope _ = new InRequestScope(session.attributes())) {
                 joi = joiService.find(session.joiId());
+                pending = tellable(session, joi, pending);
+                telling = new Telling(pending, false, joi != null && joi.isPrivacyMode());
+                if (pending.isEmpty()) {
+                    return;
+                }
                 input = told(joi, pending);
             }
             // a turn that is only about tasks that ended has that cause; about what waited, that one; else it is the usual one
@@ -1289,12 +1510,13 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             session.told(asked, turn);
             session.send(NodeMessage.TURN, null, null, new TurnStart(turn, cause));
             started = startTurn(session, turn, joi, new TurnInput(input, session.name(), session.speaks(), true,
-                    "node." + cause), false);
+                    "node." + cause), false, telling);
         } catch (Exception e) {
             log.warn("Node {}: telling her what happened failed", session.name(), e);
         }
         if (!started) {
-            // she was not asked after all: what was asked is allowed
+            // she was not asked after all: what was asked is allowed, what happened waits
+            untoldBy(session, telling, null);
             decideLeft(session, turn);
         }
     }
@@ -1413,13 +1635,16 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         Joi joi;
         String input = StringUtils.defaultString(say.text());
         List<Integer> asked = List.of();
+        Telling telling = Telling.NOTHING;
         // the user spoke before she greeted them: no greeting, she answers the words (with what waited, below)
         session.release();
+        session.greetingDue(false);
         try (InRequestScope _ = new InRequestScope(session.attributes())) {
             joi = joiService.find(session.joiId());
             if (say.withEventsOrDefault()) {
                 // what the user did just before these words is told with them, as one turn: the words first
-                List<NodeSession.Pending> pending = session.takeAllPending();
+                List<NodeSession.Pending> pending = tellable(session, joi, session.takeAllPending());
+                telling = new Telling(pending, false, joi != null && joi.isPrivacyMode());
                 if (!pending.isEmpty()) {
                     asked = pending.stream().map(NodeSession.Pending::request).filter(Objects::nonNull).toList();
                     input = StringUtils.isBlank(say.text()) ? told(joi, pending) : say.text() + "\n\n" + told(joi, pending);
@@ -1428,7 +1653,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         }
         session.told(asked, frame.id());
         if (!startTurn(session, frame.id(), joi, new TurnInput(input, session.name(), say.speakOrDefault(), true, null, say.imagesOrEmpty()),
-                say.reasoningOrDefault())) {
+                say.reasoningOrDefault(), telling)) {
+            untoldBy(session, telling, null);
             decideLeft(session, frame.id());
         }
     }
@@ -1438,7 +1664,8 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
      *
      * @return false when it could not start (she has no model): the node was told
      */
-    private boolean startTurn(NodeSession session, String turn, Joi joi, TurnInput node, boolean reasoning) throws Exception {
+    private boolean startTurn(NodeSession session, String turn, Joi joi, TurnInput node, boolean reasoning, Telling telling)
+            throws Exception {
         // she is in the profile of the node that talks to her
         TurnInput input = node.withProfile(profileOf(session));
         CompletableFuture<ChatService.Result> result;
@@ -1493,7 +1720,11 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
         }
         session.turnStarted(turn, result);
         result.whenComplete((done, error) -> {
+            // what came while it ran is told now; what a failed turn did not tell is not, or a model that is down would be asked forever
+            boolean came = session.hasPending();
+            boolean soon = false;
             try {
+                soon = untoldBy(session, telling, error == null ? done.message() : null);
                 session.turnEnded(turn);
                 // a call of the turn still open is no longer wanted
                 for (Map.Entry<String, PendingCall> call : List.copyOf(session.calls().entrySet())) {
@@ -1504,6 +1735,11 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
                 if (error == null) {
                     session.send(NodeMessage.DONE, null, turn, new Done(done.message().getUuid(), done.speechError()));
                     session.delivered(done.message().getUuid());
+                    NodeSession now = session.closed() ? registered.get(key(session)) : null;
+                    if (now != null) {
+                        // the node is back and saw nothing of the turn it left running
+                        now.send(NodeMessage.EVENT, null, null, new ServerEvent("history", Instant.now().toString()));
+                    }
                     return;
                 }
                 Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
@@ -1518,7 +1754,13 @@ public class NodeServiceImpl implements NodeService, TurnToolProvider, Initializ
             } finally {
                 // what she did not answer is allowed, and what happened while it ran is told now, all together
                 decideLeft(session, turn);
-                if (session.hasPending()) {
+                if (soon) {
+                    // after a moment: the user who stopped her may be saying something
+                    ticks.schedule(() -> tellOwed(session), gatherMillis, TimeUnit.MILLISECONDS);
+                } else if (error == null) {
+                    pendOwed(session);
+                }
+                if (came && !soon) {
                     ticks.schedule(() -> tell(session), 0, TimeUnit.MILLISECONDS);
                 }
             }

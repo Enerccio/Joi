@@ -7,7 +7,7 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "body (the body she is in, its parts or animations: read GET /jois/{id}/body again), joi (her name, mood, voice: read GET /jois/{id} again)."
+      "description": "body (the body she is in, its parts or animations: read GET /jois/{id}/body again), joi (her name, mood, voice: read GET /jois/{id} again), history (a turn of a connection this node lost is stored: read GET /jois/{id}/messages again; since 1.23)."
     },
     "at": {
       "type": "string",

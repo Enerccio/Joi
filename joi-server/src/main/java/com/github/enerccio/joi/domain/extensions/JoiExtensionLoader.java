@@ -322,7 +322,7 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
             data.setReport(text.strip());
             String rendered = personaService.render(joi, AssistantPromptField.EXTENSION_EVENT, data).strip();
             // a node plays it as a plain turn about events (with a null cause it would be taken for a part the user switched)
-            if (nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED)) {
+            if (nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED, AssistantEvents.extension(owner, kind))) {
                 return true;
             }
             QueuedEvent event = new QueuedEvent();
@@ -330,6 +330,8 @@ public class JoiExtensionLoader implements OsgiService.ExtensionListener, Initia
             event.setKind(AssistantEvents.extension(owner, kind));
             event.setOccurredAt(AppClock.now());
             event.setText(rendered);
+            // told only in privacy mode, when it came in it
+            event.setSecret(joiService.find(joi.getId()).isPrivacyMode());
             event.setPayload(payload == null ? null : payload.toString());
             queuedEventService.save(event);
             return false;

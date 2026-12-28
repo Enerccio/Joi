@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -197,6 +199,11 @@ private fun AvatarControls(avatar: AvatarModel, chat: ChatModel, model: AppModel
                     leadingIcon = { Icon(if (on) Icons.Filled.LockOpen else Icons.Filled.Lock, null) }, onClick = {
                         menu = false
                         scope.launch { chat.setPrivacy(!on) }
+                    })
+                DropdownMenuItem(text = { Text("Greet me") }, leadingIcon = { Icon(Icons.Filled.WavingHand, null) },
+                    enabled = chat.status == ChatModel.Status.Connected && !chat.canStop, onClick = {
+                        menu = false
+                        scope.launch { chat.greetMe() }
                     })
                 if (chat.voice != null) {
                     DropdownMenuItem(text = { Text("Hands-free") }, leadingIcon = { Icon(Icons.Filled.Hearing, null) }, onClick = {
@@ -519,6 +526,9 @@ private fun ChatColumn(chat: ChatModel, modifier: Modifier, overHer: Dp? = null)
                     keyboardActions = KeyboardActions(onSend = { send() }),
                     modifier = Modifier.weight(1f),
                 )
+                if (chat.canStop) {
+                    IconButton(onClick = { scope.launch { chat.stopHer() } }) { Icon(Icons.Filled.StopCircle, contentDescription = "Stop her") }
+                }
                 IconButton(onClick = { send() }, enabled = !chat.sending && (input.isNotBlank() || images.isNotEmpty())) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
                 }

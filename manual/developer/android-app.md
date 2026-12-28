@@ -76,7 +76,9 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
   than four wait, `detach` takes one away and deletes it), and `sendWithPending` sends the words with them, for the Send button and for push-to-talk and the
   wake word alike (`VoiceInput`'s `send`). They leave the row at once, are deleted once sent and wait again when the message was not; the screen keeps the
   words in the field then. Privacy mode (1.19): `privacyOn` is the server's `privacy` frame, `setPrivacy` sends the switch, and
-  an `error` with its id is shown in the chat; `ChatScreen` shows a lock over her body and **Privacy mode** in the menu.
+  an `error` with its id is shown in the chat; `ChatScreen` shows a lock over her body and **Privacy mode** in the menu. `stopHer` sends `stop` for the turn that
+  runs and ends her voice (`canStop` shows the button in the compose row; the `error` `stopped` is a note) and `greetMe` sends `greet` (1.23). A turn cut off by a
+  lost connection is read from the history when the connection is back or the `event` `history` says it is stored (`catchUpMissed`, `catchUpDelays`, `newestStored`, as in the iOS app).
 - **`body/AvatarDirector`**: the same logic as the node's and the iOS app's (idle, talking, her first waking up with her words held back, gestures, her stance, falling
   asleep).
 - **`body/AvatarModel`**, **`BodyFiles`**, **`RendererBridge`**: her body downloaded and unpacked (by hash, into `cacheDir/joi-body`), and the messages of the renderer

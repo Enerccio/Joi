@@ -811,6 +811,8 @@ public class WebTaskServiceImpl implements WebTaskService, InitializingBean, Dis
                 event.setKind(AssistantEvents.TASK_ENDED);
                 event.setOccurredAt(AppClock.now());
                 event.setText(text);
+                // told only in privacy mode, when it came in it
+                event.setSecret(joiService.find(joi.getId()).isPrivacyMode());
                 event.setPayload(payload.toString());
                 queuedEventService.save(event);
             }

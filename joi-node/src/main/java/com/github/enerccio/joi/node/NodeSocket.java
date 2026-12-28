@@ -380,6 +380,20 @@ public class NodeSocket {
     }
 
     /**
+     * The user asks her to greet them, with every event that waits for her (since 1.23): a turn the server starts, or
+     * {@link Listener#failed} ({@code conflict} while she answers already). Not sent while the node is not connected.
+     *
+     * @return whether it was sent
+     */
+    public boolean greet() {
+        if (!connected()) {
+            return false;
+        }
+        send(NodeMessage.GREET, null, null, null);
+        return true;
+    }
+
+    /**
      * Tells the server she is shown on a Looking Glass now, or no longer, as the user chose (since 1.4): she reacts to
      * it in a turn the server starts. Not sent (nor kept) while the node is not connected.
      */

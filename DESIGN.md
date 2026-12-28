@@ -265,7 +265,7 @@ one; the server treats every node the same.
     `ping` / `pong` both ways; a connection silent for twice the heartbeat is closed.
   - **Reconnecting (1.3):** a node that lost the connection (the server restarted, the network dropped, `4008`)
     connects again after 1 s, 2 s, 4 s... up to 30 s, with `hello.resumed` and its latest manifest, so she does not
-    greet the user again. A turn that ran then is not stopped by the lost connection once it has written something or called a function that changes state (`ToolEffects`; a gesture or a look does not count): it finishes, her words and her voice are kept in the chat, but its frames are lost; one that has only thought so far is dropped. Such a reply, and one whose `done` went out at most 3 s before the connection was lost (its last frames may not have arrived), is marked on the message (`ChatMessage.deliveryLost`, the node's name), and her prompt has the note `DELIVERY_LOST_NOTE` before the next message (stored, so the same in every prompt: the cache holds). The phone apps read the history again after a reconnect when a turn was cut off, until her stored reply is there (the server may still be finishing it). **Offline the node does nothing for the user:** the chat
+    greet the user again. A turn that ran then is not stopped by the lost connection (only a stop ends it): it finishes, her words and her voice are kept in the chat, but its frames are lost; a node that is back by then gets the `event` `history` (1.23) and reads the history again. Such a reply, and one whose `done` went out at most 3 s before the connection was lost (its last frames may not have arrived), is marked on the message (`ChatMessage.deliveryLost`, the node's name), and her prompt has the note `DELIVERY_LOST_NOTE` before the next message (stored, so the same in every prompt: the cache holds). The phone apps read the history again after a reconnect when a turn was cut off, until her stored reply is there (the server may still be finishing it). **Offline the node does nothing for the user:** the chat
     input, Send and Stop, the controls of her parts and the Looking Glass button are disabled until it is connected
     again, and `NodeSocket.say` sends nothing and keeps nothing to send later (it fails with `disconnected`): what the
     user said while she could not hear is said again by them, not delivered late and out of context. A bar above the input says
@@ -292,10 +292,10 @@ one; the server treats every node the same.
     `hello.kind` is `phone` or `tablet` (`NodeServiceImpl.RETURNING_KINDS`; the iOS and Android apps say `phone`, and name the node after the device, `AppModel.nodeName`: `peters-iphone`, `pixel-9`) that leaves
     is remembered by its key (user, assistant, `nodeId`) for the user's window (User Settings → General, *A phone may be
     away unnoticed*, `JoiUserSetting.phoneReturnMinutes`, default `AssistantDefaults.PHONE_RETURN_MINUTES` = 10 minutes, 0 off).
-    The same node back within it is not a new arrival (`NodeSession.returned`): no greeting, and the events gathered for her
-    on the lost connection and not told yet are told on the new one after its manifest. What the lost connection could not
-    keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes or
-    is dropped as above, and what she is told meanwhile with no node waits as events (told on its return, `events_waited`).
+    The same node back within it is not a new arrival (`NodeSession.returned`): no greeting (unless the one before was lost or stopped), and the events gathered for her
+    on the lost connection and not told yet wait on the server and are told on the new one after its manifest. What the lost connection could not
+    keep goes as for any node: its tool calls fail at once (the app may be gone, it cannot answer them), its turn finishes
+    as above, and what she is told meanwhile with no node waits as events (told on its return, `events_waited`).
     Its tools stay offered while it is away, the same text in the same place (`NodeServiceImpl.offering`: the connected
     nodes and the phones away in their window, in the order of their keys): the model renders the tools before the
     history, so tools that went and came back would make the model server read the whole prompt again. A call meanwhile
@@ -2166,12 +2166,21 @@ The report runs in the transaction of the change and returns the event that is k
 own switch takes it out and she is not told twice. Joi's is `QueuedEventSink`: a summary is told at once through a
 connected node, everything else is queued.
 
+**Past events in the Events tab (idea, not built).** The tab lists the waiting events only. It could show the told and dropped ones
+too (they are kept, `handled`), each with a button that makes it wait again (`QueuedEventService.waitAgain`), so she is told it once more at
+the next connection. What is told at once through a connected node is not stored as a `QueuedEvent` today and would have to be, to be listed.
+
 **Queued events (built: `QueuedEvent`, `QueuedEventPlan`).** An event that happens while she can't take it (no node is
 connected: every node is shut down and you add a model in the UI) is stored with its kind, time, text and data and waits.
 When a node connects, the waiting events go to her in the order they happened, in **one turn** with the greeting: the events
 first, the greeting last (cause `connected`, or `first_boot` / `server_restarted`). A node that is not greeted (it only lost
 the connection) is told them in a turn of their own (cause `events_waited`, an **Event** message with the text of all of them;
-a turn of only a task's result keeps `task_ended`). So she can still react ("oh, a new model?"). They are **merged first** (`QueuedEventPlan`, pure, tested on its own), as the
+a turn of only a task's result keeps `task_ended`). So she can still react ("oh, a new model?"). An event is told when the
+turn with it is stored: when the turn fails or is stopped, the event waits again (listed in the Events tab at once) and is told after her next turn,
+and when privacy mode was left while a private turn told it, it is told again in a public one. The results of tasks, alerts and extensions that came
+in privacy mode (`QueuedEvent.secret`) wait until the mode is on. A greeting that was stopped or failed stays due (`NodeSession.greetingDue`):
+she gives it when privacy mode is left, when the phone comes back, or when the user asks (*Greet me*, the frame `greet`, 1.23), told with
+everything that waits; words of the user drop it. They are **merged first** (`QueuedEventPlan`, pure, tested on its own), as the
 design says of rapid actions:
 - a part switched again and again is **one** event from the first state to the last (the last text, which says how it looks
   now); one that ended in the state it began in is dropped;

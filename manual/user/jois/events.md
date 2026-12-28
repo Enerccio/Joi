@@ -43,11 +43,18 @@ can still react ("oh, a new outfit?") and greets you once. They are merged first
 - a body described again, an outfit put on again: the last one;
 - an event about a body that is gone, and any older than a week, is dropped (a task's result is always told).
 
+An event counts as told once her reply is in the chat. She finishes it also when the node goes away. When her reply
+fails or you stop it, the events are listed in the Events tab again, and she is told after her next reply or when you choose **Greet me**.
+When you turn [privacy mode](../privacy.md#privacy-mode) off while she is being told, she is told again outside it, as she does not know there what was private; the
+results of tasks, alerts and extensions that came in privacy mode stay private: they wait until the mode is on.
+
 ### The Events tab
 
 The **Events** tab of her dialog lists the events that wait for her, in the order she will be told them: the oldest first. Each
 card shows the kind, the text she will read and when it happened. The trash button deletes an event after you confirm: she is never
 told it. The list is read again each time you open the tab.
+
+**Greet me** has her greet you now, on the connected device you used last, with the events that wait. The apps have it in their menu too.
 
 ## The texts
 

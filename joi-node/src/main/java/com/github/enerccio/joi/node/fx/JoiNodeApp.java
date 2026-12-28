@@ -124,6 +124,12 @@ public class JoiNodeApp extends Application {
             setDisable(true);
         }
     };
+    /** She greets the user, with the events that wait for her: it works once she is loaded. */
+    private final MenuItem greetItem = new MenuItem("Greet me") {
+        {
+            setDisable(true);
+        }
+    };
     /** The menu item of the tools approved ahead of time: it works once she is loaded. */
     private final MenuItem approvals = new MenuItem("Auto-approved tools…") {
         {
@@ -282,7 +288,7 @@ public class JoiNodeApp extends Application {
         MenuItem copy = editItem("Copy", KeyCode.C, TextInputControl::copy);
         MenuItem paste = editItem("Paste", KeyCode.V, TextInputControl::paste);
         MenuItem all = editItem("Select All", KeyCode.A, TextInputControl::selectAll);
-        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, approvals, notifyMenu, clipMenu, filesItem, harnessItem, browserItem, privateToolsMenu));
+        MenuBar bar = new MenuBar(new Menu("Edit", null, cut, copy, paste, new SeparatorMenuItem(), all), new Menu("Joi", null, greetItem, new SeparatorMenuItem(), approvals, notifyMenu, clipMenu, filesItem, harnessItem, browserItem, privateToolsMenu));
         bar.setUseSystemMenuBar(true);
         return bar;
     }
@@ -819,6 +825,12 @@ public class JoiNodeApp extends Application {
         ChatPane chat = new ChatPane(loaded.summary().name());
         approvals.setOnAction(e -> showApprovals(loaded.summary().id(), chat));
         approvals.setDisable(false);
+        greetItem.setOnAction(e -> {
+            if (socket == null || !socket.greet()) {
+                chat.note("Not connected to the server");
+            }
+        });
+        greetItem.setDisable(false);
         Notifications notifications = new Notifications(settings, new DesktopScreen(), (title, text, seconds) -> askNotification(title, text, seconds));
         notifyOff.setSelected(notifications.mode() == Notifications.Mode.OFF);
         notifyAsk.setSelected(notifications.mode() == Notifications.Mode.ASK);
@@ -1140,6 +1152,9 @@ public class JoiNodeApp extends Application {
             public void event(com.github.enerccio.joi.protocol.node.ServerEvent event) {
                 if ("body".equals(event.name())) {
                     Platform.runLater(() -> resync.get().run());
+                } else if ("history".equals(event.name())) {
+                    // a turn this node left running when it lost the connection is stored now
+                    readAgain();
                 }
             }
 
@@ -1247,6 +1262,7 @@ public class JoiNodeApp extends Application {
             @Override
             public void disconnected(int code, String reason) {
                 Platform.runLater(() -> {
+                    cutOff |= chat.cutOff();
                     chat.note("Disconnected: " + reason + " (" + code + "). Connecting again…");
                     director.disconnected();
                     online.accept(false);
@@ -1270,6 +1286,25 @@ public class JoiNodeApp extends Application {
                     chat.connectedAgain();
                     chat.note("Connected again.");
                     online.accept(true);
+                    if (cutOff) {
+                        // she may have finished meanwhile; when she has not, the event "history" says when
+                        cutOff = false;
+                        readAgain();
+                    }
+                });
+            }
+
+            /** Whether a turn ran when the connection was lost (on the JavaFX thread). */
+            private boolean cutOff;
+
+            private void readAgain() {
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        var page = client.history(joiId, HISTORY);
+                        Platform.runLater(() -> chat.reload(page));
+                    } catch (Exception e) {
+                        Platform.runLater(() -> chat.note("Her history could not be read again: " + e.getMessage()));
+                    }
                 });
             }
 
@@ -2020,6 +2055,16 @@ public class JoiNodeApp extends Application {
             drawPast();
         }
 
+        /** The history read again, with a turn that ended while the node was away: it takes the place of what the chat shows. */
+        void reload(com.github.enerccio.joi.protocol.http.ChatHistory page) {
+            if (!streaming.isEmpty() || !thinking.isEmpty()) {
+                // a turn is being written: its lines stay, and the next start shows the rest
+                return;
+            }
+            lines.getChildren().retainAll(pastBox);
+            history(page);
+        }
+
         /** The page before the first message shown, put on top. */
         private void loadEarlier() {
             if (earlier == null || past.isEmpty()) {
@@ -2182,6 +2227,14 @@ public class JoiNodeApp extends Application {
             Label line = add(name + " is thinking…");
             line.setStyle("-fx-opacity: 0.6; -fx-font-style: italic;");
             thinking.put(turn, line);
+        }
+
+        /** The connection is lost: no more words of the turns that ran come here. Whether there was one. */
+        boolean cutOff() {
+            boolean ran = !thinking.isEmpty() || !streaming.isEmpty();
+            List.copyOf(thinking.keySet()).forEach(this::settled);
+            streaming.clear();
+            return ran;
         }
 
         /** The turn is over: a "thinking" line that got no words goes. */

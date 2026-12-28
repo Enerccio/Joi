@@ -57,4 +57,17 @@ public class QueuedEventServiceImpl extends ExtendableServiceImpl<QueuedEvent, Q
         event.setHandled(true);
         return save(event);
     }
+
+    @Override
+    @CommonTx
+    public void waitAgain(List<Long> ids) throws Exception {
+        for (Long id : ids) {
+            QueuedEvent event = find(id);
+            if (event != null && !event.isDeleted()) {
+                event.setHandled(false);
+                event.setDeliveredIn(null);
+                save(event);
+            }
+        }
+    }
 }

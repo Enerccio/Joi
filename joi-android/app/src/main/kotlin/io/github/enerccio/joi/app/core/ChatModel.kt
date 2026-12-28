@@ -32,7 +32,10 @@ import io.github.enerccio.joi.protocol.PrivacyState
 import io.github.enerccio.joi.protocol.TaskInfo
 import io.github.enerccio.joi.protocol.outfit
 import io.github.enerccio.joi.protocol.part
+import io.github.enerccio.joi.protocol.greet
 import io.github.enerccio.joi.protocol.privacy
+import io.github.enerccio.joi.protocol.stop
+import io.github.enerccio.joi.protocol.Stop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -149,7 +152,14 @@ class ChatModel(
     var onServerEvent: ((String) -> Unit)? = null
     private var eventJob: Job? = null
     /** The turn the user's last words started: only one at a time. */
-    private var runningTurn: String? = null
+    private var runningTurn by mutableStateOf<String?>(null)
+    /** The newest stored message the chat shows (the last of the history, or her last reply): a catch-up looks for anything newer. */
+    private var newestStored: String? = null
+    /** A turn was running when the connection was lost: her reply is stored on the server, and is fetched when the connection is back. */
+    private var missedTurn = false
+    private var catchUp: Job? = null
+    /** The pauses between the tries of a catch-up, in milliseconds: the server may still be finishing the turn. */
+    internal var catchUpDelays: List<Long> = listOf(0, 2_000, 5_000, 10_000, 20_000, 40_000)
     private var started = false
     /** Whether she can look at an image (`JoiInfo.images`, since 1.11): the app offers no way to attach one when not. */
     @set:JvmName("assignCanSeeImages")
@@ -328,6 +338,33 @@ class ChatModel(
         } catch (e: Exception) {
             privacyRef = null
             messages.add(ChatMessage(ChatMessage.Role.ERROR, "Privacy mode was not switched: ${describe(e)}"))
+        }
+    }
+
+    /** Whether there is something of hers to stop: a turn that runs, or her voice. */
+    val canStop: Boolean get() = status == Status.Connected && (runningTurn != null || avatarState == AvatarDirector.State.TALKING)
+
+    /** The user stops her: her voice at once, and the turn that runs (what it did not say is dropped; a stopped greeting stays due). */
+    suspend fun stopHer() {
+        stopSpeaking()
+        val turn = runningTurn ?: return
+        try {
+            link.send(Frame.stop(Stop(turn = turn)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            messages.add(ChatMessage(ChatMessage.Role.ERROR, "Not stopped: ${describe(e)}"))
+        }
+    }
+
+    /** The user asks her to greet them, with every event that waits for her (since 1.23): the server starts the turn. */
+    suspend fun greetMe() {
+        try {
+            link.send(Frame.greet())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            messages.add(ChatMessage(ChatMessage.Role.ERROR, "She was not asked: ${describe(e)}"))
         }
     }
 
@@ -518,6 +555,7 @@ class ChatModel(
             messages.clear()
             messages.addAll(messages(page.messages))
             hasMoreHistory = page.more
+            newestStored = page.messages.lastOrNull()?.id
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -536,7 +574,10 @@ class ChatModel(
                 if (event is NodeConnection.Event.Retrying) setStatus(Status.Reconnecting(event.seconds))
                 endRunningTurn("The connection was lost.")
             }
-            is NodeConnection.Event.Reconnected -> setStatus(Status.Connected)
+            is NodeConnection.Event.Reconnected -> {
+                setStatus(Status.Connected)
+                if (missedTurn) catchUpMissed()
+            }
             is NodeConnection.Event.Closed -> {
                 questions.clear()
                 setStatus(Status.Offline(event.reason.ifEmpty { "Closed (${event.code})" }))
@@ -555,9 +596,15 @@ class ChatModel(
                 director.turnStarted(data.data.turn, data.data.cause, speak = speech != null)
             }
             is NodeFrameData.Text -> ref?.let { director.text(it, data.data.delta) }
-            is NodeFrameData.Reply -> ref?.let { director.reply(it, data.data) }
+            is NodeFrameData.Reply -> {
+                newestStored = data.data.messageId
+                ref?.let { director.reply(it, data.data) }
+            }
             is NodeFrameData.Audio -> if (ref != null) director.audio(ref, data.data) else speech?.enqueue(data.data)
-            is NodeFrameData.Done -> director.done(ref)
+            is NodeFrameData.Done -> {
+                newestStored = data.data.messageId
+                director.done(ref)
+            }
             is NodeFrameData.PartKept -> answerPart(ref, PartAnswer.Kept(data.data.told))
             is NodeFrameData.PartRefused -> answerPart(ref, PartAnswer.Refused(data.data.reason))
             is NodeFrameData.Error -> when {
@@ -584,6 +631,11 @@ class ChatModel(
             is NodeFrameData.Event -> {
                 // her body was read again: the outfit is on
                 if (data.data.name == "body") endOutfit(outfitRef, null)
+                // a turn this phone left running is stored now
+                if (data.data.name == "history") {
+                    missedTurn = true
+                    catchUpMissed()
+                }
                 onServerEvent?.invoke(data.data.name)
             }
             is NodeFrameData.Task -> take(data.data)
@@ -610,7 +662,7 @@ class ChatModel(
 
     override fun failed(turn: String?, error: ApiError) {
         finish(turn)
-        messages.add(ChatMessage(ChatMessage.Role.ERROR, error.message))
+        messages.add(if (error.code == "stopped") ChatMessage(ChatMessage.Role.NOTE, "Stopped") else ChatMessage(ChatMessage.Role.ERROR, error.message))
     }
 
     override fun state(state: AvatarDirector.State) {
@@ -656,6 +708,40 @@ class ChatModel(
         val turn = runningTurn ?: return
         finish(turn)
         messages.add(ChatMessage(ChatMessage.Role.NOTE, note))
+        missedTurn = true
+    }
+
+    /**
+     * After a turn was cut off by a lost connection: the history is read again until it has her stored reply (the server finishes the
+     * turn without the phone, so it may come a while later), and the chat is shown as stored. Not while the user's next turn runs.
+     */
+    private fun catchUpMissed() {
+        catchUp?.cancel()
+        catchUp = scope.launch {
+            for (pause in catchUpDelays) {
+                if (pause > 0) delay(pause)
+                if (!missedTurn) return@launch
+                if (runningTurn != null || sending) continue
+                val page = try {
+                    history.history(joiId, HISTORY_WINDOW, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    continue
+                }
+                if (runningTurn != null || sending) continue
+                val last = page.messages.lastOrNull()?.id
+                if (last != null && last != newestStored) {
+                    messages.clear()
+                    messages.addAll(messages(page.messages))
+                    hasMoreHistory = page.more
+                    newestStored = last
+                    missedTurn = false
+                    return@launch
+                }
+            }
+            missedTurn = false
+        }
     }
 
     // ---------------------------------------------------------------- files she offers

@@ -19,6 +19,8 @@ public enum NodeMessage {
     SAY("say", Direction.TO_SERVER, Say.class),
     /** {@link Stop} a turn of the node. */
     STOP("stop", Direction.TO_SERVER, Stop.class),
+    /** No data: the user asks her to greet them, with every event that waits (since 1.23); answered by a {@code turn}, or an error. */
+    GREET("greet", Direction.TO_SERVER, null),
     /** {@link Display}: she is shown elsewhere now (since 1.4); the server starts her turn about it. */
     DISPLAY("display", Direction.TO_SERVER, Display.class),
     /** {@link PartSwitch}: the user switched a part of her body (since 1.5); the server keeps it and starts her turn about it. */

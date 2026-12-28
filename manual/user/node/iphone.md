@@ -33,6 +33,13 @@ The first screen asks for your server's address. If the server needs a sign-in, 
 - **Her questions** (a task waits for your answer) and **files she offers** come as cards over the chat. See
   [Answering her questions](approvals.md) and [Files she offers](files.md).
 
+## Stop, and Greet me
+
+The **Stop** button beside **Send** is there while she thinks, writes or talks: her voice ends at once, and so does her reply. What she wrote so far is kept.
+
+**Greet me** in the menu over her body has her greet you again, told with every event that waits for her: after you stopped a greeting, or when
+one failed. A greeting you stopped in [privacy mode](../privacy.md#privacy-mode) comes by itself when you turn the mode off.
+
 ## Hands-free
 
 The menu over her body → **Voice and hands-free**:

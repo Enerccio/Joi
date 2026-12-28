@@ -464,7 +464,7 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
         }
         String rendered = personaService.render(joi, AssistantPromptField.ALERT_EVENT, data).strip();
         // a node plays it as a plain turn about events
-        if (!nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED)) {
+        if (!nodeService.tell(joi, rendered, NodeServiceImpl.EVENTS_WAITED, AssistantEvents.ALERT_WENT_OFF)) {
             JsonObject payload = new JsonObject();
             payload.addProperty("alert", alert.id());
             if (alert.function() != null) {
@@ -475,6 +475,8 @@ public class AlertServiceImpl implements AlertService, InitializingBean, Disposa
             event.setKind(AssistantEvents.ALERT_WENT_OFF);
             event.setOccurredAt(AppClock.now());
             event.setText(rendered);
+            // told only in privacy mode, when it came in it
+            event.setSecret(joiService.find(joi.getId()).isPrivacyMode());
             event.setPayload(payload.toString());
             queuedEventService.save(event);
         }

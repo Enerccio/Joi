@@ -13,6 +13,7 @@ import com.github.enerccio.llm.commons.CssStyles;
 import com.github.enerccio.llm.commons.loc.L;
 import com.github.enerccio.llm.commons.loc.Localization;
 import com.github.enerccio.llm.commons.ui.dialogs.ConfirmDialog;
+import com.github.enerccio.llm.commons.ui.widgets.Notification;
 import com.github.enerccio.llm.commons.utils.UIUtils;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
@@ -51,6 +52,9 @@ public class JoiEventsPart implements JoiDialogPart {
     @Autowired
     private AlertService alertService;
 
+    @Autowired
+    private com.github.enerccio.joi.domain.service.NodeService nodeService;
+
     private final DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
     private Div list;
     private Span empty;
@@ -79,12 +83,14 @@ public class JoiEventsPart implements JoiDialogPart {
         H4 eventsTitle = new H4(loc.getValue(A_L.LABEL_WAITING_EVENTS));
         Span hint = new Span(loc.getValue(A_L.HELP_EVENTS_TAB));
         hint.addClassName(CssStyles.HINT_TEXT);
+        Button greet = new Button(loc.getValue(A_L.LABEL_GREET_ME), Solid.HAND.create(), e -> greet());
+        greet.setTooltipText(loc.getValue(A_L.HELP_GREET_ME));
         empty = new Span(loc.getValue(A_L.MSG_NO_UPCOMING_EVENTS));
         empty.addClassName(CssStyles.HINT_TEXT);
         list = new Div();
         list.addClassNames(JoiCssStyles.CHAT_TRANSCRIPT_CONTENT);
         list.setWidthFull();
-        VerticalLayout layout = new VerticalLayout(alertsTitle, alertsHint, noAlerts, alerts, eventsTitle, hint, empty, list);
+        VerticalLayout layout = new VerticalLayout(alertsTitle, alertsHint, noAlerts, alerts, eventsTitle, hint, greet, empty, list);
         layout.setSizeFull();
         layout.setPadding(false);
         layout.addClassName(AssistantCssStyles.EVENTS_PANEL);
@@ -120,6 +126,15 @@ public class JoiEventsPart implements JoiDialogPart {
             list.add(card(event));
         }
         empty.setVisible(shown.isEmpty());
+    }
+
+    /** She greets the user on a connected node, with the events that wait: they leave the list as she is told them. */
+    void greet() {
+        switch (nodeService.greet(joi)) {
+            case BEGUN -> Notification.success(loc.getValue(A_L.MSG_GREET_BEGUN));
+            case BUSY -> Notification.warning(loc.getValue(A_L.MSG_GREET_BUSY));
+            case NO_NODE -> Notification.warning(loc.getValue(A_L.MSG_GREET_NO_NODE));
+        }
     }
 
     private Component card(QueuedEvent event) {

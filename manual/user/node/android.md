@@ -58,6 +58,13 @@ Open **⋮ → Hands-free**.
 - **With the Assistant**: "Hey Google, open Joi" opens the app. For it to listen at once, make a routine that opens the link `joi://talk`.
 - Any app that opens links (Tasker, a button of the phone, an NFC tag) can open `joi://talk` too.
 
+## Stop, and Greet me
+
+The **Stop** button beside **Send** is there while she thinks, writes or talks: her voice ends at once, and so does her reply. What she wrote so far is kept.
+
+**Greet me** in the menu over her body has her greet you again, told with every event that waits for her: after you stopped a greeting, or when
+one failed. A greeting you stopped in [privacy mode](../privacy.md#privacy-mode) comes by itself when you turn the mode off.
+
 ## When the connection drops
 
 A bar over the chat says **Connecting…** or **Connection lost, trying again in N s**; she is shown frozen and gray meanwhile. What you said

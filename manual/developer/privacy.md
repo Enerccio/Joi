@@ -71,7 +71,7 @@ the mode off reads what an external one does, since its reply is public and woul
   (`join`), the words of this turn too when the run is at the end. A private model gets the messages as they are.
 
 `StoreStep` stores `privateMode` from the property and `externalModel` from the model. `MemoryTools.remember` writes a private memory in a
-private turn; `MemoryServiceImpl.create` makes a memory the user adds private while the mode is on. `PrivacyService.prompt` is
+private turn; events told in a private turn are told again when the mode is left while it runs (see [Events](events.md#when-the-turn-does-not-tell-her)); `MemoryServiceImpl.create` makes a memory the user adds private while the mode is on. `PrivacyService.prompt` is
 `ChatTemplateData.privacy` (`{{#privacy}}` in the master template).
 
 Images: in privacy mode `ChatImageService.canSee` counts only the private chat model (when multimodal) and

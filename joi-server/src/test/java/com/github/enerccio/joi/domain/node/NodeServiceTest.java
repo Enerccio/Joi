@@ -64,6 +64,8 @@ class NodeServiceTest extends PlatformTestBase {
     @Autowired
     private NodeService nodeService;
     @Autowired
+    private com.github.enerccio.joi.domain.service.PrivacyService privacyService;
+    @Autowired
     private com.github.enerccio.joi.domain.service.ProfileService profileService;
     @Autowired
     private com.github.enerccio.joi.domain.service.ChatImageService imageService;
@@ -2108,6 +2110,256 @@ class NodeServiceTest extends PlatformTestBase {
         Thread.sleep(600);
         assertThat(llm.getCompletionRequests()).hasSize(2);
         assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+    }
+
+    /** An event that waits for her. */
+    private void queued(String kind, String text, String payload) throws Exception {
+        QueuedEvent event = new QueuedEvent();
+        event.setJoi(joi);
+        event.setKind(kind);
+        event.setOccurredAt(new java.util.Date());
+        event.setText(text);
+        event.setPayload(payload);
+        event.setSecret(joiService.find(joi.getId()).isPrivacyMode() && AssistantEvents.TASK_ENDED.equals(kind));
+        queuedEventService.save(event);
+    }
+
+    /** She talked before, has a private chat model and is in privacy mode; a rename and a task's result came after it was turned on. */
+    private void eventsInPrivacyMode() throws Exception {
+        ((NodeServiceImpl) nodeService).setGreeting(true);
+        ChatMessage earlier = new ChatMessage();
+        earlier.setJoi(joi);
+        earlier.setType(ChatMessageType.USER);
+        earlier.setSentAt(java.util.Date.from(Instant.now().minus(java.time.Duration.ofMinutes(3))));
+        earlier.setInput("Hi");
+        earlier.setResponse("Hello.");
+        chatMessageService.save(earlier);
+        com.github.enerccio.llm.commons.domain.model.impl.OpenAICompatible local = createAI();
+        com.github.enerccio.joi.domain.components.TextModelTypes.set(local, java.util.Set.of(com.github.enerccio.joi.domain.collections.TextLLMType.CHAT));
+        com.github.enerccio.joi.domain.components.PrivateModel.set(local, true);
+        aiService.save(local);
+        queued(AssistantEvents.TASK_ENDED, "Your early task is finished.", null);
+        Thread.sleep(20);
+        privacyService.set(joi, true, com.github.enerccio.joi.domain.service.PrivacyService.By.USER, null);
+        Thread.sleep(20);
+        queued(JoiEvents.RENAMED, "You are now called Kairo.", "{\"from\":\"Mira\",\"to\":\"Kairo\"}");
+        queued(AssistantEvents.TASK_ENDED, "Your secret task is finished.", null);
+    }
+
+    @Test
+    void whatWaitedIsToldAgainWhenPrivacyModeIsLeftWhileSheGreets() throws Exception {
+        eventsInPrivacyMode();
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Welcome back!").waitFor(gate), MockLLMResponse.text("Kairo, then."));
+
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.19");
+        node.next("welcome");
+        node.manifest(1);
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        // her private turn is being written as the user leaves the mode
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        node.frame("privacy", null, "{\"on\": false}");
+        gate.countDown();
+        node.next("done");
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("events_waited");
+        node.next("done");
+
+        List<ChatMessage> latest = chatMessageService.findLatest(joi, 10);
+        ChatMessage again = latest.stream().filter(message -> "node.events_waited".equals(message.getEventKind())).findFirst().orElseThrow();
+        ChatMessage greeted = latest.stream().filter(message -> "node.connected".equals(message.getEventKind())).findFirst().orElseThrow();
+        assertThat(greeted.isPrivateMode()).isTrue();
+        assertThat(greeted.getInput()).contains("Your early task").contains("Kairo").contains("Your secret task");
+        // public now: what happened to her, not the greeting, nor the result that came in privacy mode
+        assertThat(again.isPrivateMode()).isFalse();
+        assertThat(again.getInput()).contains("Your early task is finished.").contains("You are now called Kairo.")
+                .doesNotContain("secret").doesNotContain("is back with you");
+        assertThat(llm.getCompletionRequests().getLast().getRawBody()).doesNotContain("Your secret task");
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).as("told again once").hasSize(2);
+    }
+
+    @Test
+    void sheGreetsAgainWhenHerPrivateGreetingIsStoppedAsPrivacyModeIsLeft() throws Exception {
+        eventsInPrivacyMode();
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Never said.").waitFor(gate), MockLLMResponse.text("Welcome back, Kairo here."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.19");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("turn");
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        node.frame("privacy", null, "{\"on\": false}");
+        node.frame("stop", null, null);
+        assertThat(node.next("error").getAsJsonObject("data").get("code").getAsString()).isEqualTo("stopped");
+        gate.countDown();
+        node.next("done");
+        ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(greeted.isPrivateMode()).isFalse();
+        assertThat(greeted.getInput()).contains("Your early task is finished.").contains("You are now called Kairo.").contains("is back with you")
+                .doesNotContain("secret");
+        // the private result was told nobody: it waits
+        assertThat(queuedEventService.findWaiting(joi)).extracting(QueuedEvent::getText).containsExactly("Your secret task is finished.");
+    }
+
+    @Test
+    void whatAStoppedGreetingDidNotTellIsToldAfterHerNextTurn() throws Exception {
+        eventsInPrivacyMode();
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Never said.").waitFor(gate), MockLLMResponse.text("Hello."), MockLLMResponse.text("Kairo, yes."));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.19");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("turn");
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        node.frame("stop", null, null);
+        node.next("error");
+        gate.countDown();
+        // not asked again by itself, and the user sees what she missed
+        Thread.sleep(600);
+        assertThat(queuedEventService.findWaiting(joi)).hasSize(3);
+        assertThat(llm.getCompletionRequests()).hasSize(1);
+        node.frame("say", "t1", "{\"text\": \"Hi\", \"speak\": false}");
+        node.next("done");
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("events_waited");
+        node.next("done");
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getInput()).contains("You are now called Kairo.")
+                .contains("Your secret task is finished.").doesNotContain("is back with you");
+    }
+
+    @Test
+    void aStoppedGreetingIsGivenWhenPrivacyModeIsLeftLater() throws Exception {
+        eventsInPrivacyMode();
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Never said.").waitFor(gate), MockLLMResponse.text("Welcome back!"));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.23");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("turn");
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        node.frame("stop", null, null);
+        node.next("error");
+        gate.countDown();
+        Thread.sleep(500);
+        node.frame("privacy", null, "{\"on\": false}");
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        node.next("done");
+        ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(greeted.isPrivateMode()).isFalse();
+        assertThat(greeted.getInput()).contains("You are now called Kairo.").contains("is back with you").doesNotContain("secret");
+    }
+
+    @Test
+    void sheFinishesHerGreetingWhenItsNodeIsGoneAndTheNodeThatIsBackIsToldToReadIt() throws Exception {
+        eventsInPrivacyMode();
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(600_000L);
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Welcome back!").waitFor(gate));
+        Node lost = phone(false);
+        lost.next("turn");
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        // she has only thought so far
+        nodeService.closed(lost.session);
+        Node back = phone(true);
+        Thread.sleep(400);
+        gate.countDown();
+        assertThat(back.next("event").getAsJsonObject("data").get("name").getAsString()).isEqualTo("history");
+        ChatMessage greeted = chatMessageService.findLatest(joi, 1).getFirst();
+        assertThat(greeted.getEventKind()).isEqualTo("node.connected");
+        assertThat(greeted.getResponse()).isEqualTo("Welcome back!");
+        assertThat(queuedEventService.findWaiting(joi)).isEmpty();
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).as("greeted once").hasSize(1);
+    }
+
+    @Test
+    void theUserAsksHerToGreetThem() throws Exception {
+        eventsInPrivacyMode();
+        privacyService.set(joi, false, com.github.enerccio.joi.domain.service.PrivacyService.By.USER, null);
+        ((NodeServiceImpl) nodeService).setGreeting(false);
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Kairo."), MockLLMResponse.text("Hello again!").waitFor(gate));
+        assertThat(nodeService.greet(joi)).isEqualTo(NodeService.Greet.NO_NODE);
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.23");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("done");
+        queued(JoiEvents.MOOD_CHANGED, "You are happy now.", null);
+        node.frame("greet", "g1", null);
+        assertThat(node.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        await(() -> llm.getCompletionRequests().size() == 2);
+        node.frame("greet", "g2", null);
+        JsonObject busy = node.next("error");
+        assertThat(busy.get("ref").getAsString()).isEqualTo("g2");
+        assertThat(busy.getAsJsonObject("data").get("code").getAsString()).isEqualTo("conflict");
+        assertThat(nodeService.greet(joi)).isEqualTo(NodeService.Greet.BUSY);
+        gate.countDown();
+        node.next("done");
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getInput()).contains("You are happy now.").contains("is back with you");
+        // the result that came in privacy mode waits until she is in it
+        assertThat(queuedEventService.findWaiting(joi)).extracting(QueuedEvent::getText).containsExactly("Your secret task is finished.");
+    }
+
+    /** A phone's connection, its manifest sent. */
+    private Node phone(boolean resumed) throws Exception {
+        Node node = connect("Bearer " + token);
+        node.frame("hello", "h1", "{\"protocol\": \"1.23\", \"nodeId\": \"p1\", \"name\": \"phone\", \"kind\": \"phone\", \"software\": \"test\", \"joi\": \""
+                + joi.getUuid() + "\", \"parts\": [\"tools\"]" + (resumed ? ", \"resumed\": true" : "") + "}");
+        node.next("welcome");
+        node.manifest(1);
+        return node;
+    }
+
+    @Test
+    void aPhoneLostWithItsGreetingStoppedIsGreetedWhenItComesBack() throws Exception {
+        eventsInPrivacyMode();
+        ((NodeServiceImpl) nodeService).setReturnWindowOverride(600_000L);
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        llm.enqueue(MockLLMResponse.text("Never said.").waitFor(gate), MockLLMResponse.text("Welcome back!"));
+        Node lost = phone(false);
+        lost.next("turn");
+        await(() -> !llm.getCompletionRequests().isEmpty());
+        lost.frame("stop", null, null);
+        lost.next("error");
+        gate.countDown();
+        nodeService.closed(lost.session);
+
+        Node back = phone(true);
+        assertThat(back.next("turn").getAsJsonObject("data").get("cause").getAsString()).isEqualTo("connected");
+        back.next("done");
+        assertThat(chatMessageService.findLatest(joi, 1).getFirst().getInput()).contains("You are now called Kairo.").contains("is back with you");
+        nodeService.closed(back.session);
+
+        // greeted now: coming back again is nothing new
+        phone(true);
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).hasSize(2);
+    }
+
+    @Test
+    void whatWaitedIsToldOnceWhenPrivacyModeStaysOn() throws Exception {
+        eventsInPrivacyMode();
+        llm.enqueue(MockLLMResponse.text("Welcome back!"));
+        Node node = connect("Bearer " + token);
+        node.hello("n1", "desk", joi.getUuid(), "1.19");
+        node.next("welcome");
+        node.manifest(1);
+        node.next("turn");
+        node.next("done");
+        Thread.sleep(600);
+        assertThat(llm.getCompletionRequests()).hasSize(1);
+    }
+
+    private static void await(java.util.function.BooleanSupplier until) throws InterruptedException {
+        long end = System.currentTimeMillis() + 20_000;
+        while (!until.getAsBoolean()) {
+            assertThat(System.currentTimeMillis()).as("it happens in time").isLessThan(end);
+            Thread.sleep(20);
+        }
     }
 
     @Test

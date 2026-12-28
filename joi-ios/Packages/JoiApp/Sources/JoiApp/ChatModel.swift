@@ -240,6 +240,29 @@ public final class ChatModel: AvatarOutput {
         }
     }
 
+    /// Whether there is something of hers to stop: a turn that runs, or her voice.
+    public var canStop: Bool { status == .connected && (runningTurn != nil || avatarState == .talking) }
+
+    /// The user stops her: her voice at once, and the turn that runs (what it did not say is dropped; a stopped greeting stays due).
+    public func stopHer() async {
+        stopSpeaking()
+        guard let turn = runningTurn else { return }
+        do {
+            try await link.send(Frame.stop(Stop(turn: turn)))
+        } catch {
+            messages.append(ChatMessage(role: .error, text: "Not stopped: \(Self.describe(error))"))
+        }
+    }
+
+    /// The user asks her to greet them, with every event that waits for her (since 1.23): the server starts the turn.
+    public func greetMe() async {
+        do {
+            try await link.send(Frame.greet())
+        } catch {
+            messages.append(ChatMessage(role: .error, text: "She was not asked: \(Self.describe(error))"))
+        }
+    }
+
     private func endOutfit(_ ref: String?, failure: String?) {
         guard let ref, ref == outfitRef else { return }
         outfitRef = nil
@@ -537,6 +560,11 @@ public final class ChatModel: AvatarOutput {
         case .event(let event):
             // her body was read again: the outfit is on
             if event.name == "body" { endOutfit(outfitRef, failure: nil) }
+            // a turn this phone left running is stored now
+            if event.name == "history" {
+                missedTurn = true
+                catchUpMissed()
+            }
             onServerEvent?(event.name)
         case .task(let task):
             take(task)
@@ -571,7 +599,7 @@ public final class ChatModel: AvatarOutput {
 
     public func failed(turn: String?, error: ApiError) {
         finish(turn)
-        messages.append(ChatMessage(role: .error, text: error.message))
+        messages.append(error.code == "stopped" ? ChatMessage(role: .note, text: "Stopped") : ChatMessage(role: .error, text: error.message))
     }
 
     public func state(_ state: AvatarDirector.State) {

@@ -13,6 +13,7 @@ public sealed interface NodeFrameData {
     public data class Manifest(val data: io.github.enerccio.joi.protocol.Manifest) : NodeFrameData
     public data class Say(val data: io.github.enerccio.joi.protocol.Say) : NodeFrameData
     public data class Stop(val data: io.github.enerccio.joi.protocol.Stop) : NodeFrameData
+    public data object Greet : NodeFrameData
     public data class Display(val data: io.github.enerccio.joi.protocol.Display) : NodeFrameData
     public data class Part(val data: io.github.enerccio.joi.protocol.PartSwitch) : NodeFrameData
     public data class Outfit(val data: io.github.enerccio.joi.protocol.OutfitSwitch) : NodeFrameData
@@ -54,6 +55,7 @@ public fun Frame.typedData(): NodeFrameData = when (type) {
     "manifest" -> NodeFrameData.Manifest(decodeData(Manifest.serializer()))
     "say" -> NodeFrameData.Say(decodeData(Say.serializer()))
     "stop" -> NodeFrameData.Stop(decodeData(Stop.serializer()))
+    "greet" -> NodeFrameData.Greet
     "display" -> NodeFrameData.Display(decodeData(Display.serializer()))
     "part" -> NodeFrameData.Part(decodeData(PartSwitch.serializer()))
     "outfit" -> NodeFrameData.Outfit(decodeData(OutfitSwitch.serializer()))
@@ -104,6 +106,10 @@ public fun Frame.Companion.say(data: Say, id: String? = null, ref: String? = nul
 /** A `stop` frame. */
 public fun Frame.Companion.stop(data: Stop, id: String? = null, ref: String? = null): Frame =
     Frame(type = "stop", id = id, ref = ref, data = encodeData(Stop.serializer(), data))
+
+/** A `greet` frame. */
+public fun Frame.Companion.greet(id: String? = null, ref: String? = null): Frame =
+    Frame(type = "greet", id = id, ref = ref)
 
 /** A `display` frame. */
 public fun Frame.Companion.display(data: Display, id: String? = null, ref: String? = null): Frame =

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Joi node WebSocket
-  version: "1.22"
+  version: "1.23"
   description: |
     The live connection between a node and a Joi server: who the node is, the tools it offers and their calls, the
     user talking to her through it and her answer in text and speech, approvals, and what changes on the server. The
@@ -38,7 +38,11 @@ info:
          is an `error` `no_vision` and nothing is stored. `stop` stops a turn of this node (barge-in). The server may
          start a turn itself with `turn` (its id and the cause: `first_boot` when she wakes up for the very first
          time, `connected` when the user is back, sent after the manifest, but not for a `hello` with `resumed`, nor for a phone back within its window); her answer
-         follows the same way.
+         follows the same way. A turn goes on when its node disconnects, and its reply is in the history then; only a stop ends it. A greeting that
+         was stopped or failed stays due: when the user leaves privacy mode the server starts it then, and a `say` drops it.
+       - **Greet me** (since 1.23). The node sends `greet` (no data) when the user asks her to greet them: the server starts the turn (`turn` with the
+         cause `connected`, or `first_boot`), told with every event that waits for her. While a turn of the node runs it is answered by `error`
+         `conflict`, without a chat model by `error` `no_model`, with the frame's id. An older server answers nothing.
        - **Where she is shown** (since 1.4). The node sends `display` when the user moves her onto a Looking Glass or
          back into the node's window; the server starts her turn about it (`turn` with the cause
          `looking_glass_entered` or `looking_glass_exited`), so she can react. A node that shows her there as it starts
@@ -130,7 +134,8 @@ info:
          answers at once (`ok`: the user was shown it), without waiting for the user. When the user takes it, the node downloads
          it from `path` (relative to the server's address, `GET /api/v1/jois/{id}/offers/{offer}` of the HTTP API, with the same
          credentials) and saves it where the user chooses; a dismissed offer downloads nothing.
-       - **Events.** The server sends `event` when something the node may show changed (`body`, `joi`).
+       - **Events.** The server sends `event` when something the node may show changed (`body`, `joi`; `history` since 1.23: a turn that
+         went on after the node lost its connection is stored now, sent to the connection that followed).
        - **Heartbeat.** Either side sends `ping` (with an `id`); the other answers `pong` with that `ref`. Send a
          frame at least every `welcome.heartbeatSeconds`; a connection silent for twice that is closed.
 
@@ -206,6 +211,7 @@ channels:
       manifest: { $ref: "#/components/messages/manifest" }
       say: { $ref: "#/components/messages/say" }
       stop: { $ref: "#/components/messages/stop" }
+      greet: { $ref: "#/components/messages/greet" }
       display: { $ref: "#/components/messages/display" }
       outfit: { $ref: "#/components/messages/outfit" }
       part: { $ref: "#/components/messages/part" }
@@ -243,6 +249,7 @@ operations:
       - { $ref: "#/channels/node/messages/manifest" }
       - { $ref: "#/channels/node/messages/say" }
       - { $ref: "#/channels/node/messages/stop" }
+      - { $ref: "#/channels/node/messages/greet" }
       - { $ref: "#/channels/node/messages/display" }
       - { $ref: "#/channels/node/messages/part" }
       - { $ref: "#/channels/node/messages/outfit" }
@@ -307,6 +314,10 @@ components:
       name: stop
       summary: Stop a turn of this node
       payload: { $ref: "#/components/schemas/stopFrame" }
+    greet:
+      name: greet
+      summary: The user asks her to greet them, with what waits for her (since 1.23)
+      payload: { $ref: "#/components/schemas/greetFrame" }
     display:
       name: display
       summary: She is shown elsewhere now (a Looking Glass, or back in the window); since 1.4
@@ -446,6 +457,10 @@ components:
         - $ref: "schemas/Frame.schema.json"
         - properties: { type: { const: stop }, data: { $ref: "schemas/Stop.schema.json" } }
           required: [ data ]
+    greetFrame:
+      allOf:
+        - $ref: "schemas/Frame.schema.json"
+        - properties: { type: { const: greet }, data: { type: "null" } }
     displayFrame:
       allOf:
         - $ref: "schemas/Frame.schema.json"

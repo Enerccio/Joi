@@ -539,6 +539,32 @@ struct FakeHistory: HistorySource {
         #expect(!chat.privacyOn)
     }
 
+    @Test func sheIsStoppedAndAskedToGreetTheUser() async throws {
+        let chat = model(withSpeech: false)
+        await chat.start()
+        #expect(!chat.canStop)
+        chat.apply(frame(nil, .turn(TurnStart(turn: "s-1", cause: "connected"))))
+        #expect(chat.canStop)
+        await chat.stopHer()
+        #expect(link.sentFrames.last?.type == "stop")
+        chat.apply(frame("s-1", .error(ApiError(code: "stopped", message: "The turn was stopped"))))
+        #expect(!chat.canStop)
+        #expect(chat.messages.last?.role == .note && chat.messages.last?.text == "Stopped")
+        await chat.greetMe()
+        #expect(link.sentFrames.last?.type == "greet")
+    }
+
+    @Test func aTurnThatWentOnWithoutThePhoneIsReadWhenTheServerSaysItIsStored() async throws {
+        let date = Date()
+        let greeting = ChatEntry(id: "m2", sentAt: date, type: "event", event: "node.connected", reply: "Welcome back!")
+        let history = ChangingHistory([ChatHistory(messages: [], more: false), ChatHistory(messages: [greeting], more: false)])
+        let chat = ChatModel(joiID: "j1", joiName: "Joi", history: history, link: link)
+        await chat.start()
+        chat.apply(frame(nil, .event(ServerEvent(name: "history", at: date))))
+        for _ in 0..<100 where chat.messages.last?.text != "Welcome back!" { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(chat.messages.map(\.text) == ["Connected", "Welcome back!"])
+    }
+
     @Test func herRefusalIsTheAnswer() async throws {
         let chat = model(withSpeech: false)
         await chat.start()

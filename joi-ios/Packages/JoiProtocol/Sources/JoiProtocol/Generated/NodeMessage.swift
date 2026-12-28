@@ -4,13 +4,14 @@
 
 import Foundation
 
-/// The types of frames: node to server (hello, manifest, say, stop, display, part, tool_progress, tool_result, approval) and server to node (welcome, turn, animation, mood, stance, expression, part_kept, part_refused, reasoning, text, tool, reply, audio, done, tool_call, tool_cancel, event, error); ping, pong and privacy both ways.
+/// The types of frames: node to server (hello, manifest, say, stop, greet, display, part, tool_progress, tool_result, approval) and server to node (welcome, turn, animation, mood, stance, expression, part_kept, part_refused, reasoning, text, tool, reply, audio, done, tool_call, tool_cancel, event, error); ping, pong and privacy both ways.
 public enum NodeMessage: Hashable, Sendable, RawRepresentable, Codable {
     case hello
     case welcome
     case manifest
     case say
     case stop
+    case greet
     case display
     case part
     case outfit
@@ -49,6 +50,7 @@ public enum NodeMessage: Hashable, Sendable, RawRepresentable, Codable {
         case "manifest": self = .manifest
         case "say": self = .say
         case "stop": self = .stop
+        case "greet": self = .greet
         case "display": self = .display
         case "part": self = .part
         case "outfit": self = .outfit
@@ -88,6 +90,7 @@ public enum NodeMessage: Hashable, Sendable, RawRepresentable, Codable {
         case .manifest: return "manifest"
         case .say: return "say"
         case .stop: return "stop"
+        case .greet: return "greet"
         case .display: return "display"
         case .part: return "part"
         case .outfit: return "outfit"
@@ -121,7 +124,7 @@ public enum NodeMessage: Hashable, Sendable, RawRepresentable, Codable {
     }
 
     /// The values of this version.
-    public static let known: [NodeMessage] = [.hello, .welcome, .manifest, .say, .stop, .display, .part, .outfit, .partKept, .partRefused, .animation, .mood, .stance, .privacy, .expression, .log, .task, .turn, .reasoning, .text, .tool, .reply, .audio, .done, .toolCall, .toolProgress, .toolResult, .toolCancel, .approval, .event, .ping, .pong, .error]
+    public static let known: [NodeMessage] = [.hello, .welcome, .manifest, .say, .stop, .greet, .display, .part, .outfit, .partKept, .partRefused, .animation, .mood, .stance, .privacy, .expression, .log, .task, .turn, .reasoning, .text, .tool, .reply, .audio, .done, .toolCall, .toolProgress, .toolResult, .toolCancel, .approval, .event, .ping, .pong, .error]
 
     public init(from decoder: Decoder) throws {
         self.init(rawValue: try decoder.singleValueContainer().decode(String.self))

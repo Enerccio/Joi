@@ -5,6 +5,7 @@ import io.github.enerccio.joi.app.body.AvatarDirector
 import io.github.enerccio.joi.app.core.AppModel
 import io.github.enerccio.joi.app.core.ChatMessage.Role
 import io.github.enerccio.joi.app.core.ChatModel
+import io.github.enerccio.joi.app.core.ChatMessage
 import io.github.enerccio.joi.app.core.HistorySource
 import io.github.enerccio.joi.app.core.ImagePreparing
 import io.github.enerccio.joi.app.core.MemorySettings
@@ -553,6 +554,42 @@ class ChatModelTest {
         val (answer, id) = startSwitch(chat)
         chat.apply(frame(id, NodeFrameData.PartRefused(PartRefused(part = "mesh:Hat", state = "off", reason = "Not in front of you."))))
         assertEquals(ChatModel.PartAnswer.Refused("Not in front of you."), answer.await())
+    }
+
+    @Test fun sheIsStoppedAndAskedToGreetTheUser() = runTest {
+        val link = FakeLink()
+        val chat = ChatModel(backgroundScope, "j1", "Joi", FakeHistory(), link)
+        chat.start()
+        assertFalse(chat.canStop)
+        chat.apply(frame(null, NodeFrameData.Turn(TurnStart(turn = "s-1", cause = "connected"))))
+        assertTrue(chat.canStop)
+        chat.stopHer()
+        assertEquals("stop", link.sentFrames.last().type)
+        chat.apply(frame("s-1", NodeFrameData.Error(ApiError(code = "stopped", message = "The turn was stopped"))))
+        assertFalse(chat.canStop)
+        assertEquals("Stopped", chat.messages.last().text)
+        assertEquals(ChatMessage.Role.NOTE, chat.messages.last().role)
+        chat.greetMe()
+        assertEquals("greet", link.sentFrames.last().type)
+    }
+
+    @Test fun aTurnThatWentOnWithoutThePhoneIsReadWhenItIsStored() = runTest {
+        val pages = ArrayDeque(listOf(
+            ChatHistory(emptyList(), more = false),
+            ChatHistory(emptyList(), more = false),
+            ChatHistory(listOf(ChatEntry(id = "m1", sentAt = Instant.now(), type = "user", text = "Explain", reply = "The whole answer.")), more = false),
+        ))
+        val history = object : HistorySource by FakeHistory() {
+            override suspend fun history(joi: String, limit: Int, before: String?): ChatHistory = pages.removeFirst()
+        }
+        val chat = ChatModel(backgroundScope, "j1", "Joi", history, FakeLink())
+        chat.start()
+        chat.send("Explain")
+        chat.apply(NodeConnection.Event.Retrying(1))
+        chat.apply(NodeConnection.Event.Reconnected(welcome("s2")))
+        testScheduler.advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals(listOf("Explain", "The whole answer."), chat.messages.map { it.text })
     }
 
     @Test fun privacyModeIsSwitchedThroughTheServerAndShownAsItSays() = runTest {

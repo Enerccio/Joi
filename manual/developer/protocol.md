@@ -49,7 +49,7 @@ The records use Gson only. **A change of the API changes the schema, the record 
 
 ## Versioning
 
-`CoreProtocol.VERSION` is `major.minor` (now 1.22), one for the HTTP API and the node WebSocket: the core says it in `GET /api/v1`, the node socket in the handshake, and `JoiProtocol.VERSION` is it. So an
+`CoreProtocol.VERSION` is `major.minor` (now 1.23), one for the HTTP API and the node WebSocket: the core says it in `GET /api/v1`, the node socket in the handshake, and `JoiProtocol.VERSION` is it. So an
 addition of the assistant raises it in the core too, with the `version` of both OpenAPI documents. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
@@ -110,6 +110,10 @@ back, and without a private chat model it gets `error` `conflict` with the frame
 **Private tools (1.20).** A tool of the manifest may have `privateOnly` (`ToolDefinition.privateOnly`, `isPrivateOnly()`; leave it out for
 no): the user marked it private on the node. `NodeServiceImpl` offers it only in a private turn (privacy mode on, `TurnProperties.privateTurn`). A
 node older than 1.20 sends none. See [Server tools → Private tools](tools.md#private-tools).
+
+**Greet me, and turns that outlive a connection (1.23).** The node frame `greet` (no data) asks her to greet the user with every event that waits; the
+answer is a `turn` (cause `connected` or `first_boot`), or `error` `conflict` while a turn of the node runs, `no_model` without a chat model. A server older than 1.23
+does not know the frame. The `event` `history` tells a node that is back that the turn it left running is stored: read `GET .../messages` again.
 
 **A file for the user (1.22).** The well-known node tool `offer_file` takes a `FileOffer` (`protocol/node/FileOffer`, `FileOffer.TOOL`):
 the server calls it for her function `offer_file` and the node answers at once. The node downloads `FileOffer.path`

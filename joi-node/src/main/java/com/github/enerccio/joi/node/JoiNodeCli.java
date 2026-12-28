@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * The node in a terminal: logs in to the server (a token in {@code JOI_TOKEN}, the device grant, or none when the
  * server runs without auth), picks her (the one chosen last, else asks), downloads her body's files into the cache,
  * connects and chats in text. What her body would play is printed ({@link AvatarDirector}); a non-looping animation
- * is taken as played after a moment. Commands: {@code /stop}, {@code /sleep}, {@code /quit}, {@code /private on|off} (privacy mode,
+ * is taken as played after a moment. Commands: {@code /stop}, {@code /greet} (she greets the user, with the events that wait), {@code /sleep}, {@code /quit}, {@code /private on|off} (privacy mode,
  * shown when it changes); and for a task of hers
  * that waits for the user's answer ({@code task} frame): {@code /yes}, {@code /always} (the tool from now on, kept by
  * the server) and {@code /no [reason]}, which answer the oldest question; {@code /tasks} lists her tasks, {@code /auto}
@@ -289,6 +289,11 @@ public final class JoiNodeCli {
                     return;
                 }
                 case "/stop" -> socket.stop(null);
+                case "/greet" -> {
+                    if (!socket.greet()) {
+                        out.println("[not connected]");
+                    }
+                }
                 case "/private", "/private on" -> socket.privacy(true);
                 case "/private off" -> socket.privacy(false);
                 case "/yes", "/no", "/session" -> {
