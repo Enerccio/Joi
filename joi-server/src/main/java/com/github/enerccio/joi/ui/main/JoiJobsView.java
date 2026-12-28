@@ -15,6 +15,7 @@ import com.github.enerccio.llm.commons.utils.BuildInfo;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,9 +27,10 @@ import org.springframework.beans.factory.annotation.Configurable;
  * nothing to other users; the history of the jobs is in the Administration part.
  * <p>
  * The platform's {@code JobsView} is abstract and has no route; this page is Joi's own, with the assistants under the
- * platform's list.
+ * platform's list. On a phone its tables are cards, as those of the workspace ({@code joi-phone.js}).
  */
 @Route(JoiJobsView.PATH)
+@JsModule("./joi-phone.js")
 @Configurable(preConstruction = true)
 public class JoiJobsView extends LoginCheckRoute {
 

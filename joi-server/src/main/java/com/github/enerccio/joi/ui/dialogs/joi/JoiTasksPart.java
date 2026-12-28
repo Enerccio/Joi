@@ -113,6 +113,9 @@ public class JoiTasksPart implements JoiDialogPart {
         cancelButton = new Button(loc.getValue(L.LABEL_CANCEL), Solid.STOP.create(), e ->
                 ConfirmDialog.show(loc.getValue(A_L.MSG_CONFIRM_CANCEL_TASK), this::cancel));
         Button autoApproved = new Button(loc.getValue(A_L.LABEL_AUTO_APPROVED), Solid.LIST.create(), e -> showAutoApproved());
+        for (Button button : List.of(approveButton, approveAllButton, denyButton, cancelButton)) {
+            button.addClassName(JoiCssStyles.SELECTION_BUTTON);
+        }
         HorizontalLayout buttons = new HorizontalLayout(approveButton, approveAllButton, denyButton, cancelButton, autoApproved);
         buttons.setWidthFull();
         buttons.setWrap(true);

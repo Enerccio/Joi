@@ -456,6 +456,10 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
 
 ### UI (Vaadin)
 
+- **On a phone (built):** every screen of the workspace and every dialog works in a window 375 pixels wide; below 768 pixels the layout is the narrow
+  one. The tabs of the side open over the content from a button (`SideMenu`), a dialog has the whole screen, rows wrap, the 3D preview stands above the
+  fields, and a table is a list of cards (title, "label: value", buttons), made of the same `Grid` by a script and the stylesheet (`joi-phone.js`), so no
+  screen has a second version for the phone.
 - **Jois (built):** the first tab of the workspace (its icon: a hologram of a woman on a projector plate). A table of
   the user's assistants with their name and when they last chatted, Open and Delete; *Create Joi* (on the right, like
   Marginalia's *Add Book*) asks for a name, prefilled with the one of the User Settings (else the default). Open shows

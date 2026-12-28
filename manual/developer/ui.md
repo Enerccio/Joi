@@ -16,6 +16,7 @@ covers:
   - joi-core/src/main/java/com/github/enerccio/joi/defaults
   - joi-server/src/main/java/com/github/enerccio/joi/defaults
   - joi-core/src/main/resources/META-INF/frontend/styles
+  - joi-core/src/main/resources/META-INF/frontend/joi-phone.js
   - joi-server/src/main/frontend/styles
 verified: 1e50487
 ---
@@ -85,6 +86,13 @@ writes only those, so one part never erases another's. `AppSettingsPartsTest` co
   [The core](core.md#working-on-it).
 - Scripts are in one JavaScript library class, `ui/JoiJavascriptLibrary`.
 - Dialogs have focus and keyboard submit. Text areas for prompts expand (`ui/widgets/PromptAreas`, the platform's `ResizableTextArea`).
+- **Every screen works at 375 pixels.** The narrow layout is one breakpoint, `@media (max-width: 767px)` in `joi-styles.css`; look at a new screen at that
+  width. What it does by itself: `ui/widgets/SideMenu` (the button that opens the tabs of an `HTabSheet` over the content), dialogs over the whole screen, a
+  `HorizontalLayout` in the content or a dialog that wraps, fields no wider than the window, `EditorSplit` with its preview above the fields.
+- A `Grid` is a list of cards there. `joi-phone.js` (`SideMenu` and `JoiJobsView` bring it) marks the cells of every grid of the page with parts and puts the
+  header of the column into `data-label`; the stylesheet draws them. So give a column of values a header and leave the header of the buttons empty. The title of
+  a card is the first column with a header; name another with `JoiJavascriptLibrary.phoneTitle(grid, header)`. No column has to be hidden or left out in Java.
+- A button that acts on chosen rows gets `JoiCssStyles.SELECTION_BUTTON`: disabled, it is not shown on a phone.
 - The model and body dialogs split the editing side and a 3D preview with `ui/widgets/EditorSplit`; where the divider is left is kept in the
   browser per dialog.
 
