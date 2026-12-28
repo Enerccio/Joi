@@ -19,27 +19,39 @@ its kind. She reads it as something that happened, and may answer in her own wor
 | `body.outfit_changed` | you put an outfit on her |
 | `body.added` | a new body or outfit exists (told once, when you close the body dialog) |
 | `body.described` | you used a new description for a model of hers |
-| `task.finished`, `task.failed`, `task.denied` | a task she started ended |
+| `node.task_ended`, `task.ended` | a task she started ended: done, failed, denied or cancelled (`task.ended` while it waits for a node) |
 | `node.first_boot` | she woke up for the first time on a node |
 | `node.connected` | you came back to her on a node |
 | `node.looking_glass_entered`, `node.looking_glass_exited` | you moved her onto the Looking Glass or back |
 | `node.server_restarted` | a node connected again after the server was down |
+| `mood.changed` | you chose her mood in the Joi dialog (her own `set_mood` is not told to her) |
 | `node.part_switched` | you changed a part of her on a node |
+| `alert.went_off` | an [alert](alerts.md) she set went off: her note and what her function answered |
+| `extension.<extension>.<kind>` | an [extension](../extensions/index.md) told her something |
 
 Changes in her setup are staged: you save, and she gets one event of what changed, not one per field.
 
 ## When no node is connected
 
 An event that happens while she cannot take it (every node is shut down and you add an outfit in the browser) is kept. When a
-node of hers connects, the waiting events go to her after the greeting, in the order they happened, in **one turn**, so she
-can still react ("oh, a new outfit?"). They are merged first:
+node of hers connects, the waiting events go to her with her greeting, in the order they happened, in **one turn**, so she
+can still react ("oh, a new outfit?") and greets you once. They are merged first:
 
 - a part switched again and again is one event from the first state to the last; one that ended where it began is dropped;
 - a name, her personality or her voice changed several times is the steps in a row, or nothing if the value came back;
+- her mood changed several times is the steps in a row, or nothing if it came back;
 - a body described again, an outfit put on again: the last one;
 - an event about a body that is gone, and any older than a week, is dropped (a task's result is always told).
+
+### The Events tab
+
+The **Events** tab of her dialog lists the events that wait for her, in the order she will be told them: the oldest first. Each
+card shows the kind, the text she will read and when it happened. The trash button deletes an event after you confirm: she is never
+told it. The list is read again each time you open the tab.
 
 ## The texts
 
 What she is told is made from templates you can change: see [Persona and personality](persona.md). The greeting when you come
-back, her first waking up, the Looking Glass events and the server-restarted event each have one.
+back, her first waking up, the Looking Glass events and the server-restarted event each have one; so has what an extension tells her
+(*Extension reports*: the extension's name and its report, marked as data). The greeting knows how
+long you were away and the times: when you last talked and when you are back, so she can tell a night's sleep from a lunch break.

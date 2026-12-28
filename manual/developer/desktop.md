@@ -4,16 +4,18 @@ icon: desktop-download
 order: 770
 covers:
   - joi-desktop
+  - tools/upgrade_mac_client.sh
+  - joi-client
+  - tools/MakeIcons.java
+  - joi-server/src/main/webapp/icons/joi.svg
   - pom.xml
   - .github/workflows/desktop.yml
-  - joi-server/src/main/java/com/github/enerccio/joi/api/ApiConfiguration.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApi.java
-  - joi-server/src/main/java/com/github/enerccio/joi/api/JoiApiServlet.java
-  - joi-server/src/main/java/com/github/enerccio/joi/domain/service/impl/AccessTokenServiceImpl.java
+  - joi-server/src/main/resources/META-INF/spring/container-config.xml
+  - joi-core/src/main/java/com/github/enerccio/joi/api/JoiApiServlet.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/local
   - joi-node/src/main/java/com/github/enerccio/joi/node/LocalMode.java
   - joi-node/src/main/java/com/github/enerccio/joi/node/NodeInstance.java
-verified: 233b1b7
+verified: 474d461
 ---
 
 # The desktop app
@@ -26,8 +28,8 @@ there). It is not in the default reactor: the root POM's profile `desktop` adds 
 mvn -B -DskipTests -Pfx,production,desktop package -pl joi-desktop -am
 ```
 
-`fx` compiles the node's JavaFX app and brings its dependencies and the renderer page (npm; `-Dnpm.mode=--prefer-offline` lets it use the network, the
-default `--offline` is the development machine's), `production` builds the frontend bundle into the WAR. Add `-Ddesktop.skipInstaller=true` to leave out
+`fx` compiles the node's JavaFX app and brings its dependencies and the renderer page (npm: its cache first, the network for what is missing; `-Dnpm.mode=--offline`
+stops it from downloading), `production` builds the frontend bundle into the WAR. Add `-Ddesktop.skipInstaller=true` to leave out
 the `.deb`, `.dmg` or `.msi`, `-Ddesktop.appVersion=1.2.3` for jpackage's numeric version (default `1.0.0`; a `-SNAPSHOT` is not accepted). Needs the JDK's `jlink` and
 `jpackage` (the JDK that runs Maven), and for the installers dpkg-deb and fakeroot (Linux), hdiutil (macOS) or the WiX Toolset (Windows). jlink and jpackage make a
 runtime for the OS and CPU they run on, so build on each target (`desktop.yml` does).
@@ -55,6 +57,7 @@ main class. JavaFX is loaded from the class path, which JavaFX warns about ("cla
 The natives of Chromium are `me.friwi:jcef-natives-${jcef.platform}`; the profiles `jcef-<os>-<arch>` of the root POM set `jcef.platform` from the machine (macOS arm64 and
 x64, Linux x64 and arm64, Windows x64), and `javafx.version`, `jcef.version`, `jcef.natives.version` live there too. JavaFX's own natives come with its artifacts'
 POMs. The node unpacks Chromium into its home on the first start (`fx/Chromium`), nothing is downloaded at run time.
+On Linux, Chromium needs `--no-first-run` (else its Terms of Service window takes the first start and her pane stays empty) and falls back to SwiftShader for WebGL when the GPU process fails; see `fx/` in [Writing a node](nodes.md).
 
 ## The launcher
 
@@ -80,19 +83,41 @@ the output goes to `desktop/logs/node.log`. Quit destroys the node it started.
 
 ## The server side
 
-- `ApiConfiguration.localSocket` (`joi.api.local-socket`) and `isLocalSocket(localAddress, localPort)`: a request on a Unix socket has the socket path as its local address
+- The login of clients is the platform's (see [The protocol](protocol.md#authentication)). Its `ApiConfiguration.localSocket` (`joi.api.local-socket`, the bean
+  `apiConfiguration` in `container-config.xml`) and `isLocalSocket(localAddress, localPort)`: a request on a Unix socket has the socket path as its local address
   and port -1 (checked against a real Jetty `UnixDomainServerConnector`); the path must equal the configured one.
-- `ApiCall.local` is set by `JoiApiServlet` from that, nothing the caller sends counts. `JoiApi.local` answers `POST /oauth/local` for a local call only (404 otherwise, 405 for
-  another method, 409 `no_user`) with a `LocalToken`.
-- `AccessTokenServiceImpl.issueLocal(name, clientId)` makes or renews the user's `LOCAL` token of that `clientId` (`joil_` prefix, SHA-256 of the secret, an hour, no refresh
-  token; `clientId` is an extended attribute, so no schema change), and `authenticate` accepts `joil_` tokens regardless of the administrator's switches for tokens and OAuth
+- The node streams an image to the server over the socket the same way: `UnixHttp.sendFile` writes the headers and the file with its Content-Length (no body in memory); `JoiApiServlet` passes the stream of the image upload on.
+- The platform's `OAuthServlet` decides from that whether a call is local, nothing the caller sends counts, and its `OAuthEndpoint` answers `POST /oauth/local` for a
+  local call only (404 otherwise, 405 for another method, 409 `no_user`) with a `LocalToken`.
+- `ApiKeyService.issueLocal(name, clientId)` makes or renews the user's `LOCAL` key of that `clientId` (`joil_` prefix, SHA-256 of the secret, an hour, no refresh
+  token; `clientId` is an extended attribute), and `authenticate` accepts `joil_` tokens regardless of the administrator's switches for keys and OAuth
   (they are of the computer's socket, not of the network). Access shows them as *This computer*.
 - The data folder is the trust boundary: the socket sits in a `0700` folder, and whoever can open it can read the database anyway.
+
+## The icon
+
+The icon is drawn once as an SVG, `joi-server/src/main/webapp/icons/joi.svg` (a round tile, a ring, a "J"). The web page's favicon is that file
+(`JoiAppShell` adds it with `addFavIcon`). `tools/MakeIcons.java` draws the same shapes with Java2D into `joi-desktop/src/main/icons` (`joi.png`, `joi.ico`, `joi.icns`, which
+jpackage and the tray icon use): after a change of the SVG, change the shapes there too and run `java tools/MakeIcons.java joi-desktop/src/main/icons`. `java tools/MakeIcons.java --ios joi-ios/App/Assets.xcassets/AppIcon.appiconset` writes the iOS app's
+`AppIcon.png` from the same drawing: 1024 pixels, square and opaque (the gradient to the edges; iOS rounds the corners and shows transparency as black).
+
+## The client app, and upgrading the Mac's app
+
+`joi-client` (the root POM's profile `client`) packages the node alone, for a computer whose server runs elsewhere: `JoiNode.app`, no server, WAR or Jetty (the build
+does not touch `joi-server`). Same pieces as the desktop app's node (the jars of `joi-node` and what it runs on, a jlink runtime, jpackage, the microphone sentence in
+`Info.plist`, an ad hoc signature) and the icons of `joi-desktop`; the node's home is its own, `~/.joi-client`.
+
+```bash
+mvn -B -DskipTests -Pfx,client package -pl joi-client -am     # joi-client/target/client/package/JoiNode.app
+```
+
+`tools/upgrade_mac_client.sh` builds it, stops a JoiNode that runs from `~/Applications/JoiNode.app`, replaces it and starts it; the node's home is not touched. A
+`Joi.app` of the desktop app (with the server) is left alone. The scheduled task `upgrade-joi-mac-client` of the developer's Claude runs it on demand.
 
 ## Tests and what is not tested
 
 `UnixSocketTest` (joi-node) runs `UnixHttp` and `UnixWebSocket` against a server of its own on a Unix socket (bodies of every kind, errors and timeouts, header injection, a
-WebSocket exchange with fragments, ping, long frames, the close handshake); `JoiApiTest` covers `/oauth/local` and `isLocalSocket`. Tried by hand on macOS arm64 against the
+WebSocket exchange with fragments, ping, long frames, the close handshake); the platform's `OAuthEndpointTest` covers `/oauth/local` and `isLocalSocket`. Tried by hand on macOS arm64 against the
 built portable folder: the server starts with both connectors, the socket answers `409 no_user` before the first account and a token after it, TCP answers 404,
-`JoiNodeCli unix:...` logs in and connects its WebSocket through Jetty, the launcher starts the JavaFX node, which signs in over the socket. The Windows and Linux builds are made and
-smoke-tested by `desktop.yml` only (the server starts, the socket and the port answer as above, both programs are in the image, the `.deb` installs and starts).
+`JoiNodeCli unix:...` logs in and connects its WebSocket through Jetty, the launcher starts the JavaFX node, which signs in over the socket. The Windows builds are made and
+smoke-tested by `desktop.yml` only (the server starts, the socket and the port answer as above, both programs are in the image, the `.deb` installs and starts). The Linux node was also run by hand on Kubuntu 26.04 arm64 (KDE Plasma on Wayland, a UTM virtual machine with virgl): built from source (`-Pfx` and the client's app-image), connected to a server on the host, her body shown and animated through SwiftShader, no Terms of Service window. The desktop app (server and node) was not run there.

@@ -23,12 +23,25 @@ public enum NodeMessage {
     DISPLAY("display", Direction.TO_SERVER, Display.class),
     /** {@link PartSwitch}: the user switched a part of her body (since 1.5); the server keeps it and starts her turn about it. */
     PART("part", Direction.TO_SERVER, PartSwitch.class),
+    /** {@link OutfitSwitch}: the user put an outfit of her body on (since 1.12); the server keeps it in the node's profile and tells her. */
+    OUTFIT("outfit", Direction.TO_SERVER, OutfitSwitch.class),
     /** {@link PartKept}: the server kept a part in the state asked for by a {@code part} with an id (since 1.5); {@code ref} is that id. */
     PART_KEPT("part_kept", Direction.TO_NODE, PartKept.class),
     /** {@link PartRefused}: she did not allow the change asked for by a {@code part} with an id (since 1.5); {@code ref} is that id. */
     PART_REFUSED("part_refused", Direction.TO_NODE, PartRefused.class),
     /** {@link PlayAnimation}: she plays an animation now (since 1.5), a function of hers. */
     ANIMATION("animation", Direction.TO_NODE, PlayAnimation.class),
+    /** {@link MoodState}: her mood now and how it shows on her face (since 1.10). */
+    MOOD("mood", Direction.TO_NODE, MoodState.class),
+    /** {@link StanceState}: the animation she holds now, looped in place of idle and talking, or none (since 1.17), a function of hers. */
+    STANCE("stance", Direction.TO_NODE, StanceState.class),
+    /** {@link ShowExpression}: she shows an expression on her face for a few seconds (since 1.15), a function of hers. */
+    EXPRESSION("expression", Direction.TO_NODE, ShowExpression.class),
+    /**
+     * {@link PrivacyState}: privacy mode, both ways (since 1.19): the server tells every node of hers after the manifest and when it
+     * changes, a node turns it on or off.
+     */
+    PRIVACY("privacy", Direction.BOTH, PrivacyState.class),
     /** {@link ChatLog}: a note in her conversation, not given to the model (since 1.6). */
     LOG("log", Direction.TO_NODE, ChatLog.class),
     /** {@link TaskInfo}: a task of hers is made or changed its status; one that {@code waits} is for the node to ask the user about (since 1.7). */

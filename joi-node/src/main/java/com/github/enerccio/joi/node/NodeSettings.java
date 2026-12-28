@@ -69,6 +69,20 @@ public final class NodeSettings {
          * ({@link ClipboardOffers}).
          */
         public String clipboard;
+        /**
+         * Whether she may offer files of her workspace on this node ({@link FileOffers}): {@code off}, or null for on (the user sees
+         * each offer and saves it or not).
+         */
+        public String files;
+        /**
+         * The pause that ends what the user says to her, in milliseconds (the voice input, DESIGN.md → Voice); null for
+         * the default of 1200.
+         */
+        public Integer voicePauseMs;
+        /**
+         * The tools of this node the user marked private ({@link NodeTool#name()}): offered only in her turns in privacy mode ({@code privateOnly} of the manifest, protocol 1.20). Null for none.
+         */
+        public java.util.List<String> privateTools;
     }
 
     /** {@code credentials.json}: the credentials of each server the node has been connected to, by its address. */

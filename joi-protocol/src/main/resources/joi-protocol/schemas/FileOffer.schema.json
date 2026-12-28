@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Enerccio/joi/protocol/v1/FileOffer.schema.json",
+  "title": "FileOffer",
+  "description": "The arguments of the node tool `offer_file` (since 1.22): a file of her workspace she offers to the user. The node shows the offer; when the user takes it, it downloads the file with its own credentials from `path` (GET /api/v1/jois/{id}/offers/{offer}) and saves it where the user chooses. The bytes never pass through the tool call.",
+  "type": "object",
+  "properties": {
+    "offer": {
+      "type": "string",
+      "description": "The offer's id, random and used once per download address."
+    },
+    "name": {
+      "type": "string",
+      "description": "The file's name, without folders: what the node suggests to save it as."
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Its size in bytes when it was offered."
+    },
+    "mimeType": {
+      "type": ["string", "null"],
+      "description": "What it is, as the server guesses from its name (application/pdf); null when it does not know."
+    },
+    "path": {
+      "type": "string",
+      "description": "Where to download it, relative to the server's address: /api/v1/jois/{id}/offers/{offer}."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Until when it can be downloaded (the administrator's setting, 24 hours by default)."
+    },
+    "note": {
+      "type": ["string", "null"],
+      "description": "What she says the file is, in a few words; null when she said nothing."
+    }
+  },
+  "required": [
+    "offer",
+    "name",
+    "size",
+    "mimeType",
+    "path",
+    "expiresAt",
+    "note"
+  ]
+}

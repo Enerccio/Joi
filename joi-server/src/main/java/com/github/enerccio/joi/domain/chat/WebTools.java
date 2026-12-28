@@ -1,20 +1,28 @@
 package com.github.enerccio.joi.domain.chat;
 
+import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent;
+import com.github.enerccio.joi.domain.chat.turn.TurnProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.enerccio.joi.domain.chat.turn.TurnControllerEvent.Registration;
 import com.github.enerccio.joi.domain.chat.turn.TurnEvents;
+import com.github.enerccio.joi.domain.chat.turn.TurnToolProvider;
 import com.github.enerccio.joi.domain.collections.JoiTaskStatus;
 import com.github.enerccio.joi.domain.model.impl.Joi;
 import com.github.enerccio.joi.domain.model.impl.JoiTask;
+import com.github.enerccio.joi.domain.tools.AssistantPromptField;
+import com.github.enerccio.joi.domain.service.PersonaService;
+import com.github.enerccio.joi.domain.service.JoiService;
 import com.github.enerccio.joi.domain.service.ToolPermissionService;
+import com.github.enerccio.joi.domain.templates.WebPromptTemplateData;
 import com.github.enerccio.joi.domain.service.WebTaskService;
 import com.github.enerccio.joi.domain.service.WebToolSettingsService;
 import com.github.enerccio.joi.domain.service.WebTaskService.NotAllowedException;
+import com.github.enerccio.joi.domain.tools.AssistantToolOrder;
 import com.github.enerccio.joi.domain.tools.ServerTool;
 import com.github.enerccio.joi.domain.tools.ToolPermission;
-import com.github.enerccio.marginalia.domain.service.function.FunctionDefinition;
-import com.github.enerccio.marginalia.domain.service.function.FunctionSet;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionDefinition;
+import com.github.enerccio.llm.commons.domain.service.function.FunctionSet;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +41,7 @@ import java.util.Objects;
  * of the assistant, the user and the administrator, read when she calls. A tool that is denied is not offered, nor is a
  * search when no source may be used.
  */
-public class WebTools implements InitializingBean, DisposableBean {
+public class WebTools implements TurnToolProvider, InitializingBean, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(WebTools.class);
 
@@ -49,29 +57,25 @@ public class WebTools implements InitializingBean, DisposableBean {
     @Autowired
     private WebToolSettingsService settingsService;
 
+    @Autowired
+    private PersonaService personaService;
+
+    @Autowired
+    private JoiService joiService;
+
     private final ObjectMapper jackson = new ObjectMapper();
-    private Registration registration;
+    private Registration prompt;
 
     @Override
     public void afterPropertiesSet() {
-        registration = chatService.addEventListener(TurnEvents.COLLECT_TOOLS, (event, chain) -> {
+        // she is reminded in her system prompt to look things up, in a turn where she can search
+        prompt = chatService.addEventListener(TurnEvents.AFTER_TEMPLATE_DATA, (event, chain) -> {
             try {
-                Joi joi = event.getJoi();
-                List<FunctionDefinition> offered = new java.util.ArrayList<>();
-                // a search with nowhere to search could only fail: it is offered when a source may be used
-                if (permissionService.effective(joi, ServerTool.WEB_SEARCH) != ToolPermission.DENY
-                        && !settingsService.search(joi).config().usable().isEmpty()) {
-                    offered.add(webSearch(joi));
-                }
-                if (permissionService.effective(joi, ServerTool.FETCH_PAGE) != ToolPermission.DENY) {
-                    offered.add(fetchPage(joi));
-                }
-                if (!offered.isEmpty()) {
-                    event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
+                if (event.getTemplateData() != null) {
+                    event.getTemplateData().setWeb(webPrompt(event.getJoi(), TurnProperties.privateTurn(event.getProperties(), event.getAi())));
                 }
             } catch (Exception e) {
-                // no function this turn: she can still talk
-                log.warn("The functions of the web could not be offered: {}", e.getMessage(), e);
+                log.warn("Her section about the web was not written: {}", e.getMessage(), e);
             }
             chain.next();
         });
@@ -79,9 +83,60 @@ public class WebTools implements InitializingBean, DisposableBean {
 
     @Override
     public void destroy() {
-        if (registration != null) {
-            registration.unregister();
+        if (prompt != null) {
+            prompt.unregister();
         }
+    }
+
+    @Override
+    public int order() {
+        return AssistantToolOrder.WEB_TASKS;
+    }
+
+    @Override
+    public void collect(TurnControllerEvent event) throws Exception {
+        Joi joi = event.getJoi();
+        boolean local = TurnProperties.privateTurn(event.getProperties(), event.getAi());
+        List<FunctionDefinition> offered = new java.util.ArrayList<>();
+        // a search with nowhere to search could only fail: it is offered when a source may be used; a private tool only in a
+        // private turn
+        if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)
+                && !settingsService.search(joi).config().usable().isEmpty()) {
+            offered.add(webSearch(joi));
+        }
+        if (permissionService.offered(joi, local, ServerTool.FETCH_PAGE)) {
+            offered.add(fetchPage(joi));
+        }
+        if (!offered.isEmpty()) {
+            event.setFunctions(event.getFunctions().and(FunctionSet.bind(offered, this)));
+        }
+    }
+
+    /**
+     * Her section about the web ({@link JoiPromptField#WEB_PROMPT}), with the ways to search she is offered in this turn (as
+     * {@code COLLECT_TOOLS} offers them in the turn: not denied, not private outside a private turn, and a source that may be used);
+     * null when she has none.
+     */
+    String webPrompt(Joi joi, boolean local) throws Exception {
+        if (settingsService.search(joi).config().usable().isEmpty()) {
+            return null;
+        }
+        WebPromptTemplateData data = new WebPromptTemplateData();
+        ToolPermission direct = permissionService.effective(joi, ServerTool.WEB_DIRECT);
+        if (permissionService.offered(joi, local, ServerTool.WEB_DIRECT)) {
+            data.setSearchNow(DirectWebTools.SEARCH);
+            if (direct == ToolPermission.ASK && !taskService.autoApproves(joi, ServerTool.WEB_DIRECT)) {
+                data.setSearchNowAsks("yes");
+            }
+        }
+        if (permissionService.offered(joi, local, ServerTool.WEB_SEARCH)) {
+            data.setResearch(ServerTool.WEB_SEARCH.function());
+        }
+        if (data.getSearchNow() == null && data.getResearch() == null) {
+            return null;
+        }
+        data.names(joiService.name(joi), personaService.userName());
+        return StringUtils.defaultIfBlank(personaService.render(joi, AssistantPromptField.WEB_PROMPT, data).strip(), null);
     }
 
     private FunctionDefinition webSearch(Joi joi) {
@@ -95,8 +150,8 @@ public class WebTools implements InitializingBean, DisposableBean {
                 + "in the background after this reply and its answer comes back to you later as an event, so say you are looking into it "
                 + "and do not guess the answer meanwhile. Use it for what changes or what you do not know (news, prices, schedules, "
                 + "documentation), not for what you can answer yourself. If the user wants the result as a file (a script, a list, a "
-                + "text to paste), say so in the question: it is then written to your workspace and you can offer it to the user's "
-                + "clipboard. It may need the user's approval first.", schema,
+                + "text to paste) or wants a file downloaded (a PDF, a table), say so in the question: it is then written to your "
+                + "workspace and you can offer it to the user. It may need the user's approval first.", schema,
                 (continuation, arguments) -> start(joi, ServerTool.WEB_SEARCH, text(arguments, "question"), null, continuation));
     }
 
@@ -104,17 +159,19 @@ public class WebTools implements InitializingBean, DisposableBean {
         ObjectNode schema = jackson.createObjectNode();
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
-        properties.putObject("url").put("type", "string").put("description", "The address of the page, as the user gave it.");
+        properties.putObject("url").put("type", "string").put("description", "The address of the page or file, as the user gave it.");
         properties.putObject("question").put("type", "string").put("description",
-                "What to find in the page or how to sum it up; the gist of it when left out.");
+                "What to find in the page or how to sum it up; the gist of it when left out. Say so when the file is to be kept "
+                        + "in your workspace.");
         schema.putArray("required").add("url");
-        return FunctionDefinition.dynamic(ServerTool.FETCH_PAGE.function(), "Reads a web page the user gave you (an address) and tells what "
-                + "is in it. A stronger model does it in the background after this reply and its answer comes back to you later as an "
+        return FunctionDefinition.dynamic(ServerTool.FETCH_PAGE.function(), "Reads a web page or a document the user gave you (an address: "
+                + "a page, a PDF, a file) and tells what is in it; a long document is downloaded into your workspace and read whole. A "
+                + "stronger model does it in the background after this reply and its answer comes back to you later as an "
                 + "event: say you are reading it and do not guess what it says. It may need the user's approval first.", schema,
                 (continuation, arguments) -> start(joi, ServerTool.FETCH_PAGE, text(arguments, "question"), text(arguments, "url"), continuation));
     }
 
-    private void start(Joi joi, ServerTool tool, String question, String url, com.github.enerccio.marginalia.domain.service.function.FunctionContinuation<Object> continuation) {
+    private void start(Joi joi, ServerTool tool, String question, String url, com.github.enerccio.llm.commons.domain.service.function.FunctionContinuation<Object> continuation) {
         if (tool == ServerTool.WEB_SEARCH && question == null) {
             continuation.fail("Give the question");
             return;

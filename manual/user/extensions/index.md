@@ -7,7 +7,7 @@ order: 920
 # Extensions
 
 Extensions add to Joi without changing the server: model providers, and features that bring their own tools for her or tabs of their own.
-They are JARs that an administrator loads, stops and unloads at runtime, see [Managing extensions](../administration/extensions.md). Three
+They are JARs that an administrator loads, stops and unloads at runtime, see [Managing extensions](../administration/extensions.md). Seven
 come with Joi:
 
 | Extension | What it adds |
@@ -15,6 +15,10 @@ come with Joi:
 | [Anthropic Claude](#anthropic-claude) | Anthropic's Claude models as a provider, over Anthropic's own API. |
 | [Google Gemini](#google-gemini) | Google's Gemini models as a provider, over Google's own API. |
 | [xAI Grok](#xai-grok) | xAI's Grok models as a provider, over xAI's own API. |
+| [Prompt history](#prompt-history) | The last requests the pages of your browser session sent to the models, with the answers and the reasoning. |
+| [Marginalia's books](marginalia-books.md) | She reads your books in Marginalia, the writing application, through its API. |
+| [LingoLLM](lingollm-usage.md) | She sees what you learn in LingoLLM, the language-learning application, checks on your studying at the times she sets (alerts), and reads and writes your notes. |
+| [nomd](nomd.md) | She works with your nomd, the nutrition tracker: finds and creates foods and recipes, logs what you ate and reads your diary, and sends photos of meals and labels to nomd's model. |
 
 !!!warning What she says goes to the provider
 Every request of a model that uses one of these providers (her prompt with what she remembers, the summaries, what you say and what she
@@ -67,5 +71,17 @@ token counts of xAI and a model list and test made for the service.
 
 ## Other extensions
 
-An extension can also bring tools for her, tabs of the workspace and listeners of what she does in a turn; how to write one is in the
+An extension can also bring tools for her (under the same [permissions](../tools/permissions.md) as the server's, or as [tasks](../jois/tasks.md)),
+its own settings (in the Tools tabs), tabs of the workspace and listeners of what she does in a turn; how to write one is in the
 [developer guide](../../developer/extensions.md).
+
+## Prompt history
+
+Adds a panel to [User Settings → Extensions](../settings.md#extensions) with **Show prompt history**: the last 20 requests your browser session
+sent to the models, newest first, with the model, the kind of request, its status and how long it took; choose one to read the request, the
+reasoning and the response. *Refresh* reloads the list, *Clear* empties it. Nothing to configure. The list is in memory, for your session only,
+and has what the pages sent while you waited: her turns, summaries and tasks run in the background and are not in it. Her own messages keep what was sent for them: see [Chats](../jois/chats.md#what-was-sent-to-the-model).
+
+The providers and the prompt history are the extensions of the platform Joi is built on (llm-vaadin-commons-extensions, version 2.0.0). An
+installation that had the providers of an earlier Joi (0.1.0) keeps its text models: the new JARs have the same names and replace the old ones.
+

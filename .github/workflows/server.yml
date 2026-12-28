@@ -1,4 +1,5 @@
-# Builds the server artifacts: the WAR, the extension JARs (the model providers Anthropic Claude, Google Gemini and xAI Grok) and
+# Builds the server artifacts: the WAR, the extension JARs (the model providers Anthropic Claude, Google Gemini and xAI Grok, and
+# Marginalia's books) and
 # the Docker image (linux/amd64 + linux/arm64).
 #
 # Tests run in test.yml, this workflow only checks that everything builds and starts.
@@ -20,9 +21,11 @@ on:
   pull_request:
     paths:
       - 'joi-protocol/**'
+      - 'joi-core'
       - 'joi-server/**'
       - 'joi-extensions/**'
-      - 'marginalia'
+      - 'llm-vaadin-commons'
+      - 'llm-vaadin-commons-extensions'
       - 'pom.xml'
       - 'Dockerfile'
       - 'docker-entrypoint.sh'
@@ -49,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # the platform is the Marginalia submodule
+          # the platform and the core are submodules (llm-vaadin-commons, joi-core)
           submodules: recursive
 
       - uses: actions/setup-java@v4
@@ -62,26 +65,25 @@ jobs:
         # a v* tag is the release version: Joi's POMs get it before the build (tools/version_from_tag.sh); other builds keep pom.xml's
         run: tools/version_from_tag.sh
 
-      - name: Install the parent POMs
-        # Joi's root POM and the platform's parent (marginalia/pom.xml): the modules below refer to them
+      - name: Install the parent POM
+        # Joi's root POM: the modules below refer to it (the platform has no parent POM)
         run: |
           mvn -N install
-          mvn -N install -f marginalia/pom.xml
 
       - name: Build and install the server
         # install, not package: the extensions compile against the platform in the local repository. -am builds the platform
-        # (marginalia/marginalia/platform) and the protocol first; -Pproduction builds the frontend bundle into the WAR
+        # (llm-vaadin-commons) and the protocol first; -Pproduction builds the frontend bundle into the WAR
         run: mvn -DskipTests -Pproduction install -pl joi-server -am
 
       - name: Build the extensions
-        run: mvn -DskipTests package -pl joi-extensions/anthropic,joi-extensions/google-genai,joi-extensions/grok
+        run: mvn -DskipTests package -pl llm-vaadin-commons-extensions/anthropic,llm-vaadin-commons-extensions/google-genai,llm-vaadin-commons-extensions/grok,llm-vaadin-commons-extensions/prompt-history,joi-extensions/marginalia-books,joi-extensions/lingollm-usage,joi-extensions/nomd
 
       - name: Collect artifacts
         run: |
           mkdir dist
           cp joi-server/target/joi-server-*.war dist/
           # the bundle is named by its artifact (grok-<version>.jar): in a release it needs to say whose it is
-          for jar in joi-extensions/*/target/*.jar; do
+          for jar in llm-vaadin-commons-extensions/anthropic/target/*.jar llm-vaadin-commons-extensions/google-genai/target/*.jar llm-vaadin-commons-extensions/grok/target/*.jar llm-vaadin-commons-extensions/prompt-history/target/*.jar joi-extensions/*/target/*.jar; do
             cp "$jar" "dist/joi-extension-$(basename "$jar")"
           done
           ls -l dist

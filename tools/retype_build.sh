@@ -8,4 +8,13 @@ version=$(sed -n '/<artifactId>joi-parent<\/artifactId>/,/<\/version>/s/.*<versi
 [ -n "$version" ] || version=dev
 commit=$(git rev-parse --short HEAD)
 override="{\"branding\":{\"label\":\"Manual $version\"},\"footer\":{\"copyright\":\"&copy; Copyright 2026. MIT License. Version $version ($commit).\"}}"
-retype build --override "$override" "$@"
+# Retype 4.6.0 writes pages in parallel into a collection that is not thread-safe: now and then a build fails with "Failed to deploy"
+# for random pages. On one processor it does not; a build that fails anyway is tried again, up to 3 times.
+retype_build() {
+    for attempt in 1 2 3; do
+        DOTNET_PROCESSOR_COUNT=1 retype build "$@" && return 0
+        echo "retype build failed (attempt $attempt of 3)" >&2
+    done
+    return 1
+}
+retype_build --override "$override" "$@"

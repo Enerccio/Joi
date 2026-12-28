@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of Joi, the same shapes as joi-server/src/main/webapp/icons/joi.svg (the master: change both together). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:pathData="M313,61H711A252,252 0 0 1 963,313V711A252,252 0 0 1 711,963H313A252,252 0 0 1 61,711V313A252,252 0 0 1 313,61Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="61" android:endX="0" android:endY="963"
+                android:startColor="#FF5B4BD6" android:endColor="#FF1F9DC7" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M215,512a297,297 0 1 0 594,0a297,297 0 1 0 -594,0" android:strokeColor="#45FFFFFF" android:strokeWidth="36" />
+    <path android:pathData="M640,280V610a130,130 0 0 1 -260,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="110"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

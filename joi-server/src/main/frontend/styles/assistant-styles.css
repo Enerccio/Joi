@@ -1,0 +1,97 @@
+/* the assistant's rules; JoiAppShell loads them after the core's sheet (joi-core, joi-styles.css). Each class has its constant in
+   AssistantCssStyles */
+
+.tools-panel {
+    overflow: auto;
+}
+
+.tool-permissions vaadin-select {
+    flex: 0 0 auto;
+}
+
+.test-result {
+    overflow-wrap: anywhere;
+}
+
+/* the Tasks tab and the Profiles tab of her dialog: taller than a small dialog, which does not scroll */
+.tasks-panel,
+.joi-profiles {
+    overflow-y: auto;
+}
+
+/* what is taller than the tab scrolls instead of being squeezed (the task's details below keep their own rule) */
+.tasks-panel > *,
+.joi-profiles > * {
+    flex-shrink: 0;
+}
+
+.task-details {
+    overflow: auto;
+    flex: 1 1 40%;
+    min-height: 8rem;
+}
+
+.task-details pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+
+.task-step {
+    /* not pre-wrap: the newlines inside the rendered Markdown of a step would show as empty lines */
+    overflow-wrap: anywhere;
+    border-left: 3px solid var(--lumo-contrast-20pct);
+    padding-left: var(--lumo-space-s);
+    margin-bottom: var(--lumo-space-s);
+}
+
+.task-step-head {
+    color: var(--lumo-secondary-text-color);
+    font-size: var(--lumo-font-size-xs);
+    margin-bottom: var(--lumo-space-xs);
+}
+
+.task-meta {
+    color: var(--lumo-secondary-text-color);
+    font-size: var(--lumo-font-size-s);
+    margin-bottom: var(--lumo-space-s);
+}
+
+.task-block {
+    margin-bottom: var(--lumo-space-m);
+}
+
+.task-block > h5 {
+    margin: 0 0 var(--lumo-space-xs) 0;
+    color: var(--lumo-secondary-text-color);
+    font-size: var(--lumo-font-size-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.task-result,
+.task-error {
+    border-radius: var(--lumo-border-radius-m);
+    padding: var(--lumo-space-s) var(--lumo-space-m);
+}
+
+.task-result {
+    background: var(--lumo-success-color-10pct);
+    border-left: 3px solid var(--lumo-success-color);
+}
+
+.task-error {
+    background: var(--lumo-error-color-10pct);
+    border-left: 3px solid var(--lumo-error-color);
+}
+
+/* the Events tab: her upcoming events, each a card like a summary */
+.events-panel {
+    overflow-y: auto;
+}
+
+/* the address of an extension's hook (her dialog → Tasks → Extension settings): one long line to copy */
+.extension-hook::part(input-field) {
+    font-family: var(--lumo-font-family-monospace, monospace);
+    font-size: var(--lumo-font-size-s);
+}

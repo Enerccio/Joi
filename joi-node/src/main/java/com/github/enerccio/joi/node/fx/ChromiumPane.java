@@ -17,14 +17,17 @@ import java.nio.IntBuffer;
 /**
  * A web page in a JavaFX pane: Chromium renders it off screen ({@link JoiOsrBrowser}) and each frame is copied into
  * the image shown here, at the screen's pixels. The browser is made once the pane is shown, at its size and the
- * screen's scale (made again when the scale changes: Chromium can't be told). It only shows: the mouse and the keys
- * don't reach the page.
+ * screen's scale (made again when the scale changes: Chromium can't be told). The mouse, the scroll and the pinch
+ * reach the page ({@link BrowserInput}): a drag turns her, a scroll or a pinch zooms. The keys don't (the page has
+ * none).
  */
 class ChromiumPane extends Region {
 
     private final ImageView view = new ImageView();
     private final CefClient client;
     private final String url;
+    /** The pane's mouse, scroll and pinch as Chromium takes them. */
+    private final BrowserInput input = new BrowserInput();
     /** Made once the pane is in a window, at its size and the screen's scale; again when the scale changes. */
     private volatile JoiOsrBrowser browser;
     /** The last frame from Chromium, waiting for the UI thread. */
@@ -47,6 +50,44 @@ class ChromiumPane extends Region {
         getChildren().add(view);
         this.client = client;
         this.url = url;
+        addEventHandler(javafx.scene.input.MouseEvent.ANY, event -> {
+            JoiOsrBrowser shown = browser;
+            java.awt.event.MouseEvent mouse = input.mouse(event);
+            if (shown != null && mouse != null) {
+                send(() -> {
+                    if (event.getEventType() == javafx.scene.input.MouseEvent.MOUSE_PRESSED) {
+                        shown.setFocus(true);
+                    }
+                    shown.mouse(mouse);
+                });
+            }
+            event.consume();
+        });
+        addEventHandler(javafx.scene.input.ScrollEvent.SCROLL, event -> {
+            wheel(input.scroll(event));
+            event.consume();
+        });
+        addEventHandler(javafx.scene.input.ZoomEvent.ZOOM, event -> {
+            wheel(input.zoom(event));
+            event.consume();
+        });
+    }
+
+    private void wheel(java.awt.event.MouseWheelEvent wheel) {
+        JoiOsrBrowser shown = browser;
+        if (shown != null && wheel != null) {
+            send(() -> shown.wheel(wheel));
+        }
+    }
+
+    /** Sends an event to Chromium; a failure is told, not thrown into JavaFX's event dispatch. */
+    private static void send(Runnable sending) {
+        try {
+            sending.run();
+        } catch (Throwable e) {
+            System.err.println("Chromium: input failed: " + e);
+            e.printStackTrace();
+        }
     }
 
     /** Saves the frame shown now as a PNG (for development). */

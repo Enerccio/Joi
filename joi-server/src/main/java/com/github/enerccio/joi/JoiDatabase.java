@@ -1,6 +1,6 @@
 package com.github.enerccio.joi;
 
-import com.github.enerccio.marginalia.DatabaseCheck;
+import com.github.enerccio.llm.commons.DatabaseCheck;
 
 /**
  * Joi's database: its Flyway history ({@code classpath:migration}, the platform's tables included) and the tables every
