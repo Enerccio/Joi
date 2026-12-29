@@ -26,10 +26,13 @@ In the body dialog, under **Outfits**, press **Add outfit**. The outfit dialog h
   uses the description above;
 - **What is shown in it**: a box per toggle of the model; uncheck a part to hide it in this outfit. The preview shows it;
 - **Take what the body shows now**: starts from the current state;
+- **Colours**: the colours the outfit brings, over the ones of the body (see [Models](models.md#colours));
 - the 3D preview.
 
 An outfit row has **Put it on**, edit and delete. The one she wears is marked **worn now**: it is the outfit whose state the body's
-toggles are in, worked out each time, so change a part and she wears none until she puts one on again.
+toggles are in, worked out each time, so change a part and she wears none until she puts one on again. Two outfits may show the same
+parts in other colours; then it is the one put on last. The colours of an outfit stay when a part is changed, until another outfit is
+put on.
 
 ![An outfit](../../images/outfit-school-uniform.png)
 

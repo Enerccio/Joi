@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property toggles Every toggle of the full model as the body has it now (since 1.5): what a node sets on it.
  * @property appearance How she looks in it now, null when the model is not described.
  * @property outfits The outfits of the body, the one she wears marked (since 1.12); null from a server before.
+ * @property colors The materials of the full model that are coloured, as the body and what she wears have them now (since 1.24): what a node sets on it. A material not in it is as it comes; null from a server before.
  */
 @Serializable
 public data class BodyInfo(
@@ -26,4 +27,5 @@ public data class BodyInfo(
     val appearance: String? = null,
     val animations: BodyAnimations,
     val outfits: List<BodyOutfit>? = null,
+    val colors: List<BodyColor>? = null,
 )

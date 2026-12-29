@@ -1,7 +1,9 @@
 package com.github.enerccio.joi.ui.convert;
 
+import com.github.enerccio.joi.domain.bodies.ColorGroup;
 import com.github.enerccio.joi.domain.bodies.ConversionReport;
 import com.github.enerccio.joi.domain.bodies.ModelCapabilities;
+import com.github.enerccio.joi.domain.bodies.ModelColors;
 import com.github.enerccio.joi.domain.bodies.ToggleTree;
 import com.github.enerccio.joi.domain.bodies.joim.JoimMetadata;
 import com.github.enerccio.joi.domain.collections.ModelFormat;
@@ -15,6 +17,7 @@ import com.github.enerccio.joi.loc.J_L;
 import com.github.enerccio.joi.ui.AssistantCssStyles;
 import com.github.enerccio.joi.ui.JoiCssStyles;
 import com.github.enerccio.joi.ui.bodies.AppearancePanel;
+import com.github.enerccio.joi.ui.bodies.ColorsPanel;
 import com.github.enerccio.joi.ui.bodies.ModelViewer;
 import com.github.enerccio.joi.ui.widgets.EditorSplit;
 import com.github.enerccio.llm.commons.loc.L;
@@ -131,6 +134,9 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
     private final Div removed = new Div();
     private final Span previewInfo = new Span();
     private final ModelViewer viewer = new ModelViewer();
+    private ColorsPanel colors;
+    /** The row of each toggle, by its id. */
+    private final Map<String, HorizontalLayout> rowOfToggle = new HashMap<>();
     private final SplitLayout split;
 
     public ConverterView() {
@@ -213,7 +219,16 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
         removedSection = column(new Span(loc.getValue(J_L.LABEL_REMOVED_TOGGLES)), removed);
         abilities = column(new Span(loc.getValue(J_L.LABEL_EXPRESSIONS)), expressions, new Span(loc.getValue(J_L.LABEL_TOGGLES)), toggles, removedSection);
 
-        settings = column(nameField, fileInfo, status, actions, summary, logDetails, conversion, abilities);
+        colors = new ColorsPanel(J_L.MSG_MODEL_COLORS_HINT, viewer::setColors, own -> {
+            workspace.touch();
+            workspace.getModel().setColorMap(own);
+        }, groups -> {
+            workspace.touch();
+            workspace.getModel().setColorGroups(ColorGroup.toJson(groups));
+        });
+        Span pick = hint(loc.getValue(J_L.MSG_PICK_HINT));
+        abilities.addComponentAsFirst(pick);
+        settings = column(nameField, fileInfo, status, actions, summary, logDetails, conversion, abilities, colors.create());
         VerticalLayout sidebar = column(hint, upload, message, settings);
         sidebar.addClassName(JoiCssStyles.MODEL_SIDEBAR);
 
@@ -223,7 +238,13 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
             previewInfo.setText(String.format("%,d triangles · %d meshes · %d materials", e.getTriangles(), e.getMeshes(), e.getMaterials()));
             if (workspace != null) {
                 viewer.setToggles(AppearancePanel.defaultToggles(workspace.getModel()));
+                viewer.setColors(ModelColors.of(workspace.getModel()));
             }
+        });
+        viewer.addPickedListener(e -> {
+            ModelCapabilities read = workspace == null ? null : ModelCapabilities.fromJson(workspace.getModel().getCapabilities());
+            ModelViewer.mark(rowOfToggle, read == null ? List.of() : e.toggles(workspace.getModel().kept(read).toggles()));
+            colors.pick(e.getMaterial());
         });
         viewer.addErrorListener(e -> previewInfo.setText(e.getMessage()));
         VerticalLayout preview = new VerticalLayout(previewInfo, viewer);
@@ -410,6 +431,8 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
         abilities.setVisible(workspace.getVrm() != null && !state.busy());
         if (abilities.isVisible()) {
             showAbilities();
+        } else {
+            colors.show(List.of(), List.of(), Map.of(), Map.of());
         }
         preview(state.busy() ? shown : workspace.getVrm());
     }
@@ -469,8 +492,10 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
         expressions.removeAll();
         toggles.removeAll();
         removed.removeAll();
+        rowOfToggle.clear();
         triedExpression = null;
         Model model = workspace.getModel();
+        colors.show(ModelColors.materials(model, workspace.getVrm()), model.colorGroups(), ModelColors.author(model), model.colorMap());
         ModelCapabilities read = ModelCapabilities.fromJson(model.getCapabilities());
         if (read == null) {
             abilities.setVisible(false);
@@ -497,6 +522,7 @@ public class ConverterView extends VerticalLayout implements HasUrlParameter<Str
                 row.addClassName(JoiCssStyles.TOGGLE_DEPTH + Math.min(3, tree.depth(toggle.id())));
             }
             toggles.add(row);
+            rowOfToggle.put(toggle.id(), row);
         }
         for (ModelCapabilities.Toggle toggle : read.toggles()) {
             if (model.getRemovedToggles().contains(toggle.id())) {

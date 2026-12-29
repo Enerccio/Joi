@@ -29,10 +29,12 @@ body of hers is active. Her bodies have different names, case aside (she switche
 |---|---|---|
 | `ModelCapabilities` | | read from the VRM's glTF JSON: expressions (the ones she can show with `set_expression` are `BodyService.expressions`: the mood presets but neutral and the model's own), toggles, humanoid bones |
 | `ToggleTree` | | what is part of what; the effective state of a toggle |
+| `ToggleCovers` | | what has to be off for a part to be seen (`Model.toggleCovers`), along the chain |
+| `MaterialColor`, `ModelColors`, `ColorGroup` | | how a material is coloured, the layers of colours, the materials coloured together |
 | `Appearance` | | the description plus the sentence of each part off its default, put together for a state |
 | `AppearanceProposal` | | what the multimodal model proposed, kept until used or discarded |
 | `DescribedPart`, `ToggleGroup` | | parts described apart; groups with named states; a toggle's states are named by `Model.shownWords` / `hiddenWords` ("worn", "taken off"), which is what her prompt, events and `change_body_part` say |
-| `BodyState` | | a body's state of its parts (part id to state id) and of toggles under an outfit (`@<toggle id>`) |
+| `BodyState` | | a body's state of its parts (part id to state id) and of toggles under an outfit (`@<toggle id>`), and the outfit put on last (`#outfit`) |
 | `Outfit` | | a preset of the model's toggles with a name and a description; a JSON list on the body |
 | `SpringBones`, `SpringChain` | | the spring chains guessed from bone names and written into the VRM |
 | `Blender` | | runs headless Blender, one process at a time; each run is a call of the job of the conversion (see [Jobs](jobs.md)); its output is read on a thread of its own, so the timeout holds and a hung Blender is killed and frees the lock |
@@ -74,6 +76,33 @@ The API's `GET /api/v1/jois/{id}/body` takes `?node=<nodeId>` (protocol 1.12) an
 client send their stable id. The UI is the Profiles tab (`ui/dialogs/joi/JoiProfilesPart`) and the Profile choice at the top of the Bodies
 tab (`JoiBodiesPart`), which passes the profile to `BodyDialog` and `OutfitDialog`.
 
+## What covers a part
+
+`Model.toggleCovers` is one step of the chain as the user said it (a toggle's id to the ids of the toggles that cover it). `ToggleCovers.of` follows it, stops at a loop, and
+leaves out what is gone or removed and what the part is part of. `above(part)` is everything that covers a part, `inTheWay(part, seen)` what does now, `names` what she calls
+them. Unlike `ToggleTree` it changes no state and no renderer knows of it. It is used in four places:
+
+- `BodyServiceImpl.doSwitch` and `changePart`: `JoiDefaults.partCovered` is added to the event and to her answer, and parts that come out from under another are "in sight again";
+- the body section: `{{partChoices}}` has the chain (it changes with the model only, so the prompt cache holds), `{{parts}}` in the newest message what is in the way now;
+- `Appearance` leaves the sentence of a covered part out;
+- `AppearancePanel.parts` gives each part's `without` to the viewer, which hides them in its close-ups.
+
+## Colours
+
+A colour is stored per material, by the name of the material in the VRM: `{"Hair": {"hue": 40}}`. `MaterialColor` drops what changes nothing, so equal looks are equal values. The layers,
+each over the one before, material by material:
+
+1. what the author set: `UnityMaterial` reads it from the `.mat` (Poiyomi's hue shift, saturation, brightness and emission hue; lilToon's `_MainTexHSVG`), and the converter
+   copies it into the report (`ConversionReport.Material.color`, `adjustable`). Nothing is painted into a texture. With a mask it is for a part of the material, so it is left out;
+2. `Model.colors`;
+3. `Body.colors`, the same in every profile;
+4. `Outfit.colors` of the outfit put on last (`BodyState.WORN`), which stay after a part is switched.
+
+`BodyService.colors(body, profile)` puts them together, `ModelColors.wire` makes the `BodyColor`s of the API, the previews and the photos. A layer may hold `MaterialColor.NONE`: there the
+material is as it comes, whatever is below. The list of materials is not stored: `ModelColors.materials` reads it from the JSON chunk of the file, so a model of any age has it.
+`ui/bodies/ColorsPanel` edits one layer in the dialogs of a model, a body and an outfit and on the converter page; the groups (`Model.colorGroups`) are only its rows. A dragged slider goes to the
+preview, and is stored on the browser's `change`.
+
 ## Conversion
 
 `ModelConverter` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. It needs no database and no
@@ -105,6 +134,11 @@ clothes with them. An expression's key is baked too, up to its weight, since the
 It also tells which meshes are switched off (the object, one above it or the renderer; an unpacked avatar may also have a mesh deleted, an instance a component removed).
 They stay in the VRM: `mark_hidden` puts `joi_hidden` in the extras of their nodes, and `ModelCapabilities` reads such a mesh as a toggle that is not shown as the model comes,
 so the user's default state still wins. The root's own switch does not count, since a scene keeps its other avatars off.
+
+A shape key is a toggle by its name (`TOGGLE_KEYS`, the same rule as `ModelCapabilities.TOGGLE_KEY`) or by what it does: `find_hide_keys` finds the keys that shrink a part to almost nothing
+("Horns", "Choker") and puts their names in the extras of the mesh's node (`joi_hide_keys`), where `ModelCapabilities` reads them. The part has to be whole loose pieces of the mesh; a key that pulls
+in a patch of a larger piece fits the mesh to its clothes and is baked. A key of an expression is not a toggle. One that hides the whole mesh is the mesh's own toggle: it is not kept, and when it is on, the
+mesh is marked `joi_hidden`.
 
 A toggle the user removes (`Model.removedToggles`) stays in the VRM and in `ModelCapabilities`. `Model.kept(capabilities)` is what is left, without what is part of a removed
 one: every list of parts (the described parts, the outfit's boxes, the groups, the lines of the appearance prompt) goes over it. The state sent to a renderer has every toggle, the
@@ -211,6 +245,16 @@ animation the body shown lacks (`AvatarPane.has`, `AnimationPlayer.has`) and che
 `ChatModel.bodyShown`).
 
 ## The viewer
+
+`setColors` colours materials in their fragment shader (`recolor`, `recoloredShader`): the first colour of a material adds the functions of `RECOLOR` through `onBeforeCompile` (with its own program cache
+key), after that a colour is a uniform. An MToon material is coloured in its lit and its shade colour alike, its outline copy by the same name; lit and unlit glTF materials after `color_fragment`. The
+colours are kept for the next model shown. A new version of three-vrm may change the lines `recoloredShader` looks for.
+
+`_node` finds the mesh of a toggle by the name it has in the file, which GLTFLoader keeps in `userData.name`: the node's own name is made unique, so a mesh and a bone that share one are `Tongue_1` and
+`Tongue`. A bone is never the answer. Find a mesh by name only through it.
+
+A click with Ctrl or Command that did not drag picks the part under the mouse (`_pick`): a ray against the meshes as they are posed now, then the shape keys that move the triangle hit, so a part made by a shape key
+is told from its mesh. `ModelViewer.PickedEvent.toggles` finds the toggles; `ModelViewer.mark` marks and scrolls to their rows.
 
 `joi-model-viewer.js` plays clips with `@pixiv/three-vrm-animation` (retargeting to the body's rig) and `playSequence` plays steps. A
 step's clip is prepared from a copy of the clip as made: reversed, turned (`_rotateClip`: the hips' rotation and their path around

@@ -14,6 +14,7 @@ import io.github.enerccio.joi.protocol.BodyInfo
 import io.github.enerccio.joi.protocol.BodyModel
 import io.github.enerccio.joi.protocol.BodyOutfit
 import io.github.enerccio.joi.protocol.BodyPart
+import io.github.enerccio.joi.protocol.BodyColor
 import io.github.enerccio.joi.protocol.BodyToggle
 import io.github.enerccio.joi.protocol.Download
 import io.github.enerccio.joi.protocol.MoodState
@@ -223,12 +224,13 @@ class RendererBridgeTest {
         val bridge = RendererBridge(backgroundScope)
         bridge.show(BodyFiles(File("/m.vrm")))
         bridge.setToggles(listOf(BodyToggle(mesh = "Hat", hides = false, shown = false)))
+        bridge.setColors(listOf(BodyColor(material = "Hair", hue = 90.0, saturation = 1.0, brightness = 1.0, tint = null, glow = 0.0)))
         bridge.setOffline(true)
         val sent = Sent()
         bridge.send = { sent.messages += it }
         assertTrue(sent.messages.isEmpty())
         bridge.pageReady()
-        assertEquals(listOf("model", "toggles", "offline"), sent.types())
+        assertEquals(listOf("model", "toggles", "colors", "offline"), sent.types())
         assertEquals(JsonPrimitive("body/model.vrm?1"), sent.messages[0]["src"])
     }
 

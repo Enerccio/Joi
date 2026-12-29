@@ -5,6 +5,7 @@
 // {type: "error", id, message} when it could not play.
 // {type: "offline", offline: true|false}: the server is gone (or back): she is frozen and shown in gray (body.offline).
 // {type: "toggles", toggles: [{mesh, key, hides, shown}]} shows and hides the parts of her model (set again once it loads).
+// {type: "colors", colors: [{material, hue, saturation, brightness, tint, glow}]} colours the materials of her model (the viewer keeps them).
 // In the iOS app (WKWebView) and the Android app (WebView) there is no node server: the app calls window.joiReceive(message) with the
 // same messages and takes what the page says through webkit.messageHandlers.joi (iOS) or window.joiAndroid.postMessage(json) (Android)
 // ({type: "ready"} when it is loaded, {type: "loaded"} when her model is there, then "ended" and "error" as below).
@@ -129,6 +130,9 @@ function receive(message) {
     case 'toggles':
       toggles = message.toggles || [];
       viewer.setToggles(JSON.stringify(toggles));
+      break;
+    case 'colors':
+      viewer.setColors(JSON.stringify(message.colors || []));
       break;
     case 'offline':
       document.body.classList.toggle('offline', !!message.offline);

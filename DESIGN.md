@@ -563,7 +563,7 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
       the converted VRM.
   - **What it can do (built):** read from the VRM (the converted one, or an uploaded .vrm / .glb; only its glTF
     JSON, `ModelCapabilities`): the expressions that move something (moods, blink, visemes, look, custom; VRM 0.x
-    names mapped to 1.0's), the toggles (every mesh, and every shape key named hide / remove / off / toggle, which
+    names mapped to 1.0's), the toggles (every mesh, and every shape key named hide / remove / off / toggle or marked by the converter because it shrinks whole pieces of the mesh to nothing, which
     the converter keeps for that; with the state the model comes in, from the mesh's default weights) and the
     humanoid bones with the required ones missing. The dialog lists them: an expression is a button that tries it
     on the preview, a toggle has a box that shows or hides the part on the preview and a name ("Hide Halo" →
@@ -1776,6 +1776,17 @@ UI — nothing is deleted):
       sight too." (the parts under it now out of sight), "... is in sight again.", or, for a part switched while what
       it is under is hidden, "It is not seen while hat is hidden." Not built: reading the tree from the original
       (the prefab's hierarchy, the toggle clips and menus of a VRChat package, which also give groups).
+    - **What covers what (built):** each toggle row has *Covered by* (`Model.toggleCovers`, in the `.joim`): the feet by the socks, the
+      socks by the boots, followed along the chain (`ToggleCovers`). It switches nothing. She has the chain in the parts she can switch, what is in
+      the way now in the state of her body, and a switch of a covered part answers what has to come off first; its sentence is left out
+      of her look until then; its close-ups are taken without what covers it.
+    - **Picking (built):** a click with Ctrl or Command on the preview finds the part under the mouse (its mesh, or the shape key that moves the
+      spot) and marks its row, in the dialogs of a model, a body and an outfit and on the converter page.
+    - **Colours (built):** the materials of a model can be coloured with sliders (hue, saturation, brightness, the hue of the glow, a tint), alone
+      or as named groups (`ModelColors`, `ui/bodies/ColorsPanel`). In layers: what the avatar's author set in Unity (read at the conversion), the model's,
+      the body's, the outfit's, by the material's name. The renderer does it in the shader (`setColors`, `BodyInfo.colors`, 1.24), so the VRM is
+      not changed and an old model needs no new conversion. A slider colours a whole material: the author's colour masks and the decals are not read.
+      Not built: her own function to change a colour, and her description does not follow one.
     - **The default is the baseline.** The shots show the model by default, so the description of what never
       changes has each part in its default state (the blindfold on, if that is the default). A part's other states
       are **news**, what changed ("The blindfold is gone: your eyes are vibrant red."). Her look is the description
@@ -3030,7 +3041,7 @@ The good source of models is VRChat avatars, and porting them is the hard part:
 
 - **Easy:** the Unity humanoid rig (the mapping is in the FBX's `.meta`), the standard `vrc.v_*` visemes and
   `vrc.blink`, ARKit face shapes when present, named expression shape keys, outfit meshes and "hide X" keys.
-- **Hard:** the look (Poiyomi / lilToon are Unity-only: matcaps, rim, decals, hue shift are lost in MToon), PhysBones
+- **Hard:** the look (Poiyomi / lilToon are Unity-only: matcaps, rim and decals are lost in MToon; the hue shift is read and done by the viewer), PhysBones
   (replaced by spring bones guessed from the bones' names), VRCFury / contacts / particles / animator logic
   (VRChat-only, skipped).
 - **Licences** of bought avatars differ; that is up to the user.
@@ -3068,7 +3079,7 @@ in `tmp/`, never committed):
 - Result: 181k triangles, 100 MB VRM (morph targets and PNG textures; to slim later).
 - Spring bones: the add-on's automatic guess found none; Joi's guess by name finds the tail, the cat ears, the ears,
   the hair (62 bones) and the scarf.
-- Missing: the hair tint (Poiyomi decals / hue shift), MToon shade texture.
+- Missing: the hair tint (Poiyomi decals), MToon shade texture.
 
 ### `spikes/avatar-vrm/viewer` — three-vrm + Looking Glass WebXR
 

@@ -141,7 +141,7 @@ The app's own code, so that it builds and is tested on the Mac: SwiftUI and the 
   node's renderer page (`joi-node/src/main/renderer`) in a `WKWebView` (`AvatarView`, iOS only): no server, so the page and her files are read by a `WKURLSchemeHandler` for
   `joi-body://app/...` (the page from the app's `Renderer` folder, `body/model.vrm` and `body/clip/<uuid>.vrma` from the unpacked files, in blocks of 1 MB, and only while
   WebKit has not stopped the task: answering a stopped one raises an exception). The page has a native mode (`main.js`: when `webkit.messageHandlers.joi` exists): the app calls
-  `window.joiReceive(message)` with the same messages the node sends as server-sent events (`model`, `play`, `toggles`, `offline`, `stop`), and the page posts `ready` (it asks
+  `window.joiReceive(message)` with the same messages the node sends as server-sent events (`model`, `play`, `toggles`, `colors`, `offline`, `stop`), and the page posts `ready` (it asks
   for what it is to show), `loaded` (her model is there; until then the app writes "Drawing her" over it), `ended` / `error` (an animation that does not loop is over) and `log`
   (its console and errors go to `NSLog`: `xcrun simctl spawn booted log show --predicate 'process == "Joi"'`). When iOS ends the page's process (the phone ran short of memory: her model is large) the
   view is left empty and dark; `AvatarView.Coordinator` is its `WKNavigationDelegate` and loads the page again in `webViewWebContentProcessDidTerminate`, which says `ready`, so the bridge sends her model

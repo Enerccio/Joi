@@ -30,7 +30,7 @@ class SchemaContractTest {
             JoiSummary.class, JoiList.class, Personality.class, Voice.class, JoiInfo.class, ChatRequest.class, Audio.class, Usage.class,
             ChatReply.class, TextDelta.class, AudioChunk.class, Done.class, ApiError.class, Download.class, BodyModel.class, BodyPart.class,
             BodyToggle.class, BodyPartState.class, PartSwitch.class, PartKept.class, PartRefused.class, PlayAnimation.class, MoodState.class, StanceState.class, PrivacyState.class, ShowExpression.class,
-            BodyAnimation.class, BodyAnimations.class, BodyOutfit.class, BodyInfo.class, OutfitSwitch.class, JoiAnimations.class, Frame.class, Hello.class, Resume.class, Welcome.class, Manifest.class,
+            BodyAnimation.class, BodyAnimations.class, BodyColor.class, BodyOutfit.class, BodyInfo.class, OutfitSwitch.class, JoiAnimations.class, Frame.class, Hello.class, Resume.class, Welcome.class, Manifest.class,
             ToolDefinition.class, Say.class, Stop.class, Display.class, ToolUse.class, ToolCall.class, ToolProgress.class, ToolResult.class,
             ToolCancel.class, Approval.class, ServerEvent.class, TurnStart.class, ChatEntry.class, ChatHistory.class,
             ChatLog.class, TaskStep.class, TaskInfo.class, TaskList.class, TaskDenial.class, TaskApproval.class, AutoApproval.class, AutoApprovalList.class, ImageUpload.class,

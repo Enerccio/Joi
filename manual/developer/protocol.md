@@ -49,7 +49,7 @@ The records use Gson only. **A change of the API changes the schema, the record 
 
 ## Versioning
 
-`CoreProtocol.VERSION` is `major.minor` (now 1.23), one for the HTTP API and the node WebSocket: the core says it in `GET /api/v1`, the node socket in the handshake, and `JoiProtocol.VERSION` is it. So an
+`CoreProtocol.VERSION` is `major.minor` (now 1.24), one for the HTTP API and the node WebSocket: the core says it in `GET /api/v1`, the node socket in the handshake, and `JoiProtocol.VERSION` is it. So an
 addition of the assistant raises it in the core too, with the `version` of both OpenAPI documents. A minor version only adds things; both sides ignore fields and message types they
 do not know. The server supports at least the previous major version and says so when a node is too old.
 
@@ -62,7 +62,7 @@ do not know. The server supports at least the previous major version and says so
 | `POST /api/v1/jois/{id}/chat` | `{"text": ...}`: she answers in text and speech. Whole, or streamed as server-sent events with `"stream": true` or `Accept: text/event-stream` (text pieces, `reply`, `audio` pieces, `done`, `error`, keep-alives every 15 s) |
 | `POST /api/v1/jois/{id}/images`, `GET /api/v1/images/{id}` | an image for her: the raw body, streamed to a file; answer `ImageUpload` (id, size, width, height). The id goes in `ChatRequest.images` / `Say.images`; `GET` gives the image back (ETag = id) |
 | `GET /api/v1/jois/{id}/chat` | her history, the latest 500 exchanges (`limit` up to 1000) oldest first; `more` and `before` slide the window back; `summarized` and `toolImages` since 1.16 |
-| `GET /api/v1/jois/{id}/body` | the body she is in: models with their `.joim`, the parts that can be switched, how she looks, the animations with their `.joia`, her outfits (`outfits`, the worn one marked; 1.12); `?node=<nodeId>` (1.12) gives the body of the profile that node is in; 404 `no_body` for none |
+| `GET /api/v1/jois/{id}/body` | the body she is in: models with their `.joim`, the parts that can be switched, how she looks, the animations with their `.joia`, her outfits (`outfits`, the worn one marked; 1.12), the colours of her materials (`colors`; 1.24); `?node=<nodeId>` (1.12) gives the body of the profile that node is in; 404 `no_body` for none |
 | `GET /api/v1/models/{id}/joim`, `GET /api/v1/bodies/{id}/joia` | stream the files from disk, with the hash as the ETag (304 to `If-None-Match`) |
 | `GET .../tasks`, `.../tasks/{task}`, `POST .../approve`, `.../deny`, `.../cancel` | her tasks; answer one (`approve` with `{always: true}` is the standing approval) |
 | `GET/PUT/DELETE .../auto-approved[/{tool}]` | the standing approvals |
@@ -110,6 +110,9 @@ back, and without a private chat model it gets `error` `conflict` with the frame
 **Private tools (1.20).** A tool of the manifest may have `privateOnly` (`ToolDefinition.privateOnly`, `isPrivateOnly()`; leave it out for
 no): the user marked it private on the node. `NodeServiceImpl` offers it only in a private turn (privacy mode on, `TurnProperties.privateTurn`). A
 node older than 1.20 sends none. See [Server tools → Private tools](tools.md#private-tools).
+
+**Colours (1.24).** `BodyInfo.colors` lists the materials of the full model that are coloured (`BodyColor`: material, hue, saturation, brightness, tint, glow), as the body and what she
+wears have them now. Set them with the toggles, each time her body is read: a material that is not in the list is as it comes. The model's file does not change with them. Null from an older server.
 
 **Greet me, and turns that outlive a connection (1.23).** The node frame `greet` (no data) asks her to greet the user with every event that waits; the
 answer is a `turn` (cause `connected` or `first_boot`), or `error` `conflict` while a turn of the node runs, `no_model` without a chat model. A server older than 1.23

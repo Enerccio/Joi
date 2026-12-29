@@ -1,6 +1,7 @@
 package io.github.enerccio.joi.app.body
 
 import io.github.enerccio.joi.protocol.AudioChunk
+import io.github.enerccio.joi.protocol.BodyColor
 import io.github.enerccio.joi.protocol.BodyToggle
 import io.github.enerccio.joi.protocol.JoiJson
 import io.github.enerccio.joi.protocol.MoodState
@@ -67,6 +68,7 @@ class RendererBridge(private val scope: CoroutineScope) : AnimationPlayer {
     private var model: JsonObject? = null
     private var playMessage: JsonObject? = null
     private var togglesMessage: JsonObject? = null
+    private var colorsMessage: JsonObject? = null
     private var offlineMessage: JsonObject? = null
     private var eyesMessage: JsonObject? = null
     private var moodMessage: JsonObject? = null
@@ -79,7 +81,7 @@ class RendererBridge(private val scope: CoroutineScope) : AnimationPlayer {
 
     /** The page is open and asks for what is to be shown. */
     fun pageReady() {
-        listOfNotNull(model, togglesMessage, playMessage, offlineMessage, eyesMessage, moodMessage).forEach { send?.invoke(it) }
+        listOfNotNull(model, togglesMessage, colorsMessage, playMessage, offlineMessage, eyesMessage, moodMessage).forEach { send?.invoke(it) }
     }
 
     /** Shows her body. */
@@ -107,6 +109,16 @@ class RendererBridge(private val scope: CoroutineScope) : AnimationPlayer {
     fun setToggles(toggles: List<BodyToggle>) {
         val message = message("toggles", mapOf("toggles" to JoiJson.encodeToJsonElement(ListSerializer(BodyToggle.serializer()), toggles)))
         togglesMessage = message
+        broadcast(message)
+    }
+
+    /** How the materials of her model are coloured; one not in it is as it comes. Nothing is sent while there never were any. */
+    fun setColors(colors: List<BodyColor>) {
+        if (colors.isEmpty() && colorsMessage == null) {
+            return
+        }
+        val message = message("colors", mapOf("colors" to JoiJson.encodeToJsonElement(ListSerializer(BodyColor.serializer()), colors)))
+        colorsMessage = message
         broadcast(message)
     }
 

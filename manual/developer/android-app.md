@@ -82,7 +82,7 @@ app): so they run in the JVM tests with `kotlinx-coroutines-test` and its virtua
 - **`body/AvatarDirector`**: the same logic as the node's and the iOS app's (idle, talking, her first waking up with her words held back, gestures, her stance, falling
   asleep).
 - **`body/AvatarModel`**, **`BodyFiles`**, **`RendererBridge`**: her body downloaded and unpacked (by hash, into `cacheDir/joi-body`), and the messages of the renderer
-  page (`model`, `play`, `toggles`, `offline`, `eyes`, `mood`, `expression`, `speech`...), kept for a page that opens later, with the watchdog for an animation the page
+  page (`model`, `play`, `toggles`, `colors`, `offline`, `eyes`, `mood`, `expression`, `speech`...), kept for a page that opens later, with the watchdog for an animation the page
   does not tell about.
 - **`android/AvatarWebView`**: the node's renderer page (`joi-node/src/main/renderer`, copied into `app/src/main/assets/renderer` by the build) in a `WebView`. The page
   and her files are served at `https://appassets.androidplatform.net/` by `shouldInterceptRequest`: the page from the assets, `body/model.vrm` and

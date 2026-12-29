@@ -12,7 +12,8 @@ avatar but no Joi. The administrator of the server switches it on by giving it a
 1. Open the address of the page (for example `http://joi.local:8092`) and **upload** a `.unitypackage`, a `.zip`, a `.fbx`, or a finished `.vrm`.
 2. Press **Convert to VRM**. It takes a few minutes. Conversions run one at a time, and those of the server's own users go first; the page says how many are
    before yours. You can close the page and come back to its address.
-3. Look at the avatar. Try its expressions, tick what is **shown** as the model comes, and **remove** the parts you do not want. The meshes, the shape keys and the largest
+3. Look at the avatar. Try its expressions, tick what is **shown** as the model comes, and **remove** the parts you do not want. A click with **Ctrl** (or **⌘**) on the
+   avatar finds a part in the list, and **Colours** has the [sliders of its materials](models.md#colours). The meshes, the shape keys and the largest
    texture are the same settings as in the [model dialog](models.md#conversion-to-vrm); press **Convert again** after you change them.
 4. **Download .joim**, and upload that file as a model in Joi.
 

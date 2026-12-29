@@ -64,7 +64,8 @@ The same conversion without an account is the [converter page](converter.md), wh
 Read from the VRM, under **What it can do**:
 
 - **Expressions**: moods, blink, visemes, look and custom ones that move something. Each is a button that tries it on the preview.
-- **Toggles**: every mesh, and every shape key named hide, remove, off or toggle. Each has a box that shows or hides it on the
+- **Toggles**: every mesh, and every shape key that hides a part: one named hide, remove, off or toggle, or one that shrinks a part of the
+  mesh to nothing ("Horns", "Glasses"; found when an avatar is converted). Each has a box that shows or hides it on the
   preview, and a name (**What she calls it**, "Hide Halo" becomes "halo") that you can change. The names are kept when you
   convert again. The boxes of a toggle row say whether it is shown by default, and whether to **Describe** it and whether it is
   an **Auto description** layer: see [Appearance](appearance.md). A part that is not shown is still listed there while its
@@ -78,6 +79,41 @@ Read from the VRM, under **What it can do**:
 A toggle can be **part of** another: a shape key is part of the toggle of its mesh unless you say otherwise. A part is seen
 only while the one it is part of is shown, so the bodysuit hidden hides its panties, and shows them as they were when it is
 shown again.
+
+A toggle can also be **covered by** others: the feet by the socks, the socks by the boots. The chain is followed, so the boots cover
+the feet too. Nothing is switched by it; it says what is in the way:
+
+- she is told what has to come off first when she changes a part that is covered (see [Appearance](appearance.md#what-she-is-told));
+- a covered part is left out of how she looks, until what covers it is off;
+- the close-ups of a part are taken without what covers it.
+
+**Find a part on the model:** click it on the preview with **Ctrl** (or **⌘**) held. Its row in the list is marked and scrolled to, and the
+line over the list says what it is and which material it has. A part that is a shape key of a bigger mesh is found too. It works in
+the dialogs of a body and an outfit as well.
+
+## Colours
+
+Under **Colours** each material of the model has sliders, and the preview follows them while you drag:
+
+| Slider | What it does |
+|---|---|
+| **Hue** | turns the colour around the colour wheel |
+| **Saturation** | from grey to twice as strong |
+| **Brightness** | from black to twice as bright |
+| **Hue of the glow** | the same for what glows; only for a material that does |
+| **Tint** | multiplies the material with a colour. Use it for white and grey, which have no hue to turn |
+
+- **Coloured together** joins materials under one set of sliders, such as the hair with the tail and the ears. A material that
+  joins takes the colour the group has.
+- **As it was** takes the colours of a row away.
+- The materials whose colour the author made adjustable come first. The hue, saturation and brightness the author set in Unity (Poiyomi,
+  lilToon) are where the sliders start; they are read when the model is converted.
+- Any model can be coloured, also one that was converted before or uploaded as a `.vrm`: nothing has to be converted again. To get the
+  author's own settings into a model that does not have them, press **Convert again**.
+
+A slider colours a whole material: what shares a material with something else changes with it. The colours of a model are where every
+body made of it starts. A [body](bodies.md) and an [outfit](outfits.md) can have others. Her description is text, so when a colour changes,
+change the words too (take new snapshots and propose it again, or edit it).
 
 ## Describing and groups
 

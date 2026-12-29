@@ -1,5 +1,6 @@
 package com.github.enerccio.joi.node.renderer;
 
+import com.github.enerccio.joi.protocol.http.BodyColor;
 import com.github.enerccio.joi.protocol.http.BodyToggle;
 import com.github.enerccio.joi.protocol.joia.JoiaMetadata;
 import com.google.gson.*;
@@ -65,6 +66,7 @@ public class RendererServer implements AutoCloseable {
     private String tuningMessage;
     /** The last toggles message (which parts of her are shown), sent again to a page that opens later. */
     private String togglesMessage;
+    private String colorsMessage;
     /** Whether the server is gone: the pages show her frozen and in gray (sent to those that open later too). */
     private String offlineMessage;
     private BiConsumer<Long, String> onEnded = (id, problem) -> {
@@ -111,6 +113,17 @@ public class RendererServer implements AutoCloseable {
         JsonObject message = message("toggles");
         message.add("toggles", GSON.toJsonTree(toggles == null ? List.of() : toggles));
         togglesMessage = GSON.toJson(message);
+        broadcast(message);
+    }
+
+    /**
+     * How the materials of her model are coloured, as the server has them (her body's and what she wears): sent to the pages
+     * open, and to those that open later. A material not in it is as it comes.
+     */
+    public synchronized void colors(List<BodyColor> colors) {
+        JsonObject message = message("colors");
+        message.add("colors", GSON.toJsonTree(colors == null ? List.of() : colors));
+        colorsMessage = GSON.toJson(message);
         broadcast(message);
     }
 
@@ -335,6 +348,9 @@ public class RendererServer implements AutoCloseable {
             }
             if (togglesMessage != null) {
                 queue.add(togglesMessage);
+            }
+            if (colorsMessage != null) {
+                queue.add(colorsMessage);
             }
             if (playMessage != null) {
                 queue.add(playMessage);

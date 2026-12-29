@@ -96,6 +96,7 @@ class AvatarModel(
             if (status == Status.Shown && files == shownFiles) {
                 // the same files: what changed is her parts and her toggles
                 bridge.setToggles(info.toggles ?: emptyList())
+                bridge.setColors(info.colors ?: emptyList())
                 return
             }
             status = Status.Loading("Downloading her model (${size(joim.size)})")
@@ -114,6 +115,7 @@ class AvatarModel(
             withContext(io) { BodyFiles.clean(cache, keep) }
             bridge.show(unpacked)
             bridge.setToggles(info.toggles ?: emptyList())
+            bridge.setColors(info.colors ?: emptyList())
             shownFiles = files
             status = Status.Shown
         } catch (e: CancellationException) {

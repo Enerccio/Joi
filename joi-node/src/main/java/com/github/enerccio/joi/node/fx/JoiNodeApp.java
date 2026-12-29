@@ -821,6 +821,7 @@ public class JoiNodeApp extends Application {
         // the parts as the server has them (kept on her body): shown here, and switched in the controls
         List<BodyToggle> toggles = new ArrayList<>(loaded.body() == null || loaded.body().toggles() == null ? List.of() : loaded.body().toggles());
         renderer.toggles(toggles);
+        renderer.colors(loaded.body() == null ? null : loaded.body().colors());
         AvatarPane avatarPane = new AvatarPane(loaded.animations(), renderer, loaded.chromium(), url -> getHostServices().showDocument(url));
         ChatPane chat = new ChatPane(loaded.summary().name());
         approvals.setOnAction(e -> showApprovals(loaded.summary().id(), chat));
@@ -1076,6 +1077,7 @@ public class JoiNodeApp extends Application {
                             toggles.clear();
                             toggles.addAll(info.toggles() == null ? List.of() : info.toggles());
                             renderer.toggles(List.copyOf(toggles));
+                            renderer.colors(info.colors());
                             chat.note("She is in " + (info.name() == null ? "another body" : info.name()) + " now.");
                         });
                         return;
@@ -1093,6 +1095,7 @@ public class JoiNodeApp extends Application {
                             toggles.addAll(info.toggles());
                             renderer.toggles(List.copyOf(toggles));
                         }
+                        renderer.colors(info.colors());
                         controls.outfits(info.outfits());
                     });
                 } catch (Exception e) {

@@ -56,6 +56,7 @@ extension AnimationPlayer {
     private var model: JSONValue?
     private var playMessage: JSONValue?
     private var togglesMessage: JSONValue?
+    private var colorsMessage: JSONValue?
     private var offlineMessage: JSONValue?
     private var eyesMessage: JSONValue?
     private var moodMessage: JSONValue?
@@ -70,7 +71,7 @@ extension AnimationPlayer {
 
     /// The page is open and asks for what is to be shown.
     public func pageReady() {
-        [model, togglesMessage, playMessage, offlineMessage, eyesMessage, moodMessage].compactMap { $0 }.forEach { send?($0) }
+        [model, togglesMessage, colorsMessage, playMessage, offlineMessage, eyesMessage, moodMessage].compactMap { $0 }.forEach { send?($0) }
     }
 
     /// Shows her body.
@@ -101,6 +102,15 @@ extension AnimationPlayer {
         let json = (try? JSONEncoder().encode(toggles)).flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } ?? .array([])
         let message = Self.message("toggles", ["toggles": json])
         togglesMessage = message
+        broadcast(message)
+    }
+
+    /// How the materials of her model are coloured; one not in it is as it comes. Nothing is sent while there never were any.
+    public func setColors(_ colors: [BodyColor]) {
+        guard !colors.isEmpty || colorsMessage != nil else { return }
+        let json = (try? JSONEncoder().encode(colors)).flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } ?? .array([])
+        let message = Self.message("colors", ["colors": json])
+        colorsMessage = message
         broadcast(message)
     }
 

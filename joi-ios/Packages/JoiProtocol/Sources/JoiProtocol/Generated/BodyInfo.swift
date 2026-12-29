@@ -21,8 +21,10 @@ public struct BodyInfo: Codable, Hashable, Sendable {
     public var animations: BodyAnimations
     /// The outfits of the body, the one she wears marked (since 1.12); null from a server before.
     public var outfits: [BodyOutfit]?
+    /// The materials of the full model that are coloured, as the body and what she wears have them now (since 1.24): what a node sets on it. A material not in it is as it comes; null from a server before.
+    public var colors: [BodyColor]?
 
-    public init(id: String, name: String? = nil, model: BodyModel? = nil, lookingGlassModel: BodyModel? = nil, parts: [BodyPart], toggles: [BodyToggle]? = nil, appearance: String? = nil, animations: BodyAnimations, outfits: [BodyOutfit]? = nil) {
+    public init(id: String, name: String? = nil, model: BodyModel? = nil, lookingGlassModel: BodyModel? = nil, parts: [BodyPart], toggles: [BodyToggle]? = nil, appearance: String? = nil, animations: BodyAnimations, outfits: [BodyOutfit]? = nil, colors: [BodyColor]? = nil) {
         self.id = id
         self.name = name
         self.model = model
@@ -32,5 +34,6 @@ public struct BodyInfo: Codable, Hashable, Sendable {
         self.appearance = appearance
         self.animations = animations
         self.outfits = outfits
+        self.colors = colors
     }
 }

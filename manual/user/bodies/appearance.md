@@ -17,7 +17,7 @@ It is on the model's dialog, once the model has a VRM.
 
 1. **Take snapshots.** The viewer renders six shots of the whole model (full body front, three-quarter, profile and back, and
    the face front and three-quarter) in the model's default state, plus a close-up of every part described apart in each of
-   its states. They are stored with the model, and the dialog says when they were taken and that they are out of date after the
+   its states, without what [covers](models.md#what-it-can-do) it. They are stored with the model, and the dialog says when they were taken and that they are out of date after the
    model changes.
 2. **Add what you know.** **Upload images** adds your own pictures (PNG, JPEG, WebP: a store page, photos, renders). **What you
    know about it** takes notes: what a toggle is, what the images cannot show.
@@ -64,6 +64,9 @@ of sight rather than not worn. Left empty, or the same for both, the plain words
 
 Her look is the description plus the sentence of every part off its default. It is in her prompt, in the event when she changes
 body, and in what the switch of a part answers. The parts she can switch are listed in her prompt under the names you gave.
+
+A part that is **covered by** others is listed with them ("feet: shown or hidden (covered by socks and boots)"). While one of them is
+worn, the sentence of the covered part is left out, and a switch of it answers what has to come off first.
 
 ![The look as applied to a body](../../images/appearance-applied.png)
 

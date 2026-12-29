@@ -135,6 +135,14 @@ class RendererServerTest {
         JsonObject later = events().poll(5, TimeUnit.SECONDS);
         assertThat(later.get("type").getAsString()).isEqualTo("toggles");
         assertThat(later.getAsJsonArray("toggles").get(0).getAsJsonObject().get("shown").getAsBoolean()).isTrue();
+
+        // her colours go the same way, after the parts
+        server.colors(java.util.List.of(new com.github.enerccio.joi.protocol.http.BodyColor("Hair", 90, 1, 1, null, 0)));
+        BlockingQueue<JsonObject> last = events();
+        last.poll(5, TimeUnit.SECONDS);
+        JsonObject colors = last.poll(5, TimeUnit.SECONDS);
+        assertThat(colors.get("type").getAsString()).isEqualTo("colors");
+        assertThat(colors.getAsJsonArray("colors").get(0).getAsJsonObject().get("hue").getAsDouble()).isEqualTo(90);
     }
 
     @Test

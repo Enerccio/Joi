@@ -212,12 +212,13 @@ enum Files {
         let bridge = RendererBridge()
         bridge.show(BodyFiles(model: URL(fileURLWithPath: "/m.vrm")))
         bridge.setToggles([BodyToggle(mesh: "Hat", hides: false, shown: false)])
+        bridge.setColors([BodyColor(material: "Hair", hue: 90, saturation: 1, brightness: 1, tint: nil, glow: 0)])
         bridge.setOffline(true)
         let sent = Sent()
         bridge.send = { sent.messages.append($0) }
         #expect(sent.messages.isEmpty)
         bridge.pageReady()
-        #expect(sent.types() == ["model", "toggles", "offline"])
+        #expect(sent.types() == ["model", "toggles", "colors", "offline"])
         #expect(object(sent.messages[0])["src"] == .string("body/model.vrm?1"))
     }
 
