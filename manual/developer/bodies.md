@@ -79,8 +79,9 @@ tab (`JoiBodiesPart`), which passes the profile to `BodyDialog` and `OutfitDialo
 `ModelConverter` runs Blender with `convert_avatar.py` (in `joi-core`, the resources of `domain/bodies`): FBX to VRM 1.0 with the VRM add-on. It needs no database and no
 user: it takes the file, a work folder and the settings of a `Model`, which need not be stored, and answers with the VRM, the report and the spring chains, or the error.
 `ModelConversionService` calls it for a stored model, the converter page for an upload, `ConvertModel` from the command line. The upload is
-unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files, the textures, the prefabs and the scenes. The config
-keys are in the script's docstring. By hand:
+unpacked into a work folder, which is deleted afterwards; from a package only the FBX, its `.meta`, the `.mat` files, the textures, the prefabs and the scenes. Materials,
+prefabs and the FBX refer to files by GUID: `ConversionSource` takes a file's GUID from its `.meta`, and the name of its folder in the package only when the `.meta` has none
+(a package not written by Unity may have folders with other names). The config keys are in the script's docstring. By hand:
 
 ```bash
 tools/convert_model.sh --work <folder> avatar.unitypackage                # the whole conversion: a .joim, the log, the work files kept

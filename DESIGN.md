@@ -546,7 +546,8 @@ provides itself is in [MARGINALIA.md](MARGINALIA.md).
     PATH (a remote converter, like ComfyUI's GPU server, can come later). One conversion at a time, in the
     background (the dialog can be closed); the dialog shows the log live and the result.
     - The upload is unpacked into a work folder (from a package only the FBX, its `.meta`, the `.mat` files, the
-      textures, the prefabs and the scenes; deleted afterwards). Unity's GUIDs resolve the files: each `.mat` gives its textures and the FBX's
+      textures, the prefabs and the scenes; deleted afterwards). Unity's GUIDs resolve the files (a file's GUID is the one in its `.meta`;
+      a package's folder name only where there is none): each `.mat` gives its textures and the FBX's
       `.meta` maps each FBX material to its `.mat` (`externalObjects`); without metas the materials match by name.
       Before both comes what each mesh wears on the avatar its author put together, read from the package's prefabs, else its scenes
       (`UnityRenderers`): the FBX itself often does not know its materials.
